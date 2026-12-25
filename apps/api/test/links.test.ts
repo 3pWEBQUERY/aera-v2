@@ -418,7 +418,14 @@ describe('Termine auf der Link-Seite (S-5)', () => {
   const slots = async (id: string) =>
     (await h.browser().request('GET', `/v1/link-blocks/${id}/slots`)).json();
   const book = (id: string, start: string, body: object = {}) =>
-    h.browser().request('POST', `/v1/link-blocks/${id}/bookings`, { ...lea, start, ...body });
+    h
+      .browser()
+      .request(
+        'POST',
+        `/v1/link-blocks/${id}/bookings`,
+        { ...lea, start, ...body },
+        { 'accept-language': 'fr-CH' },
+      );
 
   it('vergibt jede Zeit einmal und verrät den Ort nicht öffentlich', async () => {
     const [c, other] = [await creator(), await creator()];
@@ -458,7 +465,8 @@ describe('Termine auf der Link-Seite (S-5)', () => {
     const [start] = (await slots(block.id)).slots;
     await book(block.id, start);
     const token = randomUUID();
-    const { id } = await h.db.link_bookings.findFirstOrThrow({ where: { creator_id: c.id } });
+    const { id, locale } = await h.db.link_bookings.findFirstOrThrow({ where: { creator_id: c.id } });
+    expect(locale).toBe('fr');
     await h.db.link_bookings.update({ where: { id }, data: { cancel_token_hash: hashToken(token) } });
     const post = (path: string, value: string = token) =>
       h.browser().request('POST', `/v1/link-bookings/${path}`, { token: value });

@@ -1,4 +1,6 @@
+import { storedLocale, formatLocale, type PageLocale } from '@aera/core/translation';
 import { guestPostEmailJob, type GuestPostEmailJob } from '@aera/core/queues';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 
 interface Facts {
@@ -12,8 +14,8 @@ interface Facts {
   percent: string | null;
 }
 type Event = GuestPostEmailJob['event'];
-const texts: Record<'de' | 'en', Record<Event, (facts: Facts) => EmailText>> = {
-  de: {
+const texts: Record<PageLocale, Record<Event, (facts: Facts) => EmailText>> = mailTexts(
+  {
     invited: ({ name, topic, percent }) => ({
       subject: `${name} lädt dich zu einem Gast-Beitrag ein`,
       intro: [
@@ -49,43 +51,47 @@ const texts: Record<'de' | 'en', Record<Event, (facts: Facts) => EmailText>> = {
       note: 'Du kannst jederzeit neu einladen.',
     }),
   },
-  en: {
+  (tr) => ({
     invited: ({ name, topic, percent }) => ({
-      subject: `${name} invited you to write a guest post`,
+      subject: tr('{0} invited you to write a guest post', name),
       intro: [
-        'You can write a post for the page of ',
+        tr('You can write a post for the page of '),
         name,
-        `.${topic ? ` Topic: ${topic}` : ''}${percent ? ` You’ll get ${percent} % when it’s sold on its own.` : ''}`,
+        tr(
+          '.{0}{1}',
+          topic ? tr(' Topic: {0}', topic) : '',
+          percent ? tr(' You’ll get {0} % when it’s sold on its own.', percent) : '',
+        ),
       ],
-      button: 'View invitation',
-      note: 'Write the post as a draft like any other, then submit it. Your name appears next to it.',
+      button: tr('View invitation'),
+      note: tr('Write the post as a draft like any other, then submit it. Your name appears next to it.'),
     }),
     submitted: ({ name, post }) => ({
-      subject: `${name} submitted a guest post`,
-      intro: ['', post, ' is now a draft among your posts. You decide when it’s published.'],
-      button: 'View post',
-      note: 'Something missing? Send it back with a note.',
+      subject: tr('{0} submitted a guest post', name),
+      intro: ['', post, tr(' is now a draft among your posts. You decide when it’s published.')],
+      button: tr('View post'),
+      note: tr('Something missing? Send it back with a note.'),
     }),
     returned: ({ name, note }) => ({
-      subject: `${name} asked for a change to your guest post`,
-      intro: ['Their note: ', note, ''],
-      button: 'View guest post',
-      note: 'Update your draft and submit it again.',
+      subject: tr('{0} asked for a change to your guest post', name),
+      intro: [tr('Their note: '), note, ''],
+      button: tr('View guest post'),
+      note: tr('Update your draft and submit it again.'),
     }),
     declined: ({ name }) => ({
-      subject: `${name} won’t be writing a guest post`,
-      intro: ['', name, ' declined your invitation.'],
-      button: 'View collaborations',
-      note: 'You can invite someone else.',
+      subject: tr('{0} won’t be writing a guest post', name),
+      intro: ['', name, tr(' declined your invitation.')],
+      button: tr('View collaborations'),
+      note: tr('You can invite someone else.'),
     }),
     withdrawn: ({ name }) => ({
-      subject: `${name} withdrew their guest post`,
-      intro: ['The draft by ', name, ' is no longer among your posts.'],
-      button: 'View collaborations',
-      note: 'You can send a new invitation at any time.',
+      subject: tr('{0} withdrew their guest post', name),
+      intro: [tr('The draft by '), name, tr(' is no longer among your posts.')],
+      button: tr('View collaborations'),
+      note: tr('You can send a new invitation at any time.'),
     }),
-  },
-};
+  }),
+);
 /** In welchem Stand eine E-Mail noch stimmt. */
 const STILL: Record<Event, string> = {
   invited: 'invited',
@@ -115,7 +121,7 @@ export async function sendGuestPostEmail(deps: EmailDeps, data: unknown) {
   const person = to.users_creators_owner_user_idTousers;
   if (to.status === 'deleted' || other.status === 'deleted' || !person.email) return 'obsolete';
   if (await isSuppressed(db, person.email)) return 'suppressed';
-  const locale = person.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(person.locale);
   const title = row.posts_guest_posts_creator_id_post_idToposts?.title ?? '';
   await deliver(
     deps,
@@ -129,7 +135,9 @@ export async function sendGuestPostEmail(deps: EmailDeps, data: unknown) {
           post: locale === 'de' ? `«${title}»` : `“${title}”`,
           topic: row.topic,
           note: row.note ?? '',
-          percent: row.share_bps ? String(row.share_bps / 100) : null,
+          percent: row.share_bps
+            ? new Intl.NumberFormat(formatLocale(locale)).format(row.share_bps / 100)
+            : null,
         }),
       ),
     },

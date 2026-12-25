@@ -1,25 +1,27 @@
+import { storedLocale, type PageLocale } from '@aera/core/translation';
 import { creatorUrl } from '@aera/core/page';
 import { replyEmailJob, type ReplyEmailJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
 import type { Db } from '@aera/db';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, wantsEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody } from './post-email';
 
-const texts: Record<'de' | 'en', (name: string, title: string) => EmailText> = {
-  de: (name, title) => ({
+const texts: Record<PageLocale, (name: string, title: string) => EmailText> = mailTexts(
+  (name, title) => ({
     subject: `${name} hat dir geantwortet`,
     intro: ['Antwort auf deinen Kommentar zu «', title, '».'],
     button: 'Antwort ansehen',
     note: 'Du bekommst diese E-Mail, weil du hier kommentiert hast.',
   }),
-  en: (name, title) => ({
-    subject: `${name} replied to you`,
-    intro: ['A reply to your comment on “', title, '”.'],
-    button: 'View reply',
-    note: 'You’re getting this email because you commented here.',
+  (tr) => (name, title) => ({
+    subject: tr('{0} replied to you', name),
+    intro: [tr('A reply to your comment on “'), title, '”.'],
+    button: tr('View reply'),
+    note: tr('You’re getting this email because you commented here.'),
   }),
-};
-const LEAVE = { de: 'Antworten abbestellen', en: 'Turn off reply emails' };
+);
+const LEAVE = mailTexts('Antworten abbestellen', (tr) => tr('Turn off reply emails'));
 
 /** Antwort auf einen Kommentar, solange sie steht und die Person den Beitrag lesen darf. */
 export async function loadReply(db: Db, { id, user_id }: ReplyEmailJob) {
@@ -72,7 +74,7 @@ export async function sendReplyEmail(deps: EmailDeps, data: unknown) {
   if (suppressed || !wanted) return 'obsolete';
 
   const token = createToken();
-  const locale = person.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(person.locale);
   await deliver(
     deps,
     {

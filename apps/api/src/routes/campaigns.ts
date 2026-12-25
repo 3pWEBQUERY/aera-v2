@@ -8,7 +8,7 @@ import { campaignInclude, campaignViews, publicCampaign } from '../lib/campaigns
 import { editing, findPublicCreator, isOwner, requireOwnImage } from '../lib/creators';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { requireProof } from '../lib/proof';
-import { requestLocale, requestPageLocale } from '../lib/users';
+import { requestPageLocale } from '../lib/users';
 import { requireAuth, requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -197,7 +197,7 @@ export async function campaignRoutes(app: App) {
       const { creator, row } = await open(request, request.params.handle, request.params.slug);
       if (row.status !== 'published' || campaignState(row) !== 'upcoming')
         throw new Problem(409, 'waitlist_closed', 'Die Warteliste ist geschlossen');
-      const entry = { creator_id: creator.id, campaign_page_id: row.id, locale: requestLocale(request) };
+      const entry = { creator_id: creator.id, campaign_page_id: row.id, locale: requestPageLocale(request) };
       const user = request.auth && (await db.users.findUniqueOrThrow({ where: { id: request.auth.userId } }));
       if (user?.email && !user.is_guest) {
         const confirmed = { user_id: user.id, confirmed_at: new Date() };

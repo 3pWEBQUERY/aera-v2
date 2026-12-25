@@ -1,12 +1,14 @@
+import { storedLocale, formatLocale } from '@aera/core/translation';
 import { PLAN_NAMES, toPlan } from '@aera/core/flags';
 import { planEmailJob, type PlanEmailJob } from '@aera/core/queues';
 import type { Db } from '@aera/db';
 import { graceEnd, syncPlan, unpaidPlans, type PlanChange } from '@aera/db/plans';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 import type { Payments } from './payments';
 
-const texts = {
-  de: {
+const texts = mailTexts(
+  {
     started: (plan: string, _name: string, day: string): EmailText => ({
       subject: `Du bist jetzt im ${plan}-Tarif`,
       intro: ['Er gilt bis zum ', day, ' und verlängert sich danach jeden Monat.'],
@@ -30,27 +32,31 @@ const texts = {
       note: 'Deine Inhalte und Mitglieder bleiben, wie sie sind. Du kannst jederzeit wieder wechseln.',
     }),
   },
-  en: {
+  (tr) => ({
     started: (plan: string, _name: string, day: string): EmailText => ({
-      subject: `You’re now on the ${plan} plan`,
-      intro: ['It runs until ', day, ' and then renews every month.'],
-      button: 'Go to your plan',
-      note: 'You’ll find your invoices there, and you can cancel at any time, effective at the end of the month.',
+      subject: tr('You’re now on the {0} plan', plan),
+      intro: [tr('It runs until '), day, tr(' and then renews every month.')],
+      button: tr('Go to your plan'),
+      note: tr(
+        'You’ll find your invoices there, and you can cancel at any time, effective at the end of the month.',
+      ),
     }),
     payment_failed: (plan: string, name: string, day: string): EmailText => ({
-      subject: `Your payment for ${plan} didn’t go through`,
-      intro: [`We couldn’t charge the ${plan} plan for “${name}”. It stays active until `, day, '.'],
-      button: 'Change payment method',
-      note: 'Add another payment method by then and we’ll try again right away. Otherwise your page moves to the Standard plan.',
+      subject: tr('Your payment for {0} didn’t go through', plan),
+      intro: [tr('We couldn’t charge the {0} plan for “{1}”. It stays active until ', plan, name), day, '.'],
+      button: tr('Change payment method'),
+      note: tr(
+        'Add another payment method by then and we’ll try again right away. Otherwise your page moves to the Standard plan.',
+      ),
     }),
     ended: (plan: string, name: string): EmailText => ({
-      subject: `Your ${plan} plan has ended`,
-      intro: ['The Standard plan now applies to ', `“${name}”`, '.'],
-      button: 'Go to your plan',
-      note: 'Your content and members stay as they are. You can switch again at any time.',
+      subject: tr('Your {0} plan has ended', plan),
+      intro: [tr('The Standard plan now applies to '), tr('“{0}”', name), '.'],
+      button: tr('Go to your plan'),
+      note: tr('Your content and members stay as they are. You can switch again at any time.'),
     }),
-  },
-};
+  }),
+);
 const PATHS: Record<PlanChange, string> = {
   started: '/studio/tarif',
   payment_failed: '/konto/zahlungsarten?waehrung=CHF',
@@ -71,8 +77,8 @@ export async function sendPlanEmail(deps: EmailDeps, data: unknown) {
   const { users_creators_owner_user_idTousers: user, name } = plan.creators;
   if (!user.email || user.status !== 'active') return 'obsolete';
   if (await isSuppressed(db, user.email)) return 'suppressed';
-  const locale = user.locale === 'en' ? 'en' : 'de';
-  const day = new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+  const locale = storedLocale(user.locale);
+  const day = new Intl.DateTimeFormat(formatLocale(locale), {
     dateStyle: 'long',
     timeZone: user.time_zone,
   }).format(graceEnd(plan) ?? plan.current_period_end ?? new Date());

@@ -3,6 +3,8 @@ export const PAGE_LOCALES = ['de', 'en', 'es', 'fr', 'it', 'nl', 'pt'] as const;
 export type PageLocale = (typeof PAGE_LOCALES)[number];
 export const isLocale = (value: unknown): value is PageLocale => PAGE_LOCALES.some((key) => key === value);
 
+export const storedLocale = (value: unknown): PageLocale => (isLocale(value) ? value : 'de');
+
 export const languageNames: Record<PageLocale, string> = {
   de: 'Deutsch',
   en: 'English',

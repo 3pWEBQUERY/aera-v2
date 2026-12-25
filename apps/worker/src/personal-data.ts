@@ -1,23 +1,25 @@
+import { storedLocale, type PageLocale } from '@aera/core/translation';
 import { EXPORT_DAYS } from '@aera/core/exports';
 import { rowJob } from '@aera/core/queues';
 import type { Storage } from '@aera/core/storage';
 import { Prisma, type Db } from '@aera/db';
+import { mailTexts } from './mail-texts';
 import { deliver, renderEmail, type EmailDeps, type EmailText } from './email';
 
-const texts: Record<'de' | 'en', EmailText> = {
-  de: {
+const texts: Record<PageLocale, EmailText> = mailTexts(
+  {
     subject: 'Deine Daten sind bereit',
     intro: ['Die Datei mit deinen Daten liegt ', `${EXPORT_DAYS} Tage`, ' in deinem Konto bereit.'],
     button: 'Zum Herunterladen',
     note: 'Du hast das nicht angefordert? Melde im Konto unter «Angemeldete Geräte» fremde Geräte ab.',
   },
-  en: {
-    subject: 'Your data is ready',
-    intro: ['The file with your data is in your account for ', `${EXPORT_DAYS} days`, '.'],
-    button: 'Go to download',
-    note: 'Didn’t request this? Sign out unknown devices under “Signed-in devices” in your account.',
-  },
-};
+  (tr) => ({
+    subject: tr('Your data is ready'),
+    intro: [tr('The file with your data is in your account for '), tr('{0} days', EXPORT_DAYS), '.'],
+    button: tr('Go to download'),
+    note: tr('Didn’t request this? Sign out unknown devices under “Signed-in devices” in your account.'),
+  }),
+);
 
 /** Was über eine Person gespeichert ist, je Bereich eine Liste. Ohne Prüfsummen, Schlüssel und Angaben über andere. */
 const parts = (id: string): Record<string, Prisma.Sql> => {
@@ -192,7 +194,7 @@ export async function exportPersonalData(deps: EmailDeps & { storage: Storage; d
       expires_at: new Date(Date.now() + EXPORT_DAYS * 24 * 3600 * 1000),
     },
   });
-  const locale = user.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(user.locale);
   // Die Datei steht im Konto. Geht nur die E-Mail schief, soll der Auftrag nicht von vorn beginnen.
   await deliver(
     deps,

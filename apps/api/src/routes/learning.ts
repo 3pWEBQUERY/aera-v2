@@ -12,9 +12,19 @@ import { z } from 'zod';
 import { renderCertificate } from '../lib/certificate';
 import { certificateView, learningLesson, learningView, lessonInclude, openCourses } from '../lib/courses';
 import { notFound, Problem } from '../lib/problem';
-import { requestLocale } from '../lib/users';
+import { requestPageLocale } from '../lib/users';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
+
+const fileLabel = {
+  de: 'zertifikat',
+  en: 'certificate',
+  es: 'certificado',
+  fr: 'certificat',
+  it: 'certificato',
+  nl: 'certificaat',
+  pt: 'certificado',
+};
 
 const params = z.object({ courseId: z.uuid() });
 const lessonParams = params.extend({ lessonId: z.uuid() });
@@ -183,8 +193,9 @@ export async function learningRoutes(app: App) {
         include: { users: true, courses: { include: { creators: { include: { themes: true } } } } },
       });
       if (!row) throw notFound();
+      const locale = requestPageLocale(request);
       const pdf = await renderCertificate({
-        locale: requestLocale(request),
+        locale,
         number: row.number,
         holder: row.holder_name,
         course: row.course_name,
@@ -197,7 +208,7 @@ export async function learningRoutes(app: App) {
       return reply
         .type('application/pdf')
         .header('cache-control', 'private, no-store')
-        .header('content-disposition', `attachment; filename="zertifikat-${row.number}.pdf"`)
+        .header('content-disposition', `attachment; filename="${fileLabel[locale]}-${row.number}.pdf"`)
         .send(pdf);
     },
   );

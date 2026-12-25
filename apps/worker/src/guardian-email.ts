@@ -1,14 +1,16 @@
+import { storedLocale, type PageLocale } from '@aera/core/translation';
 import { rowJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
 import type { creators, guardian_consents } from '@aera/db';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 
 const VALID_DAYS = 14;
 
-type Texts = Record<'de' | 'en', (name: string) => EmailText>;
+type Texts = Record<PageLocale, (name: string) => EmailText>;
 
-const consentTexts: Texts = {
-  de: (name: string) => ({
+const consentTexts: Texts = mailTexts(
+  (name: string) => ({
     subject: 'Bitte um deine Zustimmung',
     intro: [
       '',
@@ -18,20 +20,25 @@ const consentTexts: Texts = {
     button: 'Anfrage ansehen',
     note: `Der Link gilt ${VALID_DAYS} Tage. Du kennst diese Person nicht? Dann kannst du diese E-Mail ignorieren.`,
   }),
-  en: (name: string) => ({
-    subject: 'Your consent is needed',
+  (tr) => (name: string) => ({
+    subject: tr('Your consent is needed'),
     intro: [
       '',
       name,
-      ' wants to run their own page on Ovateo and is not yet 18. This requires the consent of a legal guardian. Here you can see what it is about and agree or decline.',
+      tr(
+        ' wants to run their own page on Ovateo and is not yet 18. This requires the consent of a legal guardian. Here you can see what it is about and agree or decline.',
+      ),
     ],
-    button: 'View request',
-    note: `The link is valid for ${VALID_DAYS} days. Don’t know this person? You can ignore this email.`,
+    button: tr('View request'),
+    note: tr(
+      'The link is valid for {0} days. Don’t know this person? You can ignore this email.',
+      VALID_DAYS,
+    ),
   }),
-};
+);
 
-const payoutTexts: Texts = {
-  de: (name) => ({
+const payoutTexts: Texts = mailTexts(
+  (name) => ({
     subject: 'Auszahlung einrichten',
     intro: [
       'Du hast der Seite von ',
@@ -41,17 +48,22 @@ const payoutTexts: Texts = {
     button: 'Auszahlung einrichten',
     note: `Der Link gilt ${VALID_DAYS} Tage. Halte Ausweis und Bankverbindung bereit. Gib den Link nicht weiter.`,
   }),
-  en: (name) => ({
-    subject: 'Set up payouts',
+  (tr) => (name) => ({
+    subject: tr('Set up payouts'),
     intro: [
-      'You agreed to the page of ',
+      tr('You agreed to the page of '),
       name,
-      '. Until their 18th birthday, the money from it goes to you. For this, our partner Stripe asks for your details and your bank account.',
+      tr(
+        '. Until their 18th birthday, the money from it goes to you. For this, our partner Stripe asks for your details and your bank account.',
+      ),
     ],
-    button: 'Set up payouts',
-    note: `The link is valid for ${VALID_DAYS} days. Have your ID and bank details ready. Don’t share this link.`,
+    button: tr('Set up payouts'),
+    note: tr(
+      'The link is valid for {0} days. Have your ID and bank details ready. Don’t share this link.',
+      VALID_DAYS,
+    ),
   }),
-};
+);
 
 type Consent = guardian_consents & { creators: creators };
 
@@ -76,7 +88,7 @@ async function sendLink(deps: EmailDeps, consent: Consent, purpose: string, path
 
   const url = new URL(path, webOrigin);
   url.hash = token;
-  const locale = consent.creators.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(consent.creators.locale);
   await deliver(
     deps,
     { to: consent.guardian_email, ...renderEmail(locale, url.href, texts[locale](consent.creators.name)) },

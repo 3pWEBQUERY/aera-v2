@@ -1,7 +1,10 @@
+import { storedLocale, formatLocale, type PageLocale } from '@aera/core/translation';
 import { entryPath } from '@aera/core/forum';
 import { giftPath } from '@aera/core/gifts';
 import { purchasePath } from '@aera/core/page';
 import { rowJob } from '@aera/core/queues';
+import { receiptItemName } from '@aera/db/purchases';
+import { mailTexts } from './mail-texts';
 import {
   deliver,
   GUEST_LINK_HOURS,
@@ -35,8 +38,17 @@ interface Purchase {
   gift: string | null;
 }
 
-const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
-  de: (kind, p) => ({
+const attachmentFrom = {
+  de: 'Anhang von',
+  en: 'Attachment from',
+  es: 'Archivo adjunto de',
+  fr: 'Pièce jointe de',
+  it: 'Allegato di',
+  nl: 'Bijlage van',
+  pt: 'Anexo de',
+};
+const texts: Record<PageLocale, (kind: Kind, p: Purchase) => EmailText> = mailTexts(
+  (kind, p) => ({
     subject: {
       parcel: `Bestellung bei ${p.creator} bestätigt`,
       content: `Freigeschaltet: ${p.item}`,
@@ -89,63 +101,77 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
                   ? 'Kommt innert der Frist keine Antwort, erhältst du dein Geld automatisch zurück.'
                   : 'Deinen Kauf findest du in deinem Konto, wenn du mit dieser E-Mail-Adresse angemeldet bist.',
   }),
-  en: (kind, p) => ({
+  (tr) => (kind, p) => ({
     subject: {
-      parcel: `Order confirmed by ${p.creator}`,
-      content: `Unlocked: ${p.item}`,
-      gift: 'Your gift is ready',
-      tip: `Thanks for tipping ${p.creator}`,
-      message: `Your message to ${p.creator} was delivered`,
-      request: `Your request is with ${p.creator}`,
-      question: `Your question reached ${p.creator}`,
-      booking: `Payment for your call with ${p.creator}`,
-      group_session: `Payment for your spot with ${p.creator}`,
-      joined: `Welcome to ${p.creator}`,
-      renewed: `Your ${p.creator} membership continues`,
+      parcel: tr('Order confirmed by {0}', p.creator),
+      content: tr('Unlocked: {0}', p.item),
+      gift: tr('Your gift is ready'),
+      tip: tr('Thanks for tipping {0}', p.creator),
+      message: tr('Your message to {0} was delivered', p.creator),
+      request: tr('Your request is with {0}', p.creator),
+      question: tr('Your question reached {0}', p.creator),
+      booking: tr('Payment for your call with {0}', p.creator),
+      group_session: tr('Payment for your spot with {0}', p.creator),
+      joined: tr('Welcome to {0}', p.creator),
+      renewed: tr('Your {0} membership continues', p.creator),
     }[kind],
     intro: [
-      'We received your payment of ',
+      tr('We received your payment of '),
       p.total,
-      `${['joined', 'renewed', 'request', 'booking', 'group_session', 'gift'].includes(kind) ? ` for ${p.item}` : ''}. Receipt number ${p.receipt}.`,
+      tr(
+        '{0}. Receipt number {1}.',
+        ['joined', 'renewed', 'request', 'booking', 'group_session', 'gift'].includes(kind)
+          ? tr(' for {0}', p.item)
+          : '',
+        p.receipt,
+      ),
     ],
     button:
       kind === 'parcel'
-        ? 'View order'
+        ? tr('View order')
         : kind === 'content'
-          ? 'View it now'
+          ? tr('View it now')
           : kind === 'gift'
-            ? 'View gift'
+            ? tr('View gift')
             : kind === 'message'
-              ? 'Open the conversation'
+              ? tr('Open the conversation')
               : kind === 'request'
-                ? 'View request'
+                ? tr('View request')
                 : kind === 'booking'
-                  ? 'View call'
+                  ? tr('View call')
                   : kind === 'group_session'
-                    ? 'View session'
+                    ? tr('View session')
                     : kind === 'question'
-                      ? 'View question'
-                      : `Go to ${p.creator}`,
+                      ? tr('View question')
+                      : tr('Go to {0}', p.creator),
     note: p.gift
-      ? `Share this link: ${p.gift}. Whoever opens it can redeem the gift with an account. It doesn’t renew. You’ll also find the link under “Purchases”.`
+      ? tr(
+          'Share this link: {0}. Whoever opens it can redeem the gift with an account. It doesn’t renew. You’ll also find the link under “Purchases”.',
+          p.gift,
+        )
       : p.guest
-        ? `The link signs you in. It works once and expires in ${GUEST_LINK_HOURS} hours. After that, sign in with this email address; you don’t need a password.`
+        ? tr(
+            'The link signs you in. It works once and expires in {0} hours. After that, sign in with this email address; you don’t need a password.',
+            GUEST_LINK_HOURS,
+          )
         : kind === 'message'
-          ? 'If there’s no reply before the deadline, you’ll get your money back automatically.'
+          ? tr('If there’s no reply before the deadline, you’ll get your money back automatically.')
           : kind === 'request'
-            ? 'If the creator declines or doesn’t deliver in time, you’ll get your money back automatically.'
+            ? tr(
+                'If the creator declines or doesn’t deliver in time, you’ll get your money back automatically.',
+              )
             : kind === 'booking'
-              ? 'You’ll find the time and everything else in the email about your call.'
+              ? tr('You’ll find the time and everything else in the email about your call.')
               : kind === 'group_session'
-                ? 'You’ll find the time and everything else in the email about your session.'
+                ? tr('You’ll find the time and everything else in the email about your session.')
                 : kind === 'question'
-                  ? 'If there’s no answer before the deadline, you’ll get your money back automatically.'
-                  : 'You’ll find your purchase when you’re signed in with this email address.',
+                  ? tr('If there’s no answer before the deadline, you’ll get your money back automatically.')
+                  : tr('You’ll find your purchase when you’re signed in with this email address.'),
   }),
-};
+);
 
-export const money = (minor: bigint, currency: string) =>
-  `${currency}\u00a0${new Intl.NumberFormat('de-CH', { minimumFractionDigits: 2 }).format(Number(minor) / 100)}`;
+export const money = (minor: bigint, currency: string, locale: PageLocale) =>
+  `${currency}\u00a0${new Intl.NumberFormat(formatLocale(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(minor) / 100)}`;
 
 /** Bestätigt eine Zahlung und führt zum Gekauften. Gäste kommen über den Link zu ihrem Konto (AN-8). */
 export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
@@ -160,7 +186,14 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
         include: {
           shipments: { select: { order_id: true } },
           order_items: {
-            include: { posts: true, products: true, courses: true, bundles: true, gifts: true },
+            include: {
+              posts: true,
+              products: true,
+              courses: true,
+              bundles: true,
+              gifts: true,
+              passes: { select: { hours: true } },
+            },
           },
           forum_paid_questions: { include: { forum_threads: { include: { forums: true } } } },
         },
@@ -213,15 +246,13 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
   const gift = item?.gifts ? new URL(giftPath(item.gifts.code), deps.webOrigin).href : null;
   // Der Link zum Geschenk meldet niemanden an, denn er wird weitergegeben.
   const { url, guest } = gift ? { url: gift, guest: false } : await memberLink(deps, user, path);
-  const locale = user.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(user.locale);
   const text = texts[locale](kind, {
     item:
-      payment.item_name ??
-      (item?.kind === 'message_unlock'
-        ? `${locale === 'de' ? 'Anhang von' : 'Attachment from'} ${creator.name}`
-        : ''),
+      receiptItemName(locale, payment.item_name, item) ??
+      (item?.kind === 'message_unlock' ? `${attachmentFrom[locale]} ${creator.name}` : ''),
     creator: creator.name,
-    total: money(payment.gross_minor, payment.currency),
+    total: money(payment.gross_minor, payment.currency, locale),
     receipt: payment.receipt_number!,
     guest,
     gift,

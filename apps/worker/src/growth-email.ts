@@ -1,18 +1,19 @@
+import { storedLocale, type PageLocale } from '@aera/core/translation';
 import { creatorUrl } from '@aera/core/page';
 import { rowJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
 import type { Db } from '@aera/db';
 import { campaignOffer } from '@aera/db/campaigns';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 import { money } from './receipt-email';
 
 /** E-Mails zu Empfehlungen und Aktionsseiten (W-4 bis W-6). */
 
-type Texts<T> = Record<'de' | 'en', (values: T) => EmailText>;
-const localeOf = (value: string) => (value === 'en' ? 'en' : 'de');
+type Texts<T> = Record<PageLocale, (values: T) => EmailText>;
 
-const rewardTexts: Texts<{ creator: string; credit: string | null }> = {
-  de: ({ creator, credit }) => ({
+const rewardTexts: Texts<{ creator: string; credit: string | null }> = mailTexts(
+  ({ creator, credit }) => ({
     subject: credit ? `Du hast ${credit} Guthaben` : 'Du hast einen Freimonat',
     intro: credit
       ? ['Danke fürs Weiterempfehlen. Dein Guthaben gilt für Beiträge und Produkte von ', creator, '.']
@@ -20,15 +21,20 @@ const rewardTexts: Texts<{ creator: string; credit: string | null }> = {
     button: 'Belohnungen ansehen',
     note: 'Du bekommst diese E-Mail, weil jemand über deinen Link gekauft hat.',
   }),
-  en: ({ creator, credit }) => ({
-    subject: credit ? `You have ${credit} in credit` : 'You’ve earned a free month',
-    intro: credit
-      ? ['Thanks for spreading the word. Your credit works for posts and products by ', creator, '.']
-      : ['Thanks for spreading the word. Your next payment to ', creator, ' comes one month later.'],
-    button: 'View rewards',
-    note: 'You’re getting this email because someone bought through your link.',
-  }),
-};
+  (tr) =>
+    ({ creator, credit }) => ({
+      subject: credit ? tr('You have {0} in credit', credit) : tr('You’ve earned a free month'),
+      intro: credit
+        ? [tr('Thanks for spreading the word. Your credit works for posts and products by '), creator, '.']
+        : [
+            tr('Thanks for spreading the word. Your next payment to '),
+            creator,
+            tr(' comes one month later.'),
+          ],
+      button: tr('View rewards'),
+      note: tr('You’re getting this email because someone bought through your link.'),
+    }),
+);
 
 /** Meldet einem Fan die freigegebene Belohnung (W-4). */
 export async function sendRewardEmail(deps: EmailDeps, data: unknown) {
@@ -41,10 +47,10 @@ export async function sendRewardEmail(deps: EmailDeps, data: unknown) {
   const { users: user } = reward.fan_referral_links;
   if (reward.status !== 'granted' || !user.email || user.status !== 'active') return 'obsolete';
   if (await isSuppressed(db, user.email)) return 'suppressed';
-  const locale = localeOf(user.locale);
+  const locale = storedLocale(user.locale);
   const text = rewardTexts[locale]({
     creator: reward.creators.name,
-    credit: reward.credit_minor === null ? null : money(reward.credit_minor, reward.currency!),
+    credit: reward.credit_minor === null ? null : money(reward.credit_minor, reward.currency!, locale),
   });
   await deliver(
     deps,
@@ -54,20 +60,21 @@ export async function sendRewardEmail(deps: EmailDeps, data: unknown) {
   return 'sent';
 }
 
-const recommendationTexts: Texts<{ creator: string }> = {
-  de: ({ creator }) => ({
+const recommendationTexts: Texts<{ creator: string }> = mailTexts(
+  ({ creator }) => ({
     subject: `${creator} möchte dich empfehlen`,
     intro: ['', creator, ' schlägt vor, dass ihr euch auf euren Seiten gegenseitig empfehlt.'],
     button: 'Anfrage ansehen',
     note: 'Sichtbar wird es erst, wenn du zusagst. Du kannst es jederzeit beenden.',
   }),
-  en: ({ creator }) => ({
-    subject: `${creator} would like to recommend you`,
-    intro: ['', creator, ' suggests that you recommend each other on your pages.'],
-    button: 'View request',
-    note: 'Nothing shows until you accept. You can end it at any time.',
-  }),
-};
+  (tr) =>
+    ({ creator }) => ({
+      subject: tr('{0} would like to recommend you', creator),
+      intro: ['', creator, tr(' suggests that you recommend each other on your pages.')],
+      button: tr('View request'),
+      note: tr('Nothing shows until you accept. You can end it at any time.'),
+    }),
+);
 
 /** Fragt einen Creator nach einer gegenseitigen Empfehlung (W-5). */
 export async function sendRecommendationEmail(deps: EmailDeps, data: unknown) {
@@ -86,7 +93,7 @@ export async function sendRecommendationEmail(deps: EmailDeps, data: unknown) {
   const owner = partner.users_creators_owner_user_idTousers;
   if (row.status !== 'pending' || !owner.email || owner.status !== 'active') return 'obsolete';
   if (await isSuppressed(db, owner.email)) return 'suppressed';
-  const locale = localeOf(owner.locale);
+  const locale = storedLocale(owner.locale);
   const text = recommendationTexts[locale]({
     creator: row.creators_creator_recommendations_creator_idTocreators.name,
   });
@@ -98,20 +105,21 @@ export async function sendRecommendationEmail(deps: EmailDeps, data: unknown) {
   return 'sent';
 }
 
-const waitlistTexts: Texts<{ creator: string; title: string }> = {
-  de: ({ creator, title }) => ({
+const waitlistTexts: Texts<{ creator: string; title: string }> = mailTexts(
+  ({ creator, title }) => ({
     subject: 'Bestätige deine Adresse',
     intro: ['Dann schreiben wir dir einmal, sobald ', title, ` bei ${creator} startet.`],
     button: 'Adresse bestätigen',
     note: 'Du hast dich nicht eingetragen? Dann ignoriere diese E-Mail. Hinter dem Link kannst du die Adresse auch löschen.',
   }),
-  en: ({ creator, title }) => ({
-    subject: 'Confirm your address',
-    intro: ['We’ll email you once, as soon as ', title, ` by ${creator} starts.`],
-    button: 'Confirm address',
-    note: 'Didn’t sign up? Then ignore this email. You can also delete your address behind the link.',
-  }),
-};
+  (tr) =>
+    ({ creator, title }) => ({
+      subject: tr('Confirm your address'),
+      intro: [tr('We’ll email you once, as soon as '), title, tr(' by {0} starts.', creator)],
+      button: tr('Confirm address'),
+      note: tr('Didn’t sign up? Then ignore this email. You can also delete your address behind the link.'),
+    }),
+);
 
 /** Bittet um die Bestätigung einer Adresse, die ohne Anmeldung eingetragen wurde (W-6). */
 export async function sendWaitlistEmail(deps: EmailDeps, data: unknown) {
@@ -126,7 +134,7 @@ export async function sendWaitlistEmail(deps: EmailDeps, data: unknown) {
   const token = createToken();
   await db.waitlist_entries.update({ where: { id }, data: { confirm_token_hash: hashToken(token) } });
   const { title, creators: creator } = entry.campaign_pages;
-  const locale = localeOf(entry.locale);
+  const locale = storedLocale(entry.locale);
   await deliver(
     deps,
     {
@@ -142,20 +150,21 @@ export async function sendWaitlistEmail(deps: EmailDeps, data: unknown) {
   return 'sent';
 }
 
-const startTexts: Texts<{ creator: string; title: string }> = {
-  de: ({ creator, title }) => ({
+const startTexts: Texts<{ creator: string; title: string }> = mailTexts(
+  ({ creator, title }) => ({
     subject: title,
     intro: ['Es ist so weit: Die Aktion von ', creator, ' hat begonnen.'],
     button: 'Zur Aktion',
     note: 'Du standest auf der Warteliste. Das ist die einzige E-Mail dazu.',
   }),
-  en: ({ creator, title }) => ({
-    subject: title,
-    intro: ['It’s time: the campaign by ', creator, ' has started.'],
-    button: 'Go to the campaign',
-    note: 'You were on the waitlist. This is the only email about it.',
-  }),
-};
+  (tr) =>
+    ({ creator, title }) => ({
+      subject: title,
+      intro: [tr('It’s time: the campaign by '), creator, tr(' has started.')],
+      button: tr('Go to the campaign'),
+      note: tr('You were on the waitlist. This is the only email about it.'),
+    }),
+);
 
 /** Meldet einer Person auf der Warteliste den Start, genau einmal (W-6). */
 export async function sendWaitlistOpenEmail(deps: EmailDeps, data: unknown) {
@@ -169,7 +178,7 @@ export async function sendWaitlistOpenEmail(deps: EmailDeps, data: unknown) {
   const { title, slug, ends_at, creators: creator } = entry.campaign_pages;
   if (creator.status !== 'published' || (ends_at && ends_at < new Date())) return 'obsolete';
   if (await isSuppressed(db, entry.email)) return 'suppressed';
-  const locale = localeOf(entry.locale);
+  const locale = storedLocale(entry.locale);
   await deliver(
     deps,
     {

@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { shownBlock } from '../lib/link-page';
 import { notFound, Problem } from '../lib/problem';
 import { ipKey, rateLimit } from '../lib/rate-limit';
-import { requestLocale } from '../lib/users';
+import { requestPageLocale } from '../lib/users';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -98,7 +98,7 @@ export async function linkBookingRoutes(app: App) {
             starts_at,
             ends_at: new Date(starts_at.getTime() + (content.minutes ?? BOOKING_DEFAULTS.minutes) * MINUTE),
             time_zone,
-            locale: requestLocale(request),
+            locale: requestPageLocale(request),
           },
         });
       });

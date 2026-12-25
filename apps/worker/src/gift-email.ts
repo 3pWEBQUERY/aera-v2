@@ -1,6 +1,8 @@
+import { storedLocale, type PageLocale } from '@aera/core/translation';
 import { giftPath } from '@aera/core/gifts';
 import { rowJob } from '@aera/core/queues';
 import { giftName, giftPaid } from '@aera/db/gifts';
+import { mailTexts } from './mail-texts';
 import { deliver, escapeHtml, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 
 interface Gift {
@@ -11,8 +13,8 @@ interface Gift {
   months: number | null;
 }
 
-const texts: Record<'de' | 'en', (g: Gift) => EmailText> = {
-  de: (g) => ({
+const texts: Record<PageLocale, (g: Gift) => EmailText> = mailTexts(
+  (g) => ({
     subject: g.from
       ? `${g.from} schenkt dir ${g.months ? 'eine Mitgliedschaft' : 'einen Beitrag'}`
       : `Du bekommst ${g.months ? 'eine Mitgliedschaft' : 'einen Beitrag'} geschenkt`,
@@ -26,21 +28,23 @@ const texts: Record<'de' | 'en', (g: Gift) => EmailText> = {
     button: 'Geschenk ansehen',
     note: 'Es verlängert sich nicht und kostet dich nichts. Kennst du die Person nicht, ignoriere diese E-Mail einfach.',
   }),
-  en: (g) => ({
+  (tr) => (g) => ({
     subject: g.from
-      ? `${g.from} is giving you ${g.months ? 'a membership' : 'a post'}`
-      : `You’ve been given ${g.months ? 'a membership' : 'a post'}`,
+      ? tr('{0} is giving you {1}', g.from, g.months ? tr('a membership') : tr('a post'))
+      : tr('You’ve been given {0}', g.months ? tr('a membership') : tr('a post')),
     intro: g.months
       ? [
-          `${g.months === 1 ? 'One month' : `${g.months} months`} of `,
+          tr('{0} of ', g.months === 1 ? tr('One month') : tr('{0} months', g.months)),
           g.name,
-          ` at ${g.creator}, already paid for. The time starts when you redeem the gift.`,
+          tr(' at {0}, already paid for. The time starts when you redeem the gift.', g.creator),
         ]
-      : ['', `“${g.name}”`, ` by ${g.creator}, already paid for. Redeem the gift to open it.`],
-    button: 'View gift',
-    note: 'It doesn’t renew and costs you nothing. If you don’t know this person, simply ignore this email.',
+      : ['', tr('“{0}”', g.name), tr(' by {0}, already paid for. Redeem the gift to open it.', g.creator)],
+    button: tr('View gift'),
+    note: tr(
+      'It doesn’t renew and costs you nothing. If you don’t know this person, simply ignore this email.',
+    ),
   }),
-};
+);
 
 /** Kündigt ein bezahltes Geschenk der beschenkten Person an (E-10). */
 export async function sendGiftEmail(deps: EmailDeps, data: unknown) {
@@ -60,7 +64,7 @@ export async function sendGiftEmail(deps: EmailDeps, data: unknown) {
   if (await isSuppressed(db, gift.recipient_email)) return 'suppressed';
   // Von der beschenkten Person kennen wir die Sprache oft nicht; dann zählt die der schenkenden.
   const known = await db.users.findUnique({ where: { email: gift.recipient_email } });
-  const locale = (known ?? order.users).locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale((known ?? order.users).locale);
   const text = texts[locale]({
     from: gift.sender_name,
     creator: gift.creators.name,

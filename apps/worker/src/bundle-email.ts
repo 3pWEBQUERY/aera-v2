@@ -1,4 +1,6 @@
+import { storedLocale, formatLocale, type PageLocale } from '@aera/core/translation';
 import { bundleEmailJob, type BundleEmailJob } from '@aera/core/queues';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 
 interface Facts {
@@ -8,8 +10,8 @@ interface Facts {
   percent: string;
 }
 type Event = BundleEmailJob['event'];
-const texts: Record<'de' | 'en', Record<Event, (facts: Facts) => EmailText>> = {
-  de: {
+const texts: Record<PageLocale, Record<Event, (facts: Facts) => EmailText>> = mailTexts(
+  {
     invited: ({ name, bundle, percent }) => ({
       subject: `${name} möchte ein Bundle mit dir verkaufen`,
       intro: [
@@ -51,49 +53,57 @@ const texts: Record<'de' | 'en', Record<Event, (facts: Facts) => EmailText>> = {
       note: 'Prüfe Inhalt und Preis, dann kannst du es wieder veröffentlichen.',
     }),
   },
-  en: {
+  (tr) => ({
     invited: ({ name, bundle, percent }) => ({
-      subject: `${name} wants to sell a bundle with you`,
+      subject: tr('{0} wants to sell a bundle with you', name),
       intro: [
-        'The bundle ',
+        tr('The bundle '),
         bundle,
-        ` sells your products together at one price. You get ${percent} % of every sale.`,
+        tr(' sells your products together at one price. You get {0} % of every sale.', percent),
       ],
-      button: 'View offer',
-      note: 'You choose which of your products are included. Nothing happens unless you agree.',
+      button: tr('View offer'),
+      note: tr('You choose which of your products are included. Nothing happens unless you agree.'),
     }),
     changed: ({ name, bundle, percent }) => ({
-      subject: `${name} changed the price of your bundle`,
-      intro: ['', bundle, ` is on hold until you agree to the new price. Your share stays at ${percent} %.`],
-      button: 'View new price',
-      note: 'Past sales stay as they were.',
+      subject: tr('{0} changed the price of your bundle', name),
+      intro: [
+        '',
+        bundle,
+        tr(' is on hold until you agree to the new price. Your share stays at {0} %.', percent),
+      ],
+      button: tr('View new price'),
+      note: tr('Past sales stay as they were.'),
     }),
     accepted: ({ name, bundle }) => ({
-      subject: `${name} joined your bundle`,
-      intro: ['The bundle ', bundle, ' now includes your partner’s products.'],
-      button: 'View bundle',
-      note: 'If you’ve already published it, it goes on sale as soon as everyone has agreed.',
+      subject: tr('{0} joined your bundle', name),
+      intro: [tr('The bundle '), bundle, tr(' now includes your partner’s products.')],
+      button: tr('View bundle'),
+      note: tr('If you’ve already published it, it goes on sale as soon as everyone has agreed.'),
     }),
     declined: ({ name, bundle }) => ({
-      subject: `${name} won’t join your bundle`,
-      intro: ['The invitation to ', bundle, ' was declined.'],
-      button: 'View bundle',
-      note: 'You can invite someone else.',
+      subject: tr('{0} won’t join your bundle', name),
+      intro: [tr('The invitation to '), bundle, tr(' was declined.')],
+      button: tr('View bundle'),
+      note: tr('You can invite someone else.'),
     }),
     ended_by_creator: ({ name, bundle }) => ({
-      subject: `${name} ended your joint bundle`,
-      intro: ['Your products are no longer part of ', bundle, '. Everything shared so far stays yours.'],
-      button: 'View collaborations',
-      note: 'Anyone who bought the bundle keeps your products.',
+      subject: tr('{0} ended your joint bundle', name),
+      intro: [
+        tr('Your products are no longer part of '),
+        bundle,
+        tr('. Everything shared so far stays yours.'),
+      ],
+      button: tr('View collaborations'),
+      note: tr('Anyone who bought the bundle keeps your products.'),
     }),
     ended_by_partner: ({ name, bundle }) => ({
-      subject: `${name} left your bundle`,
-      intro: ['', bundle, ' is no longer on sale because some of its products are missing.'],
-      button: 'View bundle',
-      note: 'Check the contents and price, then you can publish it again.',
+      subject: tr('{0} left your bundle', name),
+      intro: ['', bundle, tr(' is no longer on sale because some of its products are missing.')],
+      button: tr('View bundle'),
+      note: tr('Check the contents and price, then you can publish it again.'),
     }),
-  },
-};
+  }),
+);
 /** In welchem Stand eine E-Mail noch stimmt. */
 const STILL: Record<Event, string> = {
   invited: 'invited',
@@ -119,7 +129,7 @@ export async function sendBundleEmail(deps: EmailDeps, data: unknown) {
   const person = to.users_creators_owner_user_idTousers;
   if (to.status === 'deleted' || other.status === 'deleted' || !person.email) return 'obsolete';
   if (await isSuppressed(db, person.email)) return 'suppressed';
-  const locale = person.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(person.locale);
   const { name } = row.bundles;
   const path = toPartner ? '/studio/kooperationen' : '/studio/angebote';
   await deliver(
@@ -132,7 +142,7 @@ export async function sendBundleEmail(deps: EmailDeps, data: unknown) {
         texts[locale][event]({
           name: other.name,
           bundle: locale === 'de' ? `«${name}»` : `“${name}”`,
-          percent: String(row.share_bps / 100),
+          percent: new Intl.NumberFormat(formatLocale(locale)).format(row.share_bps / 100),
         }),
       ),
     },

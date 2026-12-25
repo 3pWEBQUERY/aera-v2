@@ -1,29 +1,34 @@
+import { storedLocale, type PageLocale } from '@aera/core/translation';
 import { PLATFORM_NAMES, type Platform } from '@aera/core/channels';
 import { creatorUrl } from '@aera/core/page';
 import { rowJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
 import { liveAudience, liveChannels } from '@aera/db/channels';
 import { currentPlan } from '@aera/db/plans';
+import { mailTexts } from './mail-texts';
 import { renderEmail, type EmailDeps, type EmailText } from './email';
 import { unsubscribeHeaders } from './post-email';
 
-const texts: Record<'de' | 'en', (name: string, platforms: string, title: string | null) => EmailText> = {
-  de: (name, platforms, title) => ({
-    subject: `${name} ist jetzt live`,
-    intro: title
-      ? ['', title, ` läuft gerade auf ${platforms}.`]
-      : ['Der Stream läuft gerade auf ', platforms, '.'],
-    button: 'Stream ansehen',
-    note: `Du bekommst diese E-Mail, weil du ${name} folgst oder Mitglied bist.`,
-  }),
-  en: (name, platforms, title) => ({
-    subject: `${name} is live now`,
-    intro: title ? ['', title, ` is live on ${platforms}.`] : ['The stream is live on ', platforms, '.'],
-    button: 'Watch the stream',
-    note: `You’re getting this email because you follow ${name} or are a member.`,
-  }),
-};
-const LEAVE = { de: 'Hinweise auf Streams abbestellen', en: 'Turn off live alerts' };
+const texts: Record<PageLocale, (name: string, platforms: string, title: string | null) => EmailText> =
+  mailTexts(
+    (name, platforms, title) => ({
+      subject: `${name} ist jetzt live`,
+      intro: title
+        ? ['', title, ` läuft gerade auf ${platforms}.`]
+        : ['Der Stream läuft gerade auf ', platforms, '.'],
+      button: 'Stream ansehen',
+      note: `Du bekommst diese E-Mail, weil du ${name} folgst oder Mitglied bist.`,
+    }),
+    (tr) => (name, platforms, title) => ({
+      subject: tr('{0} is live now', name),
+      intro: title
+        ? ['', title, tr(' is live on {0}.', platforms)]
+        : [tr('The stream is live on '), platforms, '.'],
+      button: tr('Watch the stream'),
+      note: tr('You’re getting this email because you follow {0} or are a member.', name),
+    }),
+  );
+const LEAVE = mailTexts('Hinweise auf Streams abbestellen', (tr) => tr('Turn off live alerts'));
 
 /** Meldet einem Fan, dass ein Creator live ist (SA-4). Ist der Stream inzwischen vorbei, geht nichts mehr hinaus. */
 export async function sendLiveEmail({ db, sendMail, webOrigin }: EmailDeps, data: unknown) {
@@ -48,7 +53,7 @@ export async function sendLiveEmail({ db, sendMail, webOrigin }: EmailDeps, data
     where: { id },
     data: { to_email: person.email, unsubscribe_token_hash: hashToken(token) },
   });
-  const locale = message.users?.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(message.users?.locale);
   const plan = await currentPlan(db, creator.id);
   const own = plan && (await db.plans.findUniqueOrThrow({ where: { code: plan.plan_code } })).own_email_brand;
   const page = creatorUrl(webOrigin, creator.handle);

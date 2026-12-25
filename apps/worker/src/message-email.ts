@@ -1,54 +1,58 @@
+import { storedLocale, formatLocale, type PageLocale } from '@aera/core/translation';
 import { rowJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, wantsEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody } from './post-email';
 import { money } from './receipt-email';
 
-const texts: Record<'de' | 'en', (name: string, files: boolean) => EmailText> = {
-  de: (name, files) => ({
+const texts: Record<PageLocale, (name: string, files: boolean) => EmailText> = mailTexts(
+  (name, files) => ({
     subject: `${name} hat dir geschrieben`,
     intro: files ? ['Mit ', 'Anhang', '.'] : ['Die Nachricht liegt in deinem ', 'Postfach', '.'],
     button: 'Nachricht öffnen',
     note: 'Bis du sie liest, melden wir weitere Nachrichten nicht mehr.',
   }),
-  en: (name, files) => ({
-    subject: `${name} sent you a message`,
-    intro: files ? ['With an ', 'attachment', '.'] : ['The message is in your ', 'inbox', '.'],
-    button: 'Open message',
-    note: 'We won’t email you about further messages until you’ve read it.',
+  (tr) => (name, files) => ({
+    subject: tr('{0} sent you a message', name),
+    intro: files
+      ? [tr('With an '), tr('attachment'), '.']
+      : [tr('The message is in your '), tr('inbox'), '.'],
+    button: tr('Open message'),
+    note: tr('We won’t email you about further messages until you’ve read it.'),
   }),
-};
+);
 /** Bezahlte Nachrichten nennen dem Creator Betrag und Frist. */
-const paidTexts: Record<'de' | 'en', (name: string, amount: string, due: string) => EmailText> = {
-  de: (name, amount, due) => ({
+const paidTexts: Record<PageLocale, (name: string, amount: string, due: string) => EmailText> = mailTexts(
+  (name, amount, due) => ({
     subject: `Bezahlte Nachricht von ${name}`,
     intro: ['Antworte bis ', due, `, dann gehören dir ${amount} abzüglich Gebühren.`],
     button: 'Nachricht beantworten',
     note: 'Ohne Antwort bis dahin erhält der Fan sein Geld zurück.',
   }),
-  en: (name, amount, due) => ({
-    subject: `Paid message from ${name}`,
-    intro: ['Reply by ', due, ` to earn ${amount} minus fees.`],
-    button: 'Reply to message',
-    note: 'If you don’t reply by then, the fan gets their money back.',
+  (tr) => (name, amount, due) => ({
+    subject: tr('Paid message from {0}', name),
+    intro: [tr('Reply by '), due, tr(' to earn {0} minus fees.', amount)],
+    button: tr('Reply to message'),
+    note: tr('If you don’t reply by then, the fan gets their money back.'),
   }),
-};
+);
 /** Lieferung zu einer Wunsch-Anfrage (D-6). */
-const deliveryTexts: Record<'de' | 'en', (name: string, title: string) => EmailText> = {
-  de: (name, title) => ({
+const deliveryTexts: Record<PageLocale, (name: string, title: string) => EmailText> = mailTexts(
+  (name, title) => ({
     subject: `${name} hat geliefert`,
     intro: ['', title, ' liegt in deinem Postfach.'],
     button: 'Lieferung öffnen',
     note: 'Du kannst im Gespräch direkt antworten.',
   }),
-  en: (name, title) => ({
-    subject: `${name} delivered your request`,
-    intro: ['', title, ' is in your inbox.'],
-    button: 'Open delivery',
-    note: 'You can reply right in the conversation.',
+  (tr) => (name, title) => ({
+    subject: tr('{0} delivered your request', name),
+    intro: ['', title, tr(' is in your inbox.')],
+    button: tr('Open delivery'),
+    note: tr('You can reply right in the conversation.'),
   }),
-};
-const LEAVE = { de: 'Nachrichten abbestellen', en: 'Turn off message emails' };
+);
+const LEAVE = mailTexts('Nachrichten abbestellen', (tr) => tr('Turn off message emails'));
 
 /**
  * Meldet eine Nachricht der anderen Seite, falls sie bis zum Versand ungelesen bleibt (F-6, D-1). Ein Fan erhält je
@@ -108,7 +112,7 @@ export async function sendMessageEmail(deps: EmailDeps, data: unknown) {
   if (!wanted || suppressed || told) return 'obsolete';
 
   const token = createToken();
-  const locale = person.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(person.locale);
   const name = from_creator ? creator.name : (fan.display_name ?? 'Fan');
   const link = `${webOrigin}${from_creator ? '/postfach' : '/studio/postfach'}/${talkId}`;
   await deliver(
@@ -124,8 +128,8 @@ export async function sendMessageEmail(deps: EmailDeps, data: unknown) {
         ...(paid
           ? paidTexts[locale](
               name,
-              money(paid.orders.total_minor, paid.orders.currency),
-              new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+              money(paid.orders.total_minor, paid.orders.currency, locale),
+              new Intl.DateTimeFormat(formatLocale(locale), {
                 dateStyle: 'long',
                 timeStyle: 'short',
                 timeZone: person.time_zone,

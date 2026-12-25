@@ -1815,6 +1815,11 @@ describe('Bezahlter Anhang', () => {
     const email = { db, webOrigin: 'https://aera.example', sendMail: async (m: Mail) => `${sent.push(m)}-a` };
     await sendReceiptEmail(email, { id: receipts[0] });
     expect(sent[0]!.subject).toBe('Freigeschaltet: Anhang von Mira Vale');
+    await db.users.update({ where: { id: fan.id }, data: { locale: 'es' } });
+    await sendReceiptEmail(email, { id: receipts[0] });
+    expect(sent[1]!.subject).toBe('Ya tienes acceso a Archivo adjunto de Mira Vale');
+    expect(sent[1]!.text).toContain('Hemos recibido tu pago de CHF\u00a010,00.');
+    expect(sent[1]!.html).toContain('<html lang="es">');
     expect(sent[0]!.text).toContain(encodeURIComponent(`/nachricht/${s.creator.handle}`));
   });
 });

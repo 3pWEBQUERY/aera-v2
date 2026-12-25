@@ -1,6 +1,8 @@
+import { storedLocale, type PageLocale } from '@aera/core/translation';
 import { rowJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
 import { annualOffers } from '@aera/db/annual';
+import { mailTexts } from './mail-texts';
 import {
   deliver,
   GUEST_LINK_HOURS,
@@ -22,8 +24,8 @@ interface Offer {
   saving: string;
   guest: boolean;
 }
-const texts: Record<'de' | 'en', (offer: Offer) => Omit<EmailText, 'leave'> & { leave: string }> = {
-  de: (o) => ({
+const texts: Record<PageLocale, (offer: Offer) => Omit<EmailText, 'leave'> & { leave: string }> = mailTexts(
+  (o) => ({
     subject: `Jährlich zahlen und ${o.saving} sparen`,
     intro: [
       `Für ${o.tier} bei ${o.creator} zahlst du ${o.monthly} im Monat. Ein ganzes Jahr kostet `,
@@ -34,18 +36,21 @@ const texts: Record<'de' | 'en', (offer: Offer) => Omit<EmailText, 'leave'> & { 
     note: `Ohne Wechsel bleibt alles, wie es ist.${o.guest ? ` Der Link meldet dich an. Er funktioniert einmal und gilt ${GUEST_LINK_HOURS} Stunden.` : ''}`,
     leave: `Keine Angebote von ${o.creator} mehr`,
   }),
-  en: (o) => ({
-    subject: `Pay yearly and save ${o.saving}`,
+  (tr) => (o) => ({
+    subject: tr('Pay yearly and save {0}', o.saving),
     intro: [
-      `You pay ${o.monthly} a month for ${o.tier} from ${o.creator}. A full year costs `,
+      tr('You pay {0} a month for {1} from {2}. A full year costs ', o.monthly, o.tier, o.creator),
       o.annual,
-      `, which is ${o.saving} less than twelve months.`,
+      tr(', which is {0} less than twelve months.', o.saving),
     ],
-    button: 'View offer',
-    note: `If you don’t switch, everything stays as it is.${o.guest ? ` The link signs you in. It works once and expires in ${GUEST_LINK_HOURS} hours.` : ''}`,
-    leave: `No more offers from ${o.creator}`,
+    button: tr('View offer'),
+    note: tr(
+      'If you don’t switch, everything stays as it is.{0}',
+      o.guest ? tr(' The link signs you in. It works once and expires in {0} hours.', GUEST_LINK_HOURS) : '',
+    ),
+    leave: tr('No more offers from {0}', o.creator),
   }),
-};
+);
 
 /** Bietet einem Mitglied nach zwei bezahlten Monaten die jährliche Zahlung an (B-6). */
 export async function sendAnnualEmail(deps: EmailDeps, data: unknown) {
@@ -67,9 +72,9 @@ export async function sendAnnualEmail(deps: EmailDeps, data: unknown) {
   if (!(await wantsEmail(db, about))) return 'obsolete';
   if (await isSuppressed(db, user.email)) return 'suppressed';
 
-  const locale = user.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(user.locale);
   const { url, guest } = await memberLink(deps, user, '/mitgliedschaften');
-  const amount = (minor: number) => money(BigInt(minor), offer.currency);
+  const amount = (minor: number) => money(BigInt(minor), offer.currency, locale);
   const { leave, ...text } = texts[locale]({
     creator: creator.name,
     tier: tier.name,

@@ -1,5 +1,7 @@
+import { storedLocale, formatLocale, type PageLocale } from '@aera/core/translation';
 import { requestEmailJob, type RequestEmailJob } from '@aera/core/queues';
 import { requestAnswer } from '@aera/core/requests';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, wantsEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody } from './post-email';
 import { money } from './receipt-email';
@@ -14,8 +16,8 @@ interface Facts {
   accepted: boolean;
 }
 type Texts = Record<RequestEmailJob['event'], (f: Facts) => EmailText>;
-const texts: Record<'de' | 'en', Texts> = {
-  de: {
+const texts: Record<PageLocale, Texts> = mailTexts(
+  {
     new: ({ name, title, total, decideBy }) => ({
       subject: `Neue Anfrage von ${name}`,
       intro: [`${title} für ${total}. Sag bis `, decideBy, ' zu oder ab.'],
@@ -53,45 +55,47 @@ const texts: Record<'de' | 'en', Texts> = {
       note: 'Bis das Geld bei dir ist, vergehen je nach Bank einige Tage.',
     }),
   },
-  en: {
+  (tr) => ({
     new: ({ name, title, total, decideBy }) => ({
-      subject: `New request from ${name}`,
-      intro: [`${title} for ${total}. Accept or decline by `, decideBy, '.'],
-      button: 'View request',
-      note: 'If you don’t accept by then, the fan gets their money back.',
+      subject: tr('New request from {0}', name),
+      intro: [tr('{0} for {1}. Accept or decline by ', title, total), decideBy, '.'],
+      button: tr('View request'),
+      note: tr('If you don’t accept by then, the fan gets their money back.'),
     }),
     due: ({ name, title, decideBy, dueAt, accepted }) => ({
-      subject: accepted ? `${name} is waiting for your delivery` : `${name} is waiting for your answer`,
-      intro: [`${title}: the deadline is `, accepted ? dueAt : decideBy, '.'],
-      button: 'Open request',
-      note: 'After that, the fan automatically gets their money back.',
+      subject: accepted
+        ? tr('{0} is waiting for your delivery', name)
+        : tr('{0} is waiting for your answer', name),
+      intro: [tr('{0}: the deadline is ', title), accepted ? dueAt : decideBy, '.'],
+      button: tr('Open request'),
+      note: tr('After that, the fan automatically gets their money back.'),
     }),
     accepted: ({ name, title, dueAt }) => ({
-      subject: `${name} accepted your request`,
-      intro: [`${title} will arrive by `, dueAt, '.'],
-      button: 'View request',
-      note: 'If nothing arrives by then, you’ll get your money back automatically.',
+      subject: tr('{0} accepted your request', name),
+      intro: [tr('{0} will arrive by ', title), dueAt, '.'],
+      button: tr('View request'),
+      note: tr('If nothing arrives by then, you’ll get your money back automatically.'),
     }),
     declined: ({ name, title, total }) => ({
-      subject: `${name} declined your request`,
-      intro: [`${title}: we’re refunding `, total, ' to the payment method you used.'],
-      button: 'View request',
-      note: 'Depending on your bank, it can take a few days to arrive.',
+      subject: tr('{0} declined your request', name),
+      intro: [tr('{0}: we’re refunding ', title), total, tr(' to the payment method you used.')],
+      button: tr('View request'),
+      note: tr('Depending on your bank, it can take a few days to arrive.'),
     }),
     canceled: ({ name, title }) => ({
-      subject: `${name} withdrew their request`,
-      intro: ['', title, ' is off the table. The fan gets their money back.'],
-      button: 'View request',
-      note: 'Fans can only withdraw until you accept.',
+      subject: tr('{0} withdrew their request', name),
+      intro: ['', title, tr(' is off the table. The fan gets their money back.')],
+      button: tr('View request'),
+      note: tr('Fans can only withdraw until you accept.'),
     }),
     expired: ({ name, title, total }) => ({
-      subject: `${name} didn’t deliver in time`,
-      intro: [`${title}: we’re refunding `, total, ' to the payment method you used.'],
-      button: 'View request',
-      note: 'Depending on your bank, it can take a few days to arrive.',
+      subject: tr('{0} didn’t deliver in time', name),
+      intro: [tr('{0}: we’re refunding ', title), total, tr(' to the payment method you used.')],
+      button: tr('View request'),
+      note: tr('Depending on your bank, it can take a few days to arrive.'),
     }),
-  },
-};
+  }),
+);
 
 /** In welchem Stand der Anfrage eine E-Mail noch stimmt. */
 const STILL: Record<RequestEmailJob['event'], string[]> = {
@@ -129,9 +133,9 @@ export async function sendRequestEmail(deps: EmailDeps, data: unknown) {
   if (toCreator && !(await wantsEmail(db, about))) return 'obsolete';
   if (await isSuppressed(db, person.email)) return 'suppressed';
 
-  const locale = person.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(person.locale);
   const when = (at: Date) =>
-    new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+    new Intl.DateTimeFormat(formatLocale(locale), {
       dateStyle: 'long',
       timeStyle: 'short',
       timeZone: person.time_zone,
@@ -144,7 +148,7 @@ export async function sendRequestEmail(deps: EmailDeps, data: unknown) {
   const text = texts[locale][event]({
     name: toCreator ? (fan.display_name ?? 'Fan') : creator.name,
     title: request.title,
-    total: money(order.total_minor, order.currency),
+    total: money(order.total_minor, order.currency, locale),
     decideBy: when(request.decide_by!),
     dueAt: when(request.due_at!),
     accepted: request.status === 'accepted',

@@ -1,6 +1,8 @@
+import { storedLocale, formatLocale, type PageLocale } from '@aera/core/translation';
 import { calendarFile } from '@aera/core/calendar';
 import { calendarSequence, freeUntil } from '@aera/core/calls';
 import { callEmailJob, type CallEmailJob } from '@aera/core/queues';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, wantsEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody } from './post-email';
 import { money } from './receipt-email';
@@ -14,8 +16,17 @@ interface Facts {
   until: string;
 }
 type Texts = Record<CallEmailJob['event'], Partial<Record<CallEmailJob['to'], (f: Facts) => EmailText>>>;
-const texts: Record<'de' | 'en', Texts> = {
-  de: {
+const callFile = {
+  de: 'call.ics',
+  en: 'call.ics',
+  es: 'videollamada.ics',
+  fr: 'appel.ics',
+  it: 'chiamata.ics',
+  nl: 'videogesprek.ics',
+  pt: 'videochamada.ics',
+};
+const texts: Record<PageLocale, Texts> = mailTexts(
+  {
     booked: {
       fan: ({ name, title, until }) => ({
         subject: `Dein Call mit ${name}`,
@@ -123,111 +134,114 @@ const texts: Record<'de' | 'en', Texts> = {
       }),
     },
   },
-  en: {
+  (tr) => ({
     booked: {
       fan: ({ name, title, until }) => ({
-        subject: `Your call with ${name}`,
-        intro: ['', title, ' is booked.'],
-        button: 'View call',
+        subject: tr('Your call with {0}', name),
+        intro: ['', title, tr(' is booked.')],
+        button: tr('View call'),
         note: until
-          ? `You can cancel or move it for free until ${until}. The attachment adds the call to your calendar.`
-          : 'The attachment adds the call to your calendar.',
+          ? tr(
+              'You can cancel or move it for free until {0}. The attachment adds the call to your calendar.',
+              until,
+            )
+          : tr('The attachment adds the call to your calendar.'),
       }),
       creator: ({ name, title, total }) => ({
-        subject: `${name} booked a call`,
-        intro: ['', title, ` for ${total}.`],
-        button: 'View call',
-        note: 'Can’t make it? Ask for another time or cancel in your studio.',
+        subject: tr('{0} booked a call', name),
+        intro: ['', title, tr(' for {0}.', total)],
+        button: tr('View call'),
+        note: tr('Can’t make it? Ask for another time or cancel in your studio.'),
       }),
     },
     moved: {
       fan: ({ name, title }) => ({
-        subject: `New time for your call with ${name}`,
-        intro: ['', title, ' has been moved.'],
-        button: 'View call',
-        note: 'The attachment replaces the entry in your calendar.',
+        subject: tr('New time for your call with {0}', name),
+        intro: ['', title, tr(' has been moved.')],
+        button: tr('View call'),
+        note: tr('The attachment replaces the entry in your calendar.'),
       }),
       creator: ({ name, title }) => ({
-        subject: `${name} moved the call`,
-        intro: ['', title, ' has a new time.'],
-        button: 'View call',
-        note: 'The attachment replaces the entry in your calendar.',
+        subject: tr('{0} moved the call', name),
+        intro: ['', title, tr(' has a new time.')],
+        button: tr('View call'),
+        note: tr('The attachment replaces the entry in your calendar.'),
       }),
     },
     move_asked: {
       fan: ({ name, title }) => ({
-        subject: `${name} is asking for another time`,
-        intro: ['The booked time for ', title, ' no longer works.'],
-        button: 'Choose a new time',
-        note: 'You can also cancel and get your money back.',
+        subject: tr('{0} is asking for another time', name),
+        intro: [tr('The booked time for '), title, tr(' no longer works.')],
+        button: tr('Choose a new time'),
+        note: tr('You can also cancel and get your money back.'),
       }),
     },
     canceled: {
       fan: ({ name, title, total }) => ({
-        subject: `${name} canceled your call`,
-        intro: [`${title} will not take place. We’re refunding `, total, '.'],
-        button: 'View call',
-        note: 'Depending on your bank, it can take a few days to arrive.',
+        subject: tr('{0} canceled your call', name),
+        intro: [tr('{0} will not take place. We’re refunding ', title), total, '.'],
+        button: tr('View call'),
+        note: tr('Depending on your bank, it can take a few days to arrive.'),
       }),
       creator: ({ name, title }) => ({
-        subject: `${name} canceled the call`,
-        intro: ['', title, ' will not take place. The fan gets their money back.'],
-        button: 'View all calls',
-        note: 'The time is free again.',
+        subject: tr('{0} canceled the call', name),
+        intro: ['', title, tr(' will not take place. The fan gets their money back.')],
+        button: tr('View all calls'),
+        note: tr('The time is free again.'),
       }),
     },
     tomorrow: {
       fan: ({ name, title }) => ({
-        subject: `Your call with ${name} is coming up`,
-        intro: ['', title, ' starts in less than a day.'],
-        button: 'View call',
-        note: 'The video room opens ten minutes before. All you need is your browser.',
+        subject: tr('Your call with {0} is coming up', name),
+        intro: ['', title, tr(' starts in less than a day.')],
+        button: tr('View call'),
+        note: tr('The video room opens ten minutes before. All you need is your browser.'),
       }),
       creator: ({ name, title }) => ({
-        subject: `Your call with ${name} is coming up`,
-        intro: ['', title, ' starts in less than a day.'],
-        button: 'View call',
-        note: 'The video room opens ten minutes before. All you need is your browser.',
+        subject: tr('Your call with {0} is coming up', name),
+        intro: ['', title, tr(' starts in less than a day.')],
+        button: tr('View call'),
+        note: tr('The video room opens ten minutes before. All you need is your browser.'),
       }),
     },
     soon: {
       fan: ({ name, title }) => ({
-        subject: `Your call with ${name} starts soon`,
-        intro: ['', title, ' starts in less than an hour.'],
-        button: 'Go to call',
-        note: 'The video room opens ten minutes before.',
+        subject: tr('Your call with {0} starts soon', name),
+        intro: ['', title, tr(' starts in less than an hour.')],
+        button: tr('Go to call'),
+        note: tr('The video room opens ten minutes before.'),
       }),
       creator: ({ name, title }) => ({
-        subject: `Your call with ${name} starts soon`,
-        intro: ['', title, ' starts in less than an hour.'],
-        button: 'Go to call',
-        note: 'If you’re not there by halfway through, the fan gets their money back.',
+        subject: tr('Your call with {0} starts soon', name),
+        intro: ['', title, tr(' starts in less than an hour.')],
+        button: tr('Go to call'),
+        note: tr('If you’re not there by halfway through, the fan gets their money back.'),
       }),
     },
     missed: {
       fan: ({ name, title, total }) => ({
-        subject: `${name} didn’t come to the call`,
-        intro: [`We’re sorry. For ${title}, we’re refunding `, total, '.'],
-        button: 'View call',
-        note: 'Depending on your bank, it can take a few days to arrive.',
+        subject: tr('{0} didn’t come to the call', name),
+        intro: [tr('We’re sorry. For {0}, we’re refunding ', title), total, '.'],
+        button: tr('View call'),
+        note: tr('Depending on your bank, it can take a few days to arrive.'),
       }),
       creator: ({ name, title }) => ({
-        subject: `You missed the call with ${name}`,
-        intro: ['', title, ' didn’t take place. The fan gets their money back.'],
-        button: 'View call',
-        note: 'A call counts if you’re in the video room by halfway through.',
+        subject: tr('You missed the call with {0}', name),
+        intro: ['', title, tr(' didn’t take place. The fan gets their money back.')],
+        button: tr('View call'),
+        note: tr('A call counts if you’re in the video room by halfway through.'),
       }),
     },
     taken: {
       fan: ({ name, title, total }) => ({
-        subject: `Your call with ${name} didn’t work out`,
-        intro: [`The time for ${title} was taken while you were paying. We’re refunding `, total, '.'],
-        button: 'View call',
-        note: 'You can choose another time on the creator’s page.',
+        subject: tr('Your call with {0} didn’t work out', name),
+        intro: [tr('The time for {0} was taken while you were paying. We’re refunding ', title), total, '.'],
+        button: tr('View call'),
+        note: tr('You can choose another time on the creator’s page.'),
       }),
     },
-  },
-};
+  }),
+);
 
 /** In welchem Stand des Calls eine E-Mail noch stimmt. */
 const STILL: Record<CallEmailJob['event'], string> = {
@@ -265,9 +279,9 @@ export async function sendCallEmail(deps: EmailDeps, data: unknown) {
   if (['tomorrow', 'soon'].includes(event) && !(await wantsEmail(db, about))) return 'obsolete';
   if (await isSuppressed(db, person.email)) return 'suppressed';
 
-  const locale = person.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(person.locale);
   const when = (at: Date, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+    new Intl.DateTimeFormat(formatLocale(locale), {
       ...options,
       timeZone: person.time_zone,
     }).format(at);
@@ -299,7 +313,7 @@ export async function sendCallEmail(deps: EmailDeps, data: unknown) {
         ...text({
           name,
           title: call.title,
-          total: money(order.total_minor, order.currency),
+          total: money(order.total_minor, order.currency, locale),
           until: until > new Date() ? when(until, { dateStyle: 'long', timeStyle: 'short' }) : '',
         }),
         body: emailBody(
@@ -311,7 +325,7 @@ export async function sendCallEmail(deps: EmailDeps, data: unknown) {
       ...((event === 'booked' || event === 'moved' || !planned) && {
         attachments: [
           {
-            filename: 'call.ics',
+            filename: callFile[locale],
             contentType: 'text/calendar; charset=utf-8',
             content: calendarFile({
               id,

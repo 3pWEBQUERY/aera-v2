@@ -1,9 +1,11 @@
+import { storedLocale, type PageLocale } from '@aera/core/translation';
 import { creatorUrl } from '@aera/core/page';
 import { rowJob } from '@aera/core/queues';
 import { textBlocks, textLines, type Run, type TextBlock } from '@aera/core/rich-text';
 import { createToken, hashToken } from '@aera/core/tokens';
 import { Prisma, type Db } from '@aera/db';
 import { currentPlan } from '@aera/db/plans';
+import { mailTexts } from './mail-texts';
 import { escapeHtml, renderEmail, type EmailDeps, type EmailText } from './email';
 
 /** So viele Aufträge gehen auf einmal in die Warteschlange. */
@@ -60,19 +62,19 @@ export async function queuePostEmails(db: Db, add: (messageIds: string[]) => Pro
   return posts.length;
 }
 
-const texts: Record<'de' | 'en', (name: string) => Omit<EmailText, 'subject' | 'body'>> = {
-  de: (name) => ({
+const texts: Record<PageLocale, (name: string) => Omit<EmailText, 'subject' | 'body'>> = mailTexts(
+  (name) => ({
     intro: ['', name, ' hat einen neuen Beitrag veröffentlicht.'],
     button: 'Beitrag ansehen',
     note: `Du bekommst diese E-Mail, weil du ${name} folgst und Beiträge per E-Mail erhalten möchtest.`,
   }),
-  en: (name) => ({
-    intro: ['', name, ' published a new post.'],
-    button: 'View post',
-    note: `You’re getting this email because you follow ${name} and asked for posts by email.`,
+  (tr) => (name) => ({
+    intro: ['', name, tr(' published a new post.')],
+    button: tr('View post'),
+    note: tr('You’re getting this email because you follow {0} and asked for posts by email.', name),
   }),
-};
-export const LEAVE = { de: 'E-Mails abbestellen', en: 'Unsubscribe' };
+);
+export const LEAVE = mailTexts('E-Mails abbestellen', (tr) => tr('Unsubscribe'));
 
 /** Knopf zum Abmelden im Mailprogramm (RFC 8058). */
 export const unsubscribeHeaders = (webOrigin: string, token: string) => ({
@@ -153,7 +155,7 @@ export async function sendPostEmail({ db, sendMail, webOrigin }: EmailDeps, data
     data: { to_email: person.email, unsubscribe_token_hash: hashToken(token) },
   });
   const { title, slug, creators, post_blocks } = message.posts;
-  const locale = message.users?.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(message.users?.locale);
   const plan = await currentPlan(db, creators.id);
   const own = plan && (await db.plans.findUniqueOrThrow({ where: { code: plan.plan_code } })).own_email_brand;
   const page = creatorUrl(webOrigin, creators.handle);

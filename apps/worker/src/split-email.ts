@@ -1,5 +1,7 @@
+import { storedLocale, formatLocale, type PageLocale } from '@aera/core/translation';
 import { splitEmailJob, type SplitEmailJob } from '@aera/core/queues';
 import { splitInviteEnd, type SplitKind } from '@aera/core/splits';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 
 interface Facts {
@@ -11,8 +13,9 @@ interface Facts {
   day: string;
 }
 type Event = SplitEmailJob['event'];
-const ended = {
-  de: ({ name, share }: Facts): EmailText => ({
+const partOf = { de: 'von', en: 'of', es: 'de', fr: 'de', it: 'di', nl: 'van', pt: 'de' };
+const ended = mailTexts(
+  ({ name, share }: Facts): EmailText => ({
     subject: `${name} hat euren geteilten Umsatz beendet`,
     intro: [
       '',
@@ -22,19 +25,20 @@ const ended = {
     button: 'Kooperationen ansehen',
     note: 'Wird eine frühere Zahlung erstattet, geht auch der Anteil daran zurück.',
   }),
-  en: ({ name, share }: Facts): EmailText => ({
-    subject: `${name} ended your revenue share`,
-    intro: [
-      '',
-      share,
-      ': the share no longer applies to new payments. Everything shared so far stays yours.',
-    ],
-    button: 'View collaborations',
-    note: 'If an earlier payment is refunded, its share is returned too.',
-  }),
-};
-const texts: Record<'de' | 'en', Record<Event, (facts: Facts) => EmailText>> = {
-  de: {
+  (tr) =>
+    ({ name, share }: Facts): EmailText => ({
+      subject: tr('{0} ended your revenue share', name),
+      intro: [
+        '',
+        share,
+        tr(': the share no longer applies to new payments. Everything shared so far stays yours.'),
+      ],
+      button: tr('View collaborations'),
+      note: tr('If an earlier payment is refunded, its share is returned too.'),
+    }),
+);
+const texts: Record<PageLocale, Record<Event, (facts: Facts) => EmailText>> = mailTexts(
+  {
     invited: ({ name, share, day }) => ({
       subject: `${name} möchte Einnahmen mit dir teilen`,
       intro: [
@@ -60,46 +64,50 @@ const texts: Record<'de' | 'en', Record<Event, (facts: Facts) => EmailText>> = {
     ended_by_creator: ended.de,
     ended_by_recipient: ended.de,
   },
-  en: {
+  (tr, language) => ({
     invited: ({ name, share, day }) => ({
-      subject: `${name} wants to share revenue with you`,
-      intro: ['You’d get ', share, `, automatically with every payment. You can accept until ${day}.`],
-      button: 'View invitation',
-      note: 'Don’t know this page? Just ignore this email. Nothing happens unless you accept.',
+      subject: tr('{0} wants to share revenue with you', name),
+      intro: [
+        tr('You’d get '),
+        share,
+        tr(', automatically with every payment. You can accept until {0}.', day),
+      ],
+      button: tr('View invitation'),
+      note: tr('Don’t know this page? Just ignore this email. Nothing happens unless you accept.'),
     }),
     accepted: ({ name, share }) => ({
-      subject: `${name} accepted their share`,
-      intro: ['From now on, ', share, ' is passed on automatically with every payment.'],
-      button: 'View collaborations',
-      note: 'You can end this at any time.',
+      subject: tr('{0} accepted their share', name),
+      intro: [tr('From now on, '), share, tr(' is passed on automatically with every payment.')],
+      button: tr('View collaborations'),
+      note: tr('You can end this at any time.'),
     }),
     declined: ({ name, share }) => ({
-      subject: `${name} declined their share`,
-      intro: ['That means ', share, ' stays with you.'],
-      button: 'View collaborations',
-      note: 'You can offer a new share at any time.',
+      subject: tr('{0} declined their share', name),
+      intro: [tr('That means '), share, tr(' stays with you.')],
+      button: tr('View collaborations'),
+      note: tr('You can offer a new share at any time.'),
     }),
-    ended_by_creator: ended.en,
-    ended_by_recipient: ended.en,
-  },
-};
+    ended_by_creator: ended[language],
+    ended_by_recipient: ended[language],
+  }),
+);
 
-const KINDS: Record<'de' | 'en', Record<SplitKind, string>> = {
-  de: {
+const KINDS: Record<PageLocale, Record<SplitKind, string>> = mailTexts(
+  {
     memberships: 'Mitgliedschaften',
     posts: 'Beiträgen',
     products: 'Produkten und Kursen',
     contact: 'Nachrichten, Anfragen und Calls',
     tips: 'Trinkgeld',
   },
-  en: {
-    memberships: 'memberships',
-    posts: 'posts',
-    products: 'products and courses',
-    contact: 'messages, requests and calls',
-    tips: 'tips',
-  },
-};
+  (tr) => ({
+    memberships: tr('memberships'),
+    posts: tr('posts'),
+    products: tr('products and courses'),
+    contact: tr('messages, requests and calls'),
+    tips: tr('tips'),
+  }),
+);
 
 /** In welchem Stand der Vereinbarung eine E-Mail noch stimmt. */
 const STILL: Record<Event, string> = {
@@ -138,17 +146,17 @@ export async function sendSplitEmail(deps: EmailDeps, data: unknown) {
   const known = await db.users.findFirst({ where: { email, status: 'active' } });
   // Wer noch kein Konto hat, erhält die Sprache der Person, die einlädt.
   const person = known ?? giver.users_creators_owner_user_idTousers;
-  const locale = person.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(person.locale);
   const list = new Intl.ListFormat(locale, { type: 'conjunction' });
   const about =
     split.posts?.title ??
     split.products?.name ??
     split.courses?.name ??
     list.format(split.kinds.map((kind) => KINDS[locale][kind as SplitKind]));
-  const percent = `${split.share_bps / 100} %`;
+  const percent = `${new Intl.NumberFormat(formatLocale(locale)).format(split.share_bps / 100)} %`;
   const of = split.scope === 'page' ? about : locale === 'de' ? `«${about}»` : `“${about}”`;
-  const share = `${percent} ${locale === 'de' ? 'von' : 'of'} ${of}${split.role ? ` (${split.role})` : ''}`;
-  const day = new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+  const share = `${percent} ${partOf[locale]} ${of}${split.role ? ` (${split.role})` : ''}`;
+  const day = new Intl.DateTimeFormat(formatLocale(locale), {
     dateStyle: 'long',
     timeZone: person.time_zone,
   }).format(splitInviteEnd(split.invited_at));

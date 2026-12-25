@@ -1,8 +1,8 @@
-import { vatPercent } from '@aera/core/vat';
-import { BOLD, createSheet, FONT, pdfMoney, TAGS } from './pdf';
+import { formatLocale, type PageLocale } from '@aera/core/translation';
+import { BOLD, createSheet, FONT, pdfMoney } from './pdf';
 
 export interface Receipt {
-  locale: 'de' | 'en';
+  locale: PageLocale;
   number: string;
   paidAt: Date;
   seller: { name: string; address: string | null };
@@ -45,23 +45,101 @@ const texts = {
     refund: (date: string) => `Refunded on ${date}`,
     rest: 'Remaining amount',
   },
+  es: {
+    title: 'Recibo',
+    number: 'Número de recibo',
+    date: 'Fecha de pago',
+    buyer: 'Comprador',
+    creator: 'Oferta de',
+    method: 'Método de pago',
+    net: 'Importe sin IVA',
+    vat: (rate: string) => `IVA ${rate}`,
+    restVat: (rate: string) => `IVA incluido ${rate}`,
+    total: 'Total',
+    refund: (date: string) => `Reembolso del ${date}`,
+    rest: 'Importe restante',
+  },
+  fr: {
+    title: 'Reçu',
+    number: 'Numéro du reçu',
+    date: 'Payé le',
+    buyer: 'Acheteur',
+    creator: 'Proposé par',
+    method: 'Moyen de paiement',
+    net: 'Montant hors TVA',
+    vat: (rate: string) => `TVA ${rate}`,
+    restVat: (rate: string) => `Dont TVA à ${rate}`,
+    total: 'Total',
+    refund: (date: string) => `Remboursé le ${date}`,
+    rest: 'Montant restant',
+  },
+  it: {
+    title: 'Ricevuta',
+    number: 'Numero ricevuta',
+    date: 'Data del pagamento',
+    buyer: 'Acquirente',
+    creator: 'Offerto da',
+    method: 'Metodo di pagamento',
+    net: 'Importo IVA esclusa',
+    vat: (rate: string) => `IVA ${rate}`,
+    restVat: (rate: string) => `Di cui IVA al ${rate}`,
+    total: 'Totale',
+    refund: (date: string) => `Rimborso del ${date}`,
+    rest: 'Importo residuo',
+  },
+  nl: {
+    title: 'Betalingsbewijs',
+    number: 'Bewijsnummer',
+    date: 'Betaald op',
+    buyer: 'Koper',
+    creator: 'Aangeboden door',
+    method: 'Betaalmethode',
+    net: 'Bedrag exclusief btw',
+    vat: (rate: string) => `Btw ${rate}`,
+    restVat: (rate: string) => `Waarvan btw ${rate}`,
+    total: 'Totaal',
+    refund: (date: string) => `Terugbetaald op ${date}`,
+    rest: 'Resterend bedrag',
+  },
+  pt: {
+    title: 'Recibo',
+    number: 'Número do recibo',
+    date: 'Data de pagamento',
+    buyer: 'Comprador',
+    creator: 'Oferta de',
+    method: 'Método de pagamento',
+    net: 'Montante sem IVA',
+    vat: (rate: string) => `IVA ${rate}`,
+    restVat: (rate: string) => `IVA incluído a ${rate}`,
+    total: 'Total',
+    refund: (date: string) => `Reembolso em ${date}`,
+    rest: 'Montante restante',
+  },
 };
-const METHODS: Record<string, { de: string; en: string }> = {
-  card: { de: 'Karte', en: 'Card' },
-  apple_pay: { de: 'Apple Pay', en: 'Apple Pay' },
-  google_pay: { de: 'Google Pay', en: 'Google Pay' },
-  twint: { de: 'TWINT', en: 'TWINT' },
-  sepa_debit: { de: 'Lastschrift', en: 'Direct debit' },
+const METHODS: Record<string, string | Record<PageLocale, string>> = {
+  card: { de: 'Karte', en: 'Card', es: 'Tarjeta', fr: 'Carte', it: 'Carta', nl: 'Kaart', pt: 'Cartão' },
+  apple_pay: 'Apple Pay',
+  google_pay: 'Google Pay',
+  twint: 'TWINT',
+  sepa_debit: {
+    de: 'Lastschrift',
+    en: 'Direct debit',
+    es: 'Domiciliación bancaria',
+    fr: 'Prélèvement automatique',
+    it: 'Addebito diretto',
+    nl: 'Automatische incasso',
+    pt: 'Débito direto',
+  },
 };
 
 /** Beleg zu einer Zahlung als PDF, eine Seite A4 (F-5). */
 export function renderReceipt(receipt: Receipt): Promise<Buffer> {
   const { locale, seller, vat, gross } = receipt;
   const t = texts[locale];
-  const tag = TAGS[locale];
+  const tag = formatLocale(locale);
   const date = (at: Date) =>
     new Intl.DateTimeFormat(tag, { dateStyle: 'long', timeZone: 'Europe/Zurich' }).format(at);
-  const money = pdfMoney(receipt.currency);
+  const money = pdfMoney(receipt.currency, locale);
   const { pdf, row, line, finish } = createSheet({
     lang: tag,
     title: `${t.title} ${receipt.number}`,
@@ -76,23 +154,27 @@ export function renderReceipt(receipt: Receipt): Promise<Buffer> {
   row(t.date, date(receipt.paidAt));
   row(t.buyer, receipt.buyer);
   row(t.creator, receipt.creator);
-  row(t.method, METHODS[receipt.method]?.[locale] ?? receipt.method);
+  const method = METHODS[receipt.method];
+  row(t.method, typeof method === 'string' ? method : (method?.[locale] ?? receipt.method));
   line();
   row(receipt.item, money(gross));
   line();
-  if (vat) {
+  const rate =
+    vat &&
+    new Intl.NumberFormat(tag, { style: 'percent', maximumFractionDigits: 2 }).format(vat.rateBps / 10000);
+  if (vat && rate) {
     row(t.net, money(gross - vat.amount));
-    row(t.vat(vatPercent(vat.rateBps)), money(vat.amount));
+    row(t.vat(rate), money(vat.amount));
   }
   row(t.total, money(gross), true);
   if (receipt.refunds.length) {
     for (const refund of receipt.refunds) row(t.refund(date(refund.at)), `-${money(refund.amount)}`);
     const back = receipt.refunds.reduce((sum, r) => sum + r.amount, 0);
     row(t.rest, money(gross - back), true);
-    if (vat && back < gross) {
+    if (vat && rate && back < gross) {
       // Gerundet wie im Kontobuch.
       const left = vat.amount - Math.round((vat.amount * back) / gross);
-      row(t.restVat(vatPercent(vat.rateBps)), money(left));
+      row(t.restVat(rate), money(left));
     }
   }
   return finish();

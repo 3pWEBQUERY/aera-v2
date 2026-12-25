@@ -1,5 +1,6 @@
 import { giftLabel } from '@aera/core/gifts';
 import { giftName } from '@aera/db/gifts';
+import { receiptItemName } from '@aera/db/purchases';
 import { passLabel } from '@aera/core/passes';
 import type { PageLocale as Locale } from '@aera/core/translation';
 import type { DbLike, Prisma } from '@aera/db';
@@ -10,7 +11,7 @@ import { licenseKeysOf } from '../lib/license-keys';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { notFound } from '../lib/problem';
 import { renderReceipt } from '../lib/receipt';
-import { requestLocale, requestPageLocale } from '../lib/users';
+import { requestPageLocale } from '../lib/users';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -34,7 +35,7 @@ export const orderInclude = {
 type OrderRow = Prisma.ordersGetPayload<{ include: typeof orderInclude }>;
 export const paymentInclude = {
   creators: true,
-  orders: { include: { order_items: { include: { gifts: true } } } },
+  orders: { include: { order_items: { include: { gifts: true, passes: { select: { hours: true } } } } } },
 } satisfies Prisma.paymentsInclude;
 type PaymentRow = Prisma.paymentsGetPayload<{ include: typeof paymentInclude }>;
 
@@ -121,8 +122,10 @@ const itemLabel = (item: OrderRow['order_items'][number], locale: Locale, reques
   (item.passes && passLabel(locale, item.passes.hours)) ??
   requested ??
   kindName(item.kind, locale);
-const paymentLabel = (payment: PaymentRow, locale: Locale) =>
-  payment.item_name ?? kindName(payment.orders?.order_items[0]?.kind, locale);
+const paymentLabel = (payment: PaymentRow, locale: Locale) => {
+  const item = payment.orders?.order_items[0];
+  return receiptItemName(locale, payment.item_name, item) ?? kindName(item?.kind, locale);
+};
 
 /** Begonnenes, das nie bezahlt wurde, ist kein Kauf. */
 export const paid = { status: { in: ['paid', 'refunded', 'partially_refunded', 'disputed'] } };
@@ -256,7 +259,7 @@ export async function purchaseRoutes(app: App) {
         },
       });
       if (!payment) throw notFound();
-      const locale = requestLocale(request);
+      const locale = requestPageLocale(request);
       const [vat] = payment.tax_records;
       const pdf = await renderReceipt({
         locale,

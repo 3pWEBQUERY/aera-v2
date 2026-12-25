@@ -1,20 +1,37 @@
+import { storedLocale, type PageLocale } from '@aera/core/translation';
 import { creatorUrl } from '@aera/core/page';
 import { opensAt, type Goods, type ShopConfig } from '@aera/core/shop';
 import { inventory } from '@aera/db/shop';
+import { mailTexts } from './mail-texts';
 import { isSuppressed, renderEmail, type EmailDeps } from './email';
 
-const subject: Record<string, [string, string]> = {
-  seller: ['Neue Bestellung', 'New order'],
-  new: ['Bestellung bestätigt', 'Order confirmed'],
-  making: ['In Herstellung', 'In production'],
-  ready: ['Bestellung bereit', 'Order ready'],
-  sent: ['Bestellung verschickt', 'Order dispatched'],
-  done: ['Bestellung abgeschlossen', 'Order complete'],
-  return_requested: ['Rückgabe angefragt', 'Return requested'],
-  return_approved: ['Rückgabe genehmigt', 'Return approved'],
-  returned: ['Rücksendung eingetroffen', 'Return received'],
-  available: ['Jetzt erhältlich', 'Now available'],
-};
+const subject: Record<PageLocale, Record<string, string>> = mailTexts(
+  {
+    seller: 'Neue Bestellung',
+    new: 'Bestellung bestätigt',
+    making: 'In Herstellung',
+    ready: 'Bestellung bereit',
+    sent: 'Bestellung verschickt',
+    done: 'Bestellung abgeschlossen',
+    return_requested: 'Rückgabe angefragt',
+    return_approved: 'Rückgabe genehmigt',
+    returned: 'Rücksendung eingetroffen',
+    available: 'Jetzt erhältlich',
+  },
+  (tr) => ({
+    seller: tr('New order'),
+    new: tr('Order confirmed'),
+    making: tr('In production'),
+    ready: tr('Order ready'),
+    sent: tr('Order dispatched'),
+    done: tr('Order complete'),
+    return_requested: tr('Return requested'),
+    return_approved: tr('Return approved'),
+    returned: tr('Return received'),
+    available: tr('Now available'),
+  }),
+);
+const button = mailTexts('Details ansehen', (tr) => tr('View details'));
 // Bei vielen wartenden Fans in jeder Runde eine andere Seite prüfen.
 let batchOffset = 0;
 export async function sendShopMail({ db, sendMail, webOrigin }: EmailDeps) {
@@ -26,17 +43,17 @@ export async function sendShopMail({ db, sendMail, webOrigin }: EmailDeps) {
     note: string,
   ) {
     if (!user.email || user.status !== 'active' || (await isSuppressed(db, user.email))) return;
-    const en = user.locale === 'en',
-      text = subject[event]?.[en ? 1 : 0] ?? 'Ovateo';
+    const locale = storedLocale(user.locale);
+    const text = subject[locale][event] ?? 'Ovateo';
     await sendMail({
       to: user.email,
       ...renderEmail(
-        en ? 'en' : 'de',
+        locale,
         url,
         {
           subject: text,
           intro: [text + ' · ', title, ''],
-          button: en ? 'View details' : 'Details ansehen',
+          button: button[locale],
           note,
         },
         webOrigin,

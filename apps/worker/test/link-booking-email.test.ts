@@ -71,6 +71,20 @@ it('meldet einen Termin beiden Seiten in ihrer Zeitzone und Sprache', async () =
   expect(await send('visitor', 'canceled')).toBe('sent');
   expect(sent[2]).toMatchObject({ subject: 'Mira Vale canceled your appointment' });
   expect(sent[2]!.attachments).toBeUndefined();
+  await db.users.update({ where: { id: owner.id }, data: { locale: 'nl' } });
+  await db.link_bookings.update({
+    where: { id },
+    data: { locale: 'fr', canceled_at: null, canceled_by: null },
+  });
+  expect(await send('visitor', 'booked')).toBe('sent');
+  expect(await send('creator', 'booked')).toBe('sent');
+  expect(sent[3]!.subject).toBe('Votre rendez-vous avec Mira Vale');
+  expect(sent[3]!.text).toContain('12 janvier 2027');
+  expect(sent[3]!.html).toContain('Voir ou annuler le rendez-vous');
+  expect(sent[3]!.attachments![0]!.filename).toBe('rendez-vous.ics');
+  expect(sent[4]!.subject).toBe('Nieuwe afspraak met Lea');
+  expect(sent[4]!.text).toContain('12 januari 2027');
+  expect(sent[4]!.attachments![0]!.filename).toBe('afspraak.ics');
 });
 
 it('baut gültige Kalenderzeilen', () => {

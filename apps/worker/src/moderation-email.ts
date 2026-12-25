@@ -1,5 +1,7 @@
+import { storedLocale, type PageLocale } from '@aera/core/translation';
 import { rowJob } from '@aera/core/queues';
 import type { Db } from '@aera/db';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody } from './post-email';
 
@@ -17,10 +19,10 @@ type What = Kind | 'payouts';
 
 /** Betreff und erster Satz: vor dem Namen, danach bei einer Sperre, danach bei der Freigabe. */
 const lines: Record<
-  'de' | 'en',
+  PageLocale,
   Record<What, [stopped: string, freed: string, before: string, off: string, on: string]>
-> = {
-  de: {
+> = mailTexts(
+  {
     post: [
       'Dein Beitrag ist gesperrt',
       'Dein Beitrag ist wieder frei',
@@ -92,81 +94,81 @@ const lines: Record<
       ' laufen wieder.',
     ],
   },
-  en: {
+  (tr) => ({
     post: [
-      'Your post has been blocked',
-      'Your post is available again',
-      'Your post ',
-      ' has been blocked. Only you can still see it.',
-      ' is no longer blocked.',
+      tr('Your post has been blocked'),
+      tr('Your post is available again'),
+      tr('Your post '),
+      tr(' has been blocked. Only you can still see it.'),
+      tr(' is no longer blocked.'),
     ],
     comment: [
-      'Your comment has been blocked',
-      'Your comment is available again',
-      'Your comment on ',
-      ' has been blocked and is no longer visible.',
-      ' is no longer blocked.',
+      tr('Your comment has been blocked'),
+      tr('Your comment is available again'),
+      tr('Your comment on '),
+      tr(' has been blocked and is no longer visible.'),
+      tr(' is no longer blocked.'),
     ],
     forum_thread: [
-      'Your topic has been blocked',
-      'Your topic is available again',
-      'Your topic ',
-      ' has been blocked and is no longer visible.',
-      ' is no longer blocked.',
+      tr('Your topic has been blocked'),
+      tr('Your topic is available again'),
+      tr('Your topic '),
+      tr(' has been blocked and is no longer visible.'),
+      tr(' is no longer blocked.'),
     ],
     forum_comment: [
-      'Your reply has been blocked',
-      'Your reply is available again',
-      'Your reply in ',
-      ' has been blocked and is no longer visible.',
-      ' is no longer blocked.',
+      tr('Your reply has been blocked'),
+      tr('Your reply is available again'),
+      tr('Your reply in '),
+      tr(' has been blocked and is no longer visible.'),
+      tr(' is no longer blocked.'),
     ],
     product: [
-      'Your product has been blocked',
-      'Your product is available again',
-      'Your product ',
-      ' has been blocked and is no longer available.',
-      ' is no longer blocked.',
+      tr('Your product has been blocked'),
+      tr('Your product is available again'),
+      tr('Your product '),
+      tr(' has been blocked and is no longer available.'),
+      tr(' is no longer blocked.'),
     ],
     message: [
-      'Your message has been blocked',
-      'Your message is available again',
-      'Your message to ',
-      ' has been blocked and is no longer visible.',
-      ' is no longer blocked.',
+      tr('Your message has been blocked'),
+      tr('Your message is available again'),
+      tr('Your message to '),
+      tr(' has been blocked and is no longer visible.'),
+      tr(' is no longer blocked.'),
     ],
     media: [
-      'A file has been blocked',
-      'A file is available again',
-      'Your file ',
-      ' has been blocked and is no longer visible.',
-      ' is no longer blocked.',
+      tr('A file has been blocked'),
+      tr('A file is available again'),
+      tr('Your file '),
+      tr(' has been blocked and is no longer visible.'),
+      tr(' is no longer blocked.'),
     ],
     creator: [
-      'Your page has been suspended',
-      'Your page is available again',
-      'Your page ',
-      ' has been suspended and is no longer public.',
-      ' is no longer suspended.',
+      tr('Your page has been suspended'),
+      tr('Your page is available again'),
+      tr('Your page '),
+      tr(' has been suspended and is no longer public.'),
+      tr(' is no longer suspended.'),
     ],
     user: [
-      'Your account has been suspended',
-      'Your account is active again',
-      'Your account ',
-      ' has been suspended. You can no longer sign in.',
-      ' is no longer suspended. You can sign in again.',
+      tr('Your account has been suspended'),
+      tr('Your account is active again'),
+      tr('Your account '),
+      tr(' has been suspended. You can no longer sign in.'),
+      tr(' is no longer suspended. You can sign in again.'),
     ],
     payouts: [
-      'Your payouts are on hold',
-      'Your payouts have resumed',
-      'Payouts for ',
-      ' are on hold until this is resolved.',
-      ' have resumed.',
+      tr('Your payouts are on hold'),
+      tr('Your payouts have resumed'),
+      tr('Payouts for '),
+      tr(' are on hold until this is resolved.'),
+      tr(' have resumed.'),
     ],
-  },
-};
-const words = {
-  de: {
+  }),
+);
+const words = mailTexts(
+  {
     reason: 'Begründung',
     posts: 'Beiträge ansehen',
     account: 'Zum Konto',
@@ -175,16 +177,16 @@ const words = {
     contact: (address: string) => `Du siehst das anders? Schreib uns an ${address}.`,
     noteOn: 'Du musst nichts weiter tun.',
   },
-  en: {
-    reason: 'Reason',
-    posts: 'View posts',
-    account: 'Go to account',
-    home: 'Go to Ovateo',
-    noteOff: 'This applies immediately.',
-    contact: (address: string) => `Do you disagree? Write to us at ${address}.`,
-    noteOn: 'There is nothing else you need to do.',
-  },
-};
+  (tr) => ({
+    reason: tr('Reason'),
+    posts: tr('View posts'),
+    account: tr('Go to account'),
+    home: tr('Go to Ovateo'),
+    noteOff: tr('This applies immediately.'),
+    contact: (address: string) => tr('Do you disagree? Write to us at {0}.', address),
+    noteOn: tr('There is nothing else you need to do.'),
+  }),
+);
 
 /** Wen es trifft und wie der Inhalt heisst. Auch Gelöschtes, denn die Massnahme galt ihm. */
 async function findSubject(db: Db, type: string, id: string) {
@@ -252,7 +254,7 @@ export async function sendModerationEmail(deps: EmailDeps & { supportEmail?: str
   if (!subject || !user?.email || user.status === 'deleted') return 'obsolete';
   if (await isSuppressed(db, user.email)) return 'suppressed';
 
-  const locale = user.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(user.locale);
   const w = words[locale];
   const lifted = row.moderation_actions;
   const kind = row.target_type as Kind;

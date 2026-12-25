@@ -17,7 +17,7 @@ export const accountUnavailable = () =>
 export const requestPageLocale = (request: FastifyRequest) =>
   preferredLocale(request.cookies.locale, request.headers['accept-language']);
 
-/** Für Belege, E-Mails und andere Vorlagen, die erst auf Deutsch und Englisch vorliegen. */
+/** Redaktionelle Plattformhinweise haben nur die Felder body_de und body_en. */
 export function requestLocale(request: FastifyRequest): Locale {
   return requestPageLocale(request) === 'de' ? 'de' : 'en';
 }

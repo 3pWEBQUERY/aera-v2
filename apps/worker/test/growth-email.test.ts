@@ -65,11 +65,14 @@ it('meldet einer Warteliste den Start genau einmal und erst, wenn das Angebot zu
     },
   });
   const entry = (email: string, confirmed_at: Date | null) =>
-    db.waitlist_entries.create({ data: { creator_id, campaign_page_id: page.id, email, confirmed_at } });
+    db.waitlist_entries.create({
+      data: { creator_id, campaign_page_id: page.id, email, confirmed_at, locale: 'it' },
+    });
   const [lea, tom] = [await entry('lea@example.com', new Date()), await entry('tom@example.com', null)];
 
   expect(await sendWaitlistEmail(deps(), { id: lea.id })).toBe('obsolete');
   expect(await sendWaitlistEmail(deps(), { id: tom.id })).toBe('sent');
+  expect(sent[0]!.subject).toBe('Conferma il tuo indirizzo');
   const token = sent[0]!.text.match(/\/warteliste#(\S+)/)![1]!;
   expect(await db.waitlist_entries.count({ where: { confirm_token_hash: hashToken(token) } })).toBe(1);
 
@@ -85,6 +88,7 @@ it('meldet einer Warteliste den Start genau einmal und erst, wenn das Angebot zu
   expect(await sendWaitlistOpenEmail(deps(), { id: lea.id })).toBe('obsolete');
   expect(await sendWaitlistOpenEmail(deps(), { id: tom.id })).toBe('obsolete');
   expect(sent[1]).toMatchObject({ to: 'lea@example.com', subject: 'Früher dabei' });
+  expect(sent[1]!.text).toContain('La campagna di MIRA è iniziata.');
   expect(sent[1]!.text).toContain('https://mira.aera.example/aktion/start');
 });
 

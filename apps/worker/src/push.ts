@@ -228,7 +228,9 @@ const notices: {
       creator_id: creator.id,
       pref: from_creator ? 'message' : 'creator_tasks',
       title: from_creator ? creator.name : (fan.display_name ?? 'Fan'),
-      body: paid ? `${t.paid(money(paid.orders.total_minor, paid.orders.currency))}: ${text}` : text,
+      body: paid
+        ? `${t.paid(money(paid.orders.total_minor, paid.orders.currency, localeOf(person)))}: ${text}`
+        : text,
       path: `${from_creator ? '/postfach' : '/studio/postfach'}/${talk}`,
       tag: `gespraech-${talk}`,
     };

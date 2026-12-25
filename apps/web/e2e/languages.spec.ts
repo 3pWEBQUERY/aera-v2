@@ -85,6 +85,25 @@ test.describe('Französische Gerätesprache', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { pressed: true })).toContainText('Automatique');
     await expectAccessible(page);
+    const flags = dialog.locator('button img');
+    await expect(flags).toHaveCount(7);
+    await expect
+      .poll(() =>
+        flags.evaluateAll((images) =>
+          images.every((image) => {
+            const style = getComputedStyle(image);
+            return (
+              image instanceof HTMLImageElement &&
+              image.naturalWidth > 0 &&
+              image.alt === '' &&
+              image.width === image.height &&
+              style.objectFit === 'cover' &&
+              style.borderRadius === '50%'
+            );
+          }),
+        ),
+      )
+      .toBe(true);
     await shot(page, 'sprachwahl');
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();

@@ -1,3 +1,4 @@
+import { storedLocale, type PageLocale } from '@aera/core/translation';
 import { PassThrough } from 'node:stream';
 import type { Quiz } from '@aera/core/courses';
 import { EXPORT_DAYS, isCreatorExport, type CreatorExport } from '@aera/core/exports';
@@ -8,6 +9,7 @@ import { addDays, fromLocal, toLocal } from '@aera/core/time';
 import { Prisma, type creators, type Db, type export_jobs } from '@aera/db';
 import { people } from '@aera/db/members';
 import { ZipFile } from 'yazl';
+import { mailTexts } from './mail-texts';
 import { toCsv, type Cell } from './csv';
 import { deliver, escapeHtml, renderEmail, type EmailDeps, type EmailText } from './email';
 import { texts } from './export-texts';
@@ -32,8 +34,15 @@ export async function exportCreatorData(deps: EmailDeps & { storage: Storage }, 
   if (!job?.creators || !isCreatorExport(job.kind) || !['queued', 'running'].includes(job.status))
     return 'obsolete';
   await db.export_jobs.update({ where: { id }, data: { status: 'running' } });
-  const locale = job.users.locale === 'en' ? 'en' : 'de';
-  const source = { db, storage, job, creator: job.creators, zone: job.users.time_zone, t: texts[locale] };
+  const locale = storedLocale(job.users.locale);
+  const source = {
+    db,
+    storage,
+    job,
+    creator: job.creators,
+    zone: job.users.time_zone,
+    t: texts[locale === 'de' ? 'de' : 'en'],
+  };
 
   const table = tables[job.kind as keyof typeof tables];
   const storage_key = `exports/${id}.${table ? 'csv' : 'zip'}`;
@@ -64,20 +73,20 @@ export async function exportCreatorData(deps: EmailDeps & { storage: Storage }, 
     ).catch(() => {});
   return 'ready';
 }
-const mails: Record<'de' | 'en', EmailText> = {
-  de: {
+const mails: Record<PageLocale, EmailText> = mailTexts(
+  {
     subject: 'Dein Export ist bereit',
     intro: ['Die Datei liegt ', `${EXPORT_DAYS} Tage`, ' in deinem Studio bereit.'],
     button: 'Zum Herunterladen',
     note: 'Du hast das nicht angefordert? Melde im Konto unter «Angemeldete Geräte» fremde Geräte ab.',
   },
-  en: {
-    subject: 'Your export is ready',
-    intro: ['The file is in your studio for ', `${EXPORT_DAYS} days`, '.'],
-    button: 'Go to download',
-    note: 'Didn’t request this? Sign out unknown devices under “Signed-in devices” in your account.',
-  },
-};
+  (tr) => ({
+    subject: tr('Your export is ready'),
+    intro: [tr('The file is in your studio for '), tr('{0} days', EXPORT_DAYS), '.'],
+    button: tr('Go to download'),
+    note: tr('Didn’t request this? Sign out unknown devices under “Signed-in devices” in your account.'),
+  }),
+);
 
 const money = (minor: bigint | number | null) =>
   minor === null ? null : Number((Number(minor) / 100).toFixed(2));

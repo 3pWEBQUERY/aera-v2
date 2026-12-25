@@ -1,7 +1,9 @@
+import { storedLocale, formatLocale, type PageLocale } from '@aera/core/translation';
 import { calendarFile } from '@aera/core/calendar';
 import { freeUntil } from '@aera/core/calls';
 import { sessionEmailJob, type SessionEmailJob } from '@aera/core/queues';
 import { seatsTaken } from '@aera/db/group-sessions';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, wantsEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody } from './post-email';
 import { money } from './receipt-email';
@@ -21,8 +23,17 @@ type Texts = Record<
   SessionEmailJob['event'],
   Partial<Record<SessionEmailJob['to'], (f: Facts) => EmailText>>
 >;
-const texts: Record<'de' | 'en', Texts> = {
-  de: {
+const sessionFile = {
+  de: 'session.ics',
+  en: 'session.ics',
+  es: 'sesion.ics',
+  fr: 'session.ics',
+  it: 'sessione.ics',
+  nl: 'sessie.ics',
+  pt: 'sessao.ics',
+};
+const texts: Record<PageLocale, Texts> = mailTexts(
+  {
     booked: {
       fan: ({ name, title, until }) => ({
         subject: `Dein Platz bei ${name}`,
@@ -110,95 +121,95 @@ const texts: Record<'de' | 'en', Texts> = {
       }),
     },
   },
-  en: {
+  (tr) => ({
     booked: {
       fan: ({ name, title, until }) => ({
-        subject: `Your spot with ${name}`,
-        intro: ['You’re in: ', title, '.'],
-        button: 'View session',
+        subject: tr('Your spot with {0}', name),
+        intro: [tr('You’re in: '), title, '.'],
+        button: tr('View session'),
         note: until
-          ? `You can cancel for free until ${until}. The attachment adds the session to your calendar.`
-          : 'The attachment adds the session to your calendar.',
+          ? tr('You can cancel for free until {0}. The attachment adds the session to your calendar.', until)
+          : tr('The attachment adds the session to your calendar.'),
       }),
       creator: ({ name, title, total, taken, seats }) => ({
-        subject: `${name} is joining ${title}`,
-        intro: ['', name, ` booked a spot for ${total}.`],
-        button: 'View session',
-        note: `${taken} of ${seats} spots are taken.`,
+        subject: tr('{0} is joining {1}', name, title),
+        intro: ['', name, tr(' booked a spot for {0}.', total)],
+        button: tr('View session'),
+        note: tr('{0} of {1} spots are taken.', taken, seats),
       }),
     },
     left: {
       creator: ({ name, title, taken, seats }) => ({
-        subject: `${name} won’t be joining ${title}`,
-        intro: ['', name, ' canceled in time and gets their money back.'],
-        button: 'View session',
-        note: `The spot is free again. ${taken} of ${seats} spots are taken.`,
+        subject: tr('{0} won’t be joining {1}', name, title),
+        intro: ['', name, tr(' canceled in time and gets their money back.')],
+        button: tr('View session'),
+        note: tr('The spot is free again. {0} of {1} spots are taken.', taken, seats),
       }),
     },
     canceled: {
       fan: ({ name, title, total }) => ({
-        subject: `${name} canceled ${title}`,
-        intro: ['The session will not take place. We’re refunding ', total, '.'],
-        button: 'View session',
-        note: 'Depending on your bank, it can take a few days to arrive.',
+        subject: tr('{0} canceled {1}', name, title),
+        intro: [tr('The session will not take place. We’re refunding '), total, '.'],
+        button: tr('View session'),
+        note: tr('Depending on your bank, it can take a few days to arrive.'),
       }),
     },
     tomorrow: {
       fan: ({ name, title }) => ({
-        subject: `${title} with ${name} is coming up`,
-        intro: ['', title, ' starts in less than a day.'],
-        button: 'View session',
-        note: 'The video room opens ten minutes before. All you need is your browser.',
+        subject: tr('{0} with {1} is coming up', title, name),
+        intro: ['', title, tr(' starts in less than a day.')],
+        button: tr('View session'),
+        note: tr('The video room opens ten minutes before. All you need is your browser.'),
       }),
       creator: ({ title, taken, seats }) => ({
-        subject: `${title} is coming up`,
-        intro: ['', title, ' starts in less than a day.'],
-        button: 'View session',
-        note: `${taken} of ${seats} spots are taken. The video room opens ten minutes before.`,
+        subject: tr('{0} is coming up', title),
+        intro: ['', title, tr(' starts in less than a day.')],
+        button: tr('View session'),
+        note: tr('{0} of {1} spots are taken. The video room opens ten minutes before.', taken, seats),
       }),
     },
     soon: {
       fan: ({ name, title }) => ({
-        subject: `${title} with ${name} starts soon`,
-        intro: ['', title, ' starts in less than an hour.'],
-        button: 'Go to session',
-        note: 'The video room opens ten minutes before.',
+        subject: tr('{0} with {1} starts soon', title, name),
+        intro: ['', title, tr(' starts in less than an hour.')],
+        button: tr('Go to session'),
+        note: tr('The video room opens ten minutes before.'),
       }),
       creator: ({ title }) => ({
-        subject: `${title} starts soon`,
-        intro: ['', title, ' starts in less than an hour.'],
-        button: 'Go to session',
-        note: 'If you’re not there by halfway through, everyone gets their money back.',
+        subject: tr('{0} starts soon', title),
+        intro: ['', title, tr(' starts in less than an hour.')],
+        button: tr('Go to session'),
+        note: tr('If you’re not there by halfway through, everyone gets their money back.'),
       }),
     },
     missed: {
       fan: ({ name, title, total }) => ({
-        subject: `${name} didn’t come to ${title}`,
-        intro: ['We’re sorry. We’re refunding ', total, '.'],
-        button: 'View session',
-        note: 'Depending on your bank, it can take a few days to arrive.',
+        subject: tr('{0} didn’t come to {1}', name, title),
+        intro: [tr('We’re sorry. We’re refunding '), total, '.'],
+        button: tr('View session'),
+        note: tr('Depending on your bank, it can take a few days to arrive.'),
       }),
       creator: ({ title }) => ({
-        subject: `You missed ${title}`,
-        intro: ['', title, ' didn’t take place. Everyone gets their money back.'],
-        button: 'View session',
-        note: 'A session counts if you’re in the video room by halfway through.',
+        subject: tr('You missed {0}', title),
+        intro: ['', title, tr(' didn’t take place. Everyone gets their money back.')],
+        button: tr('View session'),
+        note: tr('A session counts if you’re in the video room by halfway through.'),
       }),
     },
     taken: {
       fan: ({ name, title, total }) => ({
-        subject: `Your spot with ${name} didn’t work out`,
+        subject: tr('Your spot with {0} didn’t work out', name),
         intro: [
-          `When your payment arrived, there were no spots left for ${title}. We’re refunding `,
+          tr('When your payment arrived, there were no spots left for {0}. We’re refunding ', title),
           total,
           '.',
         ],
-        button: 'View session',
-        note: 'Depending on your bank, it can take a few days to arrive.',
+        button: tr('View session'),
+        note: tr('Depending on your bank, it can take a few days to arrive.'),
       }),
     },
-  },
-};
+  }),
+);
 
 /** In welchem Stand der Session und des Platzes eine E-Mail noch stimmt. */
 const STILL: Record<SessionEmailJob['event'], { session?: string; seat: string }> = {
@@ -238,9 +249,9 @@ export async function sendSessionEmail(deps: EmailDeps, data: unknown) {
     return 'obsolete';
   if (await isSuppressed(db, person.email)) return 'suppressed';
 
-  const locale = person.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(person.locale);
   const when = (at: Date, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+    new Intl.DateTimeFormat(formatLocale(locale), {
       ...options,
       timeZone: person.time_zone,
     }).format(at);
@@ -269,7 +280,7 @@ export async function sendSessionEmail(deps: EmailDeps, data: unknown) {
         ...text({
           name: forFan ? creator.name : (seat?.users.display_name ?? 'Fan'),
           title: session.title,
-          total: seat ? money(seat.orders.total_minor, seat.orders.currency) : '',
+          total: seat ? money(seat.orders.total_minor, seat.orders.currency, locale) : '',
           until: until && until > new Date() ? when(until, { dateStyle: 'long', timeStyle: 'short' }) : '',
           taken: (await seatsTaken(db, [id])).get(id) ?? 0,
           seats: session.seats,
@@ -285,7 +296,7 @@ export async function sendSessionEmail(deps: EmailDeps, data: unknown) {
         (event === 'booked' || over) && {
           attachments: [
             {
-              filename: 'session.ics',
+              filename: sessionFile[locale],
               contentType: 'text/calendar; charset=utf-8',
               content: calendarFile({
                 id,

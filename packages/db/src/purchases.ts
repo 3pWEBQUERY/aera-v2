@@ -2,6 +2,7 @@ import type { Parcel } from '@aera/core/shop';
 import { splitPayment } from '@aera/core/fees';
 import { giftLabel } from '@aera/core/gifts';
 import { passLabel } from '@aera/core/passes';
+import { PAGE_LOCALES, storedLocale, type PageLocale } from '@aera/core/translation';
 import type { Vat } from '@aera/core/vat';
 import { draftBooking, openBooking, type BookingDraft } from './bookings';
 import { draftQuestion, openQuestion, type QuestionDraft } from './forum';
@@ -521,6 +522,29 @@ export async function syncSubscription(tx: DbLike, subscriptionId: string, now: 
 
 export type PaymentMethod = 'card' | 'apple_pay' | 'google_pay' | 'twint' | 'sepa_debit';
 
+/**
+ * Der Beleg behält den Namen vom Kauftag, selbst wenn das Angebot später umbenannt wird.
+ * Bei Geschenken enthält der gespeicherte Text auch den lokalisierten Zusatz und die Laufzeit.
+ */
+export function receiptItemName(
+  locale: PageLocale,
+  saved: string | null,
+  item: { gifts: { months: number | null } | null; passes: { hours: number } | null } | undefined,
+) {
+  if (item?.passes) return passLabel(locale, item.passes.hours);
+  if (!item?.gifts || !saved) return saved;
+  const { months } = item.gifts;
+  for (const source of PAGE_LOCALES) {
+    const prefix = giftLabel(source, '');
+    if (!saved.startsWith(prefix)) continue;
+    const suffix = giftLabel(source, '', months).slice(prefix.length);
+    if (!saved.endsWith(suffix)) continue;
+    const original = saved.slice(prefix.length, saved.length - suffix.length);
+    return giftLabel(locale, original, months);
+  }
+  return saved;
+}
+
 /** Was bezahlt wurde, mit dem Namen von heute. Trinkgeld und Nachrichten haben keinen eigenen Namen. */
 async function itemName(tx: DbLike, target: { orderId: string } | { subscriptionId: string }) {
   if ('subscriptionId' in target) {
@@ -555,7 +579,7 @@ async function itemName(tx: DbLike, target: { orderId: string } | { subscription
       },
     },
   });
-  const locale = item?.orders.users.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(item?.orders.users.locale);
   if (item?.gifts) return giftLabel(locale, giftName(item.gifts), item.gifts.months);
   if (item?.passes) return passLabel(locale, item.passes.hours);
   return (

@@ -1,4 +1,5 @@
 import type { Db } from '@aera/db';
+import { mailTexts } from './mail-texts';
 import { tellAdmins } from './admins';
 import type { EmailDeps } from './email';
 
@@ -43,8 +44,8 @@ export async function findAlarms(db: Db, now = new Date()): Promise<Alarm[]> {
   return alarms;
 }
 
-const texts = {
-  de: {
+const texts = mailTexts(
+  {
     webhook_backlog: {
       subject: 'Ereignisse von Stripe stauen sich',
       note: 'Käufe können bezahlt, aber noch nicht freigeschaltet sein. Der Worker versucht es jede Minute wieder. Hält es an, zeigt sein Protokoll die Ursache.',
@@ -59,22 +60,26 @@ const texts = {
     day: ' sind in den letzten 24 Stunden gescheitert.',
     button: 'Zum Admin-Bereich',
   },
-  en: {
+  (tr) => ({
     webhook_backlog: {
-      subject: 'Stripe events are piling up',
-      note: 'Purchases may be paid but not unlocked yet. The worker retries every minute. If this continues, its log shows the cause.',
+      subject: tr('Stripe events are piling up'),
+      note: tr(
+        'Purchases may be paid but not unlocked yet. The worker retries every minute. If this continues, its log shows the cause.',
+      ),
     },
     payment_failures: {
-      subject: 'Many payments are failing',
-      note: 'That share is at least twice as high as in the week before. Stripe lists the reasons under Payments.',
+      subject: tr('Many payments are failing'),
+      note: tr(
+        'That share is at least twice as high as in the week before. Stripe lists the reasons under Payments.',
+      ),
     },
-    waiting: (n: number) => (n === 1 ? 'One event has' : `${n} events have`),
-    since: ' been waiting for more than 15 minutes.',
-    failed: (n: number, of: number) => `${n} of ${of} payments`,
-    day: ' failed in the last 24 hours.',
-    button: 'Go to admin area',
-  },
-};
+    waiting: (n: number) => (n === 1 ? tr('One event has') : tr('{0} events have', n)),
+    since: tr(' been waiting for more than 15 minutes.'),
+    failed: (n: number, of: number) => tr('{0} of {1} payments', n, of),
+    day: tr(' failed in the last 24 hours.'),
+    button: tr('Go to admin area'),
+  }),
+);
 
 /** Meldet Störungen allen Admins. `claim` verhindert, dass derselbe Alarm jede Minute kommt. */
 export async function sendHealthAlarms(

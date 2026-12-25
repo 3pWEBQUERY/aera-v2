@@ -1,10 +1,12 @@
+import { storedLocale, type PageLocale } from '@aera/core/translation';
 import { accountEmailJob } from '@aera/core/queues';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 
 type Change = 'created' | 'email_changed' | 'admin' | 'moderator';
 
-const texts: Record<'de' | 'en', Record<Change, EmailText>> = {
-  de: {
+const texts: Record<PageLocale, Record<Change, EmailText>> = mailTexts(
+  {
     created: {
       subject: 'Dein Konto bei Ovateo',
       intro: [
@@ -38,33 +40,47 @@ const texts: Record<'de' | 'en', Record<Change, EmailText>> = {
       note: 'Dafür brauchst du einen zweiten Faktor. Beim ersten Öffnen führen wir dich durch das Einrichten.',
     },
   },
-  en: {
+  (tr) => ({
     created: {
-      subject: 'Your Ovateo account',
-      intro: ['The Ovateo team has ', 'created an account', ' for you. Sign in with this address.'],
-      button: 'Sign in',
-      note: 'You don’t need a password, we’ll send you a link. Don’t want an account? You can ignore this email.',
+      subject: tr('Your Ovateo account'),
+      intro: [
+        tr('The Ovateo team has '),
+        tr('created an account'),
+        tr(' for you. Sign in with this address.'),
+      ],
+      button: tr('Sign in'),
+      note: tr(
+        'You don’t need a password, we’ll send you a link. Don’t want an account? You can ignore this email.',
+      ),
     },
     email_changed: {
-      subject: 'Your email address was changed',
-      intro: ['Your Ovateo account now uses ', 'a different email address', '. This one no longer works.'],
-      button: 'Go to Ovateo',
-      note: 'The Ovateo team made this change. Didn’t ask for it? Please get in touch with us.',
+      subject: tr('Your email address was changed'),
+      intro: [
+        tr('Your Ovateo account now uses '),
+        tr('a different email address'),
+        tr('. This one no longer works.'),
+      ],
+      button: tr('Go to Ovateo'),
+      note: tr('The Ovateo team made this change. Didn’t ask for it? Please get in touch with us.'),
     },
     moderator: {
-      subject: 'You’re now a moderator',
-      intro: ['You can now review ', 'reports, creators and uploads', ' on Ovateo.'],
-      button: 'Go to the admin area',
-      note: 'You’ll need a second factor. We’ll guide you through setting it up the first time you open it.',
+      subject: tr('You’re now a moderator'),
+      intro: [tr('You can now review '), tr('reports, creators and uploads'), tr(' on Ovateo.')],
+      button: tr('Go to the admin area'),
+      note: tr(
+        'You’ll need a second factor. We’ll guide you through setting it up the first time you open it.',
+      ),
     },
     admin: {
-      subject: 'You’re now an admin',
-      intro: ['You now have ', 'full access to the admin area', ' of Ovateo.'],
-      button: 'Go to the admin area',
-      note: 'You’ll need a second factor. We’ll guide you through setting it up the first time you open it.',
+      subject: tr('You’re now an admin'),
+      intro: [tr('You now have '), tr('full access to the admin area'), tr(' of Ovateo.')],
+      button: tr('Go to the admin area'),
+      note: tr(
+        'You’ll need a second factor. We’ll guide you through setting it up the first time you open it.',
+      ),
     },
-  },
-};
+  }),
+);
 const PATHS: Record<Change, string> = {
   created: '/anmelden',
   email_changed: '/',
@@ -88,7 +104,7 @@ export async function sendAccountEmail(deps: EmailDeps, data: unknown) {
   const to = job.change === 'email_changed' ? job.to : user?.email;
   if (!user || !change || !to) return 'obsolete';
   if (await isSuppressed(db, to)) return 'suppressed';
-  const locale = user.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(user.locale);
   await deliver(
     deps,
     { to, ...renderEmail(locale, new URL(PATHS[change], webOrigin).href, texts[locale][change]) },

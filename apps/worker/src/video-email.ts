@@ -1,9 +1,11 @@
+import { storedLocale, formatLocale, type PageLocale } from '@aera/core/translation';
 import { rowJob, videoLimitJob } from '@aera/core/queues';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 
 type Text = EmailText;
-const texts = {
-  de: {
+const texts = mailTexts(
+  {
     80: (minutes: string): Text => ({
       subject: 'Deine kostenlosen Videos erreichen bald die Grenze',
       intro: [
@@ -55,65 +57,89 @@ const texts = {
       note: 'Entferne das Video und lade es nochmals hoch, am besten als MP4.',
     }),
   },
-  en: {
+  (tr) => ({
     80: (minutes: string): Text => ({
-      subject: 'Your free videos are close to the limit',
+      subject: tr('Your free videos are close to the limit'),
       intro: [
-        'Visitors and followers have watched ',
-        '80 percent',
-        ` of this month’s ${minutes} free minutes.`,
+        tr('Visitors and followers have watched '),
+        tr('80 percent'),
+        tr(' of this month’s {0} free minutes.', minutes),
       ],
-      button: 'See usage',
-      note: 'Once they are used up, your videos pause for them until the end of the month. Members and buyers can always watch.',
+      button: tr('See usage'),
+      note: tr(
+        'Once they are used up, your videos pause for them until the end of the month. Members and buyers can always watch.',
+      ),
     }),
     100: (minutes: string): Text => ({
-      subject: 'Your free videos are paused',
-      intro: ['Visitors and followers have watched ', `all ${minutes} free minutes`, ' of this month.'],
-      button: 'See usage',
-      note: 'On the first of the month your videos play for everyone again. Members and buyers can always watch.',
+      subject: tr('Your free videos are paused'),
+      intro: [
+        tr('Visitors and followers have watched '),
+        tr('all {0} free minutes', minutes),
+        tr(' of this month.'),
+      ],
+      button: tr('See usage'),
+      note: tr(
+        'On the first of the month your videos play for everyone again. Members and buyers can always watch.',
+      ),
     }),
     failed: (name: string): Text => ({
-      subject: 'Your video couldn’t be converted',
+      subject: tr('Your video couldn’t be converted'),
       intro: [
-        'Something is wrong with the file ',
-        `“${name}”`,
-        '. The post is waiting until you replace it.',
+        tr('Something is wrong with the file '),
+        tr('“{0}”', name),
+        tr('. The post is waiting until you replace it.'),
       ],
-      button: 'Go to your posts',
-      note: 'Open the post, remove the video and upload it again, ideally as MP4.',
+      button: tr('Go to your posts'),
+      note: tr('Open the post, remove the video and upload it again, ideally as MP4.'),
     }),
     live: (name: string): Text => ({
-      subject: 'Your video couldn’t be converted',
-      intro: ['Something is wrong with the file ', `“${name}”`, ', so it doesn’t appear in the post.'],
-      button: 'Go to your posts',
-      note: 'Open the post, remove the video and upload it again, ideally as MP4.',
+      subject: tr('Your video couldn’t be converted'),
+      intro: [
+        tr('Something is wrong with the file '),
+        tr('“{0}”', name),
+        tr(', so it doesn’t appear in the post.'),
+      ],
+      button: tr('Go to your posts'),
+      note: tr('Open the post, remove the video and upload it again, ideally as MP4.'),
     }),
     lesson: (name: string): Text => ({
-      subject: 'Your video couldn’t be converted',
-      intro: ['Something is wrong with the file ', `“${name}”`, ', so the lesson shows no video.'],
-      button: 'Go to the course',
-      note: 'Open the lesson, remove the video and upload it again, ideally as MP4.',
+      subject: tr('Your video couldn’t be converted'),
+      intro: [
+        tr('Something is wrong with the file '),
+        tr('“{0}”', name),
+        tr(', so the lesson shows no video.'),
+      ],
+      button: tr('Go to the course'),
+      note: tr('Open the lesson, remove the video and upload it again, ideally as MP4.'),
     }),
     message: (name: string): Text => ({
-      subject: 'Your video couldn’t be converted',
-      intro: ['Something is wrong with the file ', `“${name}”`, ', so your message wasn’t sent.'],
-      button: 'Go to your inbox',
-      note: 'Discard the message and send the video again, ideally as MP4.',
+      subject: tr('Your video couldn’t be converted'),
+      intro: [
+        tr('Something is wrong with the file '),
+        tr('“{0}”', name),
+        tr(', so your message wasn’t sent.'),
+      ],
+      button: tr('Go to your inbox'),
+      note: tr('Discard the message and send the video again, ideally as MP4.'),
     }),
     broadcast: (name: string): Text => ({
-      subject: 'Your video couldn’t be converted',
-      intro: ['Something is wrong with the file ', `“${name}”`, ', so your broadcast won’t be sent.'],
-      button: 'Go to the broadcast',
-      note: 'Remove the video and upload it again, ideally as MP4.',
+      subject: tr('Your video couldn’t be converted'),
+      intro: [
+        tr('Something is wrong with the file '),
+        tr('“{0}”', name),
+        tr(', so your broadcast won’t be sent.'),
+      ],
+      button: tr('Go to the broadcast'),
+      note: tr('Remove the video and upload it again, ideally as MP4.'),
     }),
-  },
-};
+  }),
+);
 
 async function send(
   deps: EmailDeps,
   creator_id: string,
   path: string,
-  write: (t: (typeof texts)['de'], locale: 'de' | 'en') => Text,
+  write: (t: (typeof texts)['de'], locale: PageLocale) => Text,
 ) {
   const creator = await deps.db.creators.findUnique({
     where: { id: creator_id },
@@ -122,7 +148,7 @@ async function send(
   const user = creator?.users_creators_owner_user_idTousers;
   if (!user?.email || user.status !== 'active') return 'obsolete';
   if (await isSuppressed(deps.db, user.email)) return 'suppressed';
-  const locale = user.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(user.locale);
   const mail = renderEmail(locale, new URL(path, deps.webOrigin).href, write(texts[locale], locale));
   await deliver(deps, { to: user.email, ...mail }, { kind: 'creator_tasks', user_id: user.id, creator_id });
   return 'sent';
@@ -134,9 +160,7 @@ export async function sendVideoLimitEmail(deps: EmailDeps, data: unknown) {
   const active = await deps.db.creator_plans.findFirst({ where: { creator_id: id, ended_at: null } });
   const plan = await deps.db.plans.findUniqueOrThrow({ where: { code: active?.plan_code ?? 'standard' } });
   return send(deps, id, '/studio/einstellungen#settings-videos', (t, locale) =>
-    t[percent](
-      new Intl.NumberFormat(locale === 'de' ? 'de-CH' : 'en-GB').format(plan.free_video_minutes_per_month),
-    ),
+    t[percent](new Intl.NumberFormat(formatLocale(locale)).format(plan.free_video_minutes_per_month)),
   );
 }
 

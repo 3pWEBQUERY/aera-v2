@@ -4,9 +4,19 @@ import { z } from 'zod';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { notFound } from '../lib/problem';
 import { renderStatement } from '../lib/statement';
-import { requestLocale } from '../lib/users';
+import { requestPageLocale } from '../lib/users';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
+
+const fileLabel = {
+  de: 'abrechnung',
+  en: 'statement',
+  es: 'liquidacion',
+  fr: 'releve',
+  it: 'rendiconto',
+  nl: 'maandoverzicht',
+  pt: 'extrato',
+};
 
 const periodStart = (row: creator_statements) => row.period_start.toISOString().slice(0, 10);
 
@@ -38,8 +48,9 @@ export async function statementRoutes(app: App) {
       });
       if (!row) throw notFound();
       const start = periodStart(row);
+      const locale = requestPageLocale(request);
       const pdf = await renderStatement({
-        locale: requestLocale(request),
+        locale,
         issuer: { name: env.LEGAL_NAME ?? 'Ovateo', address: env.LEGAL_ADDRESS ?? null },
         creator: row.creators.name,
         periodStart: start,
@@ -50,7 +61,7 @@ export async function statementRoutes(app: App) {
         .type('application/pdf')
         .header(
           'content-disposition',
-          `attachment; filename="ovateo-abrechnung-${start.slice(0, 7)}-${row.currency}.pdf"`,
+          `attachment; filename="ovateo-${fileLabel[locale]}-${start.slice(0, 7)}-${row.currency}.pdf"`,
         )
         .header('cache-control', 'private, no-store')
         .send(pdf);

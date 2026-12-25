@@ -1,12 +1,26 @@
+import { storedLocale, formatLocale, type PageLocale } from '@aera/core/translation';
 import { calendarFile } from '@aera/core/calendar';
 import { linkBookingJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody } from './post-email';
 
 type Text = (other: string, title: string) => EmailText;
-const texts: Record<'de' | 'en', Record<'visitor' | 'creator', Record<'booked' | 'canceled', Text>>> = {
-  de: {
+const appointmentFile = {
+  de: 'termin.ics',
+  en: 'appointment.ics',
+  es: 'cita.ics',
+  fr: 'rendez-vous.ics',
+  it: 'appuntamento.ics',
+  nl: 'afspraak.ics',
+  pt: 'marcacao.ics',
+};
+const texts: Record<
+  PageLocale,
+  Record<'visitor' | 'creator', Record<'booked' | 'canceled', Text>>
+> = mailTexts(
+  {
     visitor: {
       booked: (other, title) => ({
         subject: `Dein Termin mit ${other}`,
@@ -36,37 +50,39 @@ const texts: Record<'de' | 'en', Record<'visitor' | 'creator', Record<'booked' |
       }),
     },
   },
-  en: {
+  (tr) => ({
     visitor: {
       booked: (other, title) => ({
-        subject: `Your appointment with ${other}`,
-        intro: ['', title, ' is booked.'],
-        button: 'View or cancel appointment',
-        note: 'The attachment adds the appointment to your calendar. Didn’t book anything? Then please cancel it.',
+        subject: tr('Your appointment with {0}', other),
+        intro: ['', title, tr(' is booked.')],
+        button: tr('View or cancel appointment'),
+        note: tr(
+          'The attachment adds the appointment to your calendar. Didn’t book anything? Then please cancel it.',
+        ),
       }),
       canceled: (other, title) => ({
-        subject: `${other} canceled your appointment`,
-        intro: ['', title, ' will not take place.'],
-        button: 'Find a new time',
-        note: 'You’re getting this email because you booked the appointment.',
+        subject: tr('{0} canceled your appointment', other),
+        intro: ['', title, tr(' will not take place.')],
+        button: tr('Find a new time'),
+        note: tr('You’re getting this email because you booked the appointment.'),
       }),
     },
     creator: {
       booked: (other, title) => ({
-        subject: `New appointment with ${other}`,
-        intro: ['', title, ' through your link page.'],
-        button: 'View all appointments',
-        note: 'Reply to this email and your answer goes straight to them.',
+        subject: tr('New appointment with {0}', other),
+        intro: ['', title, tr(' through your link page.')],
+        button: tr('View all appointments'),
+        note: tr('Reply to this email and your answer goes straight to them.'),
       }),
       canceled: (other, title) => ({
-        subject: `${other} canceled the appointment`,
-        intro: ['', title, ' will not take place. The time is free again.'],
-        button: 'View all appointments',
-        note: 'Reply to this email and your answer goes straight to them.',
+        subject: tr('{0} canceled the appointment', other),
+        intro: ['', title, tr(' will not take place. The time is free again.')],
+        button: tr('View all appointments'),
+        note: tr('Reply to this email and your answer goes straight to them.'),
       }),
     },
-  },
-};
+  }),
+);
 
 /** Meldet einen Termin von der Link-Seite, gebucht oder abgesagt, der Person oder dem Creator (S-5). */
 export async function sendLinkBookingEmail(deps: EmailDeps, data: unknown) {
@@ -85,9 +101,9 @@ export async function sendLinkBookingEmail(deps: EmailDeps, data: unknown) {
   if (!address || (!visitor && owner.status !== 'active') || (await isSuppressed(db, address)))
     return 'obsolete';
 
-  const locale = (visitor ? booking.locale : owner.locale) === 'en' ? 'en' : 'de';
+  const locale = storedLocale(visitor ? booking.locale : owner.locale);
   const time_zone = visitor ? booking.time_zone : owner.time_zone;
-  const when = new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+  const when = new Intl.DateTimeFormat(formatLocale(locale), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -132,7 +148,7 @@ export async function sendLinkBookingEmail(deps: EmailDeps, data: unknown) {
       ...(event === 'booked' && {
         attachments: [
           {
-            filename: locale === 'de' ? 'termin.ics' : 'appointment.ics',
+            filename: appointmentFile[locale],
             contentType: 'text/calendar; charset=utf-8',
             content: calendarFile({
               id,

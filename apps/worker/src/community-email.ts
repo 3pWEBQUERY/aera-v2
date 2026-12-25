@@ -1,15 +1,17 @@
+import { storedLocale, type PageLocale } from '@aera/core/translation';
 import { entryPath, ROUND_ANSWER_DAYS } from '@aera/core/forum';
 import { creatorUrl } from '@aera/core/page';
 import { rowJob } from '@aera/core/queues';
 import { textBlocks } from '@aera/core/rich-text';
 import { createToken, hashToken } from '@aera/core/tokens';
 import type { Db } from '@aera/db';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, wantsEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody, unsubscribeHeaders } from './post-email';
 
 type Kind = 'question' | 'reply' | 'mention' | 'approved' | 'removed';
-const texts: Record<'de' | 'en', Record<Kind, (name: string, title: string) => EmailText>> = {
-  de: {
+const texts: Record<PageLocale, Record<Kind, (name: string, title: string) => EmailText>> = mailTexts(
+  {
     question: (name, title) => ({
       subject: `${name} hat dir eine bezahlte Frage gestellt`,
       intro: ['Neue bezahlte Frage in der Fragerunde «', title, '».'],
@@ -41,41 +43,46 @@ const texts: Record<'de' | 'en', Record<Kind, (name: string, title: string) => E
       note: `Du bekommst diese E-Mail, weil du im Forum von ${name} geschrieben hast.`,
     }),
   },
-  en: {
+  (tr) => ({
     question: (name, title) => ({
-      subject: `${name} asked you a paid question`,
-      intro: ['A new paid question in the Q&A “', title, '”.'],
-      button: 'Answer the question',
-      note: `You have until ${ROUND_ANSWER_DAYS} days after the Q&A ends. Without an answer, the fan gets their money back.`,
+      subject: tr('{0} asked you a paid question', name),
+      intro: [tr('A new paid question in the Q&A “'), title, '”.'],
+      button: tr('Answer the question'),
+      note: tr(
+        'You have until {0} days after the Q&A ends. Without an answer, the fan gets their money back.',
+        ROUND_ANSWER_DAYS,
+      ),
     }),
     reply: (name, title) => ({
-      subject: `${name} replied in “${title}”`,
-      intro: ['A new reply in the topic “', title, '”.'],
-      button: 'View reply',
-      note: 'You’re getting this email because you follow this topic or wrote in it. We won’t email you about further replies until you open it.',
+      subject: tr('{0} replied in “{1}”', name, title),
+      intro: [tr('A new reply in the topic “'), title, '”.'],
+      button: tr('View reply'),
+      note: tr(
+        'You’re getting this email because you follow this topic or wrote in it. We won’t email you about further replies until you open it.',
+      ),
     }),
     mention: (name, title) => ({
-      subject: `${name} mentioned you`,
-      intro: ['You were mentioned in the topic “', title, '”.'],
-      button: 'View mention',
-      note: 'You’re getting this email because someone mentioned you in the forum.',
+      subject: tr('{0} mentioned you', name),
+      intro: [tr('You were mentioned in the topic “'), title, '”.'],
+      button: tr('View mention'),
+      note: tr('You’re getting this email because someone mentioned you in the forum.'),
     }),
     approved: (name, title) => ({
-      subject: `Your entry at ${name} was approved`,
-      intro: ['Your entry in the topic “', title, '” is now visible to everyone.'],
-      button: 'View entry',
-      note: `You’re getting this email because you wrote in ${name}’s forum.`,
+      subject: tr('Your entry at {0} was approved', name),
+      intro: [tr('Your entry in the topic “'), title, tr('” is now visible to everyone.')],
+      button: tr('View entry'),
+      note: tr('You’re getting this email because you wrote in {0}’s forum.', name),
     }),
     removed: (name, title) => ({
-      subject: `Your entry at ${name} was removed`,
-      intro: ['The moderators removed your entry in the topic “', title, '”.'],
-      button: 'View entry',
-      note: `You’re getting this email because you wrote in ${name}’s forum.`,
+      subject: tr('Your entry at {0} was removed', name),
+      intro: [tr('The moderators removed your entry in the topic “'), title, '”.'],
+      button: tr('View entry'),
+      note: tr('You’re getting this email because you wrote in {0}’s forum.', name),
     }),
-  },
-};
-const LEAVE = { de: 'E-Mails aus dem Forum abbestellen', en: 'Turn off forum emails' };
-const REASON = { de: 'Begründung', en: 'Reason' };
+  }),
+);
+const LEAVE = mailTexts('E-Mails aus dem Forum abbestellen', (tr) => tr('Turn off forum emails'));
+const REASON = mailTexts('Begründung', (tr) => tr('Reason'));
 
 /**
  * Lädt eine Mitteilung aus einem Forum samt Wortlaut. Ergibt null, was inzwischen gelesen oder gelöscht ist. Von
@@ -110,7 +117,7 @@ export async function loadCommunityNotice(db: Db, id: string) {
   ]);
   if (!access?.ok || earlier) return null;
 
-  const locale = person.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(person.locale);
   const actor = notice.users_community_notices_actor_user_idTousers;
   const name =
     !actor || actor.id === creator.owner_user_id ? creator.name : (actor.display_name ?? creator.name);

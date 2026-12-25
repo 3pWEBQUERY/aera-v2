@@ -1,3 +1,4 @@
+import { storedLocale } from '@aera/core/translation';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { degrees, PDFDocument, type PDFImage, type PDFPage } from '@cantoo/pdf-lib';
@@ -12,12 +13,17 @@ const MAX_PIXELS = 60_000_000;
 const NAME_MAX = 40;
 
 const TEXTS = {
+  es: (name: string | null) => (name ? `Copia personal para ${name}` : 'Copia personal'),
+  fr: (name: string | null) => (name ? `Exemplaire personnel de ${name}` : 'Exemplaire personnel'),
+  it: (name: string | null) => (name ? `Copia personale di ${name}` : 'Copia personale'),
+  nl: (name: string | null) => (name ? `Persoonlijke kopie voor ${name}` : 'Persoonlijke kopie'),
+  pt: (name: string | null) => (name ? `Cópia pessoal de ${name}` : 'Cópia pessoal'),
   de: (name: string | null) => (name ? `Persönliche Kopie für ${name}` : 'Persönliche Kopie'),
   en: (name: string | null) => (name ? `Personal copy for ${name}` : 'Personal copy'),
 };
 export function markText(mark: { code: string; name: string | null; locale: string }) {
   const name = mark.name && [...mark.name].slice(0, NAME_MAX).join('');
-  return `${TEXTS[mark.locale === 'en' ? 'en' : 'de'](name)} · ${showCode(mark.code)}`;
+  return `${TEXTS[storedLocale(mark.locale)](name)} · ${showCode(mark.code)}`;
 }
 
 const escape = (text: string) =>
@@ -108,14 +114,14 @@ export async function markDownload({ db, storage }: Deps, data: unknown) {
   const { id } = rowJob.parse(data);
   const mark = await db.download_marks.findUnique({
     where: { id },
-    include: { media_assets: true, users: true, creators: true },
+    include: { media_assets: true, users: true },
   });
   if (!mark) return;
   const media = mark.media_assets;
   if (!media.storage_key || media.status !== 'ready') return;
   const type = markableType({ file_name: media.file_name, size_bytes: Number(media.size_bytes) });
   if (!type) return;
-  const text = markText({ code: mark.code, name: mark.users.display_name, locale: mark.creators.locale });
+  const text = markText({ code: mark.code, name: mark.users.display_name, locale: mark.users.locale });
   const original = await storage.get(media.storage_key);
   const copy = await (type === 'application/pdf' ? markPdf : markImage)(original, text);
   const storage_key = `copies/${media.id}/${randomUUID()}`;

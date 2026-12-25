@@ -1,9 +1,10 @@
 import { rowJob } from '@aera/core/queues';
+import { mailTexts } from './mail-texts';
 import { tellAdmins } from './admins';
 import type { EmailDeps } from './email';
 
-const texts = {
-  de: {
+const texts = mailTexts(
+  {
     subject: 'Verbotener Inhalt gesperrt',
     before: 'Ein Upload von ',
     after:
@@ -12,15 +13,17 @@ const texts = {
     button: 'Treffer ansehen',
     note: 'Die Datei nicht verbreiten und nicht löschen. Entscheide über das Konto und melde den Fall der zuständigen Behörde.',
   },
-  en: {
-    subject: 'Prohibited content blocked',
-    before: 'An upload by ',
-    after: ' matches known prohibited material. The file was blocked before anyone could see it.',
-    seen: ' matches known prohibited material. The file is now blocked.',
-    button: 'View match',
-    note: 'Do not share or delete the file. Decide about the account and report the case to the responsible authority.',
-  },
-};
+  (tr) => ({
+    subject: tr('Prohibited content blocked'),
+    before: tr('An upload by '),
+    after: tr(' matches known prohibited material. The file was blocked before anyone could see it.'),
+    seen: tr(' matches known prohibited material. The file is now blocked.'),
+    button: tr('View match'),
+    note: tr(
+      'Do not share or delete the file. Decide about the account and report the case to the responsible authority.',
+    ),
+  }),
+);
 
 /** Meldet allen Admins einen Treffer von Shield (A-2). Die Datei selbst steht weder in der E-Mail noch als Vorschau. */
 export async function sendScanAlarm(deps: EmailDeps, data: unknown) {

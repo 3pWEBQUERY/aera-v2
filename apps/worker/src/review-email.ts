@@ -1,9 +1,11 @@
+import { storedLocale } from '@aera/core/translation';
 import { rowJob } from '@aera/core/queues';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody } from './post-email';
 
-const texts = {
-  de: {
+const texts = mailTexts(
+  {
     approved: {
       subject: 'Deine Seite ist freigegeben',
       after: ' ist geprüft. Deine Einnahmen überweisen wir ab jetzt.',
@@ -19,23 +21,23 @@ const texts = {
     before: 'Deine Seite ',
     reason: 'Begründung',
   },
-  en: {
+  (tr) => ({
     approved: {
-      subject: 'Your page has been approved',
-      after: ' has been reviewed. From now on we transfer your earnings.',
-      button: 'Go to studio',
-      note: 'There is nothing else you need to do.',
+      subject: tr('Your page has been approved'),
+      after: tr(' has been reviewed. From now on we transfer your earnings.'),
+      button: tr('Go to studio'),
+      note: tr('There is nothing else you need to do.'),
     },
     rejected: {
-      subject: 'Your page has not been approved yet',
-      after: ' stays online, but we are not transferring your earnings yet.',
-      button: 'Go to your page',
-      note: 'Make the necessary changes. Then you can ask for another review under “Payouts”.',
+      subject: tr('Your page has not been approved yet'),
+      after: tr(' stays online, but we are not transferring your earnings yet.'),
+      button: tr('Go to your page'),
+      note: tr('Make the necessary changes. Then you can ask for another review under “Payouts”.'),
     },
-    before: 'Your page ',
-    reason: 'Reason',
-  },
-};
+    before: tr('Your page '),
+    reason: tr('Reason'),
+  }),
+);
 const PATHS = { approved: '/studio', rejected: '/seite?aufgabe=payout_account' };
 
 /** Teilt dem Creator mit, ob seine Seite vor der ersten Auszahlung freigegeben ist (A-1). */
@@ -55,7 +57,7 @@ export async function sendReviewEmail(deps: EmailDeps, data: unknown) {
   if (!user.email || user.status !== 'active') return 'obsolete';
   if (await isSuppressed(db, user.email)) return 'suppressed';
 
-  const locale = user.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(user.locale);
   const t = texts[locale];
   const { subject, after, button, note } = t[decision];
   const text: EmailText = {

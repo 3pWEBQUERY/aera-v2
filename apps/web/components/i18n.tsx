@@ -137,7 +137,9 @@ function LanguageDialog({ close, published }: { close: () => void; published?: L
               aria-pressed={automatic}
               onClick={() => choose('auto')}
             >
-              <Icon name="device" size={21} />
+              <span className={styles.device}>
+                <Icon name="device" size={21} />
+              </span>
               <span>
                 {t.auto}
                 <small>{automatic ? languageNames[locale] : t.follow}</small>
@@ -156,6 +158,13 @@ function LanguageDialog({ close, published }: { close: () => void; published?: L
                 aria-pressed={active}
                 onClick={() => choose(key)}
               >
+                <img
+                  className={styles.flag}
+                  src={`/flags/${key === 'en' ? 'gb' : key}.png`}
+                  width={28}
+                  height={28}
+                  alt=""
+                />
                 <span>
                   <span lang={key}>{languageNames[key]}</span>
                   {name && normalized(name) !== normalized(languageNames[key]) && <small>{name}</small>}

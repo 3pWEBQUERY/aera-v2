@@ -1,5 +1,6 @@
+import { formatLocale, type PageLocale } from '@aera/core/translation';
 import PDFDocument from 'pdfkit';
-import { BOLD, collect, FONT, TAGS } from './pdf';
+import { BOLD, collect, FONT } from './pdf';
 
 const texts = {
   de: {
@@ -18,10 +19,50 @@ const texts = {
     issued: 'Issued on',
     number: 'Number',
   },
+  es: {
+    title: 'Certificado',
+    holder: 'Se certifica que',
+    done: 'ha completado íntegramente el siguiente curso:',
+    by: (creator: string) => `Un curso de ${creator}`,
+    issued: 'Fecha de emisión:',
+    number: 'Número',
+  },
+  fr: {
+    title: 'Certificat',
+    holder: 'Nous certifions que',
+    done: 'a suivi l’intégralité du cours suivant :',
+    by: (creator: string) => `Un cours de ${creator}`,
+    issued: 'Délivré le',
+    number: 'Numéro',
+  },
+  it: {
+    title: 'Certificato',
+    holder: 'Si certifica che',
+    done: 'ha completato per intero il seguente corso:',
+    by: (creator: string) => `Un corso di ${creator}`,
+    issued: 'Data di rilascio:',
+    number: 'Numero',
+  },
+  nl: {
+    title: 'Certificaat',
+    holder: 'Hierbij verklaren wij dat',
+    done: 'de volgende cursus volledig heeft afgerond:',
+    by: (creator: string) => `Een cursus van ${creator}`,
+    issued: 'Uitgegeven op',
+    number: 'Nummer',
+  },
+  pt: {
+    title: 'Certificado',
+    holder: 'Certificamos que',
+    done: 'concluiu integralmente o seguinte curso:',
+    by: (creator: string) => `Um curso de ${creator}`,
+    issued: 'Emitido em',
+    number: 'Número',
+  },
 };
 
 export interface CertificateSheet {
-  locale: 'de' | 'en';
+  locale: PageLocale;
   number: string;
   holder: string;
   course: string;
@@ -40,7 +81,7 @@ export function renderCertificate(sheet: CertificateSheet) {
     size: 'A4',
     layout: 'landscape',
     margin: 72,
-    lang: TAGS[sheet.locale],
+    lang: formatLocale(sheet.locale),
     info: { Title: `${t.title}: ${sheet.course}`, Author: sheet.creator },
   });
   const done = collect(pdf);
@@ -66,7 +107,7 @@ export function renderCertificate(sheet: CertificateSheet) {
   centered(sheet.course, 290, BOLD, 22, 84);
   centered(t.by(sheet.creator), 386, FONT, 12, 36, '#5b616d');
 
-  const date = new Intl.DateTimeFormat(TAGS[sheet.locale], {
+  const date = new Intl.DateTimeFormat(formatLocale(sheet.locale), {
     dateStyle: 'long',
     timeZone: sheet.timeZone,
   }).format(sheet.issuedAt);

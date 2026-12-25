@@ -1,6 +1,8 @@
+import { storedLocale, type PageLocale } from '@aera/core/translation';
 import { rowJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
 import type { Db } from '@aera/db';
+import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody, LEAVE, unsubscribeHeaders } from './post-email';
 
@@ -15,8 +17,8 @@ interface Terms {
   tier: string | null;
   discount: { percent: number; months: number } | null;
 }
-const texts: Record<'de' | 'en', (terms: Terms) => EmailText> = {
-  de: ({ creator, tier, discount }) => ({
+const texts: Record<PageLocale, (terms: Terms) => EmailText> = mailTexts(
+  ({ creator, tier, discount }) => ({
     subject: `${creator} zieht um`,
     intro: [
       '',
@@ -36,27 +38,42 @@ const texts: Record<'de' | 'en', (terms: Terms) => EmailText> = {
     button: 'Einladung ansehen',
     note: `Du bekommst diese E-Mail, weil du ${creator} auf Patreon unterstützt.`,
   }),
-  en: ({ creator, tier, discount }) => ({
-    subject: `${creator} is moving`,
-    intro: [
-      '',
-      creator,
-      ` has a new page on Ovateo and invites you to come along${tier ? ` with the “${tier}” membership` : ''}.`,
-    ],
-    body: paragraphs([
-      ...(discount
-        ? [
-            discount.months === 1
-              ? `You pay ${discount.percent}% less in the first month. The discount is valid for ${OFFER_DAYS} days.`
-              : `You pay ${discount.percent}% less for the first ${discount.months} months. The discount is valid for ${OFFER_DAYS} days.`,
-          ]
-        : []),
-      'Your membership on Patreon continues unchanged until you cancel it there yourself. We have no payment details of yours.',
-    ]),
-    button: 'View invitation',
-    note: `You’re getting this email because you support ${creator} on Patreon.`,
-  }),
-};
+  (tr) =>
+    ({ creator, tier, discount }) => ({
+      subject: tr('{0} is moving', creator),
+      intro: [
+        '',
+        creator,
+        tr(
+          ' has a new page on Ovateo and invites you to come along{0}.',
+          tier ? tr(' with the “{0}” membership', tier) : '',
+        ),
+      ],
+      body: paragraphs([
+        ...(discount
+          ? [
+              discount.months === 1
+                ? tr(
+                    'You pay {0}% less in the first month. The discount is valid for {1} days.',
+                    discount.percent,
+                    OFFER_DAYS,
+                  )
+                : tr(
+                    'You pay {0}% less for the first {1} months. The discount is valid for {2} days.',
+                    discount.percent,
+                    discount.months,
+                    OFFER_DAYS,
+                  ),
+            ]
+          : []),
+        tr(
+          'Your membership on Patreon continues unchanged until you cancel it there yourself. We have no payment details of yours.',
+        ),
+      ]),
+      button: tr('View invitation'),
+      note: tr('You’re getting this email because you support {0} on Patreon.', creator),
+    }),
+);
 
 /** Ohne diese Zeile stünde die Einladung für immer auf «wird verschickt». Der Creator kann sie danach neu auslösen. */
 export const giveUpInvite = (db: Db, data: unknown) =>
@@ -109,7 +126,7 @@ export async function sendImportInvite(deps: EmailDeps, data: unknown) {
 
   const url = new URL('/einladung', webOrigin);
   url.hash = token;
-  const locale = creator.locale === 'en' ? 'en' : 'de';
+  const locale = storedLocale(creator.locale);
   const text = texts[locale]({
     creator: creator.name,
     tier: member.import_tiers?.tiers?.name ?? null,

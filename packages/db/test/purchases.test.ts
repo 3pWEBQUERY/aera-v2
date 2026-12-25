@@ -7,6 +7,7 @@ import {
   createOrder,
   GRACE_MS,
   recordPayment,
+  receiptItemName,
   syncSubscription,
   type OrderLine,
   type SubscriptionState,
@@ -360,4 +361,18 @@ describe('Mitgliedschaft', () => {
       ['canceled', -1000],
     ]);
   });
+});
+
+it('übersetzt nur die Zusätze zum gespeicherten Namen auf dem Beleg', () => {
+  const gift = { gifts: { months: 3 }, passes: null };
+  expect(receiptItemName('it', 'Geschenk: Alte Stufe, 3 Monate', gift)).toBe('Regalo: Alte Stufe, 3 mesi');
+  expect(receiptItemName('nl', 'Cadeau\u00a0: L’art, 3 mois', gift)).toBe('Cadeau: L’art, 3 maanden');
+  expect(receiptItemName('fr', 'Regalo: Foto', { gifts: { months: null }, passes: null })).toBe(
+    'Cadeau\u00a0: Foto',
+  );
+  expect(receiptItemName('es', 'Geschenk: Titel', undefined)).toBe('Geschenk: Titel');
+  expect(receiptItemName('es', 'Ursprünglicher Titel', gift)).toBe('Ursprünglicher Titel');
+  expect(receiptItemName('pt', 'Zeitpass für 24 Stunden', { gifts: null, passes: { hours: 24 } })).toBe(
+    'Passe de 24 horas',
+  );
 });

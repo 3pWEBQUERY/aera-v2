@@ -102,6 +102,15 @@ it('meldet eine Antwort mit Link, ohne Verdecktes zu verraten', async () => {
   expect(await send(await notice('reply', (await answer()).id))).toBe('sent');
 });
 
+it('schickt Betreff, Hinweis und Abmeldelink in der Kontosprache und lässt den Beitrag unverändert', async () => {
+  const person = await db.users.create({ data: { email: 'jo@example.com', locale: 'pt' } });
+  expect(await send(await notice('reply', (await answer()).id, person.id))).toBe('sent');
+  expect(sent[0]!.subject).toBe('Mira Vale respondeu em «Teig reisst»');
+  expect(sent[0]!.html).toContain('<html lang="pt">');
+  expect(sent[0]!.text).toContain('Desativar e-mails do fórum');
+  expect(sent[0]!.text).toContain('Butter <kalt>');
+});
+
 it('nennt den Grund, wenn die Moderation etwas entfernt', async () => {
   const removed = await answer(lea, { status: 'removed', status_reason: 'Werbung' });
   expect(await send(await notice('removed', removed.id))).toBe('sent');

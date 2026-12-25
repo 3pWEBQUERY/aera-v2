@@ -143,7 +143,8 @@ it('nimmt Angemeldete sofort auf die Warteliste und andere nach der Bestätigung
   expect(
     code(await guest.request('POST', list, { email: 'tom@example.com' }, { 'x-aera-proof': 'x' })),
   ).toEqual([403, 'proof_missing']);
-  const join = () => guest.request('POST', list, { email: 'Tom@example.com' });
+  const join = () =>
+    guest.request('POST', list, { email: 'Tom@example.com' }, { 'accept-language': 'pt-BR, en;q=0.5' });
   expect((await join()).json()).toEqual({ status: 'confirm' });
   const mails = () => h.jobs.filter(([name]) => name === 'waitlist').length;
   expect(mails()).toBe(1);
@@ -154,6 +155,7 @@ it('nimmt Angemeldete sofort auf die Warteliste und andere nach der Bestätigung
   expect(await count()).toBe(0);
 
   const entry = await h.db.waitlist_entries.findFirstOrThrow({ where: { email: 'tom@example.com' } });
+  expect(entry.locale).toBe('pt');
   const setToken = () =>
     h.db.waitlist_entries.updateMany({
       where: { email: 'tom@example.com' },
