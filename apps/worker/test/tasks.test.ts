@@ -12,6 +12,7 @@ import type { Mail } from '../src/mailer';
 import { sendModerationEmail } from '../src/moderation-email';
 import { sendReviewEmail } from '../src/review-email';
 import { applyLaterPrices, publishDuePosts } from '../src/scheduled-posts';
+import { sendShopMail } from '../src/shop-mail';
 import { processStripeEvent } from '../src/stripe-event';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -30,6 +31,35 @@ beforeAll(async () => {
 afterAll(async () => {
   await db?.$disconnect();
   await database?.drop();
+});
+
+it('versendet Bestellmails auch bei einer vollen Warteschlange ohne zugehörige Sendung', async () => {
+  await db.shop_mail.createMany({
+    data: Array.from({ length: 40 }, () => ({ event: 'new', next_at: new Date(0) })),
+  });
+  const order = await db.orders.create({
+    data: { creator_id: creatorId, user_id: userId, currency: 'CHF', total_minor: 1500, status: 'paid' },
+  });
+  await db.shipments.create({
+    data: {
+      creator_id: creatorId,
+      order_id: order.id,
+      postage: 0,
+      details: {},
+      shop_mail: { create: { event: 'new' } },
+    },
+  });
+  const messages: Mail[] = [];
+  const deps = {
+    db,
+    webOrigin: 'https://aera.example',
+    sendMail: async (mail: Mail) => String(messages.push(mail)),
+  };
+  await sendShopMail(deps);
+  await sendShopMail(deps);
+  expect(messages).toMatchObject([{ to: 'lea@example.com', subject: 'Bestellung bestätigt' }]);
+  expect(messages[0]!.text).toContain('/bestellungen#' + order.id);
+  expect(await db.shop_mail.count({ where: { attempts: { gt: 0 } } })).toBe(0);
 });
 
 it('veröffentlicht nur geplante Beiträge, deren Zeitpunkt da ist', async () => {

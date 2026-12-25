@@ -44,12 +44,13 @@ export async function sendShopMail({ db, sendMail, webOrigin }: EmailDeps) {
     });
   }
   const queue = await db.shop_mail.findMany({
-    where: { next_at: { lte: new Date() }, attempts: { lt: 12 } },
+    where: { order_id: { not: null }, next_at: { lte: new Date() }, attempts: { lt: 12 } },
     orderBy: { next_at: 'asc' },
     take: 40,
     include: { shipments: { include: { orders: { include: { users: true, creators: true } } } } },
   });
   for (const { id, event, shipments: s, attempts } of queue) {
+    if (!s) continue;
     const claim = await db.shop_mail.updateMany({
       where: { id, attempts },
       data: {
