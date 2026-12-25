@@ -57,7 +57,9 @@ test('lädt ins Team ein, und jede Rolle sieht nur ihren Teil', async ({ page, b
   await shot(page, '201-team', true);
 
   // Ein Fan kommentiert, damit es etwas zu moderieren gibt.
-  const fan = await openFan(browser, page, '10.91.1.2');
+  // Eigene Testadressen, damit parallele Browserläufe keine gemeinsame Anfragegrenze haben.
+  const subnet = page.viewportSize()!.width <= 1020 ? '10.91.2.' : '10.91.3.';
+  const fan = await openFan(browser, page, subnet + '2');
   await signIn(fan, newEmail());
   await expect(fan).toHaveURL('/uebersicht');
   await fan.goto(`/c/${handle}/beitrag/hallo`);
@@ -68,7 +70,7 @@ test('lädt ins Team ein, und jede Rolle sieht nur ihren Teil', async ({ page, b
   );
 
   // Der Link aus der E-Mail führt zur Anmeldung und danach zu den Einladungen.
-  const helper = await openFan(browser, page, '10.91.1.3');
+  const helper = await openFan(browser, page, subnet + '3');
   watch(helper);
   const box = helper.getByRole('dialog');
   await helper.goto(await linkFor(email));
@@ -96,7 +98,11 @@ test('lädt ins Team ein, und jede Rolle sieht nur ihren Teil', async ({ page, b
     expect(helper).toHaveURL('/studio', { timeout: 3000 }),
   );
   const menu = helper.getByRole('navigation', { name: 'Studio' });
-  await expect(menu.getByRole('link')).toHaveText(['Start', 'Kommentare']);
+  // Auf kleineren Bildschirmen liegt das Hilfecenter im Menü «Mehr».
+  const mobile = helper.viewportSize()!.width <= 1020;
+  await expect(menu.getByRole('link')).toHaveText(
+    mobile ? ['Start', 'Kommentare'] : ['Start', 'Kommentare', 'Hilfecenter'],
+  );
   await expect(helper.getByRole('button', { name: /^Umsatz/ })).toBeHidden();
   await expect(helper.getByRole('button', { name: 'Erstellen' })).toBeHidden();
   await expectAccessible(helper);

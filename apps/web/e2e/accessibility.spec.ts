@@ -158,6 +158,7 @@ const ELSEWHERE: Record<string, string> = {
   '/einwilligung/auszahlung': 'guardian-payout.spec.ts',
   '/folgen/[handle]': 'fan.spec.ts',
   '/geschenk/[code]': 'gifts.spec.ts',
+  '/hilfe/[[...path]]': 'help.spec.ts',
   '/nachricht/[handle]': 'inbox.spec.ts',
   '/stream-alerts': 'alerts.spec.ts',
   '/stream-freigabe': 'stream.spec.ts',
