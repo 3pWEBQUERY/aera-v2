@@ -323,7 +323,10 @@ export const forumDe = {
     },
     notices: {
       title: 'Mitteilungen',
-      none: 'Hier erscheint, wenn dir jemand in einem Forum antwortet, dich erwähnt oder deine Beiträge kommentiert.',
+      none: 'Noch keine Mitteilungen',
+      emptyText:
+        'Wenn dir jemand im Forum antwortet, dich erwähnt oder einen deiner Beiträge kommentiert, siehst du es hier.',
+      settings: 'Mitteilungen anpassen',
       unread: (n: number) => (n === 1 ? '1 neue Mitteilung' : `${n} neue Mitteilungen`),
       fresh: 'Neu',
       readAll: 'Alle als gelesen markieren',

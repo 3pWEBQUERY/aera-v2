@@ -71,7 +71,11 @@ test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, ba
     expect(fan.getByText('Am Schluss gewinnt Tom')).toBeVisible({ timeout: 1000 }),
   );
 
-  // Ein Mitglied antwortet, erwähnt den Creator und wertet.
+  await fan.goto('/mitteilungen');
+  const empty = fan.getByRole('heading', { name: 'Noch keine Mitteilungen' });
+  await expect(empty).toBeVisible();
+
+  // Ein Mitglied antwortet, erwähnt die Autorin und wertet.
   const member = await openFan(browser, page, '10.71.0.2');
   await signIn(member, await payingFan(handle, 'Jonas Keller', { months: 14 }));
   await expect(member).toHaveURL('/uebersicht');
@@ -88,7 +92,9 @@ test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, ba
   await member.getByRole('button', { name: 'Hoch werten: Welche Kamera nutzt du?' }).click();
   await expect(member.locator('.thread-tools .votes b')).toHaveText('1 Punkte');
 
-  // Lea erfährt davon.
+  // Die erste Mitteilung ersetzt die leere Ansicht auch ohne Neuladen.
+  await expect(fan.getByRole('link', { name: /Jonas Keller hat dich in/ })).toBeVisible({ timeout: 15_000 });
+  await expect(empty).toBeHidden();
   await fan.goto('/uebersicht');
   await fan.getByRole('link', { name: '1 neue Mitteilung' }).click();
   await expect(fan.getByRole('heading', { level: 1, name: 'Mitteilungen' })).toBeVisible();

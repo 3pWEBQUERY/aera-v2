@@ -256,6 +256,33 @@ test('gibt die eigenen Daten heraus und plant die Löschung des Kontos', async (
   await expect(page.getByRole('heading', { name: 'Konto löschen' })).toBeFocused();
 });
 
+test('zeigt bei leeren Mitteilungen die Wege zu Creatorn und Einstellungen', async ({ page, isMobile }) => {
+  await signIn(page, newEmail());
+  await expect(page).toHaveURL('/uebersicht');
+  await page.goto('/mitteilungen');
+  const empty = page.getByRole('region', { name: 'Noch keine Mitteilungen' });
+  await expect(empty).toBeVisible();
+  await empty.locator('img').evaluate((img: HTMLImageElement) => img.decode());
+  await expect(page.getByRole('button', { name: 'Alle als gelesen markieren' })).toHaveCount(0);
+  await expect(empty.getByRole('link', { name: 'Creator entdecken' })).toHaveAttribute('href', '/entdecken');
+  await expectAccessible(page);
+  await shot(page, 'fan-notices-empty');
+
+  if (isMobile) await page.setViewportSize({ width: 320, height: 667 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expectAccessible(page);
+  await shot(page, 'fan-notices-empty-dark');
+  const settings = empty.getByRole('link', { name: 'Mitteilungen anpassen' });
+  if (isMobile) {
+    const bottom = await settings.evaluate((link) => link.getBoundingClientRect().bottom);
+    const dock = await page.locator('.dock').evaluate((nav) => nav.getBoundingClientRect().top);
+    expect(bottom).toBeLessThanOrEqual(dock);
+  }
+  await settings.click();
+  await expect(page).toHaveURL('/konto/benachrichtigungen');
+  await expect(page.getByRole('heading', { name: 'Benachrichtigungen' })).toBeVisible();
+});
+
 test('zeigt alle sechs Fan-Übersichten mit Titelbild auch auf schmalen Bildschirmen', async ({
   page,
   isMobile,

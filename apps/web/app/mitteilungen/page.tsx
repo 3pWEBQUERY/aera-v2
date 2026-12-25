@@ -14,11 +14,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const user = await requireUser('/mitteilungen');
-  const [t, notices] = await Promise.all([
-    getMessages(),
-    loadNotices(textParam((await searchParams).cursor)),
-  ]);
+  const cursor = textParam((await searchParams).cursor);
+  const [t, notices] = await Promise.all([getMessages(), loadNotices(cursor)]);
   if (!notices) redirect('/anmelden');
+  if (cursor && !notices.items.length) redirect('/mitteilungen');
   const handles = notices.items.map((notice) => notice.creator.handle);
   return (
     <FanShell view="notices" user={user}>

@@ -323,7 +323,10 @@ export const forumEn: typeof forumDe = {
     },
     notices: {
       title: 'Notifications',
-      none: 'You’ll see here when someone replies to you in a forum, mentions you or comments on your posts.',
+      none: 'No notifications yet',
+      emptyText:
+        'When someone replies to you in a forum, mentions you or comments on one of your posts, you’ll see it here.',
+      settings: 'Notification settings',
       unread: (n) => (n === 1 ? '1 new notification' : `${n} new notifications`),
       fresh: 'New',
       readAll: 'Mark all as read',
