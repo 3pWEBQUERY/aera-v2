@@ -1,3 +1,4 @@
+import { PAGE_LOCALES } from './translation';
 import { z } from 'zod';
 
 export const EMAIL_QUEUE = 'email';
@@ -55,7 +56,7 @@ export type Locale = z.infer<typeof localeSchema>;
 export const signInEmailJob = z.object({
   email: z.email(),
   redirect_path: z.string().nullable(),
-  locale: localeSchema,
+  locale: z.enum(PAGE_LOCALES),
   /** Seite, auf der sich die Person registriert. Ihr folgt sie, sobald sie den Link einlöst. */
   follow: z.object({ creator_id: z.uuid(), email_opt_in: z.boolean() }).optional(),
 });

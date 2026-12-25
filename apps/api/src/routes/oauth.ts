@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { providerName, type OAuthIdentity, type ProviderName } from '../lib/oauth';
 import { notFound, Problem } from '../lib/problem';
 import { safeEqual } from '../lib/secrets';
-import { accountUnavailable, requestLocale, requestPageLocale, resolveVerifiedUser } from '../lib/users';
+import { accountUnavailable, requestPageLocale, resolveVerifiedUser } from '../lib/users';
 import { needsSecondFactor, startSession } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -129,7 +129,7 @@ export async function oauthRoutes(app: App) {
           await letGo(request, identity);
           return fail('email_fehlt');
         }
-        const locale = requestLocale(request);
+        const locale = requestPageLocale(request);
         const { email } = identity;
         if (!identity.ownsMailbox) {
           await letGo(request, identity);
@@ -137,7 +137,7 @@ export async function oauthRoutes(app: App) {
           return back('/anmelden?gesendet=1');
         }
         userId = await db.$transaction(async (tx) => {
-          const id = await resolveVerifiedUser(tx, email, requestPageLocale(request));
+          const id = await resolveVerifiedUser(tx, email, locale);
           await tx.oauth_accounts.createMany({
             data: { user_id: id, provider: name, subject: identity.subject },
             skipDuplicates: true,

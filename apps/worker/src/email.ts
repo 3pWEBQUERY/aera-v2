@@ -1,3 +1,4 @@
+import type { PageLocale } from '@aera/core/translation';
 import { createToken, hashToken } from '@aera/core/tokens';
 import type { Db } from '@aera/db';
 import type { Mail, SendMail } from './mailer';
@@ -40,7 +41,7 @@ const STYLE = `:root{color-scheme:light dark;supported-color-schemes:light dark}
  * Nachricht mit einer Schaltfläche, als Text und als HTML. Hell oder dunkel folgt dem System. `home` ist die
  * Hauptdomain; sie weicht ab, wenn der Link auf die Seite eines Creators führt.
  */
-export function renderEmail(locale: 'de' | 'en', url: string, t: EmailText, home = url): Omit<Mail, 'to'> {
+export function renderEmail(locale: PageLocale, url: string, t: EmailText, home = url): Omit<Mail, 'to'> {
   const { origin, host } = new URL(home);
   const [before, strong, after] = t.intro.map(escapeHtml);
   const { brand } = t;

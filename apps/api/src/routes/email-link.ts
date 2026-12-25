@@ -6,13 +6,7 @@ import { z } from 'zod';
 import { notFound, Problem } from '../lib/problem';
 import { requireProof } from '../lib/proof';
 import { rateLimit } from '../lib/rate-limit';
-import {
-  normalizeEmail,
-  requestLocale,
-  requestPageLocale,
-  resolveVerifiedUser,
-  userView,
-} from '../lib/users';
+import { normalizeEmail, requestPageLocale, resolveVerifiedUser, userView } from '../lib/users';
 import { endSession, startSession } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -56,7 +50,7 @@ export async function emailLinkRoutes(app: App) {
       await app.ctx.sendSignInEmail({
         email,
         redirect_path: safeRedirectPath(request.body.redirect_path),
-        locale: requestLocale(request),
+        locale: requestPageLocale(request),
         ...(follow && creator && { follow: { creator_id: creator.id, email_opt_in: follow.email_opt_in } }),
       });
       return reply.code(202).send();

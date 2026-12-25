@@ -39,6 +39,18 @@ it('verschickt einen Link, dessen Token nur als Hash gespeichert ist', async () 
   });
 });
 
+it('verschickt den Anmeldelink für neue Konten in der erkannten Sprache', async () => {
+  for (const locale of ['fr', 'es', 'it', 'nl', 'pt']) {
+    const job = { email: `new-${locale}@example.com`, redirect_path: null, locale };
+    await sendSignInEmail(deps(), job);
+    const mail = sent.at(-1)!;
+    expect(mail.html).toContain(`<html lang="${locale}">`);
+    expect(mail.text).toContain('15');
+    expect(mail.text).toContain('https://aera.example/anmelden/link#');
+    expect(mail.subject).not.toBe('Your sign-in link');
+  }
+});
+
 it('nutzt die Sprache des Kontos', async () => {
   await db.users.create({ data: { email: 'en@example.com', locale: 'en' } });
   await sendSignInEmail(deps(), { email: 'en@example.com', redirect_path: null, locale: 'de' });

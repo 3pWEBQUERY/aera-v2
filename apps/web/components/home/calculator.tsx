@@ -22,7 +22,7 @@ export function Calculator({ offers }: { offers: PlanOffer[] }) {
   const [members, setMembers] = useState(250);
   const [price, setPrice] = useState(6);
 
-  const rates = new Intl.NumberFormat(formatLocale(locale), { style: 'percent', maximumFractionDigits: 2 });
+  const rates = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 });
   const percent = (bps: number) => rates.format(bps / 10000);
   const fees = offers.map(({ code, monthly_price, fees }) => ({
     code,
