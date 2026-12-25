@@ -24,7 +24,7 @@ import { BookingButton } from './link-booking';
 import { ContactForm } from './link-form';
 import { eventDate, sectionId } from './page-parts';
 import { POST_ICONS } from './post-tiles';
-import { Follow, Foot, type SiteLinks } from './site';
+import { Follow, Foot, SiteFrame, type SiteLinks } from './site';
 import { SocialIcon } from './social-icons';
 
 const POSTS = 3;
@@ -312,10 +312,19 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
     }
   }
 
+  const path = linkPageUrl(undefined, '', '', slug);
   const photo = header === 'portrait' ? (creator.avatar ?? creator.cover) : null;
   const banner = header === 'banner' ? creator.cover : null;
   return (
-    <div className={look.className} style={look.style}>
+    <SiteFrame
+      page={page}
+      t={t}
+      links={links}
+      signedIn={signedIn}
+      path={path}
+      hideHome={settings.hide_home}
+      look={{ className: look.className, style: look.style }}
+    >
       {look.image && (
         <div className="link-ground" aria-hidden="true">
           {look.image.src && <img src={look.image.src} alt="" />}
@@ -362,9 +371,9 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
             )
           );
         })}
-        <Foot page={page} t={t} links={links} path={linkPageUrl(undefined, '', '', slug)} />
+        <Foot page={page} t={t} links={links} path={path} />
       </div>
       {!preview && <LinkClicks />}
-    </div>
+    </SiteFrame>
   );
 }

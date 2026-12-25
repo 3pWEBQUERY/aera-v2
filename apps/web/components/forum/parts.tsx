@@ -1,6 +1,5 @@
 import { THREAD_TYPES } from '@aera/core/forum';
 import type { CommunityAuthor, ForumFlair, ForumThread } from '@/lib/community';
-import { pageLook } from '@/lib/color';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { postTime } from '@/lib/post-time';
 import type { PublicPage } from '@/lib/types';
@@ -8,7 +7,7 @@ import type { Locale, Messages } from '@/messages';
 import { Badges } from '../badges';
 import { initials } from '../creator-page';
 import { Icon, type IconName } from '../icons';
-import { Back, Foot, type SiteLinks } from '../site';
+import { Foot, SiteFrame, type SiteLinks } from '../site';
 
 export interface ForumShared {
   page: PublicPage;
@@ -39,9 +38,8 @@ export function ForumFrame({
   children: React.ReactNode;
 }) {
   return (
-    <div {...pageLook(page.theme)}>
+    <SiteFrame page={page} t={t} links={links} signedIn={signedIn} path={path}>
       <div className={wide ? 'article forum wide' : 'article forum'}>
-        <Back page={page} t={t} links={links} signedIn={signedIn} path={path} />
         {trail && (
           <nav className="crumbs" aria-label={t.forum.trail}>
             {trail.map(({ label, href }) => (
@@ -54,7 +52,7 @@ export function ForumFrame({
         {children}
         <Foot page={page} t={t} links={links} path={path} />
       </div>
-    </div>
+    </SiteFrame>
   );
 }
 

@@ -6,14 +6,14 @@ import { Visit } from '@/components/visit';
 import { stripeKey, webOrigin } from '@/lib/config';
 import { loadChats, loadForums } from '@/lib/forum';
 import { getLocale, getMessages, getUser } from '@/lib/server';
-import { checkoutSite, loadSite, siteLinks } from '@/lib/site';
+import { checkoutSite, loadSite, detailLinks } from '@/lib/site';
 
 /** Was jede Seite im Forum oder im Chat braucht. */
 export async function forumShared(handle: string, kind: ForumKind = 'forum') {
   const [page, forums, links, user, t, locale] = await Promise.all([
     loadSite(handle),
     kind === 'chat' ? loadChats(handle) : loadForums(handle),
-    siteLinks(handle),
+    detailLinks(handle),
     getUser(),
     getMessages(),
     getLocale(),
@@ -38,7 +38,7 @@ export async function ForumMain({
 }) {
   const { id, handle, name } = page.creator;
   return (
-    <main id="inhalt">
+    <>
       <Visit handle={handle} />
       <CheckoutProvider
         creator={{ id, handle, name }}
@@ -49,6 +49,6 @@ export async function ForumMain({
       >
         {children}
       </CheckoutProvider>
-    </main>
+    </>
   );
 }

@@ -1,12 +1,11 @@
 import { imagePath } from '@/lib/images';
 import type { CampaignView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
-import { pageLook } from '@/lib/color';
 import { CampaignClock } from './campaign-clock';
 import { BuyButton, type BuyItem } from './checkout/context';
 import { Icon } from './icons';
 import { Amount, priceIn, PriceLine } from './page-parts';
-import { Back, Foot, type SiteLinks } from './site';
+import { Foot, SiteFrame, type SiteLinks } from './site';
 import { WaitlistForm } from './waitlist-form';
 
 /** Aktionsseite: vor dem Start Countdown und Warteliste, danach das Angebot (W-6). */
@@ -38,9 +37,8 @@ export function SiteCampaign({
         : { kind: offer.kind, id: offer.id, currency: price.currency }
       : null;
   return (
-    <div {...pageLook(page.theme)}>
+    <SiteFrame page={page} t={messages} links={links} signedIn={signedIn} path={path}>
       <article className="article campaign">
-        <Back page={page} t={messages} links={links} signedIn={signedIn} path={path} />
         {campaign.image && <img src={imagePath(campaign.image)} alt={campaign.image.alt ?? ''} />}
         <h1>{campaign.title}</h1>
         {campaign.text && <p className="cp-text">{campaign.text}</p>}
@@ -105,6 +103,6 @@ export function SiteCampaign({
         )}
         <Foot page={page} t={messages} links={links} path={path} />
       </article>
-    </div>
+    </SiteFrame>
   );
 }

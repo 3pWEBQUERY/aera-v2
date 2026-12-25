@@ -5,15 +5,19 @@ import { Visit } from '@/components/visit';
 import { stripeKey, webOrigin } from '@/lib/config';
 import { campaignMetadata } from '@/lib/seo';
 import { getLocale, getMessages, getUser } from '@/lib/server';
-import { checkoutSite, loadCampaign, loadSite, siteLinks } from '@/lib/site';
+import { checkoutSite, loadCampaign, loadSite, detailLinks } from '@/lib/site';
 
 interface Props {
   params: Promise<{ handle: string; slug: string }>;
 }
 async function load(params: Props['params']) {
   const { handle, slug } = await params;
-  const [page, campaign] = await Promise.all([loadSite(handle), loadCampaign(handle, slug)]);
-  return { page, campaign, links: await siteLinks(handle) };
+  const [page, campaign, links] = await Promise.all([
+    loadSite(handle),
+    loadCampaign(handle, slug),
+    detailLinks(handle),
+  ]);
+  return { page, campaign, links };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -26,7 +30,7 @@ export default async function Page({ params }: Props) {
   const [t, locale, data, user] = await Promise.all([getMessages(), getLocale(), load(params), getUser()]);
   const { id, handle, name } = data.page.creator;
   return (
-    <main id="inhalt">
+    <>
       <Visit handle={handle} />
       <CheckoutProvider
         creator={{ id, handle, name }}
@@ -37,6 +41,6 @@ export default async function Page({ params }: Props) {
       >
         <SiteCampaign {...data} signedIn={user !== null} t={t} locale={locale} />
       </CheckoutProvider>
-    </main>
+    </>
   );
 }

@@ -3,16 +3,41 @@ import { useEffect, useRef, useState } from 'react';
 import { useMessages } from './i18n';
 import { sectionId, type SiteSection } from './page-parts';
 
-/** Reiter unter dem breiten Titelbild. Sie springen zum Abschnitt und zeigen, welcher gerade zu lesen ist. */
-export function SectionTabs({ items }: { items: { kind: SiteSection; title: string }[] }) {
+/** Auf der Startseite folgen die Reiter dem Scrollen, auf Unterseiten führen sie zurück zum Abschnitt. */
+export function SectionTabs({
+  items,
+  home,
+  active,
+}: {
+  items: { kind: SiteSection; title: string }[];
+  home?: string;
+  active?: SiteSection;
+}) {
   const t = useMessages().area;
   const nav = useRef<HTMLElement>(null);
   /** Nach einem Klick bleibt der gewählte Reiter markiert, auch wenn die Seite zu kurz ist, um ganz hinzurollen. */
-  const clicked = useRef(0);
+  const clicked = useRef(-Infinity);
   const [current, setCurrent] = useState<SiteSection | null>(null);
   const kinds = items.map((item) => item.kind).join();
+  const selected = home ? active : current;
 
   useEffect(() => {
+    const element = nav.current!;
+    const reveal = () => {
+      const tab = element.querySelector<HTMLElement>('[aria-current]');
+      if (!tab) return;
+      const left = tab.offsetLeft - element.scrollLeft;
+      if (left < 0 || left + tab.offsetWidth > element.clientWidth)
+        element.scrollLeft = tab.offsetLeft - (element.clientWidth - tab.offsetWidth) / 2;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [selected, kinds]);
+
+  useEffect(() => {
+    if (home) return;
     const element = nav.current!;
     const head = document.querySelector<HTMLElement>('.area-head, .cp-header');
     // Der Kopf ist je nach Bildschirm und Hinweis verschieden hoch; die Reiter bleiben direkt darunter stehen.
@@ -26,6 +51,7 @@ export function SectionTabs({ items }: { items: { kind: SiteSection; title: stri
       setCurrent(window.scrollY > 0 ? (passed.at(-1) ?? null) : null);
     };
     measure();
+    follow();
     const observer = new ResizeObserver(measure);
     if (head) observer.observe(head);
     window.addEventListener('scroll', follow, { passive: true });
@@ -33,17 +59,21 @@ export function SectionTabs({ items }: { items: { kind: SiteSection; title: stri
       observer.disconnect();
       window.removeEventListener('scroll', follow);
     };
-  }, [kinds]);
+  }, [kinds, home]);
 
   const tab = (kind: SiteSection | null, title: string) => (
     <a
       key={kind}
-      href={kind ? `#${sectionId(kind)}` : '#top'}
-      aria-current={kind === current ? 'true' : undefined}
-      onClick={() => {
-        clicked.current = performance.now();
-        setCurrent(kind);
-      }}
+      href={kind ? `${home ?? ''}#${sectionId(kind)}` : (home ?? '#top')}
+      aria-current={kind === selected ? 'true' : undefined}
+      onClick={
+        home
+          ? undefined
+          : () => {
+              clicked.current = performance.now();
+              setCurrent(kind);
+            }
+      }
     >
       {title}
     </a>

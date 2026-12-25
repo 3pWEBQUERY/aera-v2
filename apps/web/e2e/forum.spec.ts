@@ -48,6 +48,7 @@ test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, ba
   await fan.goto(site);
   await expectAccessible(fan);
   await expect(fan.getByRole('link', { name: 'Allgemein' })).toBeVisible();
+  await expect(fan.getByRole('banner').getByRole('link', { name: 'Dein Bereich' })).toBeVisible();
   const footer = fan.locator('.cp-foot');
   await expect(footer.getByRole('link', { name: 'Erstellt mit Ovateo' })).toBeVisible();
   await expect(footer.getByText('Ovateo', { exact: true })).toHaveCSS('font-weight', '700');

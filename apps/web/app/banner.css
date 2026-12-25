@@ -93,7 +93,7 @@
 .cp-tabs {
   position: sticky;
   z-index: 3;
-  top: var(--head, 0px);
+  top: var(--head, var(--top, 0px));
   display: flex;
   gap: 22px;
   margin-top: 22px;
@@ -132,7 +132,7 @@
   padding: 32px 0 0;
 }
 .layout-banner .cp-main section {
-  scroll-margin-top: calc(var(--head, 0px) + 70px);
+  scroll-margin-top: calc(var(--head, var(--top, 0px)) + 70px);
 }
 .layout-banner .cp-main > section > h2,
 .layout-banner .section-head .section-title {

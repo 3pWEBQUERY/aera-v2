@@ -7,7 +7,7 @@ import { Visit } from '@/components/visit';
 import { stripeKey, webOrigin } from '@/lib/config';
 import { postData, postMetadata } from '@/lib/seo';
 import { getLocale, getMessages, getUser, serverApi } from '@/lib/server';
-import { checkoutSite, loadCollections, loadComments, loadPosts, loadSite, siteLinks } from '@/lib/site';
+import { checkoutSite, loadCollections, loadComments, loadPosts, loadSite, detailLinks } from '@/lib/site';
 import type { ReadingItem } from '@/lib/types';
 
 interface Props {
@@ -15,16 +15,17 @@ interface Props {
 }
 async function load(params: Props['params']) {
   const { handle, slug } = await params;
-  const [page, posts, collections] = await Promise.all([
+  const [page, posts, collections, links] = await Promise.all([
     loadSite(handle),
     loadPosts(handle, `slug=${encodeURIComponent(slug)}`),
     loadCollections(handle),
+    detailLinks(handle),
   ]);
   return {
     page,
     collections: collections.items,
     post: posts.items[0] ?? notFound(),
-    links: await siteLinks(handle),
+    links,
   };
 }
 
@@ -44,7 +45,7 @@ export default async function Page({ params }: Props) {
       : null,
   ]);
   return (
-    <main id="inhalt">
+    <>
       <Visit handle={data.page.creator.handle} postId={data.post.id} />
       <StructuredData
         data={postData(data.page, data.post, data.page.url, `${data.page.url}/beitrag/${data.post.slug}`)}
@@ -65,6 +66,6 @@ export default async function Page({ params }: Props) {
           locale={locale}
         />
       </CheckoutProvider>
-    </main>
+    </>
   );
 }

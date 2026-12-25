@@ -119,9 +119,9 @@
 .link-ground {
   position: sticky;
   z-index: -1;
-  top: 0;
-  height: 100dvh;
-  margin-bottom: -100dvh;
+  top: var(--top, 0px);
+  height: calc(100dvh - var(--top, 0px));
+  margin-bottom: calc(var(--top, 0px) - 100dvh);
   overflow: hidden;
 }
 .design-page .link-ground {

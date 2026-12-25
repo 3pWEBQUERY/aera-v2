@@ -72,6 +72,51 @@ async function addCourse(page: Page, handle: string, extra: object = {}) {
   };
 }
 
+test('behält die Creator-Navigation bei Kursen, Beiträgen, Treffern und Links', async ({ page }) => {
+  const shop = await openShop(page);
+  const course = await addCourse(page, shop.handle);
+  await send(page, 'PATCH', `/courses/${course.id}`, { status: 'published' });
+  await send(page, 'PATCH', '/creators/me/theme', { layout: 'banner' });
+  const { page: fan } = await visitor(page);
+  await fan.goto(shop.home);
+  const tabs = fan.getByRole('navigation', { name: 'Abschnitte' });
+  const labels = await tabs.getByRole('link').allTextContents();
+  expect(labels).toContain('Kurse');
+  expect(labels).toContain('Beiträge');
+  for (const [path, section] of [
+    [`/kurs/${course.slug}`, 'courses'],
+    [`/beitrag/${shop.slug}`, 'posts'],
+    ['/?suche=Musik', 'posts'],
+    ['/links', null],
+  ] as const) {
+    await fan.goto(shop.home + path);
+    const header = fan.getByRole('banner');
+    await expect(header.getByRole('link', { name: 'Mira Vale' })).toHaveAttribute('href', shop.home);
+    await expect(header.getByRole('button', { name: /Sprache/ })).toBeVisible();
+    await expect(header.getByRole('link', { name: 'Registrieren' })).toBeVisible();
+    const login = await header.getByRole('link', { name: 'Anmelden' }).getAttribute('href');
+    expect(new URL(login!).searchParams.get('weiter')).toBe(`/c/${shop.handle}${path}`);
+    await expect(fan.getByRole('main')).toHaveAttribute('id', 'inhalt');
+    await expect(tabs.getByRole('link')).toHaveText(labels);
+    if (section) {
+      await expect(tabs.locator('[aria-current]')).toBeInViewport();
+      await expect(tabs.locator('[aria-current]')).toHaveAttribute(
+        'href',
+        shop.home + '#abschnitt-' + section,
+      );
+    }
+    const bar = (await header.boundingBox())!;
+    expect((await fan.getByRole('main').boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  }
+  await tabs.getByRole('link', { name: 'Kurse' }).click();
+  await expect(fan).toHaveURL(shop.home + '/#abschnitt-courses');
+  await expect(fan.locator('#abschnitt-courses')).toBeInViewport();
+  const nav = (await tabs.boundingBox())!;
+  expect((await fan.locator('#abschnitt-courses').boundingBox())!.y).toBeGreaterThanOrEqual(
+    nav.y + nav.height - 1,
+  );
+});
+
 test('legt einen Kurs mit Modulen, Video und Quiz an und verkauft ihn', async ({ page }) => {
   test.setTimeout(240_000);
   const problems: string[] = [];

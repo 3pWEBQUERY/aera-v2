@@ -6,15 +6,19 @@ import { Visit } from '@/components/visit';
 import { stripeKey, webOrigin } from '@/lib/config';
 import { productData, productMetadata } from '@/lib/seo';
 import { getLocale, getMessages, getUser } from '@/lib/server';
-import { checkoutSite, loadBundle, loadSite, siteLinks } from '@/lib/site';
+import { checkoutSite, loadBundle, loadSite, detailLinks } from '@/lib/site';
 
 interface Props {
   params: Promise<{ handle: string; slug: string }>;
 }
 async function load(params: Props['params']) {
   const { handle, slug } = await params;
-  const [page, bundle] = await Promise.all([loadSite(handle), loadBundle(handle, slug)]);
-  return { page, bundle, links: await siteLinks(handle) };
+  const [page, bundle, links] = await Promise.all([
+    loadSite(handle),
+    loadBundle(handle, slug),
+    detailLinks(handle),
+  ]);
+  return { page, bundle, links };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -25,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Page({ params }: Props) {
   const [t, locale, data, user] = await Promise.all([getMessages(), getLocale(), load(params), getUser()]);
   return (
-    <main id="inhalt">
+    <>
       <Visit handle={data.page.creator.handle} />
       <StructuredData
         data={productData(
@@ -43,6 +47,6 @@ export default async function Page({ params }: Props) {
       >
         <SiteBundle {...data} signedIn={user !== null} t={t} locale={locale} />
       </CheckoutProvider>
-    </main>
+    </>
   );
 }

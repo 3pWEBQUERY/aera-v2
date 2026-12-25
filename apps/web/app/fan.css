@@ -446,7 +446,11 @@
 /* Öffentliche Kopfzeile. Bild und Profil folgen im Hauptinhalt, auch in der geteilten Ansicht. */
 .cp-header,
 .cp-header + main {
-  --top: 72px;
+  --nav-height: 72px;
+  --top: var(--nav-height);
+}
+.cp-header:has(.cp-tabs) + main {
+  --top: calc(var(--nav-height) + 46px);
 }
 .cp-header {
   position: sticky;
@@ -455,17 +459,24 @@
   background: var(--surface);
   box-shadow: 0 1px var(--line);
 }
-.cp-header nav {
+.cp-nav {
   display: flex;
   align-items: center;
   gap: 16px;
-  height: var(--top);
+  height: var(--nav-height);
   margin-inline: auto;
   padding-inline: var(--pad);
 }
-.layout-banner .cp-header nav {
+.layout-banner .cp-nav {
   max-width: 1060px;
   padding-inline: 24px;
+}
+.cp-header .cp-tabs {
+  position: relative;
+  top: auto;
+  margin-top: 0;
+  padding-inline: max(24px, (100% - 1012px) / 2);
+  box-shadow: inset 0 1px var(--line);
 }
 .cp-brand {
   display: flex;
@@ -529,10 +540,13 @@
 @container (width < 600px) {
   .cp-header,
   .cp-header + main {
-    --top: 60px;
+    --nav-height: 60px;
   }
-  .cpage .cp-header nav {
+  .cpage .cp-nav {
     gap: 4px;
+    padding-inline: 16px;
+  }
+  .cp-header .cp-tabs {
     padding-inline: 16px;
   }
   .cp-brand {
@@ -557,7 +571,7 @@
   }
 }
 @container (width < 360px) {
-  .cpage .cp-header nav {
+  .cpage .cp-nav {
     padding-inline: 10px;
   }
   .cp-header:has(.cp-member a + a) .cp-logo {
@@ -570,15 +584,6 @@
   display: flex;
   gap: 8px;
   margin-left: auto;
-}
-.cp-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.product > .cp-top {
-  grid-column: 1 / -1;
 }
 .join-as a {
   flex: 1;

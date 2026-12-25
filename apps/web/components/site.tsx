@@ -7,6 +7,7 @@ import { PageLogo, PageName } from './page-logo';
 import { CoverImage } from './cover-image';
 import type { PageEvent, Question } from '@aera/core/page';
 import { pageLook } from '@/lib/color';
+import { siteSections } from '@/lib/site-sections';
 import { duration, fileSize } from '@/lib/files';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
@@ -56,6 +57,7 @@ import { Tooltip } from './tooltip';
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
 export interface SiteLinks {
   home: string;
+  sections?: { kind: SiteSection; title: string }[];
   /** Übersicht der Foren. */
   forum?: string;
   chat?: string;
@@ -115,22 +117,13 @@ type ListShared = Shared & {
 };
 type PostHead = PageHead & Partial<Pick<PublicPage, 'passes'>>;
 
-/** Weg zurück zur Seite, mit dem Logo vor dem Namen. */
-export const Back = ({
-  page: { creator, theme },
-  t,
-  links,
-  signedIn,
-  path,
-}: Pick<Shared, 't' | 'links' | 'signedIn'> & { page: PageHead; path?: string }) => (
-  <div className="cp-top">
-    <a className={theme.logo ? 'cp-home-link' : 'btn quiet back'} href={links.home}>
-      <Icon name="back" size={16} />
-      <PageLogo theme={theme} />
-      <span>{creator.name}</span>
-    </a>
-    <MemberLinks creator={creator} t={t} links={links} signedIn={signedIn} path={path} />
-  </div>
+/** Im Studio hat die Vorschau eine eigene Kopfzeile. */
+const PreviewBack = ({ page: { creator, theme }, links }: { page: PageHead; links: SiteLinks }) => (
+  <a className={theme.logo ? 'cp-home-link' : 'btn quiet back'} href={links.home}>
+    <Icon name="back" size={16} />
+    <PageLogo theme={theme} />
+    <span>{creator.name}</span>
+  </a>
 );
 
 /** Hinweis auf Ovateo (S-7), Impressum, Datenschutz und Link zum Melden (A-3). Ob der Hinweis erscheint, entscheidet die API nach dem Tarif. */
@@ -418,26 +411,39 @@ const Courses = ({
 );
 
 /** Die öffentliche Navigation liegt vor dem Hauptinhalt. In der Vorschau hat das Studio seinen eigenen Kopf. */
-function SiteFrame({
+export function SiteFrame({
   page,
   links,
   t,
   signedIn,
   path,
+  active,
+  look = pageLook(page.theme),
+  hideHome,
   children,
-}: Shared & { page: PublicPage; path?: string; children: React.ReactNode }) {
-  if (signedIn === undefined) return <div {...pageLook(page.theme)}>{children}</div>;
+}: Pick<Shared, 'links' | 't' | 'signedIn'> & {
+  page: PageHead;
+  path?: string;
+  active?: SiteSection;
+  look?: ReturnType<typeof pageLook>;
+  hideHome?: boolean;
+  children: React.ReactNode;
+}) {
+  if (signedIn === undefined) return <div {...look}>{children}</div>;
   return (
-    <div {...pageLook(page.theme)}>
+    <div {...look}>
       <header className="cp-header">
-        <nav aria-label={t.home.nav.label}>
-          <a className="cp-brand" href={links.home}>
+        <nav className="cp-nav" aria-label={t.home.nav.label}>
+          <a className="cp-brand" href={hideHome ? undefined : links.home}>
             <PageLogo theme={page.theme} />
             <span>{page.creator.name}</span>
           </a>
           <LanguageSwitch published={page.locales} className="btn small quiet cp-language" />
           <MemberLinks creator={page.creator} t={t} links={links} signedIn={signedIn} path={path} />
         </nav>
+        {links.sections && links.sections.length > 0 && (
+          <SectionTabs items={links.sections} home={links.home} active={active} />
+        )}
       </header>
       <main id="inhalt">{children}</main>
     </div>
@@ -535,291 +541,251 @@ export function Site({
     pass_ends_at,
   } = page;
   const { post_display: display } = page.theme;
+  const sections = siteSections(page, posts.length > 0, t);
+  const goal = page.funding_goal;
   const body = {
     header: () => null,
-    about: ({ text }: { text?: string }) => (text?.trim() ? <p className="cp-text">{text}</p> : null),
-    offers: () =>
-      tiers.length ||
-      passes.length ||
-      page.tips_enabled ||
-      request_offers.length ||
-      call_offers.length ||
-      group_offers.length ? (
-        <div className="offers">
-          <MembershipTiers>
-            {tiers.map((tier) => {
-              const months = tier.prices.filter((p) => p.billing_interval === 'month');
-              const price = months.find((p) => p.currency === creator.default_currency) ?? months[0];
-              return (
-                <TierCard key={tier.id} tier={tier}>
-                  <h3>{tier.name}</h3>
-                  {price && <Amount price={price} t={t} locale={locale} />}
-                  {tier.trial_days && !creator.membership_tier_id && (
-                    <p className="ok-line">{trialLabel(tier, t.trial)}</p>
-                  )}
-                  <Benefits list={tier.benefits} />
-                  <div className="offer-acts">
-                    {tier.giftable && tier.member_limit === null && price && (
-                      <Tooltip text={t.gifts.giveTier(tier.name)}>
-                        <BuyButton
-                          preview={preview}
-                          className="btn gift-btn"
-                          item={{
-                            kind: 'gift',
-                            id: tier.id,
-                            months: 3,
-                            currency: price.currency,
-                            currencies: months.map((p) => p.currency),
-                          }}
-                          label={t.gifts.giveTier(tier.name)}
-                        >
-                          <Icon name="gift" size={20} />
-                        </BuyButton>
-                      </Tooltip>
-                    )}
-                    {creator.membership_tier_id === tier.id ? (
-                      <span className="tag">
-                        <Icon name="ok" size={14} /> {t.checkout.yourTier}
-                      </span>
-                    ) : (
-                      // Eine laufende Mitgliedschaft wechselt man im Konto, nicht mit einem zweiten Kauf.
-                      (preview || !creator.membership_tier_id) &&
-                      price && (
-                        <BuyButton
-                          preview={preview}
-                          item={{
-                            kind: 'tier',
-                            id: tier.id,
-                            price_id: price.id ?? '',
-                            currency: price.currency,
-                          }}
-                          label={`${t.page.join}: ${tier.name}`}
-                        >
-                          {t.page.join}
-                        </BuyButton>
-                      )
-                    )}
-                  </div>
-                </TierCard>
-              );
-            })}
-          </MembershipTiers>
-          {passes.map((pass) => {
-            const price = priceIn(pass.prices, creator.default_currency);
+    about: ({ text }: { text?: string }) => <p className="cp-text">{text}</p>,
+    offers: () => (
+      <div className="offers">
+        <MembershipTiers>
+          {tiers.map((tier) => {
+            const months = tier.prices.filter((p) => p.billing_interval === 'month');
+            const price = months.find((p) => p.currency === creator.default_currency) ?? months[0];
             return (
-              price && (
-                <div className="offer" key={pass.id}>
-                  <h3>{t.packs.pass(t.packs.times[pass.hours])}</h3>
-                  <Amount price={price} t={t} locale={locale} />
-                  <p className="sub">{t.packs.passText}</p>
-                  {pass_ends_at && (
-                    <p className="ok-line">
-                      {t.packs.passUntil(postTime(pass_ends_at, 'Europe/Zurich', locale))}
-                    </p>
+              <TierCard key={tier.id} tier={tier}>
+                <h3>{tier.name}</h3>
+                {price && <Amount price={price} t={t} locale={locale} />}
+                {tier.trial_days && !creator.membership_tier_id && (
+                  <p className="ok-line">{trialLabel(tier, t.trial)}</p>
+                )}
+                <Benefits list={tier.benefits} />
+                <div className="offer-acts">
+                  {tier.giftable && tier.member_limit === null && price && (
+                    <Tooltip text={t.gifts.giveTier(tier.name)}>
+                      <BuyButton
+                        preview={preview}
+                        className="btn gift-btn"
+                        item={{
+                          kind: 'gift',
+                          id: tier.id,
+                          months: 3,
+                          currency: price.currency,
+                          currencies: months.map((p) => p.currency),
+                        }}
+                        label={t.gifts.giveTier(tier.name)}
+                      >
+                        <Icon name="gift" size={20} />
+                      </BuyButton>
+                    </Tooltip>
                   )}
-                  <BuyButton preview={preview} item={{ kind: 'pass', id: pass.id, currency: price.currency }}>
-                    {pass_ends_at ? t.packs.passMore : t.packs.passBuy}
-                  </BuyButton>
+                  {creator.membership_tier_id === tier.id ? (
+                    <span className="tag">
+                      <Icon name="ok" size={14} /> {t.checkout.yourTier}
+                    </span>
+                  ) : (
+                    // Eine laufende Mitgliedschaft wechselt man im Konto, nicht mit einem zweiten Kauf.
+                    (preview || !creator.membership_tier_id) &&
+                    price && (
+                      <BuyButton
+                        preview={preview}
+                        item={{
+                          kind: 'tier',
+                          id: tier.id,
+                          price_id: price.id ?? '',
+                          currency: price.currency,
+                        }}
+                        label={`${t.page.join}: ${tier.name}`}
+                      >
+                        {t.page.join}
+                      </BuyButton>
+                    )
+                  )}
                 </div>
-              )
+              </TierCard>
             );
           })}
-          {request_offers.map((offer) => {
-            const price =
-              offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
-            const label = t.requests.fan.orderLabel(offer.title);
-            return (
-              <div className="offer" key={offer.id}>
-                <h3>{offer.title}</h3>
-                <p className="price-line">{formatPrice(price.amount_minor, price.currency)}</p>
-                {offer.description && <p className="offer-text">{offer.description}</p>}
-                <p className="sub">{t.requests.days(offer.delivery_days)}</p>
-                {links.request ? (
-                  <a className="bbtn" aria-label={label} href={links.request(offer.id)}>
-                    {t.requests.fan.order}
-                  </a>
-                ) : (
-                  <button type="button" className="bbtn" aria-label={label}>
-                    {t.requests.fan.order}
-                  </button>
+        </MembershipTiers>
+        {passes.map((pass) => {
+          const price = priceIn(pass.prices, creator.default_currency);
+          return (
+            price && (
+              <div className="offer" key={pass.id}>
+                <h3>{t.packs.pass(t.packs.times[pass.hours])}</h3>
+                <Amount price={price} t={t} locale={locale} />
+                <p className="sub">{t.packs.passText}</p>
+                {pass_ends_at && (
+                  <p className="ok-line">
+                    {t.packs.passUntil(postTime(pass_ends_at, 'Europe/Zurich', locale))}
+                  </p>
                 )}
+                <BuyButton preview={preview} item={{ kind: 'pass', id: pass.id, currency: price.currency }}>
+                  {pass_ends_at ? t.packs.passMore : t.packs.passBuy}
+                </BuyButton>
               </div>
-            );
-          })}
-          {call_offers.map((offer) => {
-            const price =
-              offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
-            const label = t.calls.fan.bookLabel(offer.title);
-            return (
-              <div className="offer" key={offer.id}>
-                <h3>{offer.title}</h3>
-                <p className="price-line">{formatPrice(price.amount_minor, price.currency)}</p>
-                {offer.description && <p className="offer-text">{offer.description}</p>}
-                <p className="sub">{t.calls.minutes(offer.minutes)}</p>
-                {links.call ? (
-                  <a className="bbtn" aria-label={label} href={links.call(offer.id)}>
-                    {t.calls.fan.book}
-                  </a>
-                ) : (
-                  <button type="button" className="bbtn" aria-label={label}>
-                    {t.calls.fan.book}
-                  </button>
-                )}
-              </div>
-            );
-          })}
-          {group_offers.map((offer) => {
-            const price =
-              offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
-            // Wer schon einen Platz hat, findet ihn auch bei einer ausgebuchten Session.
-            const [text, label] = offer.seats_left
-              ? [t.groups.fan.book, t.groups.fan.bookLabel(offer.title)]
-              : [t.groups.fan.view, t.groups.fan.viewLabel(offer.title)];
-            return (
-              <div className="offer" key={offer.id}>
-                <h3>{offer.title}</h3>
-                <p className="price-line">{formatPrice(price.amount_minor, price.currency)}</p>
-                <p>
-                  <strong>
-                    <MeetingTime at={offer.starts_at} />
-                  </strong>
-                </p>
-                {offer.description && <p className="offer-text">{offer.description}</p>}
-                <p className="sub">
-                  {t.groups.kind(t.calls.duration(offer.minutes))}
-                  <br />
-                  {t.groups.left(offer.seats_left, offer.seats)}
-                </p>
-                {links.group ? (
-                  <a className="bbtn" aria-label={label} href={links.group(offer.id)}>
-                    {text}
-                  </a>
-                ) : (
-                  <button type="button" className="bbtn" aria-label={label}>
-                    {text}
-                  </button>
-                )}
-              </div>
-            );
-          })}
-          {page.tips_enabled && (
-            <div className="offer">
-              <TipHead t={t.page} />
-              <div className="amounts">
-                {TIP_AMOUNTS.map((amount) => {
-                  const price = formatPrice(amount, creator.default_currency);
-                  return (
-                    <BuyButton
-                      key={amount}
-                      preview={preview}
-                      className="btn"
-                      item={{ kind: 'tip', currency: creator.default_currency, amount_minor: amount }}
-                      label={t.checkout.tipAmount(price)}
-                    >
-                      {price}
-                    </BuyButton>
-                  );
-                })}
-              </div>
-              <BuyButton preview={preview} item={{ kind: 'tip', currency: creator.default_currency }}>
-                {t.page.tip}
-              </BuyButton>
-            </div>
-          )}
-        </div>
-      ) : null,
-    courses: () =>
-      page.courses.length ? (
-        <Courses
-          courses={page.courses}
-          currency={creator.default_currency}
-          t={t}
-          locale={locale}
-          links={links}
-        />
-      ) : null,
-    posts: () =>
-      posts.length ? (
-        <>
-          {display.show_search && (posts.length >= SEARCH_FROM || links.older) && (
-            <SiteSearch t={t} links={links} />
-          )}
-          {display.show_collections && collections.length > 0 && (
-            <nav className="choices" aria-label={t.site.collections}>
-              {collections.map((item) => (
-                <a key={item.id} href={links.list({ sammlung: item.slug })}>
-                  {item.title}
+            )
+          );
+        })}
+        {request_offers.map((offer) => {
+          const price = offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
+          const label = t.requests.fan.orderLabel(offer.title);
+          return (
+            <div className="offer" key={offer.id}>
+              <h3>{offer.title}</h3>
+              <p className="price-line">{formatPrice(price.amount_minor, price.currency)}</p>
+              {offer.description && <p className="offer-text">{offer.description}</p>}
+              <p className="sub">{t.requests.days(offer.delivery_days)}</p>
+              {links.request ? (
+                <a className="bbtn" aria-label={label} href={links.request(offer.id)}>
+                  {t.requests.fan.order}
                 </a>
-              ))}
-            </nav>
-          )}
-          <PostGrid posts={posts} page={page} saved={saved} {...shared} />
-        </>
-      ) : null,
-    events: ({ items = [] }: { items?: unknown[] }) => {
-      const today = new Date().toISOString().slice(0, 10);
-      const next = (items as PageEvent[]).filter((item) => item.date >= today);
-      return next.length ? (
-        <ul className="rows">
-          {next.map((item, i) => (
-            <li key={i}>
-              <strong>{item.title}</strong>
-              <small>{eventDate(item.date, locale)}</small>
-            </li>
-          ))}
-        </ul>
-      ) : null;
-    },
-    faq: ({ items = [] }: { items?: unknown[] }) => {
-      const full = (items as Question[]).filter((item) => item.question && item.answer);
-      return full.length ? (
-        <div className="faq">
-          {full.map((item, i) => (
-            <details key={i}>
-              <summary>{item.question}</summary>
-              <p>{item.answer}</p>
-            </details>
-          ))}
-        </div>
-      ) : null;
-    },
-  };
-  // Leere Abschnitte sieht nur der Creator.
-  const sections: { kind: SiteSection; title: string; body: React.ReactNode }[] = page.page.sections.flatMap(
-    (section) => {
-      const { kind, content } = section;
-      const main = body[kind](content);
-      const own = content.title;
-      const parts: { kind: SiteSection; title: string; body: React.ReactNode }[] = main
-        ? [{ kind, title: own || t.area.sections[kind], body: main }]
-        : [];
-      // Produkte folgen den übrigen Angeboten. Stehen sie allein, gilt der Titel des Abschnitts für sie.
-      if (kind === 'offers' && (products.length || bundles.length))
-        parts.push({
-          kind: 'shop',
-          title: (!main && own) || t.site.shop,
-          body: (
-            <Shelf
-              handle={creator.handle}
-              bundles={bundles}
-              products={products}
-              currency={creator.default_currency}
-              t={t}
-              locale={locale}
-              links={links}
-            />
-          ),
-        });
-      return parts;
-    },
-  );
-  // Das Ziel steht zuoberst, damit es auch sieht, wer nur kurz vorbeischaut.
-  const goal = page.funding_goal;
-  if (goal)
-    sections.unshift({
-      kind: 'goal',
-      title: t.goals.section,
-      body: (
+              ) : (
+                <button type="button" className="bbtn" aria-label={label}>
+                  {t.requests.fan.order}
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {call_offers.map((offer) => {
+          const price = offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
+          const label = t.calls.fan.bookLabel(offer.title);
+          return (
+            <div className="offer" key={offer.id}>
+              <h3>{offer.title}</h3>
+              <p className="price-line">{formatPrice(price.amount_minor, price.currency)}</p>
+              {offer.description && <p className="offer-text">{offer.description}</p>}
+              <p className="sub">{t.calls.minutes(offer.minutes)}</p>
+              {links.call ? (
+                <a className="bbtn" aria-label={label} href={links.call(offer.id)}>
+                  {t.calls.fan.book}
+                </a>
+              ) : (
+                <button type="button" className="bbtn" aria-label={label}>
+                  {t.calls.fan.book}
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {group_offers.map((offer) => {
+          const price = offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
+          // Wer schon einen Platz hat, findet ihn auch bei einer ausgebuchten Session.
+          const [text, label] = offer.seats_left
+            ? [t.groups.fan.book, t.groups.fan.bookLabel(offer.title)]
+            : [t.groups.fan.view, t.groups.fan.viewLabel(offer.title)];
+          return (
+            <div className="offer" key={offer.id}>
+              <h3>{offer.title}</h3>
+              <p className="price-line">{formatPrice(price.amount_minor, price.currency)}</p>
+              <p>
+                <strong>
+                  <MeetingTime at={offer.starts_at} />
+                </strong>
+              </p>
+              {offer.description && <p className="offer-text">{offer.description}</p>}
+              <p className="sub">
+                {t.groups.kind(t.calls.duration(offer.minutes))}
+                <br />
+                {t.groups.left(offer.seats_left, offer.seats)}
+              </p>
+              {links.group ? (
+                <a className="bbtn" aria-label={label} href={links.group(offer.id)}>
+                  {text}
+                </a>
+              ) : (
+                <button type="button" className="bbtn" aria-label={label}>
+                  {text}
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {page.tips_enabled && (
+          <div className="offer">
+            <TipHead t={t.page} />
+            <div className="amounts">
+              {TIP_AMOUNTS.map((amount) => {
+                const price = formatPrice(amount, creator.default_currency);
+                return (
+                  <BuyButton
+                    key={amount}
+                    preview={preview}
+                    className="btn"
+                    item={{ kind: 'tip', currency: creator.default_currency, amount_minor: amount }}
+                    label={t.checkout.tipAmount(price)}
+                  >
+                    {price}
+                  </BuyButton>
+                );
+              })}
+            </div>
+            <BuyButton preview={preview} item={{ kind: 'tip', currency: creator.default_currency }}>
+              {t.page.tip}
+            </BuyButton>
+          </div>
+        )}
+      </div>
+    ),
+    courses: () => (
+      <Courses
+        courses={page.courses}
+        currency={creator.default_currency}
+        t={t}
+        locale={locale}
+        links={links}
+      />
+    ),
+    posts: () => (
+      <>
+        {display.show_search && (posts.length >= SEARCH_FROM || links.older) && (
+          <SiteSearch t={t} links={links} />
+        )}
+        {display.show_collections && collections.length > 0 && (
+          <nav className="choices" aria-label={t.site.collections}>
+            {collections.map((item) => (
+              <a key={item.id} href={links.list({ sammlung: item.slug })}>
+                {item.title}
+              </a>
+            ))}
+          </nav>
+        )}
+        <PostGrid posts={posts} page={page} saved={saved} {...shared} />
+      </>
+    ),
+    events: ({ items = [] }: { items?: unknown[] }) => (
+      <ul className="rows">
+        {(items as PageEvent[]).map((item, i) => (
+          <li key={i}>
+            <strong>{item.title}</strong>
+            <small>{eventDate(item.date, locale)}</small>
+          </li>
+        ))}
+      </ul>
+    ),
+    faq: ({ items = [] }: { items?: unknown[] }) => (
+      <div className="faq">
+        {(items as Question[]).map((item, i) => (
+          <details key={i}>
+            <summary>{item.question}</summary>
+            <p>{item.answer}</p>
+          </details>
+        ))}
+      </div>
+    ),
+    shop: () => (
+      <Shelf
+        handle={creator.handle}
+        bundles={bundles}
+        products={products}
+        currency={creator.default_currency}
+        t={t}
+        locale={locale}
+        links={links}
+      />
+    ),
+    goal: () =>
+      goal && (
         <SiteGoal
           goal={goal}
           name={creator.name}
@@ -837,29 +803,24 @@ export function Site({
           locale={locale}
         />
       ),
-    });
-  if (page.recommendations.length)
-    sections.push({
-      kind: 'recommendations',
-      title: t.siteGrowth.recommendations,
-      body: (
-        <ul className="recommended">
-          {page.recommendations.map((other) => (
-            <li key={other.handle}>
-              <a href={preview ? undefined : `${other.url}/?utm_source=empfehlung`}>
-                <span className="cp-ava" aria-hidden="true">
-                  {other.avatar ? <img src={imagePath(other.avatar)} alt="" /> : initials(other.name)}
-                </span>
-                <span>
-                  <strong>{other.name}</strong>
-                  {(other.note ?? other.bio) && <small>{other.note ?? other.bio}</small>}
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      ),
-    });
+    recommendations: () => (
+      <ul className="recommended">
+        {page.recommendations.map((other) => (
+          <li key={other.handle}>
+            <a href={preview ? undefined : `${other.url}/?utm_source=empfehlung`}>
+              <span className="cp-ava" aria-hidden="true">
+                {other.avatar ? <img src={imagePath(other.avatar)} alt="" /> : initials(other.name)}
+              </span>
+              <span>
+                <strong>{other.name}</strong>
+                {(other.note ?? other.bio) && <small>{other.note ?? other.bio}</small>}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    ),
+  };
   const joinable =
     tiers.length > 0 && !creator.membership_tier_id && sections.some(({ kind }) => kind === 'offers');
   return (
@@ -898,10 +859,10 @@ export function Site({
               )}
             </section>
           )}
-          {sections.map(({ kind, title, body }) => (
+          {sections.map(({ kind, title, content }) => (
             <section key={kind} id={sectionId(kind)}>
               <h2>{title}</h2>
-              {body}
+              {body[kind](content)}
             </section>
           ))}
           {!sections.length && (
@@ -938,9 +899,9 @@ export function SiteList({
     post_display: display.view === 'magazine' ? { ...display, view: 'grid' as const } : display,
   };
   return (
-    <div {...pageLook(page.theme)}>
+    <SiteFrame page={page} active="posts" path={`/?${new URLSearchParams(filter)}`} {...shared}>
       <div className="article">
-        <Back page={page} t={t} links={links} signedIn={signedIn} />
+        {signedIn === undefined && <PreviewBack page={page} links={links} />}
         <h1>
           {collection?.title ?? ('schlagwort' in filter ? `#${filter.schlagwort}` : t.site.results(query!))}
         </h1>
@@ -954,7 +915,7 @@ export function SiteList({
         )}
         <Foot page={page} t={t} links={links} />
       </div>
-    </div>
+    </SiteFrame>
   );
 }
 
@@ -1034,9 +995,9 @@ export function SitePost({
     tier: t.site.lockedTier,
   };
   return (
-    <div {...pageLook(page.theme)}>
+    <SiteFrame page={page} active="posts" path={`/beitrag/${post.slug}`} {...shared}>
       <article className="article">
-        <Back page={page} t={t} links={links} signedIn={signedIn} path={`/beitrag/${post.slug}`} />
+        {signedIn === undefined && <PreviewBack page={page} links={links} />}
         <h1>{post.title}</h1>
         <p className="sub">
           <time dateTime={post.published_at}>{eventDate(post.published_at, locale)}</time>
@@ -1238,7 +1199,7 @@ export function SitePost({
         )}
         <Foot page={page} t={t} links={links} path={`/beitrag/${post.slug}`} />
       </article>
-    </div>
+    </SiteFrame>
   );
 }
 
@@ -1269,7 +1230,7 @@ export function SiteProduct({
   ].filter(([, text]) => text);
 
   return (
-    <SiteFrame page={page} path={path} {...shared}>
+    <SiteFrame page={page} path={path} active="shop" {...shared}>
       <div className="cp cp-product">
         <SiteProfile page={page} path={path} {...shared} />
         <div className="cp-main">
@@ -1409,9 +1370,9 @@ export function SiteCourse({
   const path = `/kurs/${course.slug}`;
   const lessons = c.lessons(course.lesson_count);
   return (
-    <div {...pageLook(page.theme)}>
+    <SiteFrame page={page} links={links} t={t} signedIn={signedIn} path={path} active="courses">
       <article className="article product">
-        <Back page={page} t={t} links={links} signedIn={signedIn} path={path} />
+        {signedIn === undefined && <PreviewBack page={page} links={links} />}
         <div className="art">
           {course.cover ? (
             <img src={imagePath(course.cover)} alt={course.cover.alt ?? ''} />
@@ -1511,7 +1472,7 @@ export function SiteCourse({
         </div>
         <Foot page={page} t={t} links={links} path={path} />
       </article>
-    </div>
+    </SiteFrame>
   );
 }
 
@@ -1536,9 +1497,9 @@ export function SiteBundle({
   const saves = price && singles.every((one) => one !== null) && sum > price.amount_minor;
   const path = `/bundle/${bundle.slug}`;
   return (
-    <div {...pageLook(page.theme)}>
+    <SiteFrame page={page} links={links} t={t} signedIn={signedIn} path={path} active="shop">
       <article className="article product">
-        <Back page={page} t={t} links={links} signedIn={signedIn} path={path} />
+        {signedIn === undefined && <PreviewBack page={page} links={links} />}
         <div className="art">
           <BundleArt bundle={bundle} size={40} />
         </div>
@@ -1604,6 +1565,6 @@ export function SiteBundle({
         </div>
         <Foot page={page} t={t} links={links} path={path} />
       </article>
-    </div>
+    </SiteFrame>
   );
 }

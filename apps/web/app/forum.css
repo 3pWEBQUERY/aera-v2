@@ -2,7 +2,7 @@
 .article.forum:not(.wide) {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  min-height: inherit;
   padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
 .article.forum > .self-start {
@@ -439,7 +439,7 @@
   overflow-wrap: anywhere;
 }
 .wiki-text [id] {
-  scroll-margin-top: 80px;
+  scroll-margin-top: calc(var(--top, 72px) + 8px);
 }
 .stats-choice {
   display: flex;

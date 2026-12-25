@@ -7,7 +7,8 @@ import { cache } from 'react';
 import type { SiteLinks } from '@/components/site';
 import { headers } from 'next/headers';
 import { OWN_DOMAIN_HEADER, webOrigin } from './config';
-import { getLocale, serverApi } from './server';
+import { getLocale, getMessages, serverApi } from './server';
+import { siteSections } from './site-sections';
 import { MEMBER_HOME, type SearchParams } from './paths';
 import type {
   CampaignView,
@@ -83,6 +84,34 @@ export const postOrder = ({ sort, per_page }: PostDisplay, filter: SiteFilter) =
   sort: filter && 'suche' in filter ? 'newest' : sort,
   limit: String(per_page),
 });
+
+/** Für die Navigation genügt meist ein Beitrag. Ist er für diesen Besucher verborgen,
+ * prüfen wir dieselbe erste Seite wie auf der Startseite. */
+async function hasHomePosts(page: PublicPage) {
+  if (!page.page.sections.some(({ kind }) => kind === 'posts')) return false;
+  const { handle } = page.creator;
+  const order = postOrder(page.theme.post_display, null);
+  const first = await loadPosts(handle, new URLSearchParams({ ...order, limit: '1' }).toString());
+  if (first.items.length) return true;
+  return Boolean(
+    first.next_cursor && (await loadPosts(handle, new URLSearchParams(order).toString())).items.length,
+  );
+}
+
+/** Auf Unterseiten führen die Reiter zu den sichtbaren Abschnitten der ungefilterten Startseite. */
+export const detailLinks = cache(
+  async (handle: string, older: string | null = null, filter: SiteFilter = null): Promise<SiteLinks> => {
+    const [links, page] = await Promise.all([siteLinks(handle, older, filter), loadSite(handle)]);
+    if (page.theme.layout !== 'banner') return links;
+    const sections = siteSections(page, await hasHomePosts(page), await getMessages()).map(
+      ({ kind, title }) => ({
+        kind,
+        title,
+      }),
+    );
+    return { ...links, sections };
+  },
+);
 
 /** Abfrage an die API, dazu die Sammlung, falls eine gewählt ist. */
 export function filterQuery(

@@ -17,6 +17,7 @@ import {
   postOrder,
   readFilter,
   siteLinks,
+  detailLinks,
 } from '@/lib/site';
 import type { ReadingItem } from '@/lib/types';
 
@@ -73,7 +74,9 @@ export default async function Page({ params, searchParams }: Props) {
     t,
     locale,
     signedIn: user !== null,
-    links: await siteLinks(handle, posts.next_cursor, filter),
+    links: filter
+      ? await detailLinks(handle, posts.next_cursor, filter)
+      : await siteLinks(handle, posts.next_cursor),
   };
   return (
     <>
@@ -87,9 +90,7 @@ export default async function Page({ params, searchParams }: Props) {
         elsewhere={await checkoutSite(handle)}
       >
         {filter ? (
-          <main id="inhalt">
-            <SiteList {...shared} filter={filter} collection={collection} />
-          </main>
+          <SiteList {...shared} filter={filter} collection={collection} />
         ) : (
           <Site {...shared} collections={collections} />
         )}

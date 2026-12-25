@@ -5,7 +5,7 @@ import { LinkSite } from '@/components/link-site';
 import { Visit } from '@/components/visit';
 import { siteMetadata } from '@/lib/seo';
 import { getLocale, getMessages, getUser } from '@/lib/server';
-import { loadLinkPage, loadPosts, siteLinks } from '@/lib/site';
+import { detailLinks, loadLinkPage, loadPosts, siteLinks } from '@/lib/site';
 
 interface Props {
   /** `slug` gibt es nur bei einer weiteren Link-Seite. */
@@ -23,14 +23,15 @@ export default async function Page({ params }: Props) {
   const { handle, slug } = await params;
   const page = await loadLinkPage(handle, slug);
   if (page.page.settings.redirect_url) redirect(page.page.settings.redirect_url);
-  const [t, locale, posts, user] = await Promise.all([
+  const [t, locale, posts, user, links] = await Promise.all([
     getMessages(),
     getLocale(),
     loadPosts(handle, 'limit=3'),
     getUser(),
+    page.page.settings.hide_home || page.theme.layout !== 'banner' ? siteLinks(handle) : detailLinks(handle),
   ]);
   return (
-    <main id="inhalt">
+    <>
       <Visit handle={handle} page="links" slug={slug} />
       <LinkSite
         page={page}
@@ -38,9 +39,9 @@ export default async function Page({ params }: Props) {
         posts={posts.items}
         t={t}
         locale={locale}
-        links={await siteLinks(handle)}
+        links={links}
         signedIn={user !== null}
       />
-    </main>
+    </>
   );
 }

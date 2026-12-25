@@ -6,15 +6,19 @@ import { Visit } from '@/components/visit';
 import { stripeKey, webOrigin } from '@/lib/config';
 import { productData, productMetadata } from '@/lib/seo';
 import { getLocale, getMessages, getUser } from '@/lib/server';
-import { checkoutSite, loadProduct, loadSite, siteLinks } from '@/lib/site';
+import { checkoutSite, loadProduct, loadSite, detailLinks } from '@/lib/site';
 
 interface Props {
   params: Promise<{ handle: string; slug: string }>;
 }
 async function load(params: Props['params']) {
   const { handle, slug } = await params;
-  const [page, product] = await Promise.all([loadSite(handle), loadProduct(handle, slug)]);
-  return { page, product, links: await siteLinks(handle) };
+  const [page, product, links] = await Promise.all([
+    loadSite(handle),
+    loadProduct(handle, slug),
+    detailLinks(handle),
+  ]);
+  return { page, product, links };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
