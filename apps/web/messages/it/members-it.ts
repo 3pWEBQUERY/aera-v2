@@ -133,6 +133,7 @@ export const membersIt: typeof membersDe = {
       subscription: 'Abbonamento',
       post: 'Post singolo',
       product: 'Prodotto',
+      wish: 'Desiderio',
       tip: 'Mancia',
       paid_message: 'Messaggio a pagamento',
       message_unlock: 'Messaggio sbloccato',

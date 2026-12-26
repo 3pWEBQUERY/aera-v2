@@ -11,6 +11,7 @@ import type { DbLike } from '@aera/db';
 import { SessionFull } from '@aera/db/group-sessions';
 import { creditBalance } from '@aera/db/credits';
 import { referralLink } from '@aera/db/fan-referrals';
+import { unavailableWish, wishMode } from '../lib/wishlist';
 import { abandonCheckout, completeOrder, createOrder } from '@aera/db/purchases';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -137,6 +138,7 @@ export async function checkoutRoutes(app: App) {
     { config: { fromPages: true, perMinute: 60 }, schema: { body: checkoutInput } },
     async (request) => {
       stripe();
+      if (request.body.item.kind === 'wish' && wishMode(env) === 'off') throw unavailableWish();
       const buyer = await currentBuyer(request);
       const purchase = await findPurchase(db, request.body, requestPageLocale(request), true, buyer?.id);
       if (buyer) await requireNew(db, purchase, buyer.id);
@@ -147,7 +149,7 @@ export async function checkoutRoutes(app: App) {
       const { kind } = request.body.item;
       const prices =
         'id' in request.body.item &&
-        !['message_unlock', 'request', 'booking', 'group_session', 'question', 'gift'].includes(kind)
+        !['message_unlock', 'request', 'booking', 'group_session', 'question', 'gift', 'wish'].includes(kind)
           ? await db.prices.findMany({
               ...currentPrices,
               where: { ...currentPrices.where, [`${kind}_id`]: request.body.item.id },
@@ -275,6 +277,7 @@ export async function checkoutRoutes(app: App) {
     async (request, reply) => {
       await requireFlag(db, 'checkout');
       const input = request.body;
+      if (input.item.kind === 'wish' && wishMode(env) === 'off') throw unavailableWish();
       const token = checkoutToken(env, request.headers['idempotency-key'], input);
       const hash = hashToken(token);
       const answer = (
@@ -328,7 +331,7 @@ export async function checkoutRoutes(app: App) {
       // Ein Geschenk beginnt erst mit dem Einlösen, bis dahin bleibt das Widerrufsrecht.
       const later =
         (input.item.kind === 'cart' && input.item.lines.every((l) => l.variant)) ||
-        (what.kind === 'order' && ['tip', 'gift'].includes(what.line.kind));
+        (what.kind === 'order' && ['tip', 'gift', 'wish'].includes(what.line.kind));
       if (!later && !input.withdrawal_waiver) {
         throw invalidField('withdrawal_waiver', 'required', 'Die Zustimmung zum sofortigen Beginn fehlt');
       }
@@ -374,7 +377,7 @@ export async function checkoutRoutes(app: App) {
         : null;
       const { row, credit, offer } = await db.$transaction(async (tx) => {
         await tx.$queryRaw`select id from users where id = ${user.id}::uuid for update`;
-        if (input.item.kind === 'cart') {
+        if (input.item.kind === 'cart' || input.item.kind === 'wish') {
           await tx.$queryRaw`select id from creators where id = ${creator.id}::uuid for update`;
           const checked = await findPurchase(tx, input, requestPageLocale(request), false, viewer);
           if (JSON.stringify(checked.what) !== JSON.stringify(what))

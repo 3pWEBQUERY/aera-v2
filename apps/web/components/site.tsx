@@ -26,6 +26,7 @@ import type { Locale, Messages } from '@/messages';
 import { MeetingTime } from './calls/meeting-time';
 import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
+import { PublicWishlist } from './wishlist/public';
 import { SiteGoal } from './goal';
 import { FeedPost } from './feed-post';
 import { ChannelLinks, LivePlayer } from './live-now';
@@ -859,6 +860,10 @@ export function Site({
         links={links}
       />
     ),
+    wishlist: () =>
+      page.wishlist && (
+        <PublicWishlist list={page.wishlist} creatorId={creator.id} url={page.url} preview={preview} />
+      ),
     goal: () =>
       goal && (
         <SiteGoal

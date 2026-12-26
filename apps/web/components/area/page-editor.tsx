@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { pageLook } from '@/lib/color';
 import { imagePath } from '@/lib/images';
-import type { Section, SitePage } from '@/lib/types';
+import { WishManager } from '../wishlist/manager';
+import type { ManagedWishlist, Section, SitePage } from '@/lib/types';
 import { PlatformBadge } from '../brand';
 import { CoverImage } from '../cover-image';
 import { initials } from '../creator-page';
@@ -25,7 +26,8 @@ import { SectionBody } from './sections';
 import { Sheet } from './sheet';
 
 /** Die eigene Seite im Bearbeitungsmodus. Texte und Reihenfolge speichern sich selbst (MB-1, MB-2, MB-7). */
-export function PageEditor() {
+export function PageEditor({ wishlist }: { wishlist?: ManagedWishlist | null }) {
+  const [list, setList] = useState(wishlist);
   const messages = useMessages();
   const t = messages.area;
   const { data, say, refresh } = useArea();
@@ -140,13 +142,21 @@ export function PageEditor() {
           </Hero>
           {data.theme.layout === 'banner' && sections.length > 1 && (
             <SectionTabs
-              items={sections
-                .filter((section) => section.kind !== 'header')
-                .map((section) => ({ kind: section.kind, title: titleOf(section) }))}
+              items={[
+                ...(list?.enabled ? [{ kind: 'wishlist' as const, title: messages.wishes.title }] : []),
+                ...sections
+                  .filter((section) => section.kind !== 'header')
+                  .map((section) => ({ kind: section.kind, title: titleOf(section) })),
+              ]}
             />
           )}
           <div className="cp-main">
             <Progress lead={t.checklist.lead} />
+            {list && (
+              <section id={sectionId('wishlist')}>
+                <WishManager compact first={list} changed={setList} />
+              </section>
+            )}
             {sections.map((section, i) => {
               if (section.kind === 'header') return null;
               const title = titleOf(section);

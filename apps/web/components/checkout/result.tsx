@@ -107,7 +107,7 @@ export function Result({
             <>
               <a href={origin + '/bestellungen'}>{messages.studio.orders} ↗</a> · {t.mailed}
             </>
-          ) : state.access_by_email && kind !== 'tip' ? (
+          ) : state.access_by_email && kind !== 'tip' && kind !== 'wish' ? (
             t.byEmail
           ) : (
             `${t.doneText[kind]} ${t.mailed}`

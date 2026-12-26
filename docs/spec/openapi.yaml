@@ -17274,6 +17274,205 @@ paths:
           content:
             application/problem+json:
               schema: {$ref: '#/components/schemas/Problem'}
+  /v1/wishlist:
+    get:
+      operationId: getWishlist
+      tags: [Angebote]
+      summary: Wunschliste mit Beiträgen und Vorschlägen lesen
+      x-requirements: [E-11]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Wishlist'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/wishlist/settings:
+    put:
+      operationId: updateWishlist
+      tags: [Angebote]
+      summary: Sichtbarkeit, Geburtstag und Dank einstellen
+      x-requirements: [E-11]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [enabled, suggestions, stream, thanks, birthday], properties: {enabled: {type: boolean}, suggestions: {type: boolean}, stream: {type: boolean}, thanks: {type: string}, birthday: {type: [string, "null"]}}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Wishlist'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/wishlist/items:
+    post:
+      operationId: saveWish
+      tags: [Angebote]
+      summary: Wunsch anlegen oder ändern
+      x-requirements: [E-11]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [title, description, target_minor, collective, birthday, media_id, url], properties: {title: {type: string}, target_minor: {type: integer, minimum: 1000, maximum: 90000}, collective: {type: boolean}, birthday: {type: boolean}}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Wishlist'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/wishlist/import:
+    post:
+      operationId: importWish
+      tags: [Angebote]
+      summary: Öffentliche Produktdaten zur Prüfung laden
+      x-requirements: [E-11]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [url], properties: {url: {type: string, format: uri}}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/wishlist/organize:
+    post:
+      operationId: organizeWishlist
+      tags: [Angebote]
+      summary: Sortieren, archivieren oder Vorschlag ablehnen
+      x-requirements: [E-11]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [id, action], properties: {id: {type: string, format: uuid}, action: {type: string, enum: [first, up, down, archive, restore, delete, decline]}}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Wishlist'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/wishlist/suggest:
+    post:
+      operationId: suggestWish
+      tags: [Angebote]
+      summary: Privaten Wunschvorschlag senden
+      x-requirements: [E-11]
+      x-role: Fan
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [creator_id, title, url], properties: {creator_id: {type: string, format: uuid}, title: {type: string}, url: {type: [string, "null"]}}}
+      responses:
+        '201':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/funding-goals:
     get:
       operationId: listFundingGoals
@@ -26365,6 +26564,28 @@ components:
       required:
       - is_published
       - texts
+    Wishlist:
+      type: object
+      required: [enabled, suggestions, birthday, items, mode]
+      properties:
+        enabled: {type: boolean}
+        suggestions: {type: boolean}
+        birthday: {type: [string, 'null']}
+        mode: {type: string, enum: ['off', test]}
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, title, target_minor, raised_minor, reserved_minor, currency, collective, contributors]
+            properties:
+              id: {type: string, format: uuid}
+              title: {type: string}
+              currency: {type: string}
+              target_minor: {type: integer}
+              raised_minor: {type: integer}
+              reserved_minor: {type: integer}
+              collective: {type: boolean}
+              contributors: {type: integer}
     PublicPage:
       type: object
       properties:
@@ -26419,6 +26640,10 @@ components:
           - published
         tips_enabled:
           type: boolean
+        wishlist:
+          anyOf:
+          - $ref: '#/components/schemas/Wishlist'
+          - type: 'null'
         funding_goal:
           description: Offenes Finanzierungsziel, nur auf der Startseite und sobald Fans zahlen können
           anyOf:
@@ -30554,6 +30779,7 @@ components:
     CheckoutItem:
       type: object
       properties:
+        anonymous: {type: boolean}
         lines:
           type: array
           items:
@@ -30576,6 +30802,7 @@ components:
           - post
           - product
           - tip
+          - wish
           - paid_message
           - message_unlock
           - request
@@ -30915,6 +31142,7 @@ components:
           - post
           - product
           - tip
+          - wish
           - paid_message
           - message_unlock
           - request

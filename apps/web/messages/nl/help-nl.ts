@@ -25,6 +25,21 @@ export const helpNl = {
     keywords: 'video’s videos uitleg handleidingen tutorials stap voor stap',
   },
   articles: {
+    wunschliste: {
+      title: 'Een verlanglijst maken en delen',
+      intro:
+        'De creator ontvangt het bedrag en koopt zelf. Ovateo bestelt en verzendt niets. Bijdragen worden ook uitgekeerd als het doel niet wordt bereikt.',
+      steps: [
+        'Open Mijn pagina of Studio → Verkopen → Verlanglijst. Maak de lijst zichtbaar en verifieer je uitbetalingsrekening.',
+        'Voeg een product toe of importeer een HTTPS-link. Controleer prijs, valuta en beeldrechten.',
+        'Kies een bedrag van 10 tot 900. Met 8% servicekosten kost een wens van CHF 100 in totaal CHF 108.',
+        'Sta bijdragen vanaf 10 toe. Lopende betalingen reserveren hun aandeel.',
+        'Markeer verjaardagswensen en publiceer eventueel dag en maand. Sorteer, deel of archiveer wensen.',
+        'Beoordeel suggesties, voeg een bedankje per e-mail toe en schakel aankoopmeldingen in OBS in. Berichten blijven privé.',
+        'Bekijk de voortgang in de studio. In testmodus wordt er geen echt geld overgemaakt.',
+      ],
+      action: 'Lijst bewerken',
+    },
     umfrage: {
       title: 'Een peiling maken en inplannen',
       intro: 'Laat fans je volgende tutorial kiezen en bepaal wanneer de peiling verschijnt.',

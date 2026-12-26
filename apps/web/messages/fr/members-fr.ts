@@ -134,6 +134,7 @@ export const membersFr: typeof membersDe = {
       subscription: 'Abonnement',
       post: 'Publication à l’unité',
       product: 'Produit',
+      wish: 'Souhait',
       tip: 'Pourboire',
       paid_message: 'Message payant',
       message_unlock: 'Message déverrouillé',

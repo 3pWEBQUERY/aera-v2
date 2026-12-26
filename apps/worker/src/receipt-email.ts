@@ -257,6 +257,29 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
     guest,
     gift,
   });
+  if (item?.kind === 'wish' && order) {
+    const w = await db.wish_contributions.findUniqueOrThrow({ where: { order_id: order.id } });
+    const de = locale === 'de';
+    text.subject = de ? 'Danke für deinen Beitrag zur Wunschliste' : 'Thank you for supporting a wish';
+    text.intro = [
+      de ? 'Dein Beitrag für ' : 'Your contribution for ',
+      w.title,
+      de ? ' ist angekommen.' : ' was received.',
+    ];
+    text.note = [
+      w.thanks,
+      (de ? 'Wunschbetrag' : 'Wish amount') + ' ' + money(BigInt(w.amount_minor), payment.currency, locale),
+      (de ? 'Servicegebühr' : 'Service fee') + ' ' + money(BigInt(w.fee_minor), payment.currency, locale),
+      (de ? 'Gesamtbetrag' : 'Total') + ' ' + money(payment.gross_minor, payment.currency, locale),
+      payment.receipt_number,
+      de
+        ? 'Der Creator kauft selbst ein. Ovateo versendet keine Ware.'
+        : 'The creator buys the item. Ovateo does not ship a product.',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    text.button = de ? 'Zur Creator-Seite' : 'Creator page';
+  }
   await deliver(
     deps,
     { to: user.email, ...renderEmail(locale, url, text) },

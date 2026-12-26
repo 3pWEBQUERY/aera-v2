@@ -337,6 +337,59 @@ describe('MWST', () => {
 });
 
 describe('Stream-Alerts', () => {
+  it('bucht den Wunsch ohne Abzüge und hält Name und Gruss aus dem Stream', async () => {
+    const s = await shop();
+    const fan = await s.user({ display_name: 'Noa', locale: 'de' });
+    const creator_id = s.creator.id;
+    await db.creator_features.create({ data: { creator_id, feature: 'stream_tools', enabled: true } });
+    await db.alert_widgets.create({
+      data: { creator_id, name: 'OBS', design: {}, token_hash: hashToken(randomUUID()) },
+    });
+    await db.wishlist_settings.create({ data: { creator_id, enabled: true, stream: true } });
+    const wish = await db.wishes.create({
+      data: { creator_id, title: 'Stativ', currency: 'CHF', target_minor: 1000 },
+    });
+    const o = await order(s, fan.id, {
+      kind: 'wish',
+      amount: 1080,
+      contribution: {
+        wish_id: wish.id,
+        title: wish.title,
+        anonymous: true,
+        message: 'Privater Gruss',
+        amount_minor: 1000,
+        fee_minor: 80,
+        thanks: 'Dank aus Basel!',
+      },
+    });
+    o.state.charge = charge({
+      amount: 1080,
+      costs: { processingFee: 98, settlementCurrency: 'CHF', settlementRate: 1 },
+    });
+    await event('checkout.session.completed', o.session);
+    await event('checkout.session.completed', o.session);
+    expect(await db.payments.findFirstOrThrow({ where: { order_id: o.id } })).toMatchObject({
+      creator_net_minor: 1000n,
+      wish_cost_minor: 18n,
+      platform_fee_minor: 0n,
+    });
+    expect(await db.transfers.findFirstOrThrow({ where: { creator_id } })).toMatchObject({
+      status: 'scheduled',
+      amount_minor: 1000n,
+    });
+    expect(await db.alert_events.findMany({ where: { creator_id } })).toMatchObject([
+      { event: 'purchase', display_name: '🎁', message: '🎁 Stativ', amount_minor: 1000n },
+    ]);
+    expect(receipts).toHaveLength(1);
+    const sent: Mail[] = [];
+    await sendReceiptEmail(
+      { db, webOrigin: 'https://aera.example', sendMail: async (m: Mail) => String(sent.push(m)) },
+      { id: receipts[0] },
+    );
+    expect(sent[0]!.text).toContain('Dank aus Basel!');
+    expect(sent[0]!.text).toContain('Servicegebühr');
+    expect(sent[0]!.text).toContain('Stativ');
+  });
   it('meldet Trinkgeld, neue Mitglieder und Käufe je einmal, Verlängerungen nicht', async () => {
     const s = await shop();
     const fan = await s.user({ display_name: 'Noa' });

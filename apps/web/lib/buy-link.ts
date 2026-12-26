@@ -13,6 +13,7 @@ export type BuyItem =
     }
   /** Ohne Monate ist es ein Beitrag, sonst eine Stufe. */
   | { kind: 'gift'; id: string; months?: GiftMonths; currency: string; currencies: string[] }
+  | { kind: 'wish'; id: string; currency: string; amount_minor: number }
   | { kind: 'tip'; currency: string; amount_minor?: number }
   | { kind: 'paid_message'; seal: string; days: number; currency: string; currencies: string[] }
   | {
@@ -74,6 +75,8 @@ export const writeItem = (item: BuyItem) =>
     .filter(Boolean)
     .join('.');
 export function readItem(text: string): BuyItem | null {
+  const wish = /^wish\.([a-f0-9-]{36})\.(\d{4,5})\.(CHF|EUR|USD)$/.exec(text);
+  if (wish) return { kind: 'wish', id: wish[1]!, amount_minor: Number(wish[2]), currency: wish[3]! };
   const [, tip, amount, gift, giftId, months, tier, tierId, price_id, kind, id, currency = '', seat] =
     BUY.exec(text) ?? [];
   if (seat && !tier && kind !== 'product') return null;
