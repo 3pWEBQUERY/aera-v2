@@ -33,9 +33,9 @@ const Lines = ({ count }: { count: number }) => (
 );
 
 /** Bild der Creator-Seite als Entwurf. Richtet sich nach der eigenen Breite und ist nicht bedienbar. */
-export function CreatorPage({ page, t }: { page: PageContent; t: Messages['page'] }) {
+export function CreatorPage({ page, t, shop }: { page: PageContent; t: Messages['page']; shop: string }) {
   const has = (feature: Feature) => page.features.includes(feature);
-  const sells = has('memberships') || has('shop') || has('tips');
+  const sells = has('memberships') || has('tips');
   return (
     <div className="cpage" style={brandColors(page.color)} inert>
       <div className="cp">
@@ -81,6 +81,12 @@ export function CreatorPage({ page, t }: { page: PageContent; t: Messages['page'
                 )}
                 {!page.tier && !page.tips && <div className="ghost-box" />}
               </div>
+            </section>
+          )}
+          {has('shop') && (
+            <section data-section="shop">
+              <h2>{shop}</h2>
+              <div className="ghost-box" />
             </section>
           )}
           {has('posts') && (

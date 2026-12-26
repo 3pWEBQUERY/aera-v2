@@ -26122,6 +26122,7 @@ components:
           - header
           - about
           - offers
+          - shop
           - posts
           - courses
           - events
@@ -26170,6 +26171,7 @@ components:
           - header
           - about
           - offers
+          - shop
           - posts
           - courses
           - events

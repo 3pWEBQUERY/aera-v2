@@ -25,10 +25,10 @@ export const pageView = (env: Env, page: Prisma.pagesGetPayload<{ include: typeo
   updated_at: page.updated_at,
 });
 
-const SECTION: Record<string, 'posts' | 'offers' | 'courses'> = {
+const SECTION: Record<string, 'posts' | 'offers' | 'shop' | 'courses'> = {
   posts: 'posts',
   memberships: 'offers',
-  shop: 'offers',
+  shop: 'shop',
   tips: 'offers',
   courses: 'courses',
 };
