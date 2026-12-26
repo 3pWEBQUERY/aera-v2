@@ -67,6 +67,7 @@ export function bars(
   },
   metric: string,
   currency?: string,
+  aggregate: 'sum' | 'last' = 'sum',
 ): Bar[] {
   const values = new Map<string, number>();
   for (const point of series)
@@ -76,8 +77,7 @@ export function bars(
   for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
   // Bestände und die Kündigungsrate laufen bis zur nächsten Änderung weiter.
   // Bei Wochen zählt nur der Stand am letzten Tag.
-  const level = metric === 'mrr' || metric === 'active_members' || metric === 'churn_bps';
-  if (level) {
+  if (aggregate === 'last') {
     let value = 0;
     for (const day of days) {
       value = values.get(day) ?? value;
@@ -90,10 +90,19 @@ export function bars(
     const slot = days.slice(Math.max(0, end - size), end);
     list.unshift({
       day: slot[0]!,
-      value: level ? values.get(slot.at(-1)!)! : slot.reduce((sum, day) => sum + (values.get(day) ?? 0), 0),
+      value:
+        aggregate === 'last'
+          ? values.get(slot.at(-1)!)!
+          : slot.reduce((sum, day) => sum + (values.get(day) ?? 0), 0),
     });
   }
   return list;
+}
+
+/** «active_members» ist hier ein Bestand. Im Forum zählt derselbe Schlüssel Tagesaktivität. */
+export function analyticsBars(period: Parameters<typeof bars>[0], metric: Metric, currency?: string) {
+  const level = metric === 'mrr' || metric === 'active_members' || metric === 'churn_bps';
+  return bars(period, metric, currency, level ? 'last' : 'sum');
 }
 
 /** Runde Werte für die Achse, von null bis über das Maximum, mit höchstens so vielen Schritten. */

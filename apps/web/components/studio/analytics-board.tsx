@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { formatPrice } from '@/lib/money';
 import {
-  bars,
+  analyticsBars,
   change,
   defaultView,
   isWeekly,
@@ -347,8 +347,8 @@ export function AnalyticsBoard({
         </div>
         <BarChart
           key={`${active} ${days} ${currency}`}
-          bars={bars(now, active, currency)}
-          comparison={previous ? bars(before, active, currency) : undefined}
+          bars={analyticsBars(now, active, currency)}
+          comparison={previous ? analyticsBars(before, active, currency) : undefined}
           mode={view.style}
           weekly={weekly}
           unavailable={current[active] === null ? t.churnNone : undefined}

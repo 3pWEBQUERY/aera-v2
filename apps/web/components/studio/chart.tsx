@@ -44,7 +44,7 @@ export function BarChart({
   const [at, setAt] = useState<number | null>(null);
   const hint = useId();
   const gradient = useId();
-  const max = Math.max(...bars.map((bar) => bar.value), ...(comparison ?? []).map((bar) => bar.value));
+  const max = Math.max(0, ...bars.map((bar) => bar.value), ...(comparison ?? []).map((bar) => bar.value));
   const lines = ticks(max, mode && max > 0 && max < unit ? 1 : unit);
   const top = lines.at(-1)!;
   // Pfeiltasten und Mausbewegungen ändern nur die Markierung. Die Tabelle bleibt gleich.
@@ -66,7 +66,7 @@ export function BarChart({
   const brief = (day: string) => (hourly ? hourly(day, true) : short(day, locale));
   const current = at === null ? null : rows[at];
   const prior = current?.prior;
-  if (!mode && !max) return <p className="nothing">{t.chartNone}</p>;
+  if (!bars.length || (!mode && !max)) return <p className="nothing">{t.chartNone}</p>;
   const path = (rows: Bar[]) =>
     rows
       .map(
