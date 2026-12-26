@@ -69,6 +69,54 @@ struct FeedEntry: Decodable, Identifiable {
 }
 
 struct Post: Decodable, Identifiable {
+    struct Locked: Decodable {
+        struct ImageReference: Decodable {
+            let mediaId: String
+            let width, height: Int?
+        }
+        struct Offer: Decodable {
+            struct Price: Decodable {
+                let currency: String
+                let amountMinor: Int
+                let billingInterval: String?
+                var label: String {
+                    let amount = (Decimal(amountMinor) / 100).formatted(.currency(code: currency).locale(Locale(identifier: "de_CH")))
+                    return amount + (["month": " / Monat", "year": " / Jahr"][billingInterval ?? ""] ?? "")
+                }
+            }
+            let kind: String
+            let actionLabel: String?
+            let price: Price?
+        }
+        let blurredImages: [ImageReference]?
+        let coverMediaId: String?
+        let cheapestOffer: Offer?
+        let message: String?
+        var action: String {
+            if let label = cheapestOffer?.actionLabel?.nonempty { return label }
+            switch cheapestOffer?.kind {
+            case "follow": return "Creator folgen"
+            case "tier": return "Mitglied werden"
+            case "purchase": return "Freischalten"
+            default: return "Zugang ansehen"
+            }
+        }
+        // Only use media explicitly returned in the locked preview. The original
+        // and the preview must never share an image-cache key.
+        var preview: Photo? {
+            guard let id = blurredImages?.first?.mediaId ?? coverMediaId,
+                  let uuid = UUID(uuidString: id) else { return nil }
+            return Photo(url: "/v1/images/\(uuid.uuidString.lowercased())/blur", alt: nil)
+        }
+        var aspect: CGFloat? {
+            guard let ref = blurredImages?.first, let width = ref.width, let height = ref.height,
+                  width > 0, height > 0 else { return nil }
+            return CGFloat(width) / CGFloat(height)
+        }
+    }
+    var locked: Locked? = nil
+    var commentsEnabled: Bool? = nil
+
     struct Media: Decodable {
         let id: String
         let kind: String

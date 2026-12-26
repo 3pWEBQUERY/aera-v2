@@ -35,6 +35,7 @@ struct CreatorView: View {
   @Environment(Session.self) private var session
   @Environment(Community.self) private var community
   @State private var loaded: CreatorProfile?
+  @State private var offer: OfferRoute?
   @State private var collections = MemberResource()
   @State private var posts = Paged<Post>()
   @State private var section = "Beiträge"
@@ -70,7 +71,7 @@ struct CreatorView: View {
         }.pickerStyle(.segmented).accessibilityIdentifier("creator-sections").padding(
           .horizontal, 16)
         switch section {
-        case "Angebote": ProfileOffers(profile: profile)
+        case "Angebote": ProfileOffers(profile: profile) { offer = $0 }
         case "Über": ProfileInfo(profile: profile)
         default: postList
         }
@@ -78,6 +79,7 @@ struct CreatorView: View {
       .padding(.bottom, 24).frame(maxWidth: .infinity)
     }
     .canvas()
+    .navigationDestination(item: $offer) { $0.destination(in: profile) }
     .navigationTitle("@" + original.handle).navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItemGroup(placement: .topBarTrailing) {
@@ -289,7 +291,7 @@ private struct CreatorHeader: View {
         NavigationLink {
           ComposeView(handle: creator.handle)
         } label: {
-          Label("Nachricht", systemImage: "paperplane")
+          Label("Nachricht", systemImage: "paperplane.fill")
         }
       }
       if data["forum_enabled"].bool {
@@ -297,10 +299,10 @@ private struct CreatorHeader: View {
           ForumView(handle: creator.handle, path: ["forum"])
         } label: {
           if compact {
-            Label("Forum", systemImage: "bubble.left.and.bubble.right").labelStyle(.iconOnly).frame(
+            Label("Forum", systemImage: "person.2.fill").labelStyle(.iconOnly).frame(
               minWidth: 24, minHeight: 24)
           } else {
-            Label("Forum", systemImage: "bubble.left.and.bubble.right")
+            Label("Forum", systemImage: "person.2.fill")
           }
         }
       }
@@ -309,10 +311,10 @@ private struct CreatorHeader: View {
           ForumView(handle: creator.handle, path: ["chat"])
         } label: {
           if compact {
-            Label("Chat", systemImage: "message").labelStyle(.iconOnly).frame(
+            Label("Chat", systemImage: "bubble.left.and.bubble.right.fill").labelStyle(.iconOnly).frame(
               minWidth: 24, minHeight: 24)
           } else {
-            Label("Chat", systemImage: "message")
+            Label("Chat", systemImage: "bubble.left.and.bubble.right.fill")
           }
         }
       }
@@ -346,79 +348,6 @@ struct CreatorRecommendation: View {
         }.multilineTextAlignment(.leading)
       }.buttonStyle(.plain)
     }
-  }
-}
-
-struct ProfileOffers: View {
-  let profile: CreatorProfile
-  var body: some View {
-    let data = profile.page
-    let publisher = data["creator"]
-    ForEach(profile.offers, id: \.self) { kind in
-      Text(kind.title).font(.title3.bold()).padding(.horizontal, 16)
-      Records(data[kind.rawValue].array) { item in
-        NavigationLink {
-          List { OfferSection(creator: publisher, kind: kind.payment, item: item) }
-            .navigationTitle(item.name.nonempty ?? kind.title).navigationBarTitleDisplayMode(
-              .inline)
-        } label: {
-          OfferPreview(item: item, kind: kind, accent: profile.accent)
-        }.buttonStyle(.plain)
-      }
-    }
-    if data["tips_enabled"].bool {
-      CheckoutLink(
-        creatorID: publisher.id, kind: "tip", item: Record(["title": "Trinkgeld"]),
-        price: Record(["currency": publisher["default_currency"].string])
-      )
-      .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-    }
-  }
-}
-
-private struct OfferPreview: View {
-  let item: Record
-  let kind: OfferKind
-  let accent: Color
-  private var price: Record? {
-    item["prices"].array.first(where: { $0["billing_interval"].string == "month" })
-      ?? item["prices"].array.first
-  }
-  var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      if let cover = try? item["cover"].decode(Photo.self) {
-        ContentPhoto(photo: cover)
-      } else if kind == .tiers {
-        LinearGradient(colors: [accent, .indigo], startPoint: .leading, endPoint: .trailing).frame(
-          height: 5)
-      }
-      VStack(alignment: .leading, spacing: 10) {
-        HStack {
-          Text(item.name.nonempty ?? kind.title).font(.title3.bold())
-          Spacer()
-          Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
-        }
-        if let date = item["starts_at"].date.nonempty {
-          Label(date, systemImage: "calendar").font(.subheadline)
-        }
-        if let text = item["description"].string.nonempty {
-          Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(4)
-        }
-        ForEach(Array(item["benefits"].array.prefix(3).enumerated()), id: \.offset) { _, value in
-          Label(value.string, systemImage: "checkmark.circle.fill").font(.subheadline)
-            .foregroundStyle(Color.primary, Color.ovateo)
-        }
-        if item["owned"].bool {
-          Label("In deiner Bibliothek", systemImage: "checkmark.seal.fill").foregroundStyle(
-            Color.ovateo)
-        } else if item["sold_out"].bool {
-          Text("Ausverkauft").foregroundStyle(.secondary)
-        } else if let price, !price.priceLabel.isEmpty {
-          Text(price.priceLabel).font(.headline).foregroundStyle(Color.ovateo)
-        }
-      }.padding(17)
-      Divider()
-    }.multilineTextAlignment(.leading)
   }
 }
 

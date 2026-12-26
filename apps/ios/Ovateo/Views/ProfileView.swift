@@ -12,38 +12,63 @@ struct MemberLink: Identifiable {
     }
 
     static let overview = [
-        MemberLink("Übersicht", "house", "/uebersicht"),
-        MemberLink("Entdecken", "magnifyingglass", "/entdecken"),
-        MemberLink("Bibliothek", "books.vertical", "/bibliothek"),
-        MemberLink("Leseliste", "bookmark", "/leseliste"),
+        MemberLink("Übersicht", "house.fill", "/uebersicht"),
+        MemberLink("Entdecken", "safari.fill", "/entdecken"),
+        MemberLink("Bibliothek", "books.vertical.fill", "/bibliothek"),
+        MemberLink("Leseliste", "bookmark.fill", "/leseliste"),
         MemberLink("Podcasts", "headphones", "/bibliothek/podcasts"),
-        MemberLink("Postfach", "bubble.left.and.bubble.right", "/postfach"),
-        MemberLink("Mitteilungen", "bell", "/mitteilungen")
+        MemberLink("Postfach", "bubble.left.and.bubble.right.fill", "/postfach"),
+        MemberLink("Mitteilungen", "bell.fill", "/mitteilungen")
     ]
     static let activity = [
-        MemberLink("Mitgliedschaften", "person.2", "/mitgliedschaften"),
-        MemberLink("Käufe & Belege", "bag", "/kaeufe"),
-        MemberLink("Bestellungen", "shippingbox", "/bestellungen"),
-        MemberLink("Anfragen", "text.bubble", "/anfragen"),
-        MemberLink("Calls", "video", "/calls"),
+        MemberLink("Mitgliedschaften", "star.circle.fill", "/mitgliedschaften"),
+        MemberLink("Käufe & Belege", "bag.fill", "/kaeufe"),
+        MemberLink("Bestellungen", "shippingbox.fill", "/bestellungen"),
+        MemberLink("Anfragen", "envelope.open.fill", "/anfragen"),
+        MemberLink("Calls", "video.fill", "/calls"),
         MemberLink("Freunde einladen", "person.badge.plus", "/empfehlen")
     ]
     static let settings = [
-        MemberLink("Profil bearbeiten", "person.crop.circle", "/konto/profil"),
+        MemberLink("Profil bearbeiten", "person.crop.circle.fill", "/konto/profil"),
         MemberLink("Darstellung & Sprache", "circle.lefthalf.filled", "/konto/darstellung"),
-        MemberLink("Benachrichtigungen", "bell", "/konto/benachrichtigungen"),
-        MemberLink("Sicherheit", "lock.shield", "/konto/sicherheit"),
+        MemberLink("Benachrichtigungen", "bell.fill", "/konto/benachrichtigungen"),
+        MemberLink("Sicherheit", "lock.shield.fill", "/konto/sicherheit"),
         MemberLink("Geräte", "iphone", "/konto/geraete"),
-        MemberLink("Zahlungsarten", "creditcard", "/konto/zahlungsarten"),
-        MemberLink("Datenschutz & Kontolöschung", "hand.raised", "/konto/datenschutz")
+        MemberLink("Zahlungsarten", "creditcard.fill", "/konto/zahlungsarten"),
+        MemberLink("Datenschutz & Kontolöschung", "hand.raised.fill", "/konto/datenschutz")
     ]
     static let info = [
-        MemberLink("Hilfe", "questionmark.circle", "/hilfe"),
-        MemberLink("Impressum", "info.circle", "/impressum"),
-        MemberLink("Datenschutzerklärung", "hand.raised", "/datenschutz"),
-        MemberLink("Nutzungsbedingungen", "doc.text", "/nutzungsbedingungen"),
-        MemberLink("Inhaltsrichtlinie", "checkmark.shield", "/inhaltsrichtlinie")
+        MemberLink("Hilfe", "questionmark.circle.fill", "/hilfe"),
+        MemberLink("Impressum", "info.circle.fill", "/impressum"),
+        MemberLink("Datenschutzerklärung", "hand.raised.fill", "/datenschutz"),
+        MemberLink("Nutzungsbedingungen", "doc.text.fill", "/nutzungsbedingungen"),
+        MemberLink("Inhaltsrichtlinie", "checkmark.shield.fill", "/inhaltsrichtlinie")
     ]
+}
+
+struct MemberIcon: View {
+    let symbol: String
+    @ScaledMetric(relativeTo: .body) private var side = 30
+    private var color: Color {
+        switch symbol {
+        case "gift.fill", "heart.fill", "bell.fill": .pink
+        case "star.circle.fill", "ticket.fill", "bookmark.fill": .orange
+        case "creditcard.fill", "bag.fill", "shippingbox.fill": .teal
+        case "video.fill", "bubble.left.and.bubble.right.fill", "person.badge.plus": .green
+        case "person.2.circle.fill", "envelope.open.fill", "circle.lefthalf.filled": .purple
+        case "lock.shield.fill", "hand.raised.fill", "checkmark.shield.fill": .indigo
+        default: .blue
+        }
+    }
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: min(side, 42) * 0.53, weight: .semibold))
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(.white)
+            .frame(width: min(side, 42), height: min(side, 42))
+            .background(color.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .accessibilityHidden(true)
+    }
 }
 
 struct ProfileView: View {
@@ -78,14 +103,14 @@ struct ProfileView: View {
                             }
                         }
                         if community.creators.isEmpty && community.loadError == nil {
-                            ContentUnavailableView("Noch keine Creator",systemImage:"person.2",
+                            ContentUnavailableView("Noch keine Creator",systemImage:"star.circle.fill",
                                 description: Text("Hier erscheinen Creator, denen du folgst oder bei denen du etwas gekauft hast."))
                             NavigationLink("Creator entdecken") { DiscoveryView() }
                         }
                     }.navigationTitle("Meine Creator")
                         .task { await community.reload() }
                         .refreshable { await community.reload() }
-                } label: { Label("Meine Creator", systemImage: "person.2.circle") }
+                } label: { Label { Text("Meine Creator") } icon: { MemberIcon(symbol: "person.2.circle.fill") } }
                 NavigationLink {
                     List {
                         Section("Inhalte & Austausch") {
@@ -94,19 +119,20 @@ struct ProfileView: View {
                         }
                         Section("Meine Aktivitäten") { ForEach(MemberLink.activity) { link($0) } }
                         Section("Konto") {
-                            link(MemberLink("Kontoübersicht", "person.crop.circle", "/konto"))
+                            link(MemberLink("Kontoübersicht", "person.crop.circle.fill", "/konto"))
                             settingsLinks
                         }
                     }
                     .navigationTitle("Alle Mitgliederbereiche")
                     .navigationBarTitleDisplayMode(.inline)
-                } label: { Label("Alle Mitgliederbereiche", systemImage: "square.grid.2x2") }
+                } label: { Label { Text("Alle Mitgliederbereiche") } icon: { MemberIcon(symbol: "square.grid.2x2.fill") } }
             }
             Section("Meine Aktivitäten") {
                 if community.football { link(MemberLink("Mein Heft", "soccerball", "/mein-heft")) }
                 ForEach(MemberLink.activity) { link($0) }
-                Button("Geschenk oder Einladung öffnen", systemImage: "gift") { insertLink = true }
-                    .foregroundStyle(.primary)
+                Button { insertLink = true } label: {
+                    Label { Text("Geschenk oder Einladung öffnen") } icon: { MemberIcon(symbol: "gift.fill") }
+                }.foregroundStyle(.primary)
             }
             Section("Konto") {
                 settingsLinks
@@ -140,7 +166,7 @@ struct ProfileView: View {
     private func link(_ item: MemberLink) -> some View {
         Button { session.open(item.path, item.name) } label: {
             HStack {
-                Label(item.name, systemImage: item.icon).foregroundStyle(.primary, Color.ovateo)
+                Label { Text(item.name) } icon: { MemberIcon(symbol: item.icon) }
                 Spacer()
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
             }.contentShape(Rectangle())

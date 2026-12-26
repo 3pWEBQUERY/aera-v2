@@ -537,7 +537,7 @@ struct AccountLink: View {
           if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
         }.padding(.vertical, 3)
       } icon: {
-        Image(systemName: item.icon)
+        MemberIcon(symbol: item.icon)
       }
     }
     .accessibilityIdentifier("settings-" + section)

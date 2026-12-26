@@ -57,15 +57,21 @@ private struct SessionRow: View {
 }
 
 extension API {
-    func uploadPhoto(_ image: UIImage) async throws -> String {
+    func uploadPhoto(_ image: UIImage, commentPostID: String? = nil) async throws -> String {
         let ratio = min(1, 1200 / max(image.size.width, image.size.height))
         let size = CGSize(width: image.size.width * ratio, height: image.size.height * ratio)
         let format = UIGraphicsImageRendererFormat(); format.scale = 1
         let jpeg = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.84) { _ in
             image.draw(in: CGRect(origin: .zero, size: size))
         }
-        let upload = try await record("/media", .post, ["kind": "image", "purpose": "avatar", "file_name": "Profil.jpg",
-                                                      "mime_type": "image/jpeg", "size_bytes": jpeg.count])
+        var fields: [String: Any] = ["kind": "image", "purpose": "avatar", "file_name": "Profil.jpg",
+                                    "mime_type": "image/jpeg", "size_bytes": jpeg.count]
+        if let commentPostID {
+            fields["post_id"] = commentPostID
+            fields["purpose"] = "community"
+            fields["file_name"] = "Kommentar.jpg"
+        }
+        let upload = try await record("/media", .post, fields)
         guard let url = URL(string: upload["upload_url"].string), Routes.secure(url), upload["method"].string == "PUT" else { throw APIError.rejected }
         var request = URLRequest(url: url)
         request.httpMethod = "PUT"

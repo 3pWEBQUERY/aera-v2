@@ -32,6 +32,10 @@ Vor der Verteilung die tatsächliche Anmeldung, zweiten Faktor, Push-Zustellung 
 
 Die Tab-Leiste enthält Übersicht, Entdecken, Bibliothek, Postfach und Mitteilungen. Der Avatar oben rechts öffnet das Profil aus allen fünf Bereichen. Ohne Foto zeigt die App Initialen. Beitragstitel und Bedienelemente behalten einen seitlichen Abstand. Inhaltsbilder nutzen die volle verfügbare Breite im ursprünglichen Seitenverhältnis. Avatar und Titelbild eines Creators verwenden weiterhin den festgelegten Bildausschnitt.
 
+Gesperrte Beiträge zeigen nur die von der API freigegebene Vorschau. Die App liest das erste Bild aus `locked.blurred_images` oder das freigegebene Cover und lädt dafür ausschliesslich die Variante `/blur`. Fehlt beides, bleibt die Bildfläche ausgeblendet. Die Freischaltung verwendet den Preis aus `locked.cheapest_offer`. Ein Angebot öffnet zunächst die Details oder die Bestellprüfung.
+
+Der Kommentarbereich öffnet sich direkt über das Sprechblasensymbol. Das Eingabefeld richtet sich nach den Schreibrechten des Mitglieds. Bis zu vier ausgewählte Fotos werden erst beim Senden hochgeladen. Für Antworten übermittelt die App die ID des ausgewählten Kommentars. Der Server ordnet die Antwort dem Gespräch zu und gibt den Namen der angesprochenen Person zurück.
+
 Ein Push mit dem Ziel `/mitteilungen` öffnet den gleichnamigen Tab. Links auf Beiträge und gebuchte Calls führen direkt zum jeweiligen Inhalt. Der Abschluss der iOS-Mitteilungsaktion erfolgt auf dem Hauptthread. Beim Gerätetest die Zustellung im Vordergrund sowie das Öffnen über ein Banner aus dem Hintergrund getrennt prüfen. Ein erfolgreicher Versand bei APNs allein bestätigt die Zustellung am iPhone noch nicht.
 
 Bei Calls verwendet die App dieselben TURN-Server wie die Webanwendung, sofern der Raum sie bereitstellt. Bei einer Unterbrechung lässt sich der Raum erneut betreten. Der Zugriff auf Kamera und Mikrofon beginnt frühestens beim Beitritt. Für einen vollständigen Test des Live-Dienstes ist ein offener Termin mit einer zweiten Testperson erforderlich.

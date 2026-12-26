@@ -3,6 +3,62 @@ import XCTest
 /// Explicit, read-only run on an already signed-in development device.
 /// Keep this scheme separate from the ordinary simulator suite.
 @MainActor final class MemberNavigationTests: XCTestCase {
+  func testCreatorOffersAndComments() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launch()
+    let discover = app.tabBars.buttons["Entdecken"].firstMatch
+    guard discover.waitForExistence(timeout: 20) else {
+      throw XCTSkip("Für diese Prüfung ist ein angemeldetes Mitglied erforderlich.")
+    }
+    func bringIntoView(_ element: XCUIElement, attempts: Int) -> Bool {
+      for _ in 0..<attempts {
+        if element.exists && element.isHittable && element.frame.maxY < app.frame.height * 0.84 {
+          return true
+        }
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.54, dy: 0.78))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.54, dy: 0.38))
+        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.08)
+      }
+      return element.exists && element.isHittable
+    }
+    func openCreator() {
+      let card = app.buttons["creator-card"].firstMatch
+      XCTAssertTrue(card.waitForExistence(timeout: 12))
+      card.tap()
+      XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 8))
+    }
+    discover.tap()
+    openCreator()
+    let offers = app.segmentedControls.buttons["Angebote"].firstMatch
+    if offers.waitForExistence(timeout: 8) {
+      offers.tap()
+      let tier = app.buttons["offer-tier"].firstMatch
+      if tier.waitForExistence(timeout: 3) {
+        XCTAssertTrue(bringIntoView(tier, attempts: 5))
+        tier.tap()
+        XCTAssertTrue(app.staticTexts["offer-details"].firstMatch.waitForExistence(timeout: 8))
+        print("OVUI Angebotsdetails")
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+      }
+      app.navigationBars.firstMatch.buttons.firstMatch.tap()
+      openCreator()
+    }
+    let comment = app.buttons["post-comments"].firstMatch
+    guard bringIntoView(comment, attempts: 10) else {
+      throw XCTSkip("Kein offener Kommentarbereich im ersten Creator-Profil.")
+    }
+    comment.tap()
+    let draft = app.descendants(matching: .any)["comment-draft"].firstMatch
+    XCTAssertTrue(draft.waitForExistence(timeout: 10))
+    XCTAssertFalse(app.buttons["send-comment"].firstMatch.isEnabled)
+    draft.tap()
+    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 7))
+    XCTAssertTrue(app.buttons["Fotos hinzufügen"].firstMatch.isHittable)
+    XCTAssertFalse(app.buttons["send-comment"].firstMatch.isEnabled)
+    print("OVUI Kommentare, Tastatur, Fotoauswahl und leere Eingabe")
+  }
+
   func testMemberNavigation() throws {
     continueAfterFailure = false
     let app = XCUIApplication()

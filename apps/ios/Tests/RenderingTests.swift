@@ -28,7 +28,6 @@ import XCTest
         let previous = scene.windows.first(where: \.isKeyWindow)
         defer { window.isHidden = true; previous?.makeKeyAndVisible() }
         let creator = Creator(id: "c", handle: "lina", name: "Lina Keller")
-        transport.responses["/v1/creators/lina/posts?slug=druck"] = "{\"items\":[\(illustrated)]}"
         transport.responses["/v1/orders"] = #"{"items":[{"id":"123","status":"paid","creator":{"name":"Lina Keller"},"items":[{"label":"Siebdruck"}],"total":{"amount_minor":4500,"currency":"CHF"}}]}"#
         transport.responses["/v1/library/courses/abc"] = #"{"name":"Siebdruck","lesson_count":3,"completed_count":1,"modules":[{"name":"Technik","lessons":[{"id":"lesson","title":"Material","completed":true}]}]}"#
         transport.responses["/v1/subscriptions"] = #"{"items":[]}"#
@@ -50,19 +49,75 @@ import XCTest
         transport.responses["/v1/creators/lina"] = """
         {"creator":\(TestTransport.creator),"member_count":843,"post_count":24,"messages_enabled":true,"chat_enabled":true,"forum_enabled":true,
         "theme":{"social_links":[{"network":"instagram","url":"https://www.instagram.com/"}],"accent_color":"#944C94"},
-        "tiers":[{"id":"tier","name":"Im Atelier","description":"Jeden Monat eine neue Druckvorlage.","benefits":["Blick hinter die Kulissen","Live im Atelier"],"prices":[{"currency":"CHF","amount_minor":950,"billing_interval":"month"}]}],
+        "tiers":[{"id":"tier","name":"Im Atelier","description":"Jeden Monat eine neue Druckvorlage.","benefits":["Blick hinter die Kulissen","Live im Atelier"],"giftable":true,"trial_days":7,
+        "image":{"media_id":"\(TestTransport.id)","crop":{"x":50,"y":50,"zoom":106}},"image_placement":"top","prices":[{"currency":"CHF","amount_minor":950,"billing_interval":"month"}]},
+        {"id":"plus","name":"Stammgast","description":"Eigene Motive entwerfen und gemeinsam drucken.","benefits":["Alle Druckvorlagen","Monatlicher Workshop"],
+        "image":{"media_id":"\(TestTransport.id)"},"image_placement":"background","prices":[{"currency":"CHF","amount_minor":1900,"billing_interval":"month"}]}],
         "page":{"sections":[{"kind":"about","content":{"text":"Ich drucke in kleinen Auflagen auf Stoff und Papier."}},{"kind":"faq","content":{"items":[{"question":"Wann gibt es neue Motive?","answer":"Jeden Mittwoch."}]}}]}}
         """
         transport.responses["/v1/me/deletion"] = #"{"request":null,"blocked_by":null}"#
-        func destination(_ path: String) throws -> AnyView {
+        transport.imageData["/v1/images/\(TestTransport.id)/display"] = transport.imageData[picture]
+        let page = try Record(data: Data(XCTUnwrap(transport.responses["/v1/creators/lina"]).utf8))
+        let profile = try CreatorProfile.read(page, fallback: creator)
+        let single = CreatorProfile(creator: profile.creator, page: Record(page.object.merging(
+            ["tiers": Array(page["tiers"].array.suffix(1)).map(\.raw)]) { _, new in new }))
+        let privateID = "6b96b542-4f7b-4ff2-a3a3-eac9cf5eff95"
+        let blurred = "/v1/images/\(privateID)/blur"
+        // Only the low-resolution preview is available to the test client.
+        let preview = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 6)).image { _ in
+            photo.draw(in: CGRect(x: 0, y: 0, width: 8, height: 6))
+        }
+        transport.imageData[blurred] = preview.pngData()
+        transport.responses["/v1/creators/lina/posts?slug=atelier"] = """
+        {"items":[{"id":"private","slug":"atelier","type":"image","title":"Die nächste Kollektion","published_at":"2026-11-06T13:10:00.000Z",
+        "has_access":false,"creator_id":"c","comments_enabled":true,"media":[],"blocks":[],
+        "locked":{"blurred_images":[{"media_id":"\(privateID)","width":1200,"height":900}],"message":"Für Mitglieder im Atelier.",
+        "cheapest_offer":{"kind":"tier","tier_id":"tier","price":{"id":"price","amount_minor":950,"currency":"CHF","billing_interval":"month"}}}}]}
+        """
+        let open = illustrated.replacingOccurrences(of: #""comment_count":3"#, with: #""comments_enabled":true,"comment_count":3"#)
+        transport.responses["/v1/creators/lina/posts?slug=druck"] = "{\"items\":[\(open)]}"
+        let comments = "/v1/posts/\(TestTransport.id)/comments"
+        transport.responses[comments] = """
+        {"viewer":{"may_write":true,"needs_name":false},"items":[
+          {"id":"a","author":{"name":"Lina Keller","avatar":{"url":"\(picture)"},"is_creator":true},"pinned":true,
+           "body":"Welche Farbe würdet ihr für den nächsten Druck wählen?","created_at":"2026-12-24T11:30:00Z",
+           "reactions":[{"emoji":"❤️","count":12,"mine":true},{"emoji":"👏","count":3}]},
+          {"id":"b","parent_id":"a","author":{"name":"Alina Frei"},"body":"Das warme Gelb passt perfekt zum Blau.","created_at":"2026-12-24T13:50:00Z"},
+          {"id":"c","parent_id":"a","mine":true,"reply_to":{"name":"Alina Frei"},"author":{"name":"Liv Meier","avatar":{"url":"\(picture)"}},
+           "body":"Finde ich auch!","created_at":"2026-12-25T16:15:00Z","edited":true}]}
+        """
+        let lockedResult = try Record(data: Data(XCTUnwrap(transport.responses["/v1/creators/lina/posts?slug=atelier"]).utf8))
+        let lockedPost = try XCTUnwrap(lockedResult.items.first).decode(Post.self)
+        let openPost = try Record(data: Data(open.utf8)).decode(Post.self)
+        let discussion = Discussion()
+        await discussion.load(TestTransport.id, count: 3, api: session.api)
+        discussion.reply = try XCTUnwrap(discussion.rows.first { $0.id == "b" })
+        discussion.draft = "Ich würde noch einen zweiten Blauton ausprobieren."
+        discussion.attachments = [.init(image: photo)]
+        func destination(_ path: String, title: String = "Ovateo") throws -> AnyView {
             let url = try XCTUnwrap(Routes.url(path))
-            return AnyView(NavigationStack { MemberDetail(url: url, title: "Ovateo") })
+            return AnyView(NavigationStack { MemberDetail(url: url, title: title) })
         }
         let cases: [(String, AnyView, String)] = [
             ("Übersicht", AnyView(MemberTabs(api: session.api, shelf: session.shelf)), "/v1/feed?limit=10"),
             ("Entdecken", AnyView(NavigationStack { DiscoveryView() }), "/v1/creators?limit=24"),
             ("Creator", AnyView(NavigationStack { CreatorView(original: creator) }), "/v1/creators/lina"),
             ("Angebote", AnyView(NavigationStack { CreatorView(original:creator,initialSection:"Angebote") }), "/v1/creators/lina"),
+            ("Mitgliedschaft", AnyView(NavigationStack { ScrollView { VStack(alignment: .leading, spacing: 16) {
+                ProfileOffers(profile: profile) { _ in }
+            } } }), "/v1/images/\(TestTransport.id)/display"),
+            ("Hintergrund", AnyView(NavigationStack { ScrollView { ProfileOffers(profile: single) { _ in } } }), "/v1/images/\(TestTransport.id)/display"),
+            ("Milchglas", try destination("/c/lina/beitrag/atelier"), blurred),
+            ("Kommentare", try destination("/c/lina/beitrag/druck#kommentare", title: openPost.title), comments),
+            ("Antwort", AnyView(NavigationStack {
+                List { CommentThread(thread: discussion, post: openPost) }
+                    .safeAreaInset(edge: .bottom) { CommentComposer(thread: discussion) }
+                    .navigationTitle(openPost.title).navigationBarTitleDisplayMode(.inline)
+            }), comments),
+            ("Geschützter Beitrag", AnyView(NavigationStack {
+                ScrollView { PostCard(creator: creator, post: lockedPost) }
+                    .navigationDestination(for: Creator.self) { CreatorView(original: $0) }
+            }), blurred),
             ("CreatorInfo", AnyView(NavigationStack { CreatorView(original:creator,initialSection:"Über") }), "/v1/creators/lina"),
             ("Profil bearbeiten", try destination("/konto/profil"), "/v1/me"),
             ("Darstellung", try destination("/konto/darstellung"), "/v1/me"),
@@ -102,6 +157,8 @@ import XCTest
             attachment.lifetime = .keepAlways
             add(attachment)
         }
+        XCTAssertFalse(transport.calls.contains { $0.path == "/v1/images/\(privateID)/display" })
+        XCTAssertFalse(transport.calls.contains { $0.path == "/v1/posts/private/comments" })
         XCTAssertNil(community.failure)
     }
 }

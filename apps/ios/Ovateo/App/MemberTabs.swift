@@ -16,20 +16,20 @@ struct MemberTabs: View {
         @Bindable var community = community
         TabView(selection: $selection) {
             MemberStack { HomeView { selection = .discover } }
-                .tabItem { Label("Übersicht", systemImage: "house") }.tag(Tab.home)
+                .tabItem { Label("Übersicht", systemImage: "house.fill") }.tag(Tab.home)
             MemberStack { DiscoveryView().profileAccess() }
-                .tabItem { Label("Entdecken", systemImage: "magnifyingglass") }.tag(Tab.discover)
+                .tabItem { Label("Entdecken", systemImage: "safari.fill") }.tag(Tab.discover)
             MemberStack { LibraryView().profileAccess() }
-                .tabItem { Label("Bibliothek", systemImage: "books.vertical") }.tag(Tab.library)
+                .tabItem { Label("Bibliothek", systemImage: "books.vertical.fill") }.tag(Tab.library)
             MemberStack { InboxView().profileAccess() }
-                .tabItem { Label("Postfach", systemImage: "bubble.left.and.bubble.right") }
+                .tabItem { Label("Postfach", systemImage: "bubble.left.and.bubble.right.fill") }
                 .badge(community.unread ? Text("•") : nil).tag(Tab.inbox)
             NavigationStack(path: $noticesPath) {
                 NoticesView()
                     .profileAccess()
                     .navigationDestination(for: Creator.self) { CreatorView(original: $0) }
             }
-            .tabItem { Label("Mitteilungen", systemImage: "bell") }
+            .tabItem { Label("Mitteilungen", systemImage: "bell.fill") }
             .badge(community.noticeCount)
             .tag(Tab.notices)
         }

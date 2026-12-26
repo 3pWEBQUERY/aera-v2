@@ -79,7 +79,9 @@ struct PostCard: View {
             }
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 11) {
-                    if let cover = post.cover {
+                    if !post.hasAccess, let lock = post.locked, let preview = lock.preview {
+                        LockedPicture(photo: preview, lock: lock)
+                    } else if let cover = post.cover {
                         ContentPhoto(photo: cover).accessibilityIdentifier("post-cover")
                     }
                     VStack(alignment: .leading, spacing: 8) {
@@ -95,7 +97,14 @@ struct PostCard: View {
                                 .lineLimit(expanded ? nil : 4).foregroundStyle(.secondary)
                         }
                         if !post.hasAccess {
-                            Label("Zugang ansehen", systemImage: "lock.fill").font(.subheadline.bold()).foregroundStyle(Color.ovateo)
+                            HStack {
+                                Label(post.locked?.action ?? "Zugang ansehen", systemImage: "lock.open.fill")
+                                Spacer(minLength: 4)
+                                if let price = post.locked?.cheapestOffer?.price { Text(price.label) }
+                                Image(systemName: "chevron.right").font(.caption.bold())
+                            }
+                            .font(.subheadline.bold()).foregroundStyle(Color.ovateo)
+                            .frame(minHeight: 44)
                         }
                     }.padding(.horizontal, 16).padding(.top, post.cover == nil ? 0 : 2)
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -119,16 +128,18 @@ struct PostCard: View {
             }
             HStack(spacing: 18) {
                 if post.hasAccess { ReactionPicker(post: post) }
-                if let count = post.commentCount {
+                if post.hasAccess, post.commentsEnabled != false, let count = post.commentCount {
                     Button {
-                        session.open(creator.post(post.slug) + "#kommentare", "Kommentare")
-                    } label: { Label(String(count), systemImage: "bubble.left").frame(minHeight: 44) }
+                        session.open(creator.post(post.slug) + "#kommentare", post.title)
+                    } label: { Label(String(count), systemImage: "text.bubble").frame(minWidth: 44, minHeight: 44) }
+                    .accessibilityLabel("\(count) Kommentare")
+                    .accessibilityIdentifier("post-comments")
                     .font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if post.hasAccess { BookmarkButton(id: post.id) }
                 if let url = Routes.url(creator.post(post.slug)) {
-                    ShareLink(item: url) { Image(systemName: "square.and.arrow.up").frame(width: 30, height: 44) }
+                    ShareLink(item: url) { Image(systemName: "square.and.arrow.up").frame(width: 40, height: 44) }
                         .foregroundStyle(.secondary)
                 }
             }.padding(.horizontal, 16).padding(.vertical, 5)
@@ -136,6 +147,35 @@ struct PostCard: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private func open() { session.open(creator.post(post.slug), post.title) }
+}
+
+struct LockedPicture: View {
+    let photo: Photo
+    let lock: Post.Locked
+
+    var body: some View {
+        Group {
+            if let ratio = lock.aspect {
+                Picture(photo: photo, icon: "lock.fill").aspectRatio(ratio, contentMode: .fit)
+            } else {
+                ContentPhoto(photo: photo)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .blur(radius: 8, opaque: true).clipped()
+        .overlay { Color.black.opacity(0.12) }
+        .overlay {
+            Image(systemName: "lock.fill")
+                .font(.system(size: 23, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 58, height: 58)
+                .background(.black.opacity(0.35), in: Circle())
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.55), lineWidth: 1))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Geschützte Bildvorschau")
+        .accessibilityIdentifier("locked-preview")
+    }
 }
 
 struct ReactionPicker: View {

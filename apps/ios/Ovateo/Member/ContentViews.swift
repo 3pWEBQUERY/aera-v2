@@ -6,54 +6,172 @@ struct ArticleView: View {
     let slug: String
     let focusComments: Bool
     @Environment(Session.self) private var session
+    @State private var thread = Discussion()
+    @State private var showCheckout = false
+    @State private var row: Record?
+    @State private var post: Post?
+    @State private var issue: String?
+    private var commentsVisible: Bool { post?.hasAccess == true && post?.commentsEnabled == true }
+
     var body: some View {
-        MemberList(Routes.query("/creators/" + handle.segment + "/posts", [("slug", slug)])) { _, items, _ in
-            if let row = items.first(where: { $0["slug"].string == slug }),
-               let post = try? row.decode(Post.self) {
-                if post.hasAccess {
-                    if !focusComments {
-                        Section {
-                            VStack(alignment: .leading, spacing: 9) {
-                                Text(post.title).font(.title.bold())
-                                DateLabel(value: post.publishedAt)
-                                if let excerpt = post.excerpt, !excerpt.isEmpty { Text(excerpt).font(.headline) }
-                            }
-                            .padding(.vertical, 6)
-                            .listRowSeparator(.hidden)
-                            ContentBlocks(data: row).listRowSeparator(.hidden)
-                            if let link = URL(string: row["link_url"].string), Routes.secure(link) {
-                                Link(destination: link) { Label(link.host ?? "Link öffnen", systemImage: "arrow.up.right.square") }
-                            }
-                            if !row["tags"].array.isEmpty {
-                                Text(row["tags"].array.map { "#" + $0.string }.joined(separator: "  ")).font(.footnote).foregroundStyle(.secondary)
-                            }
-                            if let poll = post.poll { ArticlePoll(post: post, initial: poll) }
-                            HStack {
-                                ReactionPicker(post: post)
-                                Spacer()
-                                BookmarkButton(id: post.id)
-                                if let url = Routes.url("/c/" + handle + "/beitrag/" + slug) {
-                                    ShareLink(item: url) { Image(systemName: "square.and.arrow.up") }
-                                }
-                            }.buttonStyle(.borderless)
+        @Bindable var thread = thread
+        ScrollViewReader { reader in
+            List {
+                if let issue { Retry(error: issue) { await load() } }
+                else if let post, let row {
+                    if !post.hasAccess { locked(post, row) }
+                    else {
+                        if !focusComments { article(post, row) }
+                        if commentsVisible {
+                            CommentThread(thread: thread, post: post)
+                        } else if focusComments {
+                            ContentUnavailableView("Kommentare deaktiviert", systemImage: "bubble.left")
                         }
                     }
-                    if row["comments_enabled"].bool { CommentsSection(postID: post.id) }
-                    NavigationLink("Beitrag melden") { ReportView(type: "post", id: post.id) }
-                } else {
-                    Section {
-                        Label("Zugang erforderlich", systemImage: "lock.fill")
-                        Text(post.title).font(.title.bold())
-                        if let excerpt = post.excerpt { Text(excerpt) }
-                        if let source = Routes.url("/c/" + handle) {
-                            NavigationLink("Angebote ansehen") { StoreView(handle: handle, section: "", slug: "", source: source) }
-                        }
-                        if let price = row["offer"]["prices"].array.first {
-                            CheckoutLink(creatorID: row["creator_id"].string, kind: "post", item: row, price: price)
-                        }
-                    }
+                } else { ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden) }
+            }
+            .listStyle(.plain)
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if commentsVisible, thread.canWrite, issue == nil {
+                    CommentComposer(thread: thread)
                 }
-            } else { ContentUnavailableView("Beitrag nicht verfügbar", systemImage: "doc") }
+            }
+            .onChange(of: thread.scrollTo) { _, id in
+                guard let id else { return }
+                withAnimation { reader.scrollTo(id, anchor: .center) }
+                thread.scrollTo = nil
+            }
+            .refreshable { await load() }
+        }
+        .toolbar {
+            if let post {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        if let url = Routes.url("/c/" + handle + "/beitrag/" + slug) {
+                            ShareLink(item: url) { Label("Beitrag teilen", systemImage: "square.and.arrow.up") }
+                        }
+                        NavigationLink { ReportView(type: "post", id: post.id) } label: {
+                            Label("Beitrag melden", systemImage: "flag")
+                        }
+                    } label: { Label("Mehr", systemImage: "ellipsis") }
+                }
+            }
+        }
+        .navigationDestination(isPresented: $showCheckout) {
+            if let row, let selection = PostCheckout(row: row) {
+                CheckoutView(creatorID: selection.creatorID, kind: selection.kind,
+                             item: selection.item, price: selection.price)
+            }
+        }
+        .problem($thread.issue)
+        .task(id: handle + "/" + slug) { await load() }
+    }
+
+    private func load() async {
+        guard !thread.sending else { return }
+        issue = nil
+        do {
+            let path = Routes.query("/creators/" + handle.segment + "/posts", [("slug", slug)])
+            let result = try await session.api.record(path)
+            guard let entry = result.items.first(where: { $0["slug"].string == slug }) else { throw APIError.service(404, nil) }
+            let data = try entry.decode(Post.self)
+            try Task.checkCancellation()
+            row = entry
+            post = data
+            if data.hasAccess && data.commentsEnabled == true {
+                await thread.load(data.id, count: data.commentCount, api: session.api)
+            }
+        } catch { if !Task.isCancelled { issue = error.localizedDescription } }
+    }
+
+    @ViewBuilder private func locked(_ post: Post, _ row: Record) -> some View {
+        if let lock = post.locked, let preview = lock.preview {
+            LockedPicture(photo: preview, lock: lock).fullWidthMediaRow()
+        }
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Geschützter Beitrag", systemImage: "lock.fill")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ovateo)
+            Text(post.title).font(.title.bold())
+            if let excerpt = post.excerpt?.nonempty { Text(excerpt) }
+            if let message = post.locked?.message?.nonempty { Text(message).foregroundStyle(.secondary) }
+            if let opens = row["locked"]["opens"]["at"].date.nonempty {
+                Label("Verfügbar ab " + opens, systemImage: "calendar").font(.subheadline)
+            }
+        }.padding(.vertical, 8).listRowSeparator(.hidden)
+        if let selection = PostCheckout(row: row) {
+            Button { showCheckout = true } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: selection.kind == "tier" ? "star.circle.fill" : "lock.open.fill")
+                    Text(post.locked?.action ?? "Freischalten")
+                    Spacer(minLength: 0)
+                    Text(post.locked?.cheapestOffer?.price?.label ?? selection.price.priceLabel)
+                }
+                .font(.subheadline.bold()).padding(.horizontal, 16).padding(.vertical, 13)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .foregroundStyle(Color(uiColor: .systemBackground))
+                .background(Color.primary, in: RoundedRectangle(cornerRadius: 16))
+            }
+            .buttonStyle(.plain).accessibilityIdentifier("post-offer").listRowSeparator(.hidden)
+        } else if let price = post.locked?.cheapestOffer?.price {
+            Text(price.label).font(.headline).listRowSeparator(.hidden)
+        }
+        NavigationLink {
+            CreatorView(original: Creator(id: row["creator_id"].string, handle: handle, name: handle),
+                        initialSection: post.locked?.cheapestOffer?.kind == "follow" ? "Beiträge" : "Angebote")
+        } label: {
+            Label(post.locked?.cheapestOffer?.kind == "follow" ? "Zum Creator" : "Angebote ansehen",
+                  systemImage: "person.crop.circle.badge.plus")
+        }
+    }
+
+    @ViewBuilder private func article(_ post: Post, _ row: Record) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(post.title).font(.title.bold())
+            DateLabel(value: post.publishedAt)
+            if let excerpt = post.excerpt, !excerpt.isEmpty { Text(excerpt).font(.headline) }
+        }
+        .padding(.vertical, 6)
+        .listRowSeparator(.hidden)
+        ContentBlocks(data: row).listRowSeparator(.hidden)
+        if let link = URL(string: row["link_url"].string), Routes.secure(link) {
+            Link(destination: link) { Label(link.host ?? "Link öffnen", systemImage: "arrow.up.right.square") }
+        }
+        if !row["tags"].array.isEmpty {
+            Text(row["tags"].array.map { "#" + $0.string }.joined(separator: "  ")).font(.footnote).foregroundStyle(.secondary)
+        }
+        if let poll = post.poll { ArticlePoll(post: post, initial: poll) }
+        HStack {
+            ReactionPicker(post: post)
+            Spacer()
+            BookmarkButton(id: post.id)
+            if let url = Routes.url("/c/" + handle + "/beitrag/" + slug) {
+                ShareLink(item: url) { Image(systemName: "square.and.arrow.up") }
+            }
+        }.buttonStyle(.borderless)
+    }
+}
+
+/// The public post carries the selected price under locked.cheapest_offer.
+struct PostCheckout {
+    let creatorID: String
+    let kind: String
+    let item: Record
+    let price: Record
+
+    init?(row: Record) {
+        let offer = row["locked"]["cheapest_offer"]
+        creatorID = row["creator_id"].string
+        price = offer["price"]
+        guard !row["has_access"].bool, !creatorID.isEmpty, !price.money.isEmpty else { return nil }
+        switch offer["kind"].string {
+        case "purchase" where row["offer"]["state"].string == "open" && !row.id.isEmpty:
+            kind = "post"
+            item = row
+        case "tier" where !offer["tier_id"].string.isEmpty && !price.id.isEmpty:
+            kind = "tier"
+            item = Record(["id": offer["tier_id"].string, "title": "Mitgliedschaft"])
+        default: return nil
         }
     }
 }
@@ -248,69 +366,6 @@ struct FileButton: View {
             file = try SharedFile(data, name: title.nonempty ?? "Ovateo")
         }.sheet(item: $file) { FileShare(file: $0) }
     }
-}
-
-struct CommentsSection: View {
-    let postID: String
-    @Environment(Session.self) private var session
-    @State private var comments = MemberResource()
-    @State private var draft = ""
-    @State private var name = ""
-    @State private var reply: Record?
-    private var path: String { "/posts/" + postID.segment + "/comments" }
-    var body: some View {
-        Section("Kommentare") {
-            if let error = comments.problem { Retry(error: error) { await load() } }
-            if let data = comments.value, data["viewer"]["may_write"].bool {
-                if let reply { Button("Antwort an " + reply["author"].name + " abbrechen") { self.reply = nil } }
-                if data["viewer"]["needs_name"].bool { TextField("Anzeigename", text: $name) }
-                TextField("Dein Kommentar", text: $draft, axis: .vertical).lineLimit(1...8)
-                ActionButton("Kommentieren", system: "paperplane") {
-                    var body: [String: Any] = ["body": draft]
-                    if let reply { body["parent_id"] = reply["parent_id"].string.nonempty ?? reply.id }
-                    if !name.isEmpty { body["author_name"] = name }
-                    _ = try await session.api.record(path, .post, body)
-                    draft = ""; reply = nil; await load()
-                }.disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.count > 2000)
-            }
-            Records(comments.rows) { comment in
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(comment["author"].name).font(.subheadline.bold())
-                    Text(comment["body"].string).textSelection(.enabled)
-                    Records(comment["media"].array) { NativeMedia(item: $0) }
-                    HStack {
-                        DateLabel(value: comment["created_at"].string)
-                        Spacer()
-                        if comments.value?["viewer"]["may_write"].bool == true {
-                            Button("Antworten") { reply = comment }
-                        }
-                        Menu {
-                            ForEach(["❤️","👍","😂","😮","😢","🔥","👏","🎉","🙏"], id: \.self) { emoji in
-                                let mine = comment["reactions"].array.contains { $0["emoji"].string == emoji && $0["mine"].bool }
-                                Button(emoji + (mine ? " entfernen" : "")) {
-                                    Task {
-                                        let route = "/comments/" + comment.id.segment + "/reaction"
-                                        do {
-                                            _ = try await session.api.record(mine ? Routes.query(route, [("emoji", emoji)]) : route,
-                                                                             mine ? .delete : .put, mine ? nil : ["emoji": emoji])
-                                            await load()
-                                        } catch { comments.problem = error.localizedDescription }
-                                    }
-                                }
-                            }
-                        } label: { Label(String(comment["reactions"].array.reduce(0) { $0 + $1["count"].number }), systemImage: "heart") }
-                    }.font(.caption)
-                    if comment["mine"].bool {
-                        ActionButton("Löschen", confirm: "Diesen Kommentar löschen?", destructive: true) {
-                            _ = try await session.api.record("/comments/" + comment.id.segment, .delete); await load()
-                        }.font(.caption)
-                    } else { NavigationLink("Melden") { ReportView(type: "comment", id: comment.id) }.font(.caption) }
-                }.buttonStyle(.borderless).padding(.leading, comment["parent_id"].exists ? 18 : 0)
-            }
-            if comments.cursor != nil { Button("Weitere Kommentare") { Task { await comments.fetch(path, session.api, more: true) } } }
-        }.task(id: postID) { await load() }
-    }
-    private func load() async { await comments.fetch(path, session.api) }
 }
 
 struct ReportView: View {

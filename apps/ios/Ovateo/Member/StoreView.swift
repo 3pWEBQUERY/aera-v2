@@ -101,12 +101,14 @@ enum OfferKind: String, CaseIterable {
     }
     var symbol: String {
         switch self {
-        case .tiers: "person.2"
-        case .products, .bundles: "bag"
-        case .courses: "graduationcap"
-        case .passes: "clock"
-        case .requests: "envelope"
-        case .calls, .groups: "video"
+        case .tiers: "star.circle.fill"
+        case .products: "shippingbox.fill"
+        case .bundles: "square.stack.3d.up.fill"
+        case .courses: "graduationcap.fill"
+        case .passes: "ticket.fill"
+        case .requests: "envelope.open.fill"
+        case .calls: "video.fill"
+        case .groups: "person.3.fill"
         }
     }
 }
@@ -119,8 +121,10 @@ struct OfferSection: View {
     var body: some View {
         let prices = item["prices"].array
         Section {
-            if let photo = try? item["cover"].decode(Photo.self) { ContentPhoto(photo: photo).fullWidthMediaRow() }
-            Text(item.name).font(.title2.bold())
+            if let photo = item.offerPhoto {
+                Picture(photo: photo).aspectRatio(16 / 9, contentMode: .fit).fullWidthMediaRow()
+            }
+            Text(item.name).font(.title2.bold()).accessibilityIdentifier("offer-details")
             if let text = item["description"].string.nonempty { Text(text) }
             Records(item["benefits"].array) { Label($0.string, systemImage: "checkmark") }
             if item["minutes"].exists { LabeledContent("Dauer", value: "\(item["minutes"].number) Minuten") }
@@ -133,7 +137,7 @@ struct OfferSection: View {
             if kind == "product" { NavigationLink("Meine Dateien") { DeliveryView(id: item.id) } }
             else if kind == "course" { NavigationLink("Zum Kurs") { CourseReader(id: item.id) } }
             else { NavigationLink("Bibliothek") { LibraryView() } }
-        } else if item["sold_out"].bool || (item["seats_left"].exists && item["seats_left"].number == 0) {
+        } else if item.unavailable {
             Label("Ausverkauft", systemImage: "clock")
         } else if kind == "tier" && creator["membership_tier_id"].exists {
             NavigationLink("Mitgliedschaft verwalten") { ActivityView(section: "mitgliedschaften", id: "", group: false, url: URL(filePath: "/")) }
@@ -144,12 +148,22 @@ struct OfferSection: View {
                 }
             }
         }
-        if item["giftable"].bool, let price = prices.first(where: { $0["billing_interval"].string == "month" }) {
-            Section("Mitgliedschaft verschenken") {
-                ForEach([1,3,6,12], id: \.self) { months in
-                    NavigationLink(months == 1 ? "1 Monat" : "\(months) Monate") {
-                        CheckoutView(creatorID: creator.id, kind: "gift", item: item, price: price, extra: ["months": months])
-                    }
+        if kind == "tier", let price = item.giftPrice(for: creator) {
+            GiftOptions(creator: creator, item: item, price: price)
+        }
+    }
+}
+
+struct GiftOptions: View {
+    let creator: Record
+    let item: Record
+    let price: Record
+
+    var body: some View {
+        Section("Mitgliedschaft verschenken") {
+            ForEach([1, 3, 6, 12], id: \.self) { months in
+                NavigationLink(months == 1 ? "1 Monat" : "\(months) Monate") {
+                    CheckoutView(creatorID: creator.id, kind: "gift", item: item, price: price, extra: ["months": months])
                 }
             }
         }
