@@ -18,6 +18,65 @@ import {
 } from './helpers';
 import { visitor } from './shop';
 
+test('Studio verlinkt nur veröffentlichte Hefte und trennt die private Vorschau vom öffentlichen Link', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(90000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const edit = (body: object) => send(page, 'POST', '/fm/studio', body);
+  await edit({ op: 'enable', enabled: true });
+  const { id: book } = await edit({ op: 'book', input: { title: 'Privater Test', slug: 'meine-karriere' } });
+  const path = '/c/' + handle + '/vereinsheft/meine-karriere';
+  const short = 'http://fm.localhost:' + new URL(baseURL!).port + '/' + handle + '/meine-karriere';
+  const ui = page.locator('.fm');
+  const publicLink = ui.getByRole('link', { name: 'Vereinsheft ↗' });
+  const preview = ui.getByRole('link', { name: 'Vorschau · Gast ↗' });
+  const setup = '/studio/football-manager?book=' + book;
+  const checkPrivate = async () => {
+    await page.goto(setup);
+    await expect(ui.getByText(/Der öffentliche Link erscheint/)).toBeVisible();
+    await expect(publicLink).toHaveCount(0);
+    await expect(ui.locator('a[href="' + short + '"]')).toHaveCount(0);
+  };
+  await checkPrivate();
+  await expect(preview).toHaveCount(0);
+  const { id: stand } = await edit({ op: 'import', book, episode: 8, packet: season(), confirm: true });
+  await edit({ op: 'edit', book, stand, episode: 8, input: { headline: 'Die erste Ausgabe' } });
+  await checkPrivate();
+  const privatePath = path + '?preview=guest&draft=' + stand + '&stand=' + stand;
+  await expect(preview).toHaveAttribute('href', privatePath);
+  const tab = page.waitForEvent('popup');
+  await preview.click();
+  const draft = await tab;
+  await expect(draft.getByRole('heading', { name: 'Die erste Ausgabe' })).toBeVisible();
+  await draft.close();
+  const guest = await browser.newPage();
+  try {
+    await guest.goto(new URL(privatePath, baseURL).href);
+    await expect(guest.getByText('Unter dieser Adresse ist keine Ausgabe verfügbar.')).toBeVisible();
+    await expect(guest.getByText('Die erste Ausgabe')).toHaveCount(0);
+    await edit({ op: 'release', book, stand });
+    await page.goto(setup);
+    await expect(publicLink).toHaveAttribute('href', path);
+    await expect(ui.locator('a[href="' + short + '"]')).toBeVisible();
+    await expect(preview).toHaveCount(0);
+    await guest.goto(new URL(path, baseURL).href);
+    await expect(guest.getByRole('heading', { name: 'Die erste Ausgabe' })).toBeVisible();
+    await edit({ op: 'withdraw', book, stand, confirm: true, affected: 0 });
+    await checkPrivate();
+    await expect(preview).toHaveCount(0);
+    await guest.goto(new URL(path, baseURL).href);
+    await guest.getByRole('link', { name: 'Vereinshefte' }).click();
+    await expect(guest).toHaveURL(new URL('/fm', baseURL).href);
+    await expect(guest.getByText('Privater Test')).toHaveCount(0);
+  } finally {
+    await guest.close();
+  }
+});
+
 test('Vereinsheft · lokal prüfen, freigeben, Partie und Spielerakte öffnen', async ({
   page,
   baseURL,

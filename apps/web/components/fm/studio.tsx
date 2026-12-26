@@ -38,6 +38,9 @@ import { Rounds, Moderation, StudioStream } from './studio-community';
 import { PreviewCard } from './lineup';
 
 type Tab = 'setup' | 'import' | 'edit' | 'community' | 'moderation' | 'sales' | 'stream';
+const previewPath = (b: Book, stand: string, role: string) =>
+  path(b) + '?preview=' + role + '&draft=' + stand + '&stand=' + stand;
+
 export function FootballStudio({
   studio: s,
   selected,
@@ -49,12 +52,15 @@ export function FootballStudio({
 }) {
   const { fm: t } = useMessages(),
     {
-      data: { user },
+      data: { user, creator },
     } = useArea(),
     { send, message, busy } = useSend(true);
   const editor = may(user, 'editorial'),
     owner = !user.team;
   const b = s.books.find((b) => b.id === selected) ?? s.books[0];
+  // The index covers the entire selected book, even when the editor shows an older window.
+  const live = creator.status === 'published' && s.index.some((issue) => issue.published);
+  const preview = !live && editor ? s.frames.findLast((frame) => !frame.withdrawn_at) : undefined;
   const [tab, setTab] = useState<Tab>(editor ? 'setup' : may(user, 'moderation') ? 'moderation' : 'sales');
   const [fresh, setFresh] = useState(false);
   const tabs: Tab[] = [
@@ -111,11 +117,22 @@ export function FootballStudio({
                   + {t.new}
                 </button>
               )}
-              {b && !fresh && (
-                <a className="btn" target="_blank" href={path(b)} rel="noreferrer">
-                  {t.title} ↗
-                </a>
-              )}
+              {b &&
+                !fresh &&
+                (live ? (
+                  <a className="btn" target="_blank" href={path(b)} rel="noreferrer">
+                    {t.title} ↗
+                  </a>
+                ) : preview ? (
+                  <a
+                    className="btn"
+                    target="_blank"
+                    href={previewPath(b, preview.id, 'guest')}
+                    rel="noreferrer"
+                  >
+                    {t.preview} · {t.issueGuest} ↗
+                  </a>
+                ) : null)}
             </div>
             {b && !fresh && editor && s.index.length > s.frames.length && (
               <label>
@@ -148,6 +165,7 @@ export function FootballStudio({
                 key={fresh ? 'new' : b?.id}
                 b={fresh ? undefined : b}
                 origin={origin}
+                live={live}
                 send={send}
                 saved={go}
               />
@@ -194,11 +212,13 @@ export function FootballStudio({
 function Setup({
   b,
   origin,
+  live,
   send,
   saved,
 }: {
   b?: Book;
   origin: string;
+  live: boolean;
   send: Send;
   saved: (id: string) => void;
 }) {
@@ -236,10 +256,17 @@ function Setup({
         <Field name="title" label={t.heading}>
           <input required maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
-        {b ? (
+        {b && live ? (
           <a href={origin + '/' + b.handle + '/' + b.slug}>
             {origin}/{b.handle}/{b.slug} ↗
           </a>
+        ) : b ? (
+          <div>
+            <strong>
+              {t.slug} · {b.slug}
+            </strong>
+            <p>{t.publicAfterRelease}</p>
+          </div>
         ) : (
           <Field name="slug" label={t.slug} hint={origin + '/' + data.creator.handle + '/… · a–z, 0–9, -'}>
             <input name="slug" required pattern="[a-z0-9][a-z0-9\-]{1,58}" placeholder="meine-karriere" />
@@ -609,7 +636,7 @@ function Editor({ b, s, send }: { b: Book; s: Studio; send: Send }) {
                 <a
                   key={k}
                   className="btn small"
-                  href={path(b) + '?preview=' + k + '&draft=' + stand + '&stand=' + stand}
+                  href={previewPath(b, stand, k)}
                   target="_blank"
                   rel="noreferrer"
                 >

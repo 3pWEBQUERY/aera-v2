@@ -250,6 +250,10 @@ const strings = {
   title:
     'Vereinsheft|Club magazine|Revista del club|Magazine du club|Rivista del club|Clubblad|Revista do clube',
   directory: 'Vereinshefte|Club magazines|Revistas|Magazines|Riviste|Clubbladen|Revistas',
+  publicAfterRelease:
+    'Der öffentliche Link erscheint, sobald deine Seite und die erste Ausgabe veröffentlicht sind.|The public link appears once your page and first issue are published.|El enlace público aparecerá cuando publiques tu página y el primer número.|Le lien public apparaît une fois ta page et le premier numéro publiés.|Il link pubblico appare dopo la pubblicazione della pagina e del primo numero.|De openbare link verschijnt zodra je pagina en het eerste nummer zijn gepubliceerd.|A ligação pública aparece quando a tua página e a primeira edição estiverem publicadas.',
+  issueUnavailable:
+    'Unter dieser Adresse ist keine Ausgabe verfügbar.|No issue is available at this address.|No hay ningún número disponible en esta dirección.|Aucun numéro n’est disponible à cette adresse.|Nessun numero è disponibile a questo indirizzo.|Op dit adres is geen nummer beschikbaar.|Não há nenhuma edição disponível neste endereço.',
   mine: 'Mein Heft|My magazine|Mi revista|Mon magazine|La mia rivista|Mijn clubblad|Minha revista',
   cover: 'Titelseite|Cover|Portada|Une|Copertina|Voorpagina|Capa',
   journey:
