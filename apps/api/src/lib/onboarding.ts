@@ -162,7 +162,8 @@ export async function finishOnboarding(db: DbLike, creatorId: string, userId: st
   const sections = [
     'header',
     'about',
-    ...(on('memberships', 'shop', 'tips') ? ['offers'] : []),
+    ...(on('memberships', 'tips') ? ['offers'] : []),
+    ...(on('shop') ? ['shop'] : []),
     ...(on('posts') ? ['posts'] : []),
   ];
   const page = await db.pages.create({ data: { creator_id: creatorId, kind: 'home' } });

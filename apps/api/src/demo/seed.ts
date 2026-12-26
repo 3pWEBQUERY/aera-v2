@@ -23,6 +23,7 @@ async function pages(tx: DbLike, creator_id: string, p: Profile, day: string) {
     ['header', {}],
     ['posts', {}],
     ['offers', {}],
+    ['shop', {}],
     ['courses', {}],
     ['events', { items: [{ title: `Workshop · ${p.course}`, date: day }] }],
     [

@@ -171,7 +171,12 @@ export function PageEditor({ wishlist }: { wishlist?: ManagedWishlist | null }) 
                     event.preventDefault();
                     setOver(i);
                   }}
-                  onDrop={() => dragged !== null && move(dragged, i)}
+                  onDrop={(event) => {
+                    if (dragged === null) return;
+                    // Beim Ablegen auf einem Titelfeld darf der Browser keinen Text einfügen.
+                    event.preventDefault();
+                    move(dragged, i);
+                  }}
                 >
                   <div className="section-head">
                     <h2 className="vh">{title}</h2>
@@ -196,7 +201,7 @@ export function PageEditor({ wishlist }: { wishlist?: ManagedWishlist | null }) 
                       aria-hidden="true"
                       onDragStart={(event) => {
                         event.dataTransfer.effectAllowed = 'move';
-                        event.dataTransfer.setData('text/plain', section.kind);
+                        event.dataTransfer.setData('application/x-ovateo-section', section.kind);
                         setDragged(i);
                       }}
                       onDragEnd={() => {
@@ -233,6 +238,20 @@ export function PageEditor({ wishlist }: { wishlist?: ManagedWishlist | null }) 
                       <Icon name="trash" size={18} />
                     </button>
                   </div>
+                  {section.kind === 'shop' && (
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={section.is_visible}
+                        onChange={({ target }) =>
+                          change(
+                            sections.map((s) => (s === section ? { ...s, is_visible: target.checked } : s)),
+                          )
+                        }
+                      />
+                      {t.showShop}
+                    </label>
+                  )}
                   <SectionBody
                     section={section}
                     onChange={(content) =>
@@ -267,6 +286,7 @@ export function PageEditor({ wishlist }: { wishlist?: ManagedWishlist | null }) 
                 className="tile"
                 onClick={() => {
                   change([...sections, { kind, is_visible: true, content: {} }]);
+                  void page.settle().catch(() => {});
                   setAdding(false);
                 }}
               >
@@ -289,6 +309,7 @@ const SECTION_ICONS = {
   header: 'art',
   about: 'person',
   offers: 'memberships',
+  shop: 'shop',
   courses: 'education',
   posts: 'posts',
   events: 'calendar',

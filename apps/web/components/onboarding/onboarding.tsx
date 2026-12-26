@@ -76,7 +76,10 @@ export function Onboarding({
   useEffect(() => {
     const box = phone.current;
     if (!box) return;
-    const target = step === 3 || step === 5 ? box.querySelector<HTMLElement>('[data-section=offers]') : null;
+    const target =
+      step === 3 || step === 5
+        ? box.querySelector<HTMLElement>('[data-section=offers], [data-section=shop]')
+        : null;
     box.scrollTop = target ? target.offsetTop - 150 : 0;
   }, [step]);
 
@@ -403,13 +406,13 @@ export function Onboarding({
       </div>
       <aside className="ob-side" style={brandColors(form.color)}>
         <div className="phone" ref={phone} role="group" aria-label={o.previewLabel} tabIndex={0}>
-          <CreatorPage page={page} t={t.page} />
+          <CreatorPage page={page} t={t.page} shop={t.area.sections.shop} />
         </div>
       </aside>
       {preview && (
         <Dialog title={o.previewLabel} onClose={() => setPreview(false)}>
           <div className="phone" role="group" aria-label={o.previewLabel} tabIndex={0}>
-            <CreatorPage page={page} t={t.page} />
+            <CreatorPage page={page} t={t.page} shop={t.area.sections.shop} />
           </div>
           <button type="button" className="btn" onClick={() => setPreview(false)}>
             {o.close}

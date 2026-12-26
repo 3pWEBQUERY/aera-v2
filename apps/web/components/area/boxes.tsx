@@ -377,7 +377,6 @@ export function OfferBox() {
   return (
     <Sheet title={t.offerChoice}>
       {tile('memberships', t.createTier, () => open({ kind: 'tier' }))}
-      {tile('shop', t.createProduct, () => open({ kind: 'product' }))}
       {!tips &&
         tile('tips', t.tips, () =>
           run('tips', async () => {
