@@ -1,3 +1,4 @@
+import { clear, wire, uploadPrivate, legacyMedia } from './direct';
 import { randomUUID } from 'node:crypto';
 import { completeOrder, recordPayment } from '@aera/db/purchases';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -51,13 +52,28 @@ async function creator({ who = 'paid_only', birth = '1996-03-14' } = {}) {
 }
 type Creator = Awaited<ReturnType<typeof creator>>;
 
-const buy = (client: Pick<Client, 'request'>, c: Creator, more: object = {}) =>
+const buy = async (
+  client: Pick<Client, 'request'> & Partial<Pick<Client, 'user'>>,
+  c: Creator,
+  more: object = {},
+) =>
   client.request(
     'POST',
     '/v1/checkout',
     {
       creator_id: c.id,
-      item: { kind: 'paid_message', message: '  Magst du mein Demo hören?\0 ' },
+      item: {
+        kind: 'paid_message',
+        ...('item' in more || !client.user || client.user.id === c.user.id
+          ? { seal: 'a.b.c' }
+          : await wire(
+              h,
+              { user: client.user },
+              { creator_id: c.id, user_id: client.user.id },
+              'Magst du mein Demo hören?',
+              'paid',
+            )),
+      },
       currency: 'CHF',
       age_confirmed: true,
       withdrawal_waiver: true,
@@ -123,10 +139,12 @@ describe('Bezahlte Nachricht (D-2)', () => {
     expect(talk).toMatchObject({
       has_open_paid_message: true,
       last_message: {
-        body: 'Magst du mein Demo hören?',
+        body: null,
+        seal: expect.any(String),
         paid: { amount: { amount_minor: 1500, currency: 'CHF' }, status: 'awaiting_reply' },
       },
     });
+    expect(await clear(h, c, talk.id, talk.last_message, undefined, true)).toBe('Magst du mein Demo hören?');
     const days = (Date.parse(talk.next_reply_due_at) - Date.now()) / (24 * 3600_000);
     expect(days).toBeCloseTo(5, 1);
     expect((await c.request('GET', '/v1/studio/home')).json().tasks).toEqual([
@@ -140,10 +158,13 @@ describe('Bezahlte Nachricht (D-2)', () => {
 
     const path = `/v1/conversations/${talk.id}/messages`;
     // Ohne nochmals zu bezahlen, geht es für den Fan nicht weiter.
-    expect(code(await f.request('POST', path, { body: 'Und?' }))).toEqual([403, 'writing_not_allowed']);
-    expect((await c.request('POST', path, { body: 'Gern!' })).statusCode).toBe(201);
+    expect(code(await f.request('POST', path, await wire(h, f, talk.id, 'Und?')))).toEqual([
+      403,
+      'writing_not_allowed',
+    ]);
+    expect((await c.request('POST', path, await wire(h, c, talk.id, 'Gern!'))).statusCode).toBe(201);
     expect((await f.request('GET', path)).json().items).toMatchObject([
-      { body: 'Gern!', paid: null },
+      { body: null, seal: expect.any(String), paid: null },
       { paid: { status: 'answered' } },
     ]);
     expect((await c.request('GET', '/v1/studio/home')).json().tasks).toEqual([]);
@@ -154,7 +175,10 @@ describe('Bezahlte Nachricht (D-2)', () => {
     const [c, f] = [await creator({ who: 'members' }), await fan()];
     const quote = await f.request('POST', '/v1/checkout/quote', {
       creator_id: c.id,
-      item: { kind: 'paid_message', message: 'Hallo' },
+      item: {
+        kind: 'paid_message',
+        ...(await wire(h, f, { creator_id: c.id, user_id: f.user.id }, 'Hallo', 'paid')),
+      },
       currency: 'CHF',
       age_confirmed: false,
       withdrawal_waiver: false,
@@ -233,9 +257,9 @@ describe('Bezahlter Anhang (D-3)', () => {
     const { id } = await talk(c, f);
     const path = `/v1/conversations/${id}/messages`;
     const [image, song] = [await media(c), await media(c, 'audio')];
-    const sent = await c.request('POST', path, { media_ids: [image, song], unlock_price: price });
-    expect(sent.statusCode).toBe(201);
-    expect(sent.json()).toMatchObject({
+    await legacyMedia(h, id, c, [image, song], price);
+    const sent = (await c.request('GET', path)).json().items[0];
+    expect(sent).toMatchObject({
       body: null,
       attachments: [
         { kind: 'image', locked: false, media: { id: image } },
@@ -243,7 +267,7 @@ describe('Bezahlter Anhang (D-3)', () => {
       ],
       unlock: { price, unlocked: false },
     });
-    const unlock = sent.json().unlock.id;
+    const unlock = sent.unlock.id;
 
     const image200 = async (client: Pick<Client, 'request'>, variant: string) =>
       (await client.request('GET', `/v1/images/${image}/${variant}`)).statusCode === 200;
@@ -312,14 +336,15 @@ describe('Bezahlter Anhang (D-3)', () => {
     await pay((await buy(f, c)).json().order_id);
     const [{ id }] = await talks(f, 'as=fan');
     const path = `/v1/conversations/${id}/messages`;
-    const file = await media(c, 'file');
-    await c.request('POST', path, { body: 'Hier', media_ids: [file] });
+    const payload = await uploadPrivate(h, c, id);
+    expect((await c.request('POST', path, payload)).statusCode).toBe(201);
     const { items } = (await f.request('GET', path)).json();
     expect(items).toMatchObject([
-      { attachments: [{ locked: false, media: { id: file } }], unlock: null },
+      { file_count: 1, seal: payload.seal, unlock: null },
       { paid: { status: 'answered' } },
     ]);
-    expect((await f.request('POST', `/v1/media/${file}/link`)).statusCode).toBe(200);
+    const blob = await h.db.inbox_blobs.findFirstOrThrow({ where: { message_id: items[0].id } });
+    expect((await f.request('GET', '/v1/conversations/' + id + '/files/' + blob.id)).statusCode).toBe(200);
   });
 
   it('nimmt nur eigene, fertige Dateien und Preise von Erwachsenen an', async () => {
@@ -339,13 +364,13 @@ describe('Bezahlter Anhang (D-3)', () => {
     ]) {
       expect(code(await post(c, body))).toEqual([422, 'invalid_input']);
     }
-    expect(code(await post(f, { media_ids: [own] }))).toEqual([403, 'attachments_not_allowed']);
+    expect(code(await post(f, await uploadPrivate(h, f, id)))).toEqual([403, 'attachments_not_allowed']);
 
     await h.db.payout_accounts.update({ where: { creator_id: c.id }, data: { payouts_enabled: false } });
-    expect(code(await post(c, { media_ids: [own], unlock_price: price }))).toEqual([409, 'payout_missing']);
+    expect(code(await post(c, await uploadPrivate(h, c, id, price)))).toEqual([409, 'payout_missing']);
     const birth_date = new Date(`${new Date().getUTCFullYear() - 17}-01-01`);
     await h.db.users.update({ where: { id: c.user.id }, data: { birth_date } });
-    expect(code(await post(c, { media_ids: [own], unlock_price: price }))).toEqual([403, 'age_restricted']);
-    expect((await post(c, { media_ids: [own] })).statusCode).toBe(201);
+    expect(code(await post(c, await uploadPrivate(h, c, id, price)))).toEqual([403, 'age_restricted']);
+    expect((await post(c, await uploadPrivate(h, c, id))).statusCode).toBe(201);
   });
 });

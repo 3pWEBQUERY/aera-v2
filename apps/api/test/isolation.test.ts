@@ -819,7 +819,17 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     },
     prepareGroupFile: { bytes: 100 },
     changeInboxGroup: { action: 'settings', name: 'Team' },
-    sendMessage: { body: 'Hallo' },
+    sendMessage: { seal: 'a.b.c' },
+    startConversation: { creator_id: ids.creator_id, seal: 'a.b.c' },
+    writeToMember: { seal: 'a.b.c' },
+    reactToMessage: { seal: 'a.b.c' },
+    prepareDirectFile: { bytes: 100 },
+    setInboxKey: {
+      owner: ids.user_id,
+      previous: null,
+      key: { kid: 'A'.repeat(43), enc: 'B'.repeat(87), sign: 'C'.repeat(87) },
+      proof: 'a.b.c',
+    },
     createBroadcast: { body: 'Hallo', filter },
     updateBroadcast: { body: 'Hallo', filter },
     updateBookingType: {
@@ -976,7 +986,7 @@ async function attack(
     });
     const query = new URLSearchParams();
     for (const { in: where, name, required, schema } of parameters) {
-      if (where !== 'query') continue;
+      if (where !== 'query' || (id === 'getInboxDirectory' && name !== 'conversation_id')) continue;
       if (required && !(name in known) && name !== 'emoji')
         query.set(name, String(example(schema, known, name)));
       else if (name in known) query.set(name, String(known[name]));

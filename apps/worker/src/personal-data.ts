@@ -137,7 +137,7 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from download_marks d join creators c on c.id = d.creator_id join media_assets a on a.id = d.media_id where d.user_id = ${user}`,
     gruppennachrichten: Prisma.sql`select g.name as gruppe, p.body,p.seal as verschluesselt,p.created_at,p.edited_at
       from inbox_posts p join inbox_groups g on p.group_id=g.id where p.author_id=${user} and not p.deleted`,
-    nachrichten: Prisma.sql`select c.name as creator, m.from_creator, m.body, m.created_at,
+    nachrichten: Prisma.sql`select c.name as creator, m.from_creator, m.body, m.seal as verschluesselt, m.file_seal as dateien_verschluesselt, m.created_at,
         (select jsonb_agg(a.file_name order by t.position) from message_attachments t join media_assets a on a.id = t.media_id
           where t.message_id = m.id and a.uploaded_by = ${user}) as attachments
       from messages m join conversations v on v.id = m.conversation_id join creators c on c.id = v.creator_id

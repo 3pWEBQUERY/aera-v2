@@ -1,4 +1,8 @@
-import { MESSAGE_REACTIONS } from '@aera/core/inbox';
+import { sealed } from '@aera/core/group-seal';
+import { PRICE_MIN, PRICE_MAX } from '@aera/core/onboarding';
+import { directSecurityRoutes } from './direct-security';
+import { verifyDirect } from '../lib/direct-security';
+import { blobPath, invalid } from '../lib/group-security';
 import { notifyUsers, userChannel } from '@aera/core/realtime';
 import type { creators } from '@aera/db';
 import { answerPaidMessages, discardPrepared } from '@aera/db/inbox';
@@ -14,13 +18,10 @@ import {
   findConversation,
   inboxFilter,
   inboxSettings,
-  messageContent,
   messageInclude,
-  messageText as text,
   messageViews,
   openConversation,
   paidMessageOffer,
-  requireMessageFiles,
   requirePaidContact,
   requireReachable,
   visibleTo,
@@ -41,7 +42,17 @@ import { requireAuth, requireCreator, type Auth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const params = z.object({ conversationId: z.uuid() });
-const messageBody = messageContent({ reply_to_id: z.uuid().optional() });
+const messageBody = z.strictObject({
+  seal: sealed,
+  reply_to_id: z.uuid().optional(),
+  file_seal: sealed.optional(),
+  unlock_price: z
+    .strictObject({
+      currency: z.enum(['CHF', 'EUR', 'USD']),
+      amount_minor: z.number().int().min(PRICE_MIN).max(PRICE_MAX),
+    })
+    .optional(),
+});
 
 function readCursor(cursor: string | undefined) {
   if (cursor === undefined) return undefined;
@@ -52,6 +63,7 @@ function readCursor(cursor: string | undefined) {
 
 /** Postfach zwischen Creator und Fan (D-1). Beide Seiten nutzen dieselben Routen. */
 export async function conversationRoutes(app: App) {
+  await directSecurityRoutes(app);
   const { db, env, redis, sendMessageEmail, sendPush } = app.ctx;
 
   /** Hinweis an die andere Seite. Die Nachricht steht schon; fällt die Warteschlange aus, fehlt nur er. */
@@ -163,11 +175,11 @@ export async function conversationRoutes(app: App) {
     '/conversations',
     {
       config: { access: 'user' },
-      schema: { body: z.strictObject({ creator_id: z.uuid(), body: text }) },
+      schema: { body: z.strictObject({ creator_id: z.uuid(), seal: sealed }) },
     },
     async (request, reply) => {
       const auth = requireAuth(request);
-      const { creator_id, body } = request.body;
+      const { creator_id, seal } = request.body;
       const creator = await db.creators.findUnique({ where: { id: creator_id } });
       if (!creator || creator.status === 'deleted') throw notFound();
       if (!(await writingRules(db, creator, auth.userId)).can_write_free) throw writingNotAllowed();
@@ -180,7 +192,22 @@ export async function conversationRoutes(app: App) {
           create: key,
           update: {},
         });
-        const message = await addMessage(tx, { conversation, side: 'fan', userId: auth.userId, body });
+        const { files, ...secure } = await verifyDirect(
+          tx,
+          creator,
+          auth.userId,
+          auth.userId,
+          seal,
+          'message',
+        );
+        if (files.length) throw attachmentsNotAllowed();
+        const message = await addMessage(tx, {
+          conversation,
+          side: 'fan',
+          userId: auth.userId,
+          body: null,
+          secure,
+        });
         return { id: conversation.id, message_id: message.id };
       });
       await notify(creator, auth.userId, id);
@@ -194,7 +221,7 @@ export async function conversationRoutes(app: App) {
     '/members/:userId/messages',
     {
       config: { access: 'user' },
-      schema: { params: z.object({ userId: z.uuid() }), body: z.strictObject({ body: text }) },
+      schema: { params: z.object({ userId: z.uuid() }), body: z.strictObject({ seal: sealed }) },
     },
     async (request, reply) => {
       const { creatorId: creator_id, ...auth } = requireCreator(request);
@@ -221,11 +248,21 @@ export async function conversationRoutes(app: App) {
         });
         if (conversation.blocked_at)
           throw new Problem(409, 'conversation_blocked', 'Zuerst muss die Sperre weg');
+        const { files, ...secure } = await verifyDirect(
+          tx,
+          creator,
+          user_id,
+          auth.userId,
+          request.body.seal,
+          'message',
+        );
+        if (files.length) throw invalid();
         const message = await addMessage(tx, {
           conversation,
           side: 'creator',
           userId: auth.userId,
-          body: request.body.body,
+          body: null,
+          secure,
         });
         await answerPaidMessages(tx, conversation.id, message.id);
         return { id: conversation.id, message_id: message.id };
@@ -292,21 +329,15 @@ export async function conversationRoutes(app: App) {
     async (request, reply) => {
       const auth = requireAuth(request);
       const { conversation, creator, side } = await openConversation(db, auth, request.params.conversationId);
-      const { body = null, reply_to_id: replyTo, media_ids: mediaIds, unlock_price: price } = request.body;
+      const { seal, file_seal, reply_to_id: replyTo, unlock_price: price } = request.body;
       if (side === 'fan') {
         if (price) throw invalidField('unlock_price', 'unsupported', 'Einen Preis setzt nur der Creator');
         if (!(await writingRules(db, creator, auth.userId)).can_write_free) throw writingNotAllowed();
-        if (mediaIds.length && !(await fanMayAttach(db, creator, conversation.id, auth.userId)))
-          throw attachmentsNotAllowed();
       } else {
         await requireReachable(db, creator, conversation);
         if (price) await requirePaidContact(db, creator);
       }
-      const preparing = await requireMessageFiles(
-        db,
-        side === 'creator' ? { creator_id: creator.id } : { creator_id: null, uploaded_by: auth.userId },
-        mediaIds,
-      );
+      if (!!price !== !!file_seal) throw invalid();
       if (
         replyTo &&
         !(await db.messages.count({
@@ -317,24 +348,63 @@ export async function conversationRoutes(app: App) {
       }
       await rateLimit(redis, `message:${auth.userId}`, 60, 60);
       const message = await db.$transaction(async (tx) => {
+        const { files, ...secure } = await verifyDirect(
+          tx,
+          creator,
+          conversation.user_id,
+          auth.userId,
+          seal,
+          price ? 'offer' : 'message',
+          { reply: replyTo, price },
+        );
+        const ids = file_seal
+          ? (
+              await verifyDirect(tx, creator, conversation.user_id, auth.userId, file_seal, 'files', {
+                post: secure.id,
+                reply: replyTo,
+                price,
+              })
+            ).files
+          : files;
+        if (ids.length) {
+          if (side === 'fan' && !(await fanMayAttach(tx, creator, conversation.id, auth.userId)))
+            throw attachmentsNotAllowed();
+          const blobs = await tx.inbox_blobs.findMany({
+            where: {
+              id: { in: ids },
+              conversation_id: conversation.id,
+              user_id: auth.userId,
+              used: false,
+              created_at: { gt: new Date(Date.now() - 3600000) },
+            },
+          });
+          if (blobs.length !== ids.length) throw invalid();
+          await Promise.all(
+            blobs.map(async (b) => {
+              if ((await app.ctx.storage.size(blobPath(b.id))) !== b.bytes) throw invalid();
+            }),
+          );
+        }
         const added = await addMessage(tx, {
           conversation,
           side,
           userId: auth.userId,
-          body,
+          body: null,
+          secure: { ...secure, file_seal },
           replyTo,
-          mediaIds,
           price,
-          preparing,
         });
-        if (side === 'creator' && !preparing) await answerPaidMessages(tx, conversation.id, added.id);
+        if (ids.length) {
+          const claimed = await tx.inbox_blobs.updateMany({
+            where: { id: { in: ids }, used: false },
+            data: { message_id: added.id, used: true },
+          });
+          if (claimed.count !== ids.length) throw invalid();
+          added._count.inbox_blobs = ids.length;
+        }
+        if (side === 'creator') await answerPaidMessages(tx, conversation.id, added.id);
         return added;
       });
-      if (preparing) {
-        // Nur die anderen Fenster derselben Person. Das Gegenüber erfährt erst beim Zustellen davon.
-        await notifyUsers(redis, [auth.userId], { type: 'message', conversation_id: conversation.id });
-        return reply.code(201).send((await messageViews(db, env, side, [message]))[0]);
-      }
       await notify(creator, conversation.user_id, conversation.id);
       await tell(request, message.id);
       return reply.code(201).send((await messageViews(db, env, side, [message]))[0]);
@@ -391,7 +461,7 @@ export async function conversationRoutes(app: App) {
       config: { access: 'user' },
       schema: {
         params: params.extend({ messageId: z.uuid() }),
-        body: z.strictObject({ emoji: z.enum(MESSAGE_REACTIONS).nullable() }),
+        body: z.strictObject({ seal: sealed.nullable() }),
       },
     },
     async (request, reply) => {
@@ -411,20 +481,29 @@ export async function conversationRoutes(app: App) {
       });
       if (!known) throw notFound();
       await rateLimit(redis, `reaction:${userId}`, 60, 60);
-      const { emoji } = request.body;
-      // Der Creator hat je Nachricht eine Reaktion, auch wenn mehrere aus seinem Team antworten.
-      if (side === 'creator')
-        await db.reactions.deleteMany({
-          where: { message_id, user_id: { notIn: [conversation.user_id, userId] } },
+      const { seal } = request.body;
+      await db.$transaction(async (tx) => {
+        await tx.$queryRaw`select id from messages where id=${message_id}::uuid for update`;
+        const signed =
+          seal &&
+          (await verifyDirect(tx, creator, conversation.user_id, userId, seal, 'reaction', {
+            post: message_id,
+          }));
+        await tx.reactions.deleteMany({
+          where: { message_id, user_id: side === 'creator' ? { not: conversation.user_id } : userId },
         });
-      if (emoji) {
-        await db.$executeRaw`
-          insert into reactions (creator_id, user_id, message_id, emoji)
-          values (${creator.id}::uuid, ${userId}::uuid, ${message_id}::uuid, ${emoji})
-          on conflict (message_id, user_id) where message_id is not null do update set emoji = excluded.emoji`;
-      } else {
-        await db.reactions.deleteMany({ where: { message_id, user_id: userId } });
-      }
+        if (signed)
+          await tx.reactions.create({
+            data: {
+              creator_id: creator.id,
+              user_id: userId,
+              message_id,
+              emoji: '',
+              seal,
+              key_id: signed.key_id,
+            },
+          });
+      });
       await notify(creator, conversation.user_id, conversation.id);
       return reply.code(204).send();
     },

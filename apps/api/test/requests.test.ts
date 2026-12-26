@@ -1,3 +1,4 @@
+import { wire } from './direct';
 import { randomUUID } from 'node:crypto';
 import { bookPayment, completeOrder, recordPayment } from '@aera/db/purchases';
 import { deliverPrepared, discardPrepared } from '@aera/db/inbox';
@@ -228,10 +229,14 @@ describe('Ablauf', () => {
       reply_deadline_days: 7,
       prices: [],
     });
-    expect((await f.request('POST', talk, { body: 'Noch etwas' })).statusCode).toBe(403);
+    expect(
+      (await f.request('POST', talk, await wire(h, f, request.conversation_id, 'Noch etwas'))).statusCode,
+    ).toBe(403);
     expect((await c.request('POST', `${path}/accept`)).json().status).toBe('accepted');
     expect(h.jobs.at(-1)).toEqual(['request_accepted', request.id]);
-    expect((await f.request('POST', talk, { body: 'Noch etwas' })).statusCode).toBe(201);
+    expect(
+      (await f.request('POST', talk, await wire(h, f, request.conversation_id, 'Noch etwas'))).statusCode,
+    ).toBe(201);
     // Nach der Zusage gibt es kein Zurück mehr für den Fan.
     expect(code(await f.request('POST', `${path}/cancel`))).toEqual([409, 'request_closed']);
 

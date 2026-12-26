@@ -1,3 +1,4 @@
+import { directContext, newIdentity, seal } from '@aera/core/group-seal';
 import { randomUUID } from 'node:crypto';
 import type { CallEmailJob, PlanEmailJob, SessionEmailJob } from '@aera/core/queues';
 import { hashToken } from '@aera/core/tokens';
@@ -1501,7 +1502,23 @@ describe('Bezahlte Nachricht', () => {
   /** Bezahlte Nachricht mit einer Woche Frist. */
   async function paidMessage(s: Shop, costs = true) {
     const fan = await s.user({ email_verified_at: new Date() });
-    const o = await order(s, fan.id, { kind: 'paid_message', amount: 1000, text: 'Hallo', replyDays: 7 });
+    const sender = await newIdentity(),
+      recipient = await newIdentity();
+    await db.inbox_keys.create({ data: { user_id: fan.id, ...sender.public } });
+    const id = crypto.randomUUID();
+    const value = await seal(
+      sender,
+      [sender.public, recipient.public],
+      directContext({ creator: s.creator.id, fan: fan.id }, id, false, 'paid'),
+      { body: 'Hallo', files: [] },
+    );
+    const o = await order(s, fan.id, {
+      kind: 'paid_message',
+      amount: 1000,
+      seal: value,
+      verified: { id, key_id: sender.public.kid },
+      replyDays: 7,
+    });
     if (!costs) o.state.charge = { ...o.state.charge!, costs: null };
     const read = () => db.paid_messages.findUniqueOrThrow({ where: { order_id: o.id } });
     const { message_id } = await read();
@@ -1542,7 +1559,11 @@ describe('Bezahlte Nachricht', () => {
       where: { message_id: m.message_id },
       data: { reply_due_at: new Date(before.getTime() + 7 * DAY) },
     });
-    expect((await m.message()).status).toBe('awaiting_payment');
+    expect(await m.message()).toMatchObject({
+      status: 'awaiting_payment',
+      body: null,
+      seal: expect.any(String),
+    });
 
     await event('checkout.session.completed', m.session);
     await event('checkout.session.completed', m.session);

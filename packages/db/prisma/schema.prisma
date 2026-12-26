@@ -226,18 +226,19 @@ model content_scans {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model conversations {
-  id              String     @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id      String     @db.Uuid
-  user_id         String     @db.Uuid
-  last_message_at DateTime?  @db.Timestamptz(6)
-  creator_read_at DateTime?  @db.Timestamptz(6)
-  user_read_at    DateTime?  @db.Timestamptz(6)
-  archived_at     DateTime?  @db.Timestamptz(6)
-  blocked_at      DateTime?  @db.Timestamptz(6)
-  created_at      DateTime   @default(now()) @db.Timestamptz(6)
-  creator_last_at DateTime?  @db.Timestamptz(6)
-  creators        creators   @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  users           users      @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id              String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String        @db.Uuid
+  user_id         String        @db.Uuid
+  last_message_at DateTime?     @db.Timestamptz(6)
+  creator_read_at DateTime?     @db.Timestamptz(6)
+  user_read_at    DateTime?     @db.Timestamptz(6)
+  archived_at     DateTime?     @db.Timestamptz(6)
+  blocked_at      DateTime?     @db.Timestamptz(6)
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  creator_last_at DateTime?     @db.Timestamptz(6)
+  creators        creators      @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users           users         @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  inbox_blobs     inbox_blobs[]
   messages        messages[]
   requests        requests[]
 
@@ -1045,10 +1046,15 @@ model messages {
   created_at                                                           DateTime              @default(now()) @db.Timestamptz(6)
   automatic                                                            Boolean               @default(false)
   broadcast_id                                                         String?               @db.Uuid
+  seal                                                                 String?
+  file_seal                                                            String?
+  key_id                                                               String?
+  inbox_blobs                                                          inbox_blobs[]
   message_attachments                                                  message_attachments[]
   message_unlocks                                                      message_unlocks?
   broadcasts                                                           broadcasts?           @relation(fields: [broadcast_id], references: [id], onUpdate: NoAction)
   conversations                                                        conversations         @relation(fields: [creator_id, conversation_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  inbox_keys                                                           inbox_keys?           @relation(fields: [key_id], references: [kid], onUpdate: NoAction)
   messages                                                             messages?             @relation("messagesTomessages", fields: [reply_to_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   other_messages                                                       messages[]            @relation("messagesTomessages")
   users                                                                users                 @relation(fields: [sender_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -1774,19 +1780,22 @@ model products {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model reactions {
-  id         String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id String    @db.Uuid
-  user_id    String    @db.Uuid
-  post_id    String?   @db.Uuid
-  comment_id String?   @db.Uuid
+  id         String      @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String      @db.Uuid
+  user_id    String      @db.Uuid
+  post_id    String?     @db.Uuid
+  comment_id String?     @db.Uuid
   emoji      String
-  created_at DateTime  @default(now()) @db.Timestamptz(6)
-  message_id String?   @db.Uuid
-  comments   comments? @relation(fields: [comment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  creators   creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  messages   messages? @relation(fields: [message_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  posts      posts?    @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  users      users     @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  created_at DateTime    @default(now()) @db.Timestamptz(6)
+  message_id String?     @db.Uuid
+  seal       String?
+  key_id     String?
+  comments   comments?   @relation(fields: [comment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  creators   creators    @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  inbox_keys inbox_keys? @relation(fields: [key_id], references: [kid], onUpdate: NoAction)
+  messages   messages?   @relation(fields: [message_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  posts      posts?      @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users       @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([message_id, user_id], map: "reactions_message", where: raw("(message_id IS NOT NULL)"))
   @@unique([user_id, comment_id, emoji], map: "reactions_comment", where: raw("(comment_id IS NOT NULL)"))
@@ -4642,19 +4651,24 @@ model inbox_emojis {
 }
 
 model inbox_blobs {
-  id           String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  group_id     String?       @db.Uuid
-  user_id      String?       @db.Uuid
-  post_id      String?       @db.Uuid
-  bytes        Int
-  created_at   DateTime      @default(now()) @db.Timestamptz(6)
-  used         Boolean       @default(false)
-  inbox_groups inbox_groups? @relation(fields: [group_id], references: [id], onUpdate: NoAction)
-  inbox_posts  inbox_posts?  @relation(fields: [post_id], references: [id], onUpdate: NoAction)
-  users        users?        @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+  id              String         @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  group_id        String?        @db.Uuid
+  user_id         String?        @db.Uuid
+  post_id         String?        @db.Uuid
+  bytes           Int
+  created_at      DateTime       @default(now()) @db.Timestamptz(6)
+  used            Boolean        @default(false)
+  conversation_id String?        @db.Uuid
+  message_id      String?        @db.Uuid
+  conversations   conversations? @relation(fields: [conversation_id], references: [id], onUpdate: NoAction)
+  inbox_groups    inbox_groups?  @relation(fields: [group_id], references: [id], onUpdate: NoAction)
+  messages        messages?      @relation(fields: [message_id], references: [id], onUpdate: NoAction)
+  inbox_posts     inbox_posts?   @relation(fields: [post_id], references: [id], onUpdate: NoAction)
+  users           users?         @relation(fields: [user_id], references: [id], onUpdate: NoAction)
 
-  @@index([created_at], map: "inbox_blobs_pending", where: raw("(post_id IS NULL)"))
+  @@index([created_at], map: "inbox_blobs_pending", where: raw("((post_id IS NULL) AND (message_id IS NULL))"))
   @@index([post_id])
+  @@index([message_id])
 }
 
 model inbox_keys {
@@ -4666,4 +4680,6 @@ model inbox_keys {
   inbox_emojis inbox_emojis[]
   users        users          @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   inbox_posts  inbox_posts[]
+  messages     messages[]
+  reactions    reactions[]
 }

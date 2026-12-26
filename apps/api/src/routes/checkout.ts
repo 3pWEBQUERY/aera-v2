@@ -1,3 +1,4 @@
+import { verifyDirect } from '../lib/direct-security';
 import { bindSeat, bindMemberSeat, Capacity } from '@aera/db/football';
 import { entryPath } from '@aera/core/forum';
 import { purchasePath } from '@aera/core/page';
@@ -398,6 +399,8 @@ export async function checkoutRoutes(app: App) {
           const held = line.kind === 'question' && {
             held: await questionHeld(tx, creator, line, user.id),
           };
+          if (line.kind === 'paid_message')
+            line.verified = await verifyDirect(tx, creator, user.id, user.id, line.seal, 'paid');
           const order = await createOrder(tx, {
             creatorId: creator.id,
             userId: user.id,

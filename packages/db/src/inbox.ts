@@ -14,8 +14,13 @@ const DAY = 24 * 3600 * 1000;
 export async function draftPaidMessage(
   tx: DbLike,
   order: { id: string; creator_id: string; user_id: string },
-  { text, replyDays }: { text: string; replyDays: number },
+  {
+    seal,
+    verified,
+    replyDays,
+  }: { seal: string; verified?: { id: string; key_id: string }; replyDays: number },
 ) {
+  if (!verified) throw Error('missing signed paid message');
   const { creator_id, user_id } = order;
   const conversation = await tx.conversations.upsert({
     where: { creator_id_user_id: { creator_id, user_id } },
@@ -29,7 +34,9 @@ export async function draftPaidMessage(
       conversation_id: conversation.id,
       sender_user_id: user_id,
       from_creator: false,
-      body: text,
+      id: verified.id,
+      key_id: verified.key_id,
+      seal,
       status: 'awaiting_payment',
       created_at: now,
     },

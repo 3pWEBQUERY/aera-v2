@@ -47,6 +47,10 @@ test('Ein Fan bezahlt für eine Nachricht, der Creator antwortet innert Frist', 
   await signIn(fan, email);
   await expect(fan).toHaveURL('/uebersicht');
   await fan.goto(`/nachricht/${handle}`);
+  const checkoutRequests: string[] = [];
+  fan.on('request', (req) => {
+    if (req.url().includes('/v1/checkout') && req.postData()) checkoutRequests.push(req.postData()!);
+  });
   await fan.getByLabel('Dein Name').fill('Noah Frei');
   await fan.getByLabel('Nachricht', { exact: true }).fill('Hörst du dir mein Demo an?');
   await expect(fan.getByText('Eine Nachricht kostet CHF 15.')).toBeVisible();
@@ -65,6 +69,8 @@ test('Ein Fan bezahlt für eine Nachricht, der Creator antwortet innert Frist', 
   await checkout.getByRole('button', { name: 'Schliessen' }).click();
   await expect(fan).toHaveURL(/\/postfach\/[0-9a-f-]{36}$/);
   await expect(fan.getByRole('log')).toContainText('Hörst du dir mein Demo an?');
+  expect(checkoutRequests.join(' ')).toContain('seal');
+  expect(checkoutRequests.join(' ')).not.toContain('mein Demo');
   await expect(fan.getByRole('log')).toContainText(/CHF.15 · Antwort bis/);
   await expect
     .poll(async () => (await mailsTo(email)).map((mail) => mail.subject))

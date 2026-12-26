@@ -9801,6 +9801,321 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/inbox/key:
+    get:
+      operationId: getInboxKey
+      tags:
+      - Postfach
+      summary: Eigenen öffentlichen Kontoschlüssel abrufen
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      responses:
+        "200":
+          description: Eigenen öffentlichen Kontoschlüssel abrufen
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  owner: &a1
+                    type: string
+                    format: uuid
+                  key:
+                    anyOf:
+                    - $ref: "#/components/schemas/ChatPublicKey"
+                    - type: "null"
+                required:
+                - owner
+                - key
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    put:
+      operationId: setInboxKey
+      tags:
+      - Postfach
+      summary: Öffentlichen Kontoschlüssel registrieren oder ersetzen
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                owner:
+                  type: string
+                  format: uuid
+                previous:
+                  anyOf:
+                  - type: string
+                    minLength: 43
+                    maxLength: 43
+                  - type: "null"
+                key:
+                  $ref: "#/components/schemas/ChatPublicKey"
+                proof:
+                  type: string
+              required:
+              - owner
+              - previous
+              - key
+              - proof
+              additionalProperties: false
+      responses:
+        "204":
+          description: Gespeichert
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409": &a2
+          $ref: "#/components/responses/Conflict"
+        "422": &a3
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/inbox/directory:
+    get:
+      operationId: getInboxDirectory
+      tags:
+      - Postfach
+      summary: Sicherheitscodes für einen Einzelchat abrufen
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      responses:
+        "200":
+          description: Sicherheitscodes für einen Einzelchat abrufen
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  owner:
+                    type: string
+                    format: uuid
+                  peers:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kid:
+                          type: string
+                          minLength: 43
+                          maxLength: 43
+                        enc:
+                          type: string
+                        sign:
+                          type: string
+                        name:
+                          anyOf:
+                          - type: string
+                          - type: "null"
+                        admin:
+                          type: boolean
+                        me:
+                          type: boolean
+                        start:
+                          type: integer
+                      required:
+                      - kid
+                      - enc
+                      - sign
+                      - name
+                      - admin
+                      - me
+                      - start
+                      additionalProperties: false
+                  waiting:
+                    type: integer
+                  creator: *a1
+                  fan: *a1
+                  admin:
+                    type: boolean
+                required:
+                - owner
+                - peers
+                - waiting
+                - creator
+                - fan
+                - admin
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409": *a2
+        "422": *a3
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      parameters:
+      - in: query
+        name: creator_id
+        schema: *a1
+        description: Genau eine Kennung angeben.
+      - in: query
+        name: member_id
+        schema: *a1
+        description: Genau eine Kennung angeben.
+      - in: query
+        name: conversation_id
+        schema: *a1
+        description: Genau eine Kennung angeben.
+  /v1/conversations/{conversationId}/files:
+    post:
+      operationId: prepareDirectFile
+      tags:
+      - Postfach
+      summary: Verschlüsselten Anhang im Einzelchat vorbereiten
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bytes:
+                  type: integer
+              required:
+              - bytes
+              additionalProperties: false
+      responses:
+        "201":
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  url:
+                    type: string
+                required:
+                - id
+                - url
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/conversations/{conversationId}/files/{fileId}:
+    get:
+      operationId: openDirectFile
+      tags:
+      - Postfach
+      summary: Verschlüsselten Anhang im Einzelchat abrufen
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                required:
+                - url
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/conversations:
     get:
       operationId: listConversations
@@ -29861,8 +30176,9 @@ components:
         amount_minor:
           type: integer
           minimum: 1
-        message:
+        seal:
           type: string
+          maxLength: 160000
         answers:
           type: object
           additionalProperties:
@@ -31439,30 +31755,32 @@ components:
           type: string
         from_creator:
           type: boolean
+        sender:
+          anyOf:
+          - $ref: "#/components/schemas/ChatPublicKey"
+          - type: "null"
+        seal:
+          anyOf:
+          - type: string
+            maxLength: 160000
+          - type: "null"
       additionalProperties: false
       required:
       - emoji
       - from_creator
+      - sender
+      - seal
     MessageReactionInput:
       type: object
       properties:
-        emoji:
-          type:
-          - string
-          - 'null'
-          enum:
-          - ❤️
-          - 👍
-          - 😂
-          - 😮
-          - 😢
-          - 🔥
-          - 👏
-          - null
-          description: Null nimmt die Reaktion zurück.
-      additionalProperties: false
+        seal:
+          anyOf:
+          - type: string
+            maxLength: 160000
+          - type: "null"
       required:
-      - emoji
+      - seal
+      additionalProperties: false
     ConversationFan:
       type: object
       description: Angaben zum Fan neben dem Gespräch.
@@ -31543,7 +31861,7 @@ components:
         sent_by:
           type:
           - string
-          - 'null'
+          - "null"
           description: Name des Teammitglieds, das für den Creator geschrieben hat. Nur auf dessen Seite gesetzt.
         automatic:
           type: boolean
@@ -31551,7 +31869,7 @@ components:
         body:
           type:
           - string
-          - 'null'
+          - "null"
         status:
           type: string
           enum:
@@ -31562,25 +31880,46 @@ components:
         attachments:
           type: array
           items:
-            $ref: '#/components/schemas/MessageAttachment'
+            $ref: "#/components/schemas/MessageAttachment"
         unlock:
           anyOf:
-          - $ref: '#/components/schemas/MessageUnlock'
-          - type: 'null'
+          - $ref: "#/components/schemas/MessageUnlock"
+          - type: "null"
         paid:
           anyOf:
-          - $ref: '#/components/schemas/PaidMessage'
-          - type: 'null'
+          - $ref: "#/components/schemas/PaidMessage"
+          - type: "null"
         reactions:
           type: array
           items:
-            $ref: '#/components/schemas/MessageReaction'
+            $ref: "#/components/schemas/MessageReaction"
         broadcast:
           type: boolean
           description: Kam aus einer Rundnachricht. Das erfährt nur der Creator, für den Fan steht immer false.
         created_at:
           type: string
           format: date-time
+        sender:
+          anyOf:
+          - $ref: "#/components/schemas/ChatPublicKey"
+          - type: "null"
+        seal:
+          anyOf:
+          - &a1
+            type: string
+            maxLength: 160000
+          - type: "null"
+        file_seal:
+          anyOf:
+          - *a1
+          - type: "null"
+        file_count:
+          type: integer
+        reply_to_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: "null"
       additionalProperties: false
       required:
       - broadcast
@@ -31596,6 +31935,11 @@ components:
       - paid
       - reactions
       - created_at
+      - sender
+      - seal
+      - file_seal
+      - file_count
+      - reply_to_id
     MessageAttachment:
       type: object
       properties:
@@ -31659,34 +32003,32 @@ components:
     MessageInput:
       type: object
       properties:
-        body:
+        seal: &a1
           type: string
-          maxLength: 2000
-        media_ids:
-          type: array
-          items:
-            type: string
-            format: uuid
+          maxLength: 160000
+        file_seal: *a1
         unlock_price:
-          $ref: '#/components/schemas/Money'
+          $ref: "#/components/schemas/Money"
         reply_to_id:
           type: string
           format: uuid
+      required:
+      - seal
       additionalProperties: false
-      description: unlock_price sperrt die Anhänge und ist nur für den Creator zulässig.
+      description: Für verkaufte Anhänge enthält file_seal die separat geschützten Dateischlüssel.
     NewConversationInput:
       type: object
       properties:
         creator_id:
           type: string
           format: uuid
-        body:
+        seal:
           type: string
-          maxLength: 2000
-      additionalProperties: false
+          maxLength: 160000
       required:
       - creator_id
-      - body
+      - seal
+      additionalProperties: false
     RequestField:
       type: object
       properties:
@@ -36163,12 +36505,12 @@ components:
     MemberMessageInput:
       type: object
       properties:
-        body:
+        seal:
           type: string
-          maxLength: 2000
-      additionalProperties: false
+          maxLength: 160000
       required:
-      - body
+      - seal
+      additionalProperties: false
     MemberDetail:
       type: object
       properties:

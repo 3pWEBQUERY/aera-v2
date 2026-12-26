@@ -31,6 +31,8 @@ test('Ein Fan schaltet einen gesperrten Anhang frei', async ({ page, browser }) 
     prices: [],
   });
 
+  // Der öffentliche Schlüssel entsteht beim ersten Besuch im Studio.
+  await page.goto('/studio/postfach');
   const fan = await openFan(browser, page, '10.77.2.3');
   await withStripe(fan.context());
   await signIn(fan, newEmail());
@@ -54,8 +56,9 @@ test('Ein Fan schaltet einen gesperrten Anhang frei', async ({ page, browser }) 
   await expect(page.getByText('Verkaufen kannst du Anhänge, sobald')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Senden' }).click();
   await expect(fan.getByRole('log').getByText('Notizen.pdf').first()).toBeVisible();
+  await fan.getByRole('button', { name: 'Notizen.pdf' }).click();
   const download = fan.waitForEvent('download');
-  await fan.getByRole('button', { name: /Herunterladen Notizen.pdf/ }).click();
+  await fan.getByRole('link', { name: 'Notizen.pdf' }).click();
   expect((await download).suggestedFilename()).toBe('Notizen.pdf');
 
   await setUpPayouts(page);
@@ -74,13 +77,15 @@ test('Ein Fan schaltet einen gesperrten Anhang frei', async ({ page, browser }) 
   await page.getByLabel('Preis für alle Anhänge').fill('5');
   await expectAccessible(page);
   await shot(page, '90-anhang-waehlen');
+  // Im privaten Chat beginnt der Upload aller drei Dateien erst beim Senden.
+  const sent = page.waitForResponse((r) => r.url().endsWith('/messages') && r.request().method() === 'POST', {
+    timeout: 60000,
+  });
   await page.getByRole('button', { name: 'Senden' }).click();
+  expect((await sent).status()).toBe(201);
   await expect(own).toContainText(/CHF.5 · Noch nicht freigeschaltet/);
   await expect(page.getByLabel('Gegen Bezahlung')).toBeHidden();
-  // Das Video wird noch umgewandelt. Die Nachricht geht auch dann raus, wenn der Creator die Seite schliesst.
-  await expect(own.getByText(/^Dein Video wird vorbereitet/)).toBeVisible();
-  await expectAccessible(page);
-  await shot(page, '89-video-wird-vorbereitet');
+  // Die Dateien werden ausschliesslich an den Endgeräten verarbeitet.
   const inbox = page.url();
   await page.goto('/studio');
   await expect(fan.getByRole('log')).toContainText('Die ungekürzte Fassung', { timeout: 90_000 });
@@ -88,17 +93,18 @@ test('Ein Fan schaltet einen gesperrten Anhang frei', async ({ page, browser }) 
   await expect(own.getByText(/^Dein Video wird vorbereitet/)).toHaveCount(0);
   await shot(page, '91-anhang-gesendet');
 
-  // Der Fan sieht Text, Preis und ein unkenntliches Bild. Ein angefangener Text überlebt den Kauf.
+  // Der Fan sieht Text, Preis und Platzhalter. Ein angefangener Text überlebt den Kauf.
   const log = fan.getByRole('log');
   await expect(log).toContainText('Die ungekürzte Fassung');
   await expect(log.locator('.sealed')).toHaveCount(3);
   await expect(log).not.toContainText(/demo|probe/);
-  // Unkenntlich sind das Bild und das Standbild des Videos.
-  await expect(log.locator('.sealed img')).toHaveCount(2);
-  for (const image of await log.locator('.sealed img').all()) {
-    await expect(image).toHaveAttribute('src', /\/blur$/);
-    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-  }
+  // Auch eine Vorschau würde Bilddaten an den Server geben. Bis zum Kauf gibt es nur Platzhalter.
+  await expect(log.locator('.sealed img')).toHaveCount(0);
+  const path = '/v1/conversations/' + inbox.split('/').at(-1) + '/messages';
+  const locked = await fan.request.get(path);
+  const data = (await locked.json()).items[0];
+  expect(data).toMatchObject({ seal: expect.any(String), body: null, file_seal: null, file_count: 3 });
+  expect(await locked.text()).not.toMatch(/demo.wav|probe.mp4|mira.jpg|ungekürzte/);
   const draft = fan.getByRole('textbox', { name: 'Nachricht' });
   await draft.fill('Danke dir');
   await expectAccessible(fan);
@@ -118,10 +124,13 @@ test('Ein Fan schaltet einen gesperrten Anhang frei', async ({ page, browser }) 
   await expect(own).toContainText(/CHF.5 · Freigeschaltet/);
   await expectAccessible(fan);
   await shot(fan, '94-anhang-offen');
-  const player = log.getByRole('region', { name: 'Video: probe' });
-  await player.getByRole('button', { name: /^Abspielen/ }).click();
-  await expect
-    .poll(() => player.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime))
-    .toBeGreaterThan(0.5);
+  expect((await (await fan.request.get(path)).json()).items[0].file_seal).toEqual(expect.any(String));
+  const player = log.locator('video');
+  await expect(player).toHaveAttribute('src', /^blob:/);
+  await player.evaluate(async (video: HTMLVideoElement) => {
+    video.muted = true;
+    await video.play();
+  });
+  await expect.poll(() => player.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.5);
   await shot(fan, '94-video-laeuft');
 });

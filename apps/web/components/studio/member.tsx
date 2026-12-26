@@ -1,4 +1,5 @@
 'use client';
+import { useDirectSecurity } from '../inbox/direct-security';
 import { MESSAGE_MAX } from '@aera/core/inbox';
 import { NOTE_MAX } from '@aera/core/members';
 import { addDays, fromLocal, toLocal } from '@aera/core/time';
@@ -76,11 +77,15 @@ export function MemberPage({ detail }: { detail: MemberDetail }) {
 /** Erste Nachricht oder eine weitere, danach geht es im Postfach weiter. */
 function WriteDialog({ member, onClose }: { member: Member; onClose: () => void }) {
   const { area, members: t } = useMessages();
+  const security = useDirectSecurity('member_id=' + member.user_id);
   const router = useRouter();
   const [text, setText] = useState('');
   const { run, pending, error, setError } = useAction();
   return (
     <Dialog title={t.write} onClose={onClose}>
+      {security.button}
+      {security.notice}
+      {security.modal}
       <form
         className="stack"
         noValidate
@@ -91,9 +96,13 @@ function WriteDialog({ member, onClose }: { member: Member; onClose: () => void 
             document.getElementById('write-text')?.focus();
             return;
           }
+          if (!security.ready) return;
           void run('write', async () => {
             const { id } = await api<Conversation>('POST', `/members/${member.user_id}/messages`, {
-              body: text.trim(),
+              ...(await security.protect(text.trim())),
+            }).catch(async (err) => {
+              await security.refresh();
+              throw err;
             });
             router.push(`${inboxPath.creator}/${id}`);
           });
@@ -121,7 +130,11 @@ function WriteDialog({ member, onClose }: { member: Member; onClose: () => void 
           <button type="button" className="btn" onClick={onClose}>
             {area.cancel}
           </button>
-          <button className="btn primary" aria-disabled={pending !== null}>
+          <button
+            className="btn primary"
+            disabled={!security.ready}
+            aria-disabled={pending !== null || !security.ready}
+          >
             {t.send}
           </button>
         </div>

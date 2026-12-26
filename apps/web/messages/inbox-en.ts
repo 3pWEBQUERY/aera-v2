@@ -1,6 +1,16 @@
 /** Texts of the inbox, for creators and fans. */
 export const inboxEn = {
   inbox: {
+    direct: {
+      waiting: 'Both sides need to open Ovateo while signed in to start the secure chat.',
+      explain:
+        'Messages, reactions and files are encrypted on your device. The security code is saved automatically on first contact. Ovateo can see participants, times and payment details.',
+      resetWarn:
+        'The new key applies to all direct and group chats. It cannot open earlier messages. Other devices also need the new key file.',
+      plain: 'Not end-to-end encrypted',
+      creator: 'Creator',
+      member: 'Member',
+    },
     groups: {
       previous: 'Previous senders in your history',
       encrypted: 'End-to-end encrypted',

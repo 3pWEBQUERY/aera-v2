@@ -1,3 +1,4 @@
+import { legacyMedia } from './direct';
 import { randomUUID } from 'node:crypto';
 import { conversionKey, videoKeys } from '@aera/core/video';
 import { deliverPrepared } from '@aera/db/inbox';
@@ -228,8 +229,8 @@ it('spielt Videos im Gespräch, gegen Bezahlung erst nach dem Kauf', async () =>
 
   const [free, sold] = [await video(c, 1), await video(c, 2)];
   await h.db.media_assets.updateMany({ where: { id: { in: [free, sold] } }, data: { purpose: 'message' } });
-  expect((await c.request('POST', path, { media_ids: [free] })).statusCode).toBe(201);
-  const message = (await c.request('POST', path, { media_ids: [sold] })).json();
+  await legacyMedia(h, talk.id, c, [free]);
+  const message = await legacyMedia(h, talk.id, c, [sold]);
   const { id: lock } = await h.db.message_unlocks.create({
     data: { creator_id: c.id, message_id: message.id, amount_minor: 500, currency: 'CHF' },
   });
@@ -263,7 +264,7 @@ it('spielt Videos im Gespräch, gegen Bezahlung erst nach dem Kauf', async () =>
       throw err;
     });
   // Umgewandelt ist es noch nicht: Bis dahin sieht die Nachricht nur, wer sie schreibt.
-  const post = async () => (await fan.request('POST', path, { media_ids: [media_id] })).json();
+  const post = () => legacyMedia(h, talk.id, fan, [media_id]);
   const waiting = await post();
   expect(waiting.status).toBe('preparing');
   const states = async (from: Pick<Creator, 'request'>) =>
@@ -280,10 +281,10 @@ it('spielt Videos im Gespräch, gegen Bezahlung erst nach dem Kauf', async () =>
   const again = await post();
   await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'failed' } });
   expect(await states(fan)).toEqual(['failed', 'sent', 'sent']);
-  expect(code(await fan.request('POST', path, { media_ids: [media_id] }))).toEqual([422, 'video_unreadable']);
+  await expect(post()).rejects.toMatchObject({ code: 'video_unreadable' });
   await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'blocked' } });
   expect(await states(fan)).toEqual(['failed', 'sent', 'sent']);
-  expect(code(await fan.request('POST', path, { media_ids: [media_id] }))).toEqual([422, 'file_blocked']);
+  await expect(post()).rejects.toMatchObject({ code: 'file_blocked' });
   await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'ready' } });
   expect(await deliver()).toMatchObject([{ message_id: again.id, from_creator: false }]);
   expect(await deliver()).toEqual([]);

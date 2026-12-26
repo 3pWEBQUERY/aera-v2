@@ -1,4 +1,8 @@
 'use client';
+import { useDirectSecurity } from './direct-security';
+import { SecureWriter, SecureFile } from './secure-files';
+import type { SecretFile } from '@aera/core/group-seal';
+import type { Money } from '@/lib/types';
 import { MESSAGE_MAX } from '@aera/core/inbox';
 import { toLocal } from '@aera/core/time';
 import Link from 'next/link';
@@ -61,7 +65,7 @@ export function Thread({
   closed?: React.ReactNode;
   tools?: (insert: (text: string) => void) => React.ReactNode;
   /** Führt zur Kasse, statt die Nachricht gleich zu senden. */
-  pay?: (body: string) => void;
+  pay?: (seal: string, body: string) => void;
   /** `wait` gilt nur, bis der Creator zum ersten Mal schreibt. */
   attach: AttachOptions;
   /** Jede neue Zahl leert das Textfeld. */
@@ -79,7 +83,9 @@ export function Thread({
   const keep = useRef(0);
   const { run, pending, error } = useAction();
   const fromMe = (message: Message) => message.from_creator === (side === 'creator');
-  const newest = page.items.find((m) => !fromMe(m))?.id;
+  const security = useDirectSecurity('conversation_id=' + conversation.id, page.items);
+  const received = security.items.find((m) => !fromMe(m));
+  const newest = received?.locked ? undefined : received?.id;
   const path = `/conversations/${conversation.id}`;
   const { blocked } = conversation;
 
@@ -105,6 +111,7 @@ export function Thread({
     if ('conversation_id' in event && event.conversation_id !== conversation.id) return;
     api<Conversation>('GET', path).then(setLive, () => {});
     if (event.type === 'seen') return;
+    void security.refresh();
     // So viele wie geladen, damit auch Reaktionen auf ältere Nachrichten erscheinen.
     const limit = Math.min(100, Math.max(25, page.items.length));
     api<Page<Message>>('GET', `${path}/messages?limit=${limit}`).then(add, () => {});
@@ -113,8 +120,8 @@ export function Thread({
   useLayoutEffect(() => {
     const { current } = box;
     if (current && keep.current >= 0) current.scrollTop = current.scrollHeight - keep.current;
-    keep.current = -1;
-  }, [page]);
+    if (security.decoded) keep.current = -1;
+  }, [page, security.decoded]);
 
   const older = () =>
     run('older', async () => {
@@ -122,10 +129,14 @@ export function Thread({
       keep.current = box.current ? box.current.scrollHeight - box.current.scrollTop : 0;
       setPage((old) => ({ items: [...old.items, ...next.items], next_cursor: next.next_cursor }));
     });
-  const send = async (body: object) => {
+  const send = async (body: string, files: SecretFile[], price?: Money) => {
     let sent = false;
     await run('send', async () => {
-      const message = await api<Message>('POST', `${path}/messages`, body);
+      const payload = await security.protect(body, files, price);
+      const message = await api<Message>('POST', `${path}/messages`, payload).catch(async (err) => {
+        await security.refresh();
+        throw err;
+      });
       sent = true;
       keep.current = 0;
       setPage((old) => merge(old, { items: [message], next_cursor: null }));
@@ -139,28 +150,24 @@ export function Thread({
       setPage((old) => ({ ...old, items: old.items.filter((m) => m.id !== message.id) }));
     });
 
-  const react = (message: Message, emoji: string | null) => {
-    const from_creator = side === 'creator';
-    const show = (reactions: Message['reactions']) => {
-      keep.current = -1;
-      setPage((old) => ({
-        ...old,
-        items: old.items.map((m) => (m.id === message.id ? { ...m, reactions } : m)),
-      }));
-    };
-    return run('react', async () => {
-      const others = message.reactions.filter((r) => r.from_creator !== from_creator);
-      show(emoji ? [...others, { emoji, from_creator }] : others);
+  const react = (message: Message, emoji: string | null) =>
+    run('react', async () => {
+      const seal = await security.react(message.id, emoji);
       try {
-        await api('PUT', `${path}/messages/${message.id}/reaction`, { emoji });
+        await api('PUT', path + '/messages/' + message.id + '/reaction', { seal });
       } catch (err) {
-        show(message.reactions);
+        await security.refresh();
         throw err;
       }
+      add(
+        await api<Page<Message>>(
+          'GET',
+          path + '/messages?limit=' + Math.min(100, Math.max(25, page.items.length)),
+        ),
+      );
     });
-  };
 
-  const items = [...page.items].reverse();
+  const items = [...security.items].reverse();
   const lastMine = page.items.find((m) => fromMe(m) && m.status === 'sent')?.id;
   // Ob schon früher eine Antwort kam, steht in `attach.wait`; hier zählt nur, was seither dazukam.
   const answered = page.items.some(
@@ -181,8 +188,11 @@ export function Thread({
           <h2>{name}</h2>
           {note && <small>{note}</small>}
         </div>
+        {security.button}
         {actions}
       </header>
+      {security.modal}
+      {security.notice}
       {side === 'creator' && dueAt && (
         <p className="talk-due" suppressHydrationWarning>
           {t.dueNote(postTime(dueAt, zone, locale))}
@@ -220,12 +230,27 @@ export function Thread({
                   )}
                   <li className={`${fromMe(message) ? 'bubble mine' : 'bubble'}${last ? ' last' : ''}`}>
                     <span className="vh">{fromMe(message) ? t.fromYou : t.from(name)} </span>
+                    {message.locked && <small>{t.groups.locked}</small>}
                     {message.body && <p>{message.body}</p>}
-                    <Attachments
-                      message={message}
-                      mine={fromMe(message)}
-                      artist={conversation.creator.name}
-                    />
+                    {message.privateFiles?.map((file) => (
+                      <SecureFile key={file.id} group={'dm:' + conversation.id} file={file} />
+                    ))}
+                    {!message.locked && (
+                      <Attachments
+                        message={message}
+                        mine={fromMe(message)}
+                        artist={conversation.creator.name}
+                      />
+                    )}
+                    <small className="when">
+                      {message.seal ? (
+                        <span role="img" aria-label={t.groups.encrypted} title={t.groups.encrypted}>
+                          <Icon name="lock" size={12} />
+                        </span>
+                      ) : (
+                        t.direct.plain
+                      )}
+                    </small>
                     {message.paid && (
                       <small className={`paid ${message.paid.status}`} suppressHydrationWarning>
                         {t.paid[message.paid.status](
@@ -240,7 +265,7 @@ export function Thread({
                       side={side}
                       other={name}
                       onReact={
-                        blocked || message.status !== 'sent'
+                        blocked || message.locked || !security.ready || message.status !== 'sent'
                           ? undefined
                           : (emoji) => void react(message, emoji)
                       }
@@ -285,18 +310,27 @@ export function Thread({
           </ol>
         </div>
       </div>
-      {closed || (
-        <Writer
-          key={round}
-          id={conversation.id}
-          busy={pending === 'send'}
-          error={error}
-          send={send}
-          pay={pay}
-          tools={tools}
-          attach={answered ? { ...attach, wait: undefined } : attach}
-        />
-      )}
+      {closed ||
+        (security.ready && (
+          <SecureWriter
+            group={'dm:' + conversation.id}
+            key={round}
+            id={conversation.id}
+            busy={pending === 'send' || pending === 'pay'}
+            error={error}
+            send={send}
+            pay={
+              pay
+                ? (body) =>
+                    void run('pay', async () =>
+                      pay((await security.protect(body, [], undefined, true)).seal, body),
+                    )
+                : undefined
+            }
+            tools={tools}
+            attach={answered ? { ...attach, wait: undefined } : attach}
+          />
+        ))}
       {closed && error && (
         <p className="err talk-err" role="alert">
           {error}
@@ -384,8 +418,8 @@ export function Composer({
   const body = text.trim();
   const off = busy || files?.busy || !(body || files?.some);
   const submit = async () => {
-    if (body && pay) return pay(body);
     if (off) return field.current?.focus();
+    if (body && pay) return pay(body);
     if (!(await send(body ? { body } : {}))) return;
     // Was während des Sendens dazukam, bleibt stehen.
     const now = drafts.get(id);

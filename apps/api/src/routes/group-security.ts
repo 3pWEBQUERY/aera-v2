@@ -14,6 +14,46 @@ import type { App } from '../plugins/validation';
 export async function groupSecurityRoutes(app: App) {
   const { db, redis, storage } = app.ctx;
   const config = { access: 'user', team: ['inbox'] } as const;
+  const registrationBody = z.strictObject({
+    owner: z.uuid(),
+    previous: kid.nullable(),
+    key: publicPart,
+    proof: sealed.max(1500),
+  });
+  async function register(userId: string, body: z.infer<typeof registrationBody>) {
+    const { owner, previous, key } = body;
+    if (userId !== owner) throw notFound();
+    await rateLimit(redis, 'group-key:' + userId, 12, 3600);
+    await verifyRegistration(body).catch(() => {
+      throw invalid();
+    });
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw`select id from users where id=${userId}::uuid for update`;
+      const old = await tx.inbox_keys.findFirst({ where: { user_id: userId, retired_at: null } });
+      if (old?.kid === key.kid) return;
+      if ((old?.kid ?? null) !== previous) throw changed();
+      if (old) await tx.inbox_keys.update({ where: { kid: old.kid }, data: { retired_at: new Date() } });
+      if (
+        !(await tx.inbox_keys.createMany({ data: [{ ...key, user_id: userId }], skipDuplicates: true })).count
+      )
+        throw changed();
+    });
+  }
+  app.get('/inbox/key', { config }, async (request, reply) => {
+    const owner = requireAuth(request).userId;
+    reply.header('cache-control', 'no-store');
+    return {
+      owner,
+      key: await db.inbox_keys.findFirst({
+        where: { user_id: owner, retired_at: null },
+        select: { kid: true, enc: true, sign: true },
+      }),
+    };
+  });
+  app.put('/inbox/key', { config, schema: { body: registrationBody } }, async (request, reply) => {
+    await register(requireAuth(request).userId, request.body);
+    return reply.code(204).send();
+  });
   const params = z.object({ groupId: z.uuid() });
   const url = '/inbox/groups/:groupId';
   app.put(
@@ -22,37 +62,17 @@ export async function groupSecurityRoutes(app: App) {
       config,
       schema: {
         params,
-        body: z.strictObject({
-          owner: z.uuid(),
-          previous: kid.nullable(),
-          key: publicPart,
-          proof: sealed.max(1500),
-        }),
+        body: registrationBody,
       },
     },
     async (request, reply) => {
       const auth = requireAuth(request);
       const { userId } = auth;
-      const { key, owner, previous } = request.body;
+      const { owner } = request.body;
       const open = await openGroup(db, auth, request.params.groupId);
       if (open.admin) requireCreator(request);
       if (owner !== userId || open.start === null) throw notFound();
-      await rateLimit(redis, 'group-key:' + userId, 12, 3600);
-      await verifyRegistration(request.body).catch(() => {
-        throw invalid();
-      });
-      await db.$transaction(async (tx) => {
-        await tx.$queryRaw`select id from users where id=${userId}::uuid for update`;
-        const old = await tx.inbox_keys.findFirst({ where: { user_id: userId, retired_at: null } });
-        if (old?.kid === key.kid) return;
-        if ((old?.kid ?? null) !== previous) throw changed();
-        if (old) await tx.inbox_keys.update({ where: { kid: old.kid }, data: { retired_at: new Date() } });
-        if (
-          !(await tx.inbox_keys.createMany({ data: [{ ...key, user_id: userId }], skipDuplicates: true }))
-            .count
-        )
-          throw changed();
-      });
+      await register(userId, request.body);
       const { group } = open;
       await notifyUsers(
         redis,

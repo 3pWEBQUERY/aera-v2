@@ -1,6 +1,16 @@
 /** Texts of the inbox, for creators and fans. */
 export const inboxPt = {
   inbox: {
+    direct: {
+      waiting: 'Ambos devem abrir o Ovateo com a sessão iniciada para começar a conversa segura.',
+      explain:
+        'As mensagens, reações e ficheiros são encriptados no seu dispositivo. O código de segurança é guardado automaticamente no primeiro contacto. A Ovateo vê os participantes, horários e dados de pagamento.',
+      resetWarn:
+        'A nova chave aplica-se a todas as conversas individuais e de grupo. Não abre mensagens anteriores. Os outros dispositivos também precisam do novo ficheiro.',
+      plain: 'Sem encriptação de ponta a ponta',
+      creator: 'Criador',
+      member: 'Membro',
+    },
     groups: {
       previous: 'Remetentes anteriores do histórico',
       encrypted: 'Encriptação ponto a ponto',

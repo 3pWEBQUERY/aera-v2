@@ -1,6 +1,16 @@
 /** Texte des Postfachs, für Creator und Fans. */
 export const inboxDe = {
   inbox: {
+    direct: {
+      waiting: 'Beide Seiten müssen Ovateo einmal angemeldet öffnen, damit der sichere Chat starten kann.',
+      explain:
+        'Nachrichten, Reaktionen und Dateien werden auf deinem Gerät verschlüsselt. Beim ersten Kontakt wird der Sicherheitscode automatisch gespeichert. Ovateo sieht die Beteiligten, Zeiten und Zahlungsdaten.',
+      resetWarn:
+        'Der neue Schlüssel gilt für alle Einzel- und Gruppenchats. Er öffnet keine früheren Nachrichten. Auch andere Geräte brauchen die neue Schlüsseldatei.',
+      plain: 'Ohne Ende-zu-Ende-Verschlüsselung',
+      creator: 'Creator',
+      member: 'Mitglied',
+    },
     groups: {
       previous: 'Frühere Absender im Verlauf',
       encrypted: 'Ende-zu-Ende-verschlüsselt',

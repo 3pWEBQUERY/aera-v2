@@ -95,7 +95,7 @@ export function Details({
       ...(cart && cart.cart),
       ...('id' in item && { id: item.id }),
       ...('price_id' in item && { price_id: item.price_id }),
-      ...(letter && { message: letter.message }),
+      ...(letter && { seal: letter.seal }),
       ...(wish && { answers: wish.answers }),
       ...(call && { start: call.start, topic: call.topic }),
       ...(gift && { months: gift.months }),

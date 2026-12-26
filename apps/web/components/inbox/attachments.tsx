@@ -35,7 +35,7 @@ export function Attachments({
 }) {
   const t = useMessages().inbox;
   const { attachments, unlock } = message;
-  if (!attachments.length) return null;
+  if (!attachments.length && !unlock) return null;
   const price = unlock && formatPrice(unlock.price.amount_minor, unlock.price.currency);
   const locked = attachments.some((item) => item.locked);
   return (
@@ -98,7 +98,10 @@ export interface Attached {
 export const nothingAttached: Attached = { files: [], paid: false, price: '' };
 /** Preis der Anhänge: null, wenn sie nichts kosten, und undefined, solange er nicht stimmt. */
 export function unlockPrice({ files, paid, price }: Attached, currency: string): Money | null | undefined {
-  if (!files.length || !paid) return null;
+  return salePrice(!!files.length && paid, price, currency);
+}
+export function salePrice(paid: boolean, price: string, currency: string): Money | null | undefined {
+  if (!paid) return null;
   const amount = parsePrice(price);
   return inRange(amount) ? { currency, amount_minor: amount } : undefined;
 }
@@ -131,7 +134,7 @@ export function useAttach(
   change: (update: (old: Attached) => Attached) => void,
   { currency, sale, conversationId, wait, named }: AttachOptions,
 ) {
-  const { inbox: t, onboarding } = useMessages();
+  const { inbox: t } = useMessages();
   const upload = useUpload('message', conversationId);
   const input = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
@@ -226,28 +229,15 @@ export function useAttach(
             </button>
           </div>
         )}
-        {value.files.length > 0 && sale === 'payout' && <p className="sub">{t.sellPayout}</p>}
-        {value.files.length > 0 && sale === 'open' && (
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={value.paid}
-              onChange={({ target }) => change((old) => ({ ...old, paid: target.checked }))}
-            />
-            <span>
-              <strong>{t.sell}</strong>
-              <small>{t.sellText}</small>
-            </span>
-          </label>
-        )}
-        {value.files.length > 0 && sale === 'open' && value.paid && (
-          <PriceField
-            id="unlock-price"
-            label={t.sellPrice}
+        {value.files.length > 0 && (
+          <AttachmentPrice
+            sale={sale}
             currency={currency}
-            value={value.price}
-            error={invalid ? onboarding.priceInvalid : undefined}
-            onChange={(price) => {
+            paid={value.paid}
+            price={value.price}
+            invalid={invalid}
+            onPaid={(paid) => change((old) => ({ ...old, paid }))}
+            onPrice={(price) => {
               setInvalid(false);
               change((old) => ({ ...old, price }));
             }}
@@ -262,4 +252,46 @@ export function useAttach(
       </>
     ),
   };
+}
+
+export function AttachmentPrice({
+  sale,
+  currency,
+  paid,
+  price,
+  invalid,
+  onPaid,
+  onPrice,
+}: Pick<AttachOptions, 'sale' | 'currency'> & {
+  paid: boolean;
+  price: string;
+  invalid: boolean;
+  onPaid: (value: boolean) => void;
+  onPrice: (value: string) => void;
+}) {
+  const { inbox: t, onboarding } = useMessages();
+  return (
+    <>
+      {sale === 'payout' && <p className="sub">{t.sellPayout}</p>}
+      {sale === 'open' && (
+        <label className="check">
+          <input type="checkbox" checked={paid} onChange={(e) => onPaid(e.target.checked)} />
+          <span>
+            <strong>{t.sell}</strong>
+            <small>{t.sellText}</small>
+          </span>
+        </label>
+      )}
+      {sale === 'open' && paid && (
+        <PriceField
+          id="unlock-price"
+          label={t.sellPrice}
+          currency={currency}
+          value={price}
+          error={invalid ? onboarding.priceInvalid : undefined}
+          onChange={onPrice}
+        />
+      )}
+    </>
+  );
 }

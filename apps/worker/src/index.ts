@@ -500,14 +500,14 @@ const workers = [
       // Erst nach Ablauf aller Upload-Links löschen. Neue Nachrichten dürfen nur frische Uploads benutzen.
       try {
         const orphaned = await db.inbox_blobs.findMany({
-          where: { post_id: null, created_at: { lt: new Date(Date.now() - 2 * 3600_000) } },
+          where: { post_id: null, message_id: null, created_at: { lt: new Date(Date.now() - 2 * 3600_000) } },
           take: 500,
           select: { id: true },
         });
         if (orphaned.length) {
           await deps.storage.remove(orphaned.map((b) => 'groups/sealed/' + b.id));
           await db.inbox_blobs.deleteMany({
-            where: { id: { in: orphaned.map((b) => b.id) }, post_id: null },
+            where: { id: { in: orphaned.map((b) => b.id) }, post_id: null, message_id: null },
           });
         }
       } catch (err) {

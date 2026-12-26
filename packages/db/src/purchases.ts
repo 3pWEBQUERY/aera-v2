@@ -50,7 +50,7 @@ export type OrderLine = { amount: number; priceId?: string } & (
   /** `accessHours`: Dauer des Zeitpasses. */
   | { kind: 'pass'; passId: string; accessHours: number }
   | { kind: 'tip'; message?: string }
-  | { kind: 'paid_message'; text: string; replyDays: number }
+  | { kind: 'paid_message'; seal: string; verified?: { id: string; key_id: string }; replyDays: number }
   | { kind: 'message_unlock'; messageUnlockId: string }
   | ({ kind: 'request' } & RequestDraft)
   | ({ kind: 'booking' } & BookingDraft)

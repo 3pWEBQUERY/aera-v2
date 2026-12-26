@@ -1,6 +1,16 @@
 /** Texts of the inbox, for creators and fans. */
 export const inboxEs = {
   inbox: {
+    direct: {
+      waiting: 'Ambas partes deben abrir Ovateo con la sesión iniciada para empezar el chat seguro.',
+      explain:
+        'Los mensajes, reacciones y archivos se cifran en tu dispositivo. El código de seguridad se guarda automáticamente en el primer contacto. Ovateo ve participantes, horarios y datos de pago.',
+      resetWarn:
+        'La nueva clave se aplica a todos los chats individuales y de grupo. No abre mensajes anteriores. Los demás dispositivos necesitan el nuevo archivo.',
+      plain: 'Sin cifrado de extremo a extremo',
+      creator: 'Creador',
+      member: 'Miembro',
+    },
     groups: {
       previous: 'Remitentes anteriores del historial',
       encrypted: 'Cifrado de extremo a extremo',

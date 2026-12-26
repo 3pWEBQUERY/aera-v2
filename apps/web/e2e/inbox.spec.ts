@@ -80,6 +80,11 @@ test('Creator und Fan schreiben sich, ohne die Seite neu zu laden', async ({ pag
   await shot(page, '73-vorlagen');
   await dialog.getByRole('button', { name: 'Schliessen' }).click();
 
+  const posted: string[] = [];
+  for (const client of [page, fan])
+    client.on('request', (req) => {
+      if (req.url().includes('/v1/conversations') && req.postData()) posted.push(req.postData()!);
+    });
   // Erste Nachricht des Fans.
   await fan.getByLabel('Dein Name').fill('Noah Frei');
   await fan.getByLabel('Nachricht', { exact: true }).fill('Hallo Mira, wann kommt das nächste Lied?');
@@ -166,6 +171,19 @@ test('Creator und Fan schreiben sich, ohne die Seite neu zu laden', async ({ pag
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await shot(page, '78d-bild-vom-fan');
 
+  const endpoint = '/v1/conversations/' + fan.url().split('/').at(-1) + '/messages';
+  const response = await fan.request.get(endpoint);
+  expect(response.ok()).toBe(true);
+  expect(posted.join(' ')).not.toMatch(/Hallo Mira|Super, bis Freitag|Danke dir!|mira.jpg|👍/);
+  expect(await response.text()).not.toMatch(/Hallo Mira|Super, bis Freitag|Danke dir!|mira.jpg|👍/);
+  expect(
+    (await response.json()).items.every(
+      (m: { seal: string; body: string | null }) => !!m.seal && m.body === null,
+    ),
+  ).toBe(true);
+  await page.getByRole('button', { name: 'Verschlüsselung', exact: true }).click();
+  await expect(dialog.locator('.seal-peers li')).toHaveCount(2);
+  await dialog.getByRole('button', { name: 'Schliessen', exact: true }).last().click();
   // Nachrichten der anderen Seite lassen sich melden, eigene nicht.
   const own = log.getByRole('listitem').filter({ hasText: 'Danke dir!' });
   await own.hover();

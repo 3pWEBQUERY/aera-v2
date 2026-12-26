@@ -6,24 +6,34 @@ import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { api } from '@/lib/api';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
+import type { Money } from '@/lib/types';
+import { AttachmentPrice, salePrice, type AttachOptions } from './attachments';
 import { Composer } from './thread';
 
 const allowed = (name: string) =>
   !/[\u202a-\u202e\u2066-\u2069/\\]/.test(name) &&
   FILE_ENDINGS.includes(/\.([^.]+)$/.exec(name.toLowerCase())?.[1] ?? '');
-const filesPath = (group: string) => '/inbox/groups/' + group + '/files';
+const filesPath = (group: string) =>
+  group.startsWith('dm:')
+    ? '/conversations/' + group.slice(3) + '/files'
+    : '/inbox/groups/' + group + '/files';
 
 export function SecureWriter({
   group,
   send,
+  attach,
   ...props
-}: Omit<ComponentProps<typeof Composer>, 'files' | 'send' | 'pay'> & {
+}: Omit<ComponentProps<typeof Composer>, 'files' | 'send'> & {
   group: string;
-  send: (text: string, files: SecretFile[]) => Promise<boolean>;
+  attach?: AttachOptions;
+  send: (text: string, files: SecretFile[], price?: Money) => Promise<boolean>;
 }) {
   const t = useMessages().inbox;
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState('');
+  const [paid, setPaid] = useState(false);
+  const [price, setPrice] = useState('');
+  const [invalid, setInvalid] = useState(false);
   const [uploading, setUploading] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const disabled = props.busy || uploading;
@@ -31,6 +41,13 @@ export function SecureWriter({
   useEffect(() => () => cancel.current?.abort(), []);
   const submit = async (body: object) => {
     if (cancel.current) return false;
+    const sale =
+      attach && salePrice(files.length > 0 && paid && attach.sale === 'open', price, attach.currency);
+    if (attach && sale === undefined) {
+      setInvalid(true);
+      document.getElementById('unlock-price')?.focus();
+      return false;
+    }
     const controller = new AbortController();
     cancel.current = controller;
     setUploading(true);
@@ -54,8 +71,13 @@ export function SecureWriter({
         attached.push(secret);
       }
       controller.signal.throwIfAborted();
-      const ok = await send('body' in body ? String(body.body) : '', attached);
-      if (ok) setFiles([]);
+      const ok = await send('body' in body ? String(body.body) : '', attached, sale ?? undefined);
+      if (ok) {
+        setFiles([]);
+        setPaid(false);
+        setPrice('');
+        setInvalid(false);
+      }
       return ok;
     } catch {
       if (!controller.signal.aborted) setError(t.groups.fileError);
@@ -70,69 +92,87 @@ export function SecureWriter({
       {...props}
       send={submit}
       error={error || props.error}
-      files={{
-        busy: uploading,
-        some: files.length > 0,
-        row: (
-          <>
-            <input
-              ref={field}
-              type="file"
-              hidden
-              multiple
-              data-testid="message-file"
-              accept={FILE_ENDINGS.map((ext) => '.' + ext).join(',')}
-              onChange={(e) => {
-                const added = Array.from(e.target.files ?? []);
-                e.target.value = '';
-                if (added.some((f) => f.size > FAN_FILE_MAX_BYTES)) return setError(t.attachTooLarge);
-                if (
-                  files.length + added.length > ATTACHMENTS_MAX ||
-                  added.some((f) => !allowed(f.name) || !f.size || f.name.length > 200)
-                )
-                  return setError(t.groups.fileError);
-                setError('');
-                setFiles([...files, ...added]);
-              }}
-            />
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={t.attach}
-              disabled={disabled || files.length >= ATTACHMENTS_MAX}
-              onClick={() => field.current?.click()}
-            >
-              <Icon name="plus" />
-            </button>
-          </>
-        ),
-        list: files.length > 0 && (
-          <>
-            <ul className="chosen-files" aria-label={t.attached}>
-              {files.map((file, i) => (
-                <li key={i}>
-                  <Icon name="lock" size={16} />
-                  <span className="clip">{file.name}</span>
+      files={
+        props.pay
+          ? undefined
+          : {
+              busy: uploading,
+              some: files.length > 0,
+              row: (
+                <>
+                  <input
+                    ref={field}
+                    type="file"
+                    hidden
+                    multiple
+                    data-testid="message-file"
+                    accept={FILE_ENDINGS.map((ext) => '.' + ext).join(',')}
+                    onChange={(e) => {
+                      const added = Array.from(e.target.files ?? []);
+                      e.target.value = '';
+                      if (added.some((f) => f.size > FAN_FILE_MAX_BYTES)) return setError(t.attachTooLarge);
+                      if (
+                        files.length + added.length > ATTACHMENTS_MAX ||
+                        added.some((f) => !allowed(f.name) || !f.size || f.name.length > 200)
+                      )
+                        return setError(t.groups.fileError);
+                      setError('');
+                      setFiles([...files, ...added]);
+                    }}
+                  />
                   <button
                     type="button"
                     className="icon-btn"
-                    disabled={disabled}
-                    aria-label={t.detach(file.name)}
-                    onClick={() => setFiles(files.filter((_, index) => index !== i))}
+                    aria-label={t.attach}
+                    disabled={disabled || files.length >= ATTACHMENTS_MAX}
+                    onClick={() => (attach?.wait ? setError(attach.wait) : field.current?.click())}
                   >
-                    <Icon name="close" size={16} />
+                    <Icon name="plus" />
                   </button>
-                </li>
-              ))}
-            </ul>
-            {uploading && (
-              <button type="button" className="btn small" onClick={() => cancel.current?.abort()}>
-                {t.uploadStop}
-              </button>
-            )}
-          </>
-        ),
-      }}
+                </>
+              ),
+              list: files.length > 0 && (
+                <>
+                  <ul className="chosen-files" aria-label={t.attached}>
+                    {files.map((file, i) => (
+                      <li key={i}>
+                        <Icon name="lock" size={16} />
+                        <span className="clip">{file.name}</span>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          disabled={disabled}
+                          aria-label={t.detach(file.name)}
+                          onClick={() => setFiles(files.filter((_, index) => index !== i))}
+                        >
+                          <Icon name="close" size={16} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {attach && (
+                    <AttachmentPrice
+                      sale={attach.sale}
+                      currency={attach.currency}
+                      paid={paid}
+                      price={price}
+                      invalid={invalid}
+                      onPaid={setPaid}
+                      onPrice={(v) => {
+                        setInvalid(false);
+                        setPrice(v);
+                      }}
+                    />
+                  )}
+                  {uploading && (
+                    <button type="button" className="btn small" onClick={() => cancel.current?.abort()}>
+                      {t.uploadStop}
+                    </button>
+                  )}
+                </>
+              ),
+            }
+      }
     />
   );
 }
@@ -142,7 +182,7 @@ export function SecureFile({ group, file }: { group: string; file: SecretFile })
   const image = /^image\/(png|jpeg|gif|webp|avif)$/.test(file.type);
   const video = /^video\/(mp4|webm|quicktime)$/.test(file.type);
   const audio = /^audio\/(mpeg|mp4|ogg|wav|flac|aac)$/.test(file.type);
-  const [load, setLoad] = useState(image && file.bytes < 8 * 1024 * 1024);
+  const [load, setLoad] = useState((image || video || audio) && file.bytes < 8 * 1024 * 1024);
   const [url, setUrl] = useState('');
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -183,9 +223,9 @@ export function SecureFile({ group, file }: { group: string; file: SecretFile })
     <div className="private-file">
       {url ? (
         <>
-          {image && <img src={url} alt={file.name} />}
-          {video && <video controls src={url} playsInline />}
-          {audio && <audio controls src={url} />}
+          {image && <img src={url} alt={t.sentImage(file.name)} />}
+          {video && <video controls src={url} playsInline aria-label={file.name} />}
+          {audio && <audio controls src={url} aria-label={file.name} />}
           <a download={file.name} href={url}>
             <Icon name="lock" size={14} />
             {file.name}

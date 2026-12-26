@@ -352,8 +352,9 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       ],
       NOT: { message_unlocks: { id: { in: keptIds('message_unlock') } } },
     },
-    data: { body: null, deleted_at: now },
+    data: { body: null, seal: null, file_seal: null, key_id: null, deleted_at: now },
   });
+  await tx.inbox_blobs.updateMany({ where: { messages: { deleted_at: now } }, data: { message_id: null } });
   await tx.inbox_emojis.deleteMany({ where: { user_id } });
   await tx.inbox_participants.deleteMany({ where: { user_id } });
   await tx.inbox_files.deleteMany({ where: { post: { author_id: userId, from_creator: false } } });

@@ -1,6 +1,16 @@
 /** Texts of the inbox, for creators and fans. */
 export const inboxNl = {
   inbox: {
+    direct: {
+      waiting: 'Beide personen moeten Ovateo ingelogd openen om de beveiligde chat te starten.',
+      explain:
+        'Berichten, reacties en bestanden worden versleuteld op je apparaat. De beveiligingscode wordt bij het eerste contact automatisch opgeslagen. Ovateo ziet deelnemers, tijden en betaalgegevens.',
+      resetWarn:
+        'De nieuwe sleutel geldt voor al je privé- en groepschats. Je kunt er geen eerdere berichten mee openen. Ook andere apparaten hebben het nieuwe bestand nodig.',
+      plain: 'Geen end-to-endversleuteling',
+      creator: 'Maker',
+      member: 'Lid',
+    },
     groups: {
       previous: 'Eerdere afzenders in de chatgeschiedenis',
       encrypted: 'End-to-end versleuteld',

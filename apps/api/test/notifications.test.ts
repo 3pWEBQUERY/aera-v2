@@ -1,3 +1,4 @@
+import { wire } from './direct';
 import { randomUUID } from 'node:crypto';
 import { hashToken } from '@aera/core/tokens';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -90,11 +91,14 @@ it('meldet dem Fan Nachrichten des Creators und lässt sie per Link abbestellen'
   const [mira, lea] = [await creator(h), await fan(h)];
   await h.db.creator_features.create({ data: { creator_id: mira.id, feature: 'inbox', enabled: true } });
   await h.db.inbox_settings.create({ data: { creator_id: mira.id, who_can_write: 'everyone' } });
-  const talk = await lea.request('POST', '/v1/conversations', { creator_id: mira.id, body: 'Hallo' });
+  const talk = await lea.request('POST', '/v1/conversations', {
+    creator_id: mira.id,
+    ...(await wire(h, lea, { creator_id: mira.id, user_id: lea.user.id }, 'Hallo')),
+  });
   expect(talk.statusCode).toBe(201);
   const path = `/v1/conversations/${talk.json().id}/messages`;
-  const answer = await mira.request('POST', path, { body: 'Hallo Lea' });
-  const thanks = await lea.request('POST', path, { body: 'Danke' });
+  const answer = await mira.request('POST', path, await wire(h, mira, talk.json().id, 'Hallo Lea'));
+  const thanks = await lea.request('POST', path, await wire(h, lea, talk.json().id, 'Danke'));
   // Beide Seiten; wer nichts davon will, stellt es ab.
   expect(h.jobs.filter(([name]) => name === 'message').map(([, id]) => id)).toEqual([
     talk.json().last_message.id,

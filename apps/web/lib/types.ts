@@ -1502,6 +1502,13 @@ export interface ImportInvitation {
 }
 
 export interface Message {
+  seal?: string | null;
+  sender?: import('@aera/core/group-seal').PublicPart | null;
+  reply_to_id?: string | null;
+  file_seal?: string | null;
+  file_count?: number;
+  privateFiles?: import('@aera/core/group-seal').SecretFile[];
+  locked?: boolean;
   id: string;
   conversation_id: string;
   from_creator: boolean;
@@ -1523,7 +1530,12 @@ export interface Message {
   /** Bezahlte Nachricht eines Fans (D-2). */
   paid: { amount: Money; status: 'awaiting_reply' | 'answered' | 'refunded'; reply_due_at: string } | null;
   /** Je Person höchstens eine. */
-  reactions: { emoji: string; from_creator: boolean }[];
+  reactions: {
+    emoji: string;
+    from_creator: boolean;
+    seal?: string | null;
+    sender?: import('@aera/core/group-seal').PublicPart | null;
+  }[];
   /** Aus einer Rundnachricht. Das erfährt nur der Creator (D-5). */
   broadcast: boolean;
   created_at: string;

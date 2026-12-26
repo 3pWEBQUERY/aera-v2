@@ -245,7 +245,7 @@ export function Inbox({
                         <strong>{name}</strong>
                         <small>
                           {own && `${t.you} `}
-                          {last && (last.body ?? t.onlyFiles)}
+                          {last && (last.seal ? t.groups.encrypted : (last.body ?? t.onlyFiles))}
                         </small>
                       </span>
                       <span className="talk-side">

@@ -1,3 +1,4 @@
+import { wire } from './direct';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { creator, fan } from './fans';
 import { ago, fixtures } from './fixtures';
@@ -51,7 +52,12 @@ it('zählt eine automatische Nachricht nicht als Antwort', async () => {
   const lea = await fan(h);
   await h.db.creator_features.create({ data: { creator_id: c.id, feature: 'inbox', enabled: true } });
   await h.db.follows.create({ data: { creator_id: c.id, user_id: lea.user.id } });
-  const talk = (await lea.request('POST', '/v1/conversations', { creator_id: c.id, body: 'Frage?' })).json();
+  const talk = (
+    await lea.request('POST', '/v1/conversations', {
+      creator_id: c.id,
+      ...(await wire(h, lea, { creator_id: c.id, user_id: lea.user.id }, 'Frage?')),
+    })
+  ).json();
   await h.db.messages.create({
     data: {
       creator_id: c.id,
@@ -69,7 +75,7 @@ it('zählt eine automatische Nachricht nicht als Antwort', async () => {
     { id: talk.id, last_message: { body: 'Willkommen', automatic: true } },
   ]);
   expect(await attach()).toBe(false);
-  await c.request('POST', `/v1/conversations/${talk.id}/messages`, { body: 'Antwort' });
+  await c.request('POST', `/v1/conversations/${talk.id}/messages`, await wire(h, c, talk.id, 'Antwort'));
   expect(await open()).toEqual([]);
   expect(await attach()).toBe(true);
 });
@@ -113,9 +119,16 @@ describe('Sinkende Aktivität (B-7)', () => {
       target_path: '/studio/mitglieder?sinkt=true',
     });
 
-    const sent = await c.request('POST', `/v1/members/${lea.id}/messages`, { body: 'Alles gut bei dir?' });
+    const sent = await c.request(
+      'POST',
+      `/v1/members/${lea.id}/messages`,
+      await wire(h, c, { creator_id: c.id, user_id: lea.id }, 'Alles gut bei dir?'),
+    );
     expect(sent.statusCode).toBe(201);
-    expect(sent.json()).toMatchObject({ fan_name: 'Lea', last_message: { body: 'Alles gut bei dir?' } });
+    expect(sent.json()).toMatchObject({
+      fan_name: 'Lea',
+      last_message: { body: null, seal: expect.any(String) },
+    });
     expect(await task()).toMatchObject({ title: 'Ein Mitglied ist seltener da als früher' });
   });
 
@@ -125,7 +138,13 @@ describe('Sinkende Aktivität (B-7)', () => {
     const tier = await c.tier('Backstage', 1);
     const { id: user_id } = await f.fan(c, 'Noah');
     const write = async () =>
-      code(await c.request('POST', `/v1/members/${user_id}/messages`, { body: 'Hallo' }))[0];
+      code(
+        await c.request(
+          'POST',
+          `/v1/members/${user_id}/messages`,
+          await wire(h, c, { creator_id: c.id, user_id }, 'Hallo'),
+        ),
+      )[0];
     expect(await write()).toBe(404);
     await f.subscribe(c, user_id, tier);
     expect(await write()).toBe(201);

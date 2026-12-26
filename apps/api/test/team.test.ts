@@ -1,3 +1,4 @@
+import { wire, clear } from './direct';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TeamRole } from '@aera/core/team';
@@ -210,15 +211,23 @@ describe('Rollen (ST-9)', () => {
     const [lea, tom, ben] = [await fan(h), await join(c, ['inbox']), await join(c, ['inbox'], 'Ben')];
     await h.db.creator_features.create({ data: { creator_id: c.id, feature: 'inbox', enabled: true } });
     await h.db.follows.create({ data: { creator_id: c.id, user_id: lea.user.id } });
-    const started = await lea.request('POST', '/v1/conversations', { creator_id: c.id, body: 'Hallo' });
+    const started = await lea.request('POST', '/v1/conversations', {
+      creator_id: c.id,
+      ...(await wire(h, lea, { creator_id: c.id, user_id: lea.user.id }, 'Hallo')),
+    });
     const url = `/v1/conversations/${started.json().id}`;
     const list = await tom.request('GET', '/v1/conversations?as=creator');
     expect(list.json().items).toMatchObject([{ fan_name: 'Lea', unread: true }]);
 
-    const answer = await tom.request('POST', `${url}/messages`, { body: 'Hallo Lea' });
+    const answer = await tom.request(
+      'POST',
+      `${url}/messages`,
+      await wire(h, tom, started.json().id, 'Hallo Lea'),
+    );
     expect(answer.json()).toMatchObject({ from_creator: true, sent_by: 'Tom' });
     const seen = (await lea.request('GET', `${url}/messages`)).json().items[0];
-    expect(seen).toMatchObject({ body: 'Hallo Lea', from_creator: true, sent_by: null });
+    expect(await clear(h, lea, started.json().id, seen)).toBe('Hallo Lea');
+    expect(seen).toMatchObject({ body: null, from_creator: true, sent_by: null });
     expect((await c.request('GET', `${url}/messages`)).json().items[0].sent_by).toBe('Tom');
 
     const question = (await lea.request('GET', `${url}/messages`)).json().items[1].id;
@@ -226,11 +235,18 @@ describe('Rollen (ST-9)', () => {
       [tom, '👍'],
       [ben, '❤️'],
     ] as const)
-      expect((await who.request('PUT', `${url}/messages/${question}/reaction`, { emoji })).statusCode).toBe(
-        204,
-      );
+      expect(
+        (
+          await who.request(
+            'PUT',
+            `${url}/messages/${question}/reaction`,
+            await wire(h, who, started.json().id, emoji, 'reaction', question),
+          )
+        ).statusCode,
+      ).toBe(204);
     const reactions = (await lea.request('GET', `${url}/messages`)).json().items[1].reactions;
-    expect(reactions).toEqual([{ emoji: '❤️', from_creator: true }]);
+    expect(reactions).toMatchObject([{ emoji: '', from_creator: true }]);
+    expect(await clear(h, lea, started.json().id, reactions[0], question)).toBe('❤️');
 
     // Regeln und Preise bleiben beim Inhaber.
     const rules = {

@@ -1,6 +1,16 @@
 /** Texts of the inbox, for creators and fans. */
 export const inboxIt = {
   inbox: {
+    direct: {
+      waiting: 'Per avviare la chat sicura, entrambi dovete aprire Ovateo dopo aver effettuato l’accesso.',
+      explain:
+        'Messaggi, reazioni e file vengono cifrati sul dispositivo. Il codice di sicurezza viene salvato automaticamente al primo contatto. Ovateo vede i partecipanti, gli orari e i dati di pagamento.',
+      resetWarn:
+        'La nuova chiave vale per tutte le chat singole e di gruppo. Non apre i messaggi precedenti. Anche gli altri dispositivi richiedono il nuovo file.',
+      plain: 'Senza crittografia end-to-end',
+      creator: 'Creator',
+      member: 'Membro',
+    },
     groups: {
       previous: 'Mittenti precedenti nella cronologia',
       encrypted: 'Crittografia end-to-end',

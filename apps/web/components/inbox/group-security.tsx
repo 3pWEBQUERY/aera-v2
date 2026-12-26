@@ -78,16 +78,34 @@ async function reveal(
 
 type Local = { slot: string; key: Identity | null; pins: Trust };
 const pending = new Map<string, Promise<void>>();
+export async function ensureIdentity(owner: string, group = 'dm:') {
+  let promise = pending.get(owner);
+  if (!promise) {
+    promise = register(group, owner, null).finally(() => pending.delete(owner));
+    pending.set(owner, promise);
+  }
+  await promise;
+}
 async function register(group: string, owner: string, previous: string | null) {
   const key = await newIdentity();
   await saveIdentity(owner, key);
-  await api('PUT', '/inbox/groups/' + group + '/key', await registration(key, owner, previous));
+  await api(
+    'PUT',
+    group.startsWith('dm:') ? '/inbox/key' : '/inbox/groups/' + group + '/key',
+    await registration(key, owner, previous),
+  );
 }
 
-export function useGroupSecurity(group: Group, refresh: () => Promise<void>) {
+export function useChatIdentity(
+  id: string,
+  security: Group['security'],
+  senders: Contact[],
+  refresh: () => Promise<void>,
+  direct = false,
+) {
   const { inbox: t, area } = useMessages();
   const g = t.groups;
-  const { id, security, admin } = group;
+  const wording = direct ? t.direct : g;
   const mine = security?.peers.find((p) => p.me);
   const owner = security?.owner;
   const current = mine?.kid;
@@ -101,17 +119,12 @@ export function useGroupSecurity(group: Group, refresh: () => Promise<void>) {
   const [busy, setBusy] = useState(false);
   const active = local?.slot === slot ? local : undefined;
   const key = active?.key;
-  const [clear, setClear] = useState<{ local: Local; source: GroupPost[]; messages: GroupPost[] }>();
-  const cache = useRef(new Map<string, { local: Local; token: string; message: GroupPost }>());
   const peers = security?.peers ?? [];
   const confirm = !!key && peers.some((p) => !p.me && !active?.pins.current.includes(pin(p)));
   const history = new Map<string, Contact>();
   if (key && active)
-    for (const m of group.items) {
-      const sender = senderOf(m);
+    for (const sender of senders) {
       if (
-        m.seal &&
-        sender &&
         !peers.some((p) => p.kid === sender.kid) &&
         !active.pins.past.includes(pin(sender)) &&
         !active.pins.current.includes(pin(sender))
@@ -120,6 +133,7 @@ export function useGroupSecurity(group: Group, refresh: () => Promise<void>) {
     }
   // Eine während des Vergleichs eintreffende Änderung darf nicht mitbestätigt werden.
   const roster = JSON.stringify([slot, peers.map(pin), ...history.keys()]);
+  const peerList = JSON.stringify(peers.map(pin));
   const show = snapshot === roster;
   const openSecurity = () => {
     setSnapshot(roster);
@@ -140,20 +154,27 @@ export function useGroupSecurity(group: Group, refresh: () => Promise<void>) {
     async function load(actor: string) {
       if (!window.isSecureContext || !crypto.subtle) throw Error('secure context');
       if (!current || !selfSign || !selfEnc) {
-        let running = pending.get(actor);
-        if (!running) {
-          running = register(id, actor, null).finally(() => pending.delete(actor));
-          pending.set(actor, running);
-        }
         try {
-          await running;
+          await ensureIdentity(actor, id);
         } finally {
           if (alive) await refresh();
         }
         return;
       }
       const found = await loadIdentity(actor, { kid: current, enc: selfEnc, sign: selfSign });
-      const pins = await loadTrust(slot);
+      let pins = await loadTrust(slot);
+      // Beim ersten Direktkontakt die beiden bekannten Seiten lokal merken. Änderungen und weitere Teamkonten erfordern den Codevergleich.
+      if (
+        direct &&
+        found &&
+        !pins.current.length &&
+        peers.length === 2 &&
+        peers.some((p) => p.admin) &&
+        peers.some((p) => !p.admin)
+      ) {
+        pins = { ...pins, current: peers.map(pin) };
+        await saveTrust(slot, pins);
+      }
       if (alive) setLocal({ slot, key: found, pins });
     }
     load(owner).catch(() => {
@@ -162,78 +183,8 @@ export function useGroupSecurity(group: Group, refresh: () => Promise<void>) {
     return () => {
       alive = false;
     };
-  }, [id, owner, current, selfSign, selfEnc, refresh, slot, attempt]);
+  }, [id, owner, current, selfSign, selfEnc, refresh, slot, attempt, direct, peerList]);
 
-  // Die entschlüsselten Inhalte bleiben im geöffneten Gespräch. Gleiche Chiffretexte müssen beim Lesen nicht erneut entschlüsselt werden.
-  useEffect(() => {
-    if (!key || !active) return;
-    let alive = true;
-    const trusted = new Set([...active.pins.current, ...active.pins.past]);
-    const known = new Set<string>([key.public.kid, ...Array.from(trusted, (p) => JSON.parse(p)[0])]);
-    const next = new Map<string, { local: Local; token: string; message: GroupPost }>();
-    const decrypt = async (m: GroupPost) => {
-      const token = JSON.stringify(m);
-      const old = cache.current.get(m.id);
-      const message =
-        old?.local === active && old.token === token ? old.message : await reveal(id, m, key, trusted, known);
-      next.set(m.id, { local: active, token, message });
-      return message;
-    };
-    void Promise.all(group.items.map(decrypt)).then((messages) => {
-      if (alive) {
-        cache.current = next;
-        setClear({ local: active, source: group.items, messages });
-      }
-    });
-    return () => {
-      alive = false;
-    };
-  }, [group.items, key, id, active]);
-  const decoded = clear?.local === active ? clear?.messages : undefined;
-  const items = group.items.map((m) => {
-    const found = decoded?.find((x) => x.id === m.id && x.seal === m.seal && x.deleted === m.deleted);
-    if (found && !m.deleted) return found;
-    return m.seal ? { ...m, body: null, locked: true, attachments: [], reactions: [], reply: null } : m;
-  });
-  const messages = items.map((m) => {
-    if (!m.reply || m.locked) return m;
-    const original = items.find((x) => x.seq === m.reply?.seq);
-    return {
-      ...m,
-      reply:
-        original && !original.deleted && !original.locked ? { seq: original.seq, body: original.body } : null,
-    };
-  });
-  function canEdit(post: GroupPost) {
-    if (!ready || !post.mine || !post.recipients || post.sender?.kid !== current) return false;
-    const audience = peers.filter((p) => p.start <= post.seq);
-    return (
-      post.recipients.length === audience.length && audience.every((p) => post.recipients!.includes(p.kid))
-    );
-  }
-  async function protect(
-    action: 'post' | 'edit' | 'reaction',
-    body: string,
-    files: SecretFile[] = [],
-    post?: GroupPost,
-    reply?: number,
-  ) {
-    if (!key || !ready || (action === 'edit' && (!post || !canEdit(post)))) throw Error('keys');
-    const audience = peers.filter((p) => !post || p.start <= post.seq);
-    return seal(
-      key,
-      audience,
-      {
-        group: id,
-        post: post?.id ?? crypto.randomUUID(),
-        action: action === 'reaction' ? 'reaction' : 'post',
-        creator: action === 'reaction' ? false : admin,
-        revision: action === 'edit' ? post!.revision + 1 : 0,
-        reply: action === 'reaction' ? null : (post?.reply_seq ?? reply ?? null),
-      },
-      { body, files },
-    );
-  }
   const close = () => {
     setSnapshot(undefined);
     setProblem(false);
@@ -291,7 +242,7 @@ export function useGroupSecurity(group: Group, refresh: () => Promise<void>) {
       : !key
         ? g.preparing
         : security?.waiting
-          ? g.waiting
+          ? wording.waiting
           : review
             ? g.verify
             : g.encrypted;
@@ -327,7 +278,7 @@ export function useGroupSecurity(group: Group, refresh: () => Promise<void>) {
     <Dialog title={g.security} onClose={close} style={{ width: 'min(525px, calc(100vw - 24px))' }}>
       {task === 'keys' ? (
         <>
-          <p>{g.explain}</p>
+          <p>{wording.explain}</p>
           <p className="sub">{g.compare}</p>
           <ul className="seal-peers">
             {[...peers]
@@ -363,7 +314,7 @@ export function useGroupSecurity(group: Group, refresh: () => Promise<void>) {
               {g.approve}
             </button>
           )}
-          {security.waiting > 0 && <p className="sub">{g.waiting}</p>}
+          {security.waiting > 0 && <p className="sub">{wording.waiting}</p>}
           <p className="sub">{g.backupHint}</p>
           {mine && (
             <div className="actions">
@@ -386,7 +337,7 @@ export function useGroupSecurity(group: Group, refresh: () => Promise<void>) {
         >
           {task === 'reset' ? (
             <>
-              <p>{g.resetWarn}</p>
+              <p>{t.direct.resetWarn}</p>
               <label className="check">
                 <input type="checkbox" required />
                 {g.resetCheck}
@@ -430,6 +381,90 @@ export function useGroupSecurity(group: Group, refresh: () => Promise<void>) {
       </button>
     </Dialog>
   );
+  return { button, banner, modal, ready, key, active, peers };
+}
+
+export function useGroupSecurity(group: Group, refresh: () => Promise<void>) {
+  const { id, security, admin } = group;
+  const senders = group.items.flatMap((m) => (m.seal && m.sender ? [senderOf(m)!] : []));
+  const { button, banner, modal, ready, key, active, peers } = useChatIdentity(
+    id,
+    security,
+    senders,
+    refresh,
+  );
+  const [clear, setClear] = useState<{ local: Local; source: GroupPost[]; messages: GroupPost[] }>();
+  const cache = useRef(new Map<string, { local: Local; token: string; message: GroupPost }>());
+  // Die entschlüsselten Inhalte bleiben im geöffneten Gespräch. Gleiche Chiffretexte müssen beim Lesen nicht erneut entschlüsselt werden.
+  useEffect(() => {
+    if (!key || !active) return;
+    let alive = true;
+    const trusted = new Set([...active.pins.current, ...active.pins.past]);
+    const known = new Set<string>([key.public.kid, ...Array.from(trusted, (p) => JSON.parse(p)[0])]);
+    const next = new Map<string, { local: Local; token: string; message: GroupPost }>();
+    const decrypt = async (m: GroupPost) => {
+      const token = JSON.stringify(m);
+      const old = cache.current.get(m.id);
+      const message =
+        old?.local === active && old.token === token ? old.message : await reveal(id, m, key, trusted, known);
+      next.set(m.id, { local: active, token, message });
+      return message;
+    };
+    void Promise.all(group.items.map(decrypt)).then((messages) => {
+      if (alive) {
+        cache.current = next;
+        setClear({ local: active, source: group.items, messages });
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [group.items, key, id, active]);
+  const decoded = clear?.local === active ? clear?.messages : undefined;
+  const items = group.items.map((m) => {
+    const found = decoded?.find((x) => x.id === m.id && x.seal === m.seal && x.deleted === m.deleted);
+    if (found && !m.deleted) return found;
+    return m.seal ? { ...m, body: null, locked: true, attachments: [], reactions: [], reply: null } : m;
+  });
+  const messages = items.map((m) => {
+    if (!m.reply || m.locked) return m;
+    const original = items.find((x) => x.seq === m.reply?.seq);
+    return {
+      ...m,
+      reply:
+        original && !original.deleted && !original.locked ? { seq: original.seq, body: original.body } : null,
+    };
+  });
+  function canEdit(post: GroupPost) {
+    if (!ready || !post.mine || !post.recipients || post.sender?.kid !== key?.public.kid) return false;
+    const audience = peers.filter((p) => p.start <= post.seq);
+    return (
+      post.recipients.length === audience.length && audience.every((p) => post.recipients!.includes(p.kid))
+    );
+  }
+  async function protect(
+    action: 'post' | 'edit' | 'reaction',
+    body: string,
+    files: SecretFile[] = [],
+    post?: GroupPost,
+    reply?: number,
+  ) {
+    if (!key || !ready || (action === 'edit' && (!post || !canEdit(post)))) throw Error('keys');
+    const audience = peers.filter((p) => !post || p.start <= post.seq);
+    return seal(
+      key,
+      audience,
+      {
+        group: id,
+        post: post?.id ?? crypto.randomUUID(),
+        action: action === 'reaction' ? 'reaction' : 'post',
+        creator: action === 'reaction' ? false : admin,
+        revision: action === 'edit' ? post!.revision + 1 : 0,
+        reply: action === 'reaction' ? null : (post?.reply_seq ?? reply ?? null),
+      },
+      { body, files },
+    );
+  }
   return {
     button,
     banner,

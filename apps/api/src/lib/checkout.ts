@@ -20,7 +20,8 @@ import { buyableSession } from './group-sessions';
 import { features, paidOffersVisible } from './creators';
 import type { Discount } from './discount';
 import { checkMentions, forumBlocks } from './forum-write';
-import { findConversation, messageText, paidMessageOffer } from './inbox';
+import { sealed } from '@aera/core/group-seal';
+import { findConversation, paidMessageOffer } from './inbox';
 import { licenseKeyCounts } from './license-keys';
 import { requireOffer, soldFor } from './post-rules';
 import { invalidField, notFound, Problem } from './problem';
@@ -45,7 +46,7 @@ const item = z.discriminatedUnion('kind', [
     amount_minor: amount,
     message: z.string().trim().max(300).optional(),
   }),
-  z.strictObject({ kind: z.literal('paid_message'), message: messageText }),
+  z.strictObject({ kind: z.literal('paid_message'), seal: sealed }),
   z.strictObject({ kind: z.literal('message_unlock'), id: z.uuid() }),
   z.strictObject({
     kind: z.literal('request'),
@@ -256,7 +257,7 @@ export async function findPurchase(
     const line = {
       kind: 'paid_message',
       amount: total,
-      text: item.message,
+      seal: item.seal,
       replyDays: offer.reply_deadline_days,
     } as const;
     return result(label, total, { kind: 'order', line }, `/nachricht/${creator.handle}`, true);

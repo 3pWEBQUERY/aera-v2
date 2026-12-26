@@ -14,7 +14,7 @@ export type BuyItem =
   /** Ohne Monate ist es ein Beitrag, sonst eine Stufe. */
   | { kind: 'gift'; id: string; months?: GiftMonths; currency: string; currencies: string[] }
   | { kind: 'tip'; currency: string; amount_minor?: number }
-  | { kind: 'paid_message'; message: string; days: number; currency: string; currencies: string[] }
+  | { kind: 'paid_message'; seal: string; days: number; currency: string; currencies: string[] }
   | {
       kind: 'request';
       id: string;

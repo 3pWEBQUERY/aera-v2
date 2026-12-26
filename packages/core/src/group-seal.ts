@@ -105,7 +105,32 @@ const ephemeral = z.strictObject({
   x: binary.length(43),
   y: binary.length(43),
 });
+const direct = z.strictObject({
+  fan: z.uuid(),
+  kind: z.enum(['message', 'paid', 'offer', 'files', 'reaction']),
+  reply: z.uuid().nullable(),
+  price: z.string().max(24).nullable(),
+});
+export type Direct = z.infer<typeof direct>;
+export type DirectDirectory = Directory & { owner: string; creator: string; fan: string; admin: boolean };
+export const directContext = (
+  room: Pick<DirectDirectory, 'creator' | 'fan'>,
+  post: string,
+  creator: boolean,
+  kind: Direct['kind'],
+  reply: string | null = null,
+  price: string | null = null,
+): Binding => ({
+  group: room.creator,
+  post,
+  creator,
+  revision: 0,
+  reply: null,
+  action: kind === 'reaction' ? 'reaction' : 'post',
+  direct: { fan: room.fan, kind, reply, price },
+});
 const header = z.strictObject({
+  direct: direct.optional(),
   epk: ephemeral.optional(),
   enc: z.literal(enc),
   typ: z.literal(wireType),
@@ -120,7 +145,7 @@ const header = z.strictObject({
 });
 export type Binding = Pick<
   z.infer<typeof header>,
-  'group' | 'post' | 'creator' | 'revision' | 'reply' | 'action'
+  'group' | 'post' | 'creator' | 'revision' | 'reply' | 'action' | 'direct'
 >;
 const recipient = z.strictObject({
   encrypted_key: binary.length(54),
@@ -139,7 +164,7 @@ export const sealed = z
   .regex(/^[\w-]+\.[\w-]+\.[\w-]+$/);
 export async function seal(identity: Identity, peers: PublicPart[], binding: Binding, plain: Content) {
   const payload = content.parse(plain);
-  if (!payload.body.trim() && !payload.files.length) throw Error('empty');
+  if (!payload.body.trim() && !payload.files.length && binding.direct?.kind !== 'offer') throw Error('empty');
   if (binding.action === 'reaction') z.enum(MESSAGE_REACTIONS).parse(payload.body);
   const h = header.parse({
     ...binding,
@@ -177,7 +202,8 @@ export async function openSeal(identity: Identity, signer: PublicPart, binding: 
     h.creator !== binding.creator ||
     h.action !== binding.action ||
     h.revision !== binding.revision ||
-    h.reply !== binding.reply
+    h.reply !== binding.reply ||
+    JSON.stringify(h.direct) !== JSON.stringify(binding.direct)
   )
     throw Error('context');
   const recipient = jwe.recipients.find((r) => r.header.kid === identity.public.kid);

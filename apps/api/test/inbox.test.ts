@@ -1,3 +1,4 @@
+import { clear, wire, legacyMedia } from './direct';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { code, createHarness, ORIGIN, type Harness } from './harness';
@@ -37,10 +38,13 @@ async function creator({ who = 'everyone', birth = '1996-03-14' } = {}) {
 }
 type Creator = Awaited<ReturnType<typeof creator>>;
 
-const start = (from: Client, to: Creator, body = 'Hallo Mira') =>
-  from.request('POST', '/v1/conversations', { creator_id: to.id, body });
-const send = (from: Client, id: string, body: string) =>
-  from.request('POST', `/v1/conversations/${id}/messages`, { body });
+const start = async (from: Client, to: Creator, body = 'Hallo Mira') =>
+  from.request('POST', '/v1/conversations', {
+    creator_id: to.id,
+    ...(await wire(h, from, { creator_id: to.id, user_id: from.user.id }, body.replaceAll('\0', '').trim())),
+  });
+const send = async (from: Client, id: string, body: string) =>
+  from.request('POST', `/v1/conversations/${id}/messages`, await wire(h, from, id, body));
 const list = async (from: Client, query = '') =>
   (await from.request('GET', `/v1/conversations?${query}`)).json().items;
 const contact = async (from: Client, to: Creator) =>
@@ -57,7 +61,7 @@ describe('Schreiben (D-1)', () => {
     expect(made.json()).toMatchObject({
       creator: { id: c.id, name: 'Mira Vale' },
       fan_name: 'Noa',
-      last_message: { body: 'Hallo Mira', from_creator: false },
+      last_message: { body: null, seal: expect.any(String), from_creator: false },
       unread: false,
     });
     expect(await list(c, 'as=creator')).toMatchObject([{ id, unread: true, fan_name: 'Noa' }]);
@@ -71,12 +75,18 @@ describe('Schreiben (D-1)', () => {
     expect((await c.request('POST', `/v1/conversations/${id}/read`)).statusCode).toBe(204);
     expect(await list(c, 'as=creator&filter=unread')).toEqual([]);
     expect((await send(c, id, 'Hallo Noa')).statusCode).toBe(201);
-    expect(await list(f)).toMatchObject([{ id, unread: true, last_message: { body: 'Hallo Noa' } }]);
+    expect(await list(f)).toMatchObject([
+      { id, unread: true, last_message: { body: null, seal: expect.any(String) } },
+    ]);
 
     // Eine zweite erste Nachricht landet im selben Gespräch.
     expect((await start(f, c, 'Noch etwas')).json().id).toBe(id);
     const messages = (await f.request('GET', `/v1/conversations/${id}/messages`)).json().items;
-    expect(messages.map((m: { body: string }) => m.body)).toEqual(['Noch etwas', 'Hallo Noa', 'Hallo Mira']);
+    expect(await Promise.all(messages.map((m: Parameters<typeof clear>[3]) => clear(h, f, id, m)))).toEqual([
+      'Noch etwas',
+      'Hallo Noa',
+      'Hallo Mira',
+    ]);
     expect(await contact(f, c)).toMatchObject({ can_write_free: true, conversation_id: id });
 
     // Für alle anderen gibt es das Gespräch nicht.
@@ -104,7 +114,9 @@ describe('Schreiben (D-1)', () => {
         'GET',
         `/v1/conversations/${id}/messages?limit=2${cursor && `&cursor=${cursor}`}`,
       );
-      seen.push(...page.json().items.map((m: { body: string }) => m.body));
+      seen.push(
+        ...(await Promise.all(page.json().items.map((m: Parameters<typeof clear>[3]) => clear(h, f, id, m)))),
+      );
       cursor = page.json().next_cursor;
     }
     expect(seen.sort()).toEqual(['0', '1', '2', '3', '4']);
@@ -192,9 +204,21 @@ describe('Schreiben (D-1)', () => {
     expect(seen_at).toBeNull();
     const path = `/v1/conversations/${id}`;
     const [message] = (await f.request('GET', `${path}/messages`)).json().items;
-    const react = (from: Client, emoji: string | null, to = message.id) =>
-      from.request('PUT', `${path}/messages/${to}/reaction`, { emoji });
-    const reactions = async () => (await f.request('GET', `${path}/messages`)).json().items[0].reactions;
+    const react = async (from: Client, emoji: string | null, to = message.id) =>
+      from.request(
+        'PUT',
+        path + '/messages/' + to + '/reaction',
+        emoji ? await wire(h, from, id, emoji, 'reaction', to) : { seal: null },
+      );
+    const reactions = async () =>
+      Promise.all(
+        (await f.request('GET', path + '/messages'))
+          .json()
+          .items[0].reactions.map(async (r: Parameters<typeof clear>[3]) => ({
+            emoji: await clear(h, f, id, r, message.id),
+            from_creator: r.from_creator,
+          })),
+      );
     expect((await react(c, '👍')).statusCode).toBe(204);
     await react(c, '❤️');
     await react(f, '😂');
@@ -204,7 +228,7 @@ describe('Schreiben (D-1)', () => {
     ]);
     await react(c, null);
     expect(await reactions()).toEqual([{ emoji: '😂', from_creator: false }]);
-    expect(code(await react(f, '🍕'))[0]).toBe(422);
+    await expect(react(f, '🍕')).rejects.toThrow();
     expect(code(await react(other, '👍'))[0]).toBe(404);
     expect(code(await react(f, '👍', randomUUID()))[0]).toBe(404);
 
@@ -257,9 +281,11 @@ describe('Schreiben (D-1)', () => {
     expect(code(await post(c, { media_ids: [media_id] }))[0]).toBe(422);
     const price = { currency: 'CHF', amount_minor: 500 };
     expect(code(await post(f, { media_ids: [media_id], unlock_price: price }))[0]).toBe(422);
-    expect((await post(f, { media_ids: [media_id] })).json().attachments).toMatchObject([
-      { kind: 'file', locked: false, media: { file_name: 'noten.pdf' } },
-    ]);
+    expect(code(await post(f, { media_ids: [media_id] }))[0]).toBe(422);
+    await legacyMedia(h, id, f, [media_id]);
+    expect(
+      (await f.request('GET', '/v1/conversations/' + id + '/messages')).json().items[0].attachments,
+    ).toMatchObject([{ kind: 'file', locked: false, media: { file_name: 'noten.pdf' } }]);
     expect([await link(f), await link(c), await link(other)]).toEqual([200, 200, 404]);
   });
 
@@ -317,11 +343,15 @@ describe('Schreiben (D-1)', () => {
   it('prüft den Text und bremst neue Gespräche', async () => {
     const [c, f] = [await creator(), await fan()];
     for (const body of ['   ', 'x'.repeat(2001)]) {
-      expect(code(await start(f, c, body))).toEqual([422, 'invalid_input']);
+      await expect(start(f, c, body)).rejects.toThrow();
+      expect(code(await f.request('POST', '/v1/conversations', { creator_id: c.id, body }))).toEqual([
+        422,
+        'invalid_input',
+      ]);
     }
     const { id } = (await start(f, c)).json();
     const wrong = await f.request('POST', `/v1/conversations/${id}/messages`, {
-      body: 'Ja',
+      ...(await wire(h, f, id, 'Ja')),
       reply_to_id: randomUUID(),
     });
     expect(code(wrong)).toEqual([422, 'invalid_input']);

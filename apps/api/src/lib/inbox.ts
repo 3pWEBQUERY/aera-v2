@@ -226,7 +226,12 @@ export async function openConversation(db: DbLike, auth: Auth, id: string) {
 export const messageInclude = {
   conversations: { select: { user_id: true, creators: { select: { owner_user_id: true } } } },
   users: { select: { display_name: true } },
-  reactions: { orderBy: { id: 'asc' } },
+  inbox_keys: { select: { kid: true, sign: true, enc: true } },
+  _count: { select: { inbox_blobs: true } },
+  reactions: {
+    orderBy: { id: 'asc' },
+    include: { inbox_keys: { select: { kid: true, sign: true, enc: true } } },
+  },
   message_unlocks: true,
   message_attachments: { include: { media_assets: true }, orderBy: { position: 'asc' } },
   paid_messages_paid_messages_creator_id_message_idTomessages: { include: { orders: true } },
@@ -272,6 +277,11 @@ export async function messageViews(db: DbLike, env: Env, side: Side, rows: Messa
           : null,
       automatic: message.automatic,
       body: message.body,
+      seal: message.seal,
+      sender: message.inbox_keys,
+      reply_to_id: message.reply_to_id,
+      file_seal: locked ? null : message.file_seal,
+      file_count: message._count.inbox_blobs,
       status:
         message.status !== 'preparing'
           ? 'sent'
@@ -306,6 +316,8 @@ export async function messageViews(db: DbLike, env: Env, side: Side, rows: Messa
       },
       reactions: message.reactions.map((row) => ({
         emoji: row.emoji,
+        seal: row.seal,
+        sender: row.inbox_keys,
         from_creator: row.user_id !== message.conversations.user_id,
       })),
       // Der Fan sieht nicht, dass andere dasselbe bekommen haben.
@@ -440,6 +452,7 @@ export async function addMessage(
     userId,
     body,
     replyTo,
+    secure,
     mediaIds = [],
     price,
     preparing = false,
@@ -448,6 +461,7 @@ export async function addMessage(
     side: Side;
     userId: string;
     body: string | null;
+    secure?: { id: string; key_id: string; seal: string; file_seal?: string };
     replyTo?: string;
     mediaIds?: string[];
     /** Sperrt die Anhänge, bis der Fan bezahlt (D-3). */
@@ -461,6 +475,7 @@ export async function addMessage(
     data: {
       creator_id: conversation.creator_id,
       conversation_id: conversation.id,
+      ...secure,
       sender_user_id: userId,
       from_creator: side === 'creator',
       body,

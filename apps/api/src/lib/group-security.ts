@@ -13,8 +13,16 @@ export const blobPath = (id: string) => 'groups/sealed/' + id;
 
 /** Nur die aktiv Beigetretenen und das für dieses Postfach zugelassene Team. Vor dem Beitritt keine Schlüssel. */
 export async function directory(db: DbLike, open: Open, actor: string, lock = false): Promise<Directory> {
-  const { group } = open;
-  const admins = await creatorUsers(db, group.creator, 'inbox');
+  return recipientKeys(db, open.group, actor, lock);
+}
+export async function recipientKeys(
+  db: DbLike,
+  group: { creator: Open['group']['creator']; participants: { user_id: string; start_seq: number | null }[] },
+  actor: string,
+  lock: boolean,
+  fan?: string,
+): Promise<Directory> {
+  const admins = (await creatorUsers(db, group.creator, 'inbox')).filter((id) => id !== fan);
   const joined = group.participants.filter((p) => p.start_seq !== null && !admins.includes(p.user_id));
   const ids = [...admins, ...joined.map((p) => p.user_id)];
   // Eine Schlüsselablösung sperrt dieselbe Kontozeile exklusiv, auch bei der ersten Registrierung.
@@ -56,7 +64,12 @@ export async function incoming(
   const { h, recipients } = await verifySeal(value, author).catch(() => {
     throw invalid();
   });
-  if (h.group !== open.group.id || h.creator !== (action === 'post' && open.admin) || h.action !== action)
+  if (
+    h.direct ||
+    h.group !== open.group.id ||
+    h.creator !== (action === 'post' && open.admin) ||
+    h.action !== action
+  )
     throw invalid();
   const expected = peers.filter((p) => !seq || p.start <= seq);
   if (recipients.length !== expected.length || expected.some((p) => !recipients.includes(p.kid)))

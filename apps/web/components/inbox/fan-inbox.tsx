@@ -14,6 +14,7 @@ import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
 import { Face } from './inbox';
+import { useDirectSecurity } from './direct-security';
 import { Thread } from './thread';
 
 /** Warum hier niemand schreiben kann, und was dagegen hilft. */
@@ -65,10 +66,10 @@ function usePaid(creator: PublicPage['creator'], contact: ContactOptions) {
     active: chosen || !contact.can_write_free,
     chosen,
     setChosen,
-    start: (message: string) =>
+    start: (seal: string) =>
       checkout({
         kind: 'paid_message',
-        message,
+        seal,
         days,
         currency: price.currency,
         currencies: prices.map((p) => p.currency),
@@ -199,9 +200,9 @@ function FanTalk({
       }
       pay={
         paid?.active
-          ? (body) => {
+          ? (seal, body) => {
               drafts.keep(conversation.id, body);
-              paid.start(body);
+              paid.start(seal);
             }
           : undefined
       }
@@ -248,9 +249,11 @@ function FirstForm({
   /** Folgen ist kostenlos und geschieht mit dem Senden. */
   const joins = contact.needs === 'follow' && !paid;
   const open = contact.can_write_free || paid || joins;
+  const security = useDirectSecurity('creator_id=' + creator.id);
   const [checked, setChecked] = useState(false);
   const missing = { name: !named && !name.trim(), text: !text.trim() };
   const send = () => {
+    if (!security.ready) return;
     setChecked(true);
     const first = missing.name ? 'first-name' : missing.text ? 'first-text' : null;
     if (first) return document.getElementById(first)?.focus();
@@ -258,12 +261,15 @@ function FirstForm({
       if (!named) await api('PATCH', '/me', { display_name: name.trim() });
       if (paid?.active) {
         drafts.keep(creator.id, text.trim());
-        return paid.start(text.trim());
+        return paid.start((await security.protect(text.trim(), [], undefined, true)).seal);
       }
       if (joins) await api('POST', `/creators/${creator.handle}/follow`, { email_opt_in: false });
       const { id } = await api<Conversation>('POST', '/conversations', {
         creator_id: creator.id,
-        body: text.trim(),
+        ...(await security.protect(text.trim())),
+      }).catch(async (err) => {
+        await security.refresh();
+        throw err;
       });
       announce({ type: 'message', conversation_id: id });
       router.replace(`/postfach/${id}`);
@@ -276,7 +282,13 @@ function FirstForm({
         <Face name={creator.name} image={creator.avatar && imagePath(creator.avatar)} />
         <div>
           <h1>{t.firstTitle(creator.name)}</h1>
-          {open && <p className="sub">{t.firstText}</p>}
+          {open && (
+            <p className="sub">
+              {t.firstText} {security.button}
+            </p>
+          )}
+          {open && security.notice}
+          {open && security.modal}
         </div>
         {open ? (
           <form
@@ -335,7 +347,11 @@ function FirstForm({
               {error}
             </p>
             <div className="actions start">
-              <button className="btn primary" aria-disabled={pending !== null}>
+              <button
+                className="btn primary"
+                disabled={!security.ready}
+                aria-disabled={pending !== null || !security.ready}
+              >
                 {paid?.active ? t.toPayment : joins ? t.joinSend : t.send}
               </button>
               <a className="btn" href={home}>

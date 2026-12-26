@@ -1,3 +1,4 @@
+import { wire } from './direct';
 import { randomUUID } from 'node:crypto';
 import { sendBroadcasts } from '@aera/db/broadcasts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -131,14 +132,20 @@ describe('Versand (D-5)', () => {
     await h.db.creator_features.create({ data: { creator_id: c.id, feature: 'inbox', enabled: true } });
     const contact = async () => (await ana.request('GET', `/v1/conversations/${talk.id}/messages`)).json();
     expect(
-      (await ana.request('POST', `/v1/conversations/${talk.id}/messages`, { body: 'Danke' })).statusCode,
+      (
+        await ana.request(
+          'POST',
+          `/v1/conversations/${talk.id}/messages`,
+          await wire(h, ana, talk.id, 'Danke'),
+        )
+      ).statusCode,
     ).toBe(201);
     expect((await contact()).items).toHaveLength(2);
     expect((await c.get('/conversations?as=creator&filter=unanswered')).items).toMatchObject([
-      { id: talk.id, last_message: { body: 'Danke' } },
+      { id: talk.id, last_message: { body: null, seal: expect.any(String) } },
     ]);
     expect((await c.get(`/conversations/${talk.id}/messages`)).items).toMatchObject([
-      { body: 'Danke', broadcast: false },
+      { body: null, seal: expect.any(String), broadcast: false },
       { body: 'Hallo', broadcast: true },
     ]);
   });
