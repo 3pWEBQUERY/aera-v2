@@ -371,7 +371,9 @@ test('Vereinsheft · lokal prüfen, freigeben, Partie und Spielerakte öffnen', 
   await page.goto(url + '?section=community');
   await ui.getByRole('button', { name: 'Lösung anzeigen' }).click();
   await expect(ui.getByRole('button', { name: 'Nächste Frage' })).toBeVisible();
-  await page.goto(url + '?section=journey');
+  const journey = await page.goto(url + '?section=journey');
+  // A title with multiple React children renders empty on the server, then fails hydration.
+  expect(await journey!.text()).toContain('<title>FC Flussstadt · 2027-08-08</title>');
   await expect(ui.locator('.fm-leg')).toHaveCount(1);
   await page.goto(url + '?section=lineup');
   await ui.getByLabel('Stationsvorlage').selectOption({ index: 1 });

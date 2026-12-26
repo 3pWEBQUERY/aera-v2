@@ -1045,9 +1045,7 @@ function Journey({ frames, route }: { frames: Frame[]; route: Route }) {
           />
           {stops.map((c) => (
             <a key={c.i} href={'#station-' + c.i} aria-label={c.i + 1 + ' · ' + c.name + ' · ' + c.f.day}>
-              <title>
-                {c.name} · {c.f.day}
-              </title>
+              <title>{c.name + ' · ' + c.f.day}</title>
               <line
                 x1={c.x}
                 x2={c.x + c.offset}
