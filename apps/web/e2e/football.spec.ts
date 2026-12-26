@@ -260,6 +260,12 @@ test('Vereinsheft · lokal prüfen, freigeben, Partie und Spielerakte öffnen', 
   await shot('studio');
   await page.goto(url + '?section=club');
   await expect(ui.locator('.fm-ground:not(.fm-away-ground) img')).toBeVisible();
+  await expect(ui.getByRole('button', { name: 'Spieler suchen', exact: true })).toBeEnabled();
+  await ui.getByRole('button', { name: /Vergrössern · Auenpark/ }).click();
+  const fullGround = page.getByRole('dialog', { name: 'Auenpark' });
+  await expect(fullGround.locator('img')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(fullGround).toBeHidden();
   await expect(ui.locator('.fm-venue .fm-away-ground img')).toBeHidden();
   await expect(ui.locator('.fm-level summary')).toContainText(/7\s*\/\s*10/);
   await expect(ui.getByText('Unser erstes Heimspiel am Fluss.')).toBeVisible();
@@ -1032,6 +1038,7 @@ test('Vereinsheft · Karriere, Spielersuche, Datencenter und Entwicklungscenter'
   const first = season(8),
     second = season(21);
   first.matches[0]!.stadium = 'Auenpark';
+  second.honours.push({ kind: 'title', title: 'Meister der Liga Nord', match: second.matches[0]!.id });
   second.players[1]!.attributes!.pace = 16;
   second.matches.unshift(first.matches[0]!);
   for (const [episode, packet] of [
@@ -1130,6 +1137,9 @@ test('Vereinsheft · Karriere, Spielersuche, Datencenter und Entwicklungscenter'
   await expect(ui.locator('.fm-sticker')).toHaveCount(1);
   await expect(ui.locator('.fm-sticker')).toContainText('Nico Blum');
   await expectAccessible(page);
+  await page.goto(path + '?section=yearbook&volume=finalsFM');
+  await expect(ui.getByRole('heading', { name: /Meister der Liga Nord/ })).toBeVisible();
+  await expect(ui.locator('a[href*="detail=m21"]')).toBeVisible();
   await page.goto(path + '?section=atlas');
   await ready();
   await ui.locator('.fm-venue summary').click();

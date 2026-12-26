@@ -37,10 +37,10 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 
 - [x] Eigene Heftgestaltung mit Vereinsfarben, Titelbild, Bildunterschriften, Sammelkarten und Blättern. Die [Bilder](BILDER.md) für die fiktive Demo zeigen 16 Spieler und drei Spielorte.
 - [x] Chronik, Stationswechsel, gruppierte Vereinsansicht, Karte mit Zoom und Stationswahl, Spielorte, Bilanz und Videofilter. Das Register filtert nach Station, Positionsbezeichnung, mehreren Stationen und persönlichen Sternen.
-- [x] Jahrbuch mit Titelalbum, Saisonübersicht, Endspielen, Ausgaben, Publikumslieblingen, Trainerstationen und Schlusswort mit Karte und Spielerlinks.
+- [x] Jahrbuch mit Titelalbum, Saisonübersicht, Endspielen, verknüpften Titelpartien und Ausgaben, Publikumslieblingen, Trainerstationen und Schlusswort mit Karte und Spielerlinks.
 - [x] Saison mit Punkteabständen, Platzverlauf, Heim- und Auswärtstabelle, Monatsbilanzen, Verfügbarkeit und Spielberichten mit Nachbarpartien, direktem Vergleich und Stadionbildern.
 - [x] Kader mit Verträgen, öffentlichen Attributen, Kaderplan, vier Formationen und Spielerakten mit Positionsfilter. Die Traumelf unterstützt Präsentation, Platztausch, Trikots, Porträts und Rückgängig.
-- [x] Vereinsstation mit Wappen, Stadion, Trainingsgelände, Stab, Zielen, Jugend, Ausbaustufen und Finanzentwicklung. Die Redaktion kann Bilder einzeln oder nach Spieler-ID hinzufügen und wiederverwenden. A29 und B prüfen Veröffentlichung und Sichtbarkeit.
+- [x] Vereinsstation mit Wappen, Stadion und Trainingsgelände mit vergrösserbaren Bildern, Stab, Zielen, Jugend, Ausbaustufen und Finanzentwicklung. Die Redaktion kann Bilder einzeln oder nach Spieler-ID hinzufügen und wiederverwenden. A29 und B prüfen Veröffentlichung und Sichtbarkeit.
 - [x] Quiz für eine oder mehrere geladene Ausgaben mit persönlichem Sitzungsrekord. Zeitraumwahl in der Proberunde. Optionale Punkte je Positionsgruppe in neuen Managerrunden mit Test in K.
 - [x] [Rechentests](../../apps/web/lib/fm-programme.test.ts) für Stationswechsel, kumulierte Werte, Heim- und Auswärtspunkte sowie Videofilter.
 - [ ] Reale Spielstände je Build und Datenvollständigkeit bleiben offen. Bei der Referenz wurden die Seitenarten und ausgewählte historische Beispiele geprüft. Weitere Werte wie nicht gelieferte Passdaten, nicht erfasste Ereignisse oder GPS-Daten der Auswärtsplätze lassen sich daraus nicht belegen.

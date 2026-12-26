@@ -6,7 +6,7 @@ import { distinctions, foldName, recordOf, results, travel, type Route } from '@
 import { grounds, playerDirectory, spells } from '@/lib/fm-programme';
 import { useMessages } from '../i18n';
 import { Star, usePlayerMarks } from './navigation';
-import { Face, GroundPhoto, MatchPhoto, useGround } from './photography';
+import { Face, GroundPhoto, MatchPhoto, PhotoFrame, useGround } from './photography';
 import { clubName } from './common';
 import { useReadingFilter } from './reading';
 
@@ -164,11 +164,11 @@ export function PlayerIndex({ frames, route }: Props) {
               f={f}
               route={route}
               summary={[
-                first.slice(0, 4) + '–' + last.slice(0, 4),
+                [...new Set([first.slice(0, 4), last.slice(0, 4)])].join('–'),
                 clubName(f.data),
                 st.size > 1 ? st.size + ' ' + t.stationCount : null,
-                appearances != null ? appearances + ' ' + t.appearances : null,
-                goals != null ? goals + ' ' + t.goals : null,
+                appearances != null ? t.appearances + ' ' + appearances : null,
+                goals != null ? t.goals + ' ' + goals : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -221,12 +221,22 @@ export function VenueList({ frames, route }: Props) {
           <details className="fm-venue" key={JSON.stringify([stadium, home, games[0]?.m.homeId])}>
             <summary>
               <MatchPhoto f={last.f} match={last.m} thumb />
-              <strong>{stadium}</strong> · {home} · {r.count} {t.labelRecordedMatches.replace(' ·', '')} ·{' '}
-              {r.wins} / {r.draws} / {r.losses} · {r.scored}:{r.conceded}
+              <span className="fm-location-name">
+                <strong>{stadium}</strong>
+                <span>{home}</span>
+              </span>
+              <span className="fm-location-score">
+                <span>
+                  {t.labelRecordedMatches} {r.count}
+                </span>
+                <span>
+                  {r.wins} / {r.draws} / {r.losses} · {r.scored}:{r.conceded}
+                </span>
+              </span>
             </summary>
             <MatchPhoto f={last.f} match={last.m} link={route('club', '', last.f)} />
             <p>
-              {t.labelWins} {r.wins} · {t.labelDraws} {r.draws} · {t.labelLosses} {r.losses}
+              {t.labelWins} {r.wins} · {t.labelDraws} {r.draws} · {t.labelLosses} · {r.losses}
             </p>
             {games.map(({ m, f }) => (
               <div className="fm-line" key={f.season + m.id}>
@@ -249,7 +259,7 @@ export function VenueList({ frames, route }: Props) {
 export function GroundGuide({ frames, route }: Props) {
   const { fm: t } = useMessages();
   const f = frames.at(-1)!;
-  const { g, c, capacity } = useGround(f);
+  const { g, c, capacity, image } = useGround(f);
   const fields = [
     [t.club, c?.name],
     [t.cityFM, [g?.city, c?.country].filter(Boolean).join(' · ')],
@@ -281,7 +291,7 @@ export function GroundGuide({ frames, route }: Props) {
           {f.editorial.sections.includes('journey') && <a href={route('atlas')}>{t.atlas} →</a>}
         </div>
         <GroundPhoto f={f} />
-        <h3>{c?.stadium || t.stadium}</h3>
+        {!image && <h3>{c?.stadium || t.stadium}</h3>}
         <dl className="fm-facts">
           {fields.map(([k, v]) =>
             v ? (
@@ -351,7 +361,9 @@ export function GroundGuide({ frames, route }: Props) {
               </small>
               <h3>{title}</h3>
               {i === 1 && g?.trainingPhoto && (
-                <img className="fm-campus" loading="lazy" alt={title} src={mediaPath(g.trainingPhoto)} />
+                <PhotoFrame photo={{ name: title, src: mediaPath(g.trainingPhoto) }}>
+                  <img className="fm-campus" loading="lazy" alt={title} src={mediaPath(g.trainingPhoto)} />
+                </PhotoFrame>
               )}
               {i === 3 && body ? (
                 <ul className="fm-staff">
@@ -485,6 +497,16 @@ export function Yearbook({ frames, route }: Props) {
   const trophies = honours.filter(({ h }) => h.kind === 'title');
   const games = results(frames);
   const finals = honours.filter(({ h }) => h.kind === 'final');
+  const matchKey = (season: string, id: string) => JSON.stringify([season, id]);
+  const played = new Map(games.map((game) => [matchKey(game.f.season, game.m.id), game]));
+  const linked = new Set(finals.map(({ f, h }) => h.match && matchKey(f.season, h.match)));
+  const deciders = [
+    ...finals,
+    ...trophies.filter(
+      ({ f, h }) =>
+        h.match && played.has(matchKey(f.season, h.match)) && !linked.has(matchKey(f.season, h.match)),
+    ),
+  ].sort((a, b) => a.f.day.localeCompare(b.f.day));
   const [view, set] = useReadingFilter('volume');
   const links = ['yearbook', 'finalsFM', 'archive', 'picks', 'coachBook', 'finalWord'] as const;
   const page = links.find((v) => v === view) ?? 'yearbook';
@@ -586,14 +608,22 @@ export function Yearbook({ frames, route }: Props) {
       )}
       {page === 'finalsFM' && (
         <>
-          {!finals.length && <p>{t.missing}</p>}
-          {finals.toReversed().map(({ f, h }, i) => {
-            const game = games.find((x) => x.f.season === f.season && x.m.id === h.match);
+          {!deciders.length && <p>{t.missing}</p>}
+          {deciders.toReversed().map(({ f, h }, i) => {
+            const game = h.match ? played.get(matchKey(f.season, h.match)) : undefined;
             return (
               <article key={i} className="fm-inset fm-stack">
                 <h3>
                   {f.season} · {h.title}
                 </h3>
+                {game && (
+                  <>
+                    <small>
+                      {game.m.day} · {game.m.competition} · {game.m.stage}
+                    </small>
+                    <MatchPhoto match={game.m} f={game.f} />
+                  </>
+                )}
                 {h.story && <p>{h.story}</p>}
                 {game && (
                   <a href={route('matches', game.m.id, game.f)}>
@@ -647,7 +677,7 @@ export function Yearbook({ frames, route }: Props) {
                 {f.data.manager} · {clubName(f.data)}
               </h3>
               <p>
-                {g[0]!.day} — {f.day} · {r.count} {t.labelRecordedMatches.replace(' ·', '')} ·{' '}
+                {g[0]!.day} — {f.day} · {t.labelRecordedMatches} {r.count} ·{' '}
                 {r.ppg?.toLocaleString(t.intl, { maximumFractionDigits: 2 }) ?? '–'} {t.perGame}
               </p>
               {f.editorial.ground?.residence && (
@@ -698,7 +728,7 @@ export function Yearbook({ frames, route }: Props) {
           <div className="fm-line">
             <a href={route('atlas')}>{t.atlas} →</a>
             <span>
-              {last.data.game} · {groups.length} {t.stationCount}{' '}
+              {last.data.game} · {t.stationCount} {groups.length}{' '}
               {km != null ? ' · ' + km.toLocaleString(t.intl) + ' km' : ''} · {t.episode} {frames[0]!.episode}
               –{last.episode}
             </span>

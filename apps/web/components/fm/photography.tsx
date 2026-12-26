@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
 import type { Frame, Magazine, Player, Snapshot, Ground } from '@aera/core/fm';
 import { mediaPath } from '@/lib/images';
 import { useMessages } from '../i18n';
@@ -22,10 +22,85 @@ const demoTeam = [
   'Silvan Widmerli',
 ];
 const path = '/fm-reader/flussstadt/';
-const Pictures = createContext<{ demo: boolean; current?: Frame }>({ demo: false });
+type Photo = { src: string; name: string; half?: number; illustration?: boolean; caption?: string };
+const Pictures = createContext<{ demo: boolean; current?: Frame; display?: (photo: Photo) => void }>({
+  demo: false,
+});
 export function Photography({ v, children }: { v: Magazine; children: ReactNode }) {
   const demo = !v.retained && v.book.handle === 'gamex' && v.book.slug === 'demo';
-  return <Pictures.Provider value={{ demo, current: v.frames.at(-1) }}>{children}</Pictures.Provider>;
+  const { fm: t } = useMessages();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [photo, setPhoto] = useState<Photo>();
+  function display(item: Photo) {
+    setPhoto(item);
+    dialog.current?.showModal();
+  }
+  return (
+    <Pictures.Provider value={{ demo, current: v.frames.at(-1), display }}>
+      {children}
+      <dialog
+        className="fm-photo-reader"
+        ref={dialog}
+        onClose={() => setPhoto(undefined)}
+        aria-label={photo?.name || t.stadium}
+      >
+        <div className="fm-line">
+          <strong>{photo?.name}</strong>
+          <button className="btn small" type="button" onClick={() => dialog.current?.close()}>
+            {t.closeFM}
+          </button>
+        </div>
+        {photo && (
+          <>
+            <img
+              src={photo.src}
+              alt={photo.name}
+              style={
+                photo.half == null
+                  ? undefined
+                  : {
+                      aspectRatio: '2.01',
+                      objectFit: 'cover',
+                      objectPosition: photo.half === 0 ? 'center top' : 'center bottom',
+                    }
+              }
+            />
+            <div className="fm-line">
+              <span>{photo.caption}</span>
+              {photo.illustration && <span>{t.syntheticFM}</span>}
+            </div>
+          </>
+        )}
+      </dialog>
+    </Pictures.Provider>
+  );
+}
+export function PhotoFrame({ photo, children }: { photo: Photo; children: ReactNode }) {
+  const { fm: t } = useMessages();
+  const { display } = useContext(Pictures);
+  return (
+    <div className="fm-photo-frame">
+      {children}
+      <button
+        type="button"
+        className="fm-enlarge"
+        aria-label={t.zoomInFM + ' · ' + photo.name}
+        onClick={() => display?.(photo)}
+      >
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15" />
+        </svg>
+      </button>
+    </div>
+  );
 }
 export function useGround(f: Frame) {
   const { demo } = useContext(Pictures);
@@ -101,24 +176,30 @@ export function GroundPhoto({ f, link }: { f: Frame; link?: string }) {
   const { fm: t } = useMessages();
   const { image, c, g, capacity, sample } = useGround(f);
   if (!image) return null;
+  const name = c?.stadium || c?.name || t.stadium;
+  const caption = [g?.city, c?.country, capacity?.toLocaleString(t.intl)].filter(Boolean).join(' · ');
   const shot = (
     <figure className="fm-ground">
-      <img src={image} alt={c?.stadium || c?.name || t.stadium} loading="lazy" />
+      <img src={image} alt={name} loading="lazy" />
       <figcaption>
-        <strong>{c?.stadium || c?.name || t.stadium}</strong>
+        <strong>{name}</strong>
         <span>
-          {[g?.city, c?.country, capacity?.toLocaleString(t.intl)].filter(Boolean).join(' · ')} {link && ' ↗'}
+          {caption} {link && ' ↗'}
         </span>
       </figcaption>
       {sample && <small>{t.syntheticFM}</small>}
     </figure>
   );
-  return link ? (
-    <a className="fm-ground-link" href={link}>
-      {shot}
-    </a>
-  ) : (
-    shot
+  return (
+    <PhotoFrame photo={{ src: image, name, caption, illustration: sample }}>
+      {link ? (
+        <a className="fm-ground-link" href={link}>
+          {shot}
+        </a>
+      ) : (
+        shot
+      )}
+    </PhotoFrame>
   );
 }
 
@@ -159,13 +240,23 @@ export function MatchPhoto({
   if (thumb) return <span className="fm-location-thumb">{img}</span>;
   if (home && !venue) return <GroundPhoto f={f} link={link} />;
   return (
-    <figure className="fm-ground fm-away-ground">
-      {img}
-      <figcaption>
-        <strong>{match.stadium}</strong>
-        <span>{match.home}</span>
-      </figcaption>
-      {illustration && <small>{t.syntheticFM}</small>}
-    </figure>
+    <PhotoFrame
+      photo={{
+        src,
+        name: match.stadium,
+        half: diptych ? index : undefined,
+        illustration,
+        caption: match.home,
+      }}
+    >
+      <figure className="fm-ground fm-away-ground">
+        {img}
+        <figcaption>
+          <strong>{match.stadium}</strong>
+          <span>{match.home}</span>
+        </figcaption>
+        {illustration && <small>{t.syntheticFM}</small>}
+      </figure>
+    </PhotoFrame>
   );
 }

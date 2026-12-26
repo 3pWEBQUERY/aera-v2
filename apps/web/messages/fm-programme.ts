@@ -71,7 +71,8 @@ export const programmeLabels = {
   multiFM:
     'Mehrere Stationen|Multiple spells|Varias etapas|Plusieurs étapes|Più tappe|Meerdere periodes|Várias etapas',
   yearbook: 'Jahrbuch|Yearbook|Anuario|Annuaire|Annuario|Jaarboek|Anuário',
-  finalsFM: 'Endspiele|Finals|Finales|Finales|Finali|Finales|Finais',
+  finalsFM:
+    'Endspiele und Titelpartien|Finals and title matches|Finales y partidos por el título|Finales et matchs pour le titre|Finali e gare per il titolo|Finales en titelwedstrijden|Finais e jogos pelo título',
   honoursAlbum:
     'Titelalbum|Trophy album|Álbum de títulos|Album des titres|Album dei titoli|Prijzenalbum|Álbum de títulos',
   repeatsFM:
