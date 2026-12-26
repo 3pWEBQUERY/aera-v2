@@ -102,6 +102,7 @@ const CREATOR = [
     'umzug',
     'versand',
     'werben',
+    'wunschliste',
     'ziel',
   ].map((page) => `/studio/${page}`),
 ];

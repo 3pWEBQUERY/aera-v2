@@ -680,13 +680,48 @@
 .feed-tags a:hover {
   text-decoration: underline;
 }
-/* Im Feed bleibt die Glasleiste bei ihrer Karte. Beim Lesen schwebt sie bis zum Ende des Beitrags. */
+/* Im Feed bilden die Aktionen den Abschluss des Beitrags. Der Rand der
+   Tippflächen liegt ausserhalb der Textkante, damit die Symbole mit ihr fluchten. */
 .feed-actions {
   position: relative;
   display: flex;
   align-items: center;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.feed-item > .feed-actions {
+  gap: clamp(0px, 5cqi - 16px, 8px);
+  margin: -6px -10px;
+  color: var(--secondary);
+}
+.feed-item .post-control {
+  gap: 6px;
+  min-width: 44px;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+@container posts (width < 340px) {
+  .feed-item .post-control {
+    gap: 4px;
+    padding-inline: 3px;
+    font-size: 13px;
+  }
+}
+.feed-item .post-recommend {
+  margin-inline-start: auto;
+}
+
+/* Nur in der Einzelansicht schwebt die Leiste über dem Text. */
+.post-dock {
+  --action-hover: light-dark(#0000000d, #ffffff17);
+  --action-press: light-dark(#00000014, #ffffff24);
+  position: sticky;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 3;
   justify-self: center;
-  width: min(100%, 364px);
+  width: min(100%, 348px);
   padding: 3px 10px;
   border-radius: 999px;
   color: light-dark(#373a42, #eeeef1);
@@ -697,20 +732,13 @@
     inset 0 -1px 1px light-dark(#1b26320c, #ffffff12),
     0 2px 5px #09101d0a,
     0 8px 24px light-dark(#09101d1a, #0003);
-  font: 550 14px/1 var(--platform-font);
-  font-variant-numeric: tabular-nums;
-}
-.post-dock {
-  position: sticky;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  z-index: 3;
-  width: min(100%, 348px);
+  font-family: var(--platform-font);
 }
 .post-dock[data-inline] {
   position: static;
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .feed-actions {
+  .post-dock {
     background:
       linear-gradient(165deg, #ffffff17, transparent 40%, transparent 75%, #ffffff0a),
       light-dark(#fafbffbf, #25272bcb);
@@ -719,7 +747,7 @@
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-  .feed-actions {
+  .post-dock {
     background: var(--surface);
     border: 1px solid currentColor;
     color: var(--text);
@@ -727,8 +755,7 @@
     backdrop-filter: none;
   }
 }
-.post-control,
-.feed-actions .menu {
+.post-dock .post-control {
   flex: 1 1 0;
 }
 .post-control {
@@ -757,16 +784,19 @@ span.post-control {
 }
 @media (hover: hover) {
   .post-control:is(a, button):hover {
-    background: light-dark(#0000000d, #ffffff17);
+    background: var(--action-hover, var(--hover));
+    color: var(--text);
   }
 }
 .post-control:is(:active, [aria-expanded='true']) {
-  background: light-dark(#00000014, #ffffff24);
+  background: var(--action-press, var(--press));
+  color: var(--text);
 }
 @media (prefers-reduced-motion: no-preference) {
   .post-control {
     transition:
       background-color 0.18s,
+      color 0.18s,
       transform 0.18s;
   }
   .post-control:is(a, button):active {
@@ -824,8 +854,11 @@ span.post-control {
   background: var(--hover);
   font-weight: 650;
 }
-.feed-note:not(:empty) {
+/* Die beiden Statusfelder dürfen auch leer keine Lücken hinter dem Menü erzeugen. */
+.feed-note {
   position: absolute;
+}
+.feed-note:not(:empty) {
   bottom: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%);

@@ -74,6 +74,27 @@ test('zeigt Beiträge als Feed zum Lesen, Abspielen und Reagieren', async ({
   await expect(first.locator('header')).toContainText(/Gerade eben|Vor \d Minute/);
   await expect(first.getByRole('link', { name: 'Folgen' })).toBeVisible();
   await expect(first.locator('.count')).toHaveText('2');
+
+  // Im Feed liegen die Aktionen ohne eigene Fläche an den beiden Textkanten.
+  const actions = first.locator('.feed-actions');
+  await expect(actions).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(actions).toHaveCSS('box-shadow', 'none');
+  const controls = actions.locator('.post-control');
+  await expect(controls).toHaveCount(5);
+  const row = await controls.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { left, right, top, width, height } = node.getBoundingClientRect();
+      return { left, right, top, width, height };
+    }),
+  );
+  const body = (await first.locator('.feed-body').boundingBox())!;
+  for (const rect of row) {
+    expect(rect.width).toBeGreaterThanOrEqual(44);
+    expect(rect.height).toBeGreaterThanOrEqual(44);
+    expect(rect.top).toBe(row[0]!.top);
+  }
+  expect(row[0]!.left).toBeLessThanOrEqual(body.x);
+  expect(row.at(-1)!.right).toBeGreaterThanOrEqual(body.x + body.width);
   for (const item of await items(visitor).all()) await item.scrollIntoViewIfNeeded();
   await visitor.waitForLoadState('networkidle');
   await expectAccessible(visitor);
