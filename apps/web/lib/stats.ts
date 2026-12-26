@@ -3,8 +3,49 @@ import type { AnalyticsSummary } from './types';
 
 export const PERIOD_DAYS = [7, 30, 90, 365] as const;
 export type PeriodDays = (typeof PERIOD_DAYS)[number];
-export const METRICS = ['revenue', 'visits', 'new_members'] as const;
+export const METRICS = [
+  'revenue',
+  'visits',
+  'new_members',
+  'mrr',
+  'active_members',
+  'post_views',
+  'churn_bps',
+  'recovered_payments',
+] as const;
 export type Metric = (typeof METRICS)[number];
+
+export interface StatsView {
+  visible: Metric[];
+  active?: Metric;
+  compare: boolean;
+  style: 'line' | 'bars';
+}
+
+export const defaultView: StatsView = {
+  visible: ['revenue', 'visits', 'new_members', 'mrr'],
+  compare: true,
+  style: 'line',
+};
+
+/** Unbekannte oder doppelte Karten aus älteren Ansichten überspringen. */
+export function readView(saved: string | null): StatsView {
+  if (!saved) return defaultView;
+  try {
+    const view = JSON.parse(saved);
+    if (!Array.isArray(view?.visible)) return defaultView;
+    const visible = [...new Set(view.visible.filter((key: Metric) => METRICS.includes(key)) as Metric[])];
+    if (!visible.length) return defaultView;
+    return {
+      visible,
+      active: visible.includes(view.active) ? view.active : undefined,
+      compare: view.compare !== false,
+      style: view.style === 'bars' ? 'bars' : 'line',
+    };
+  } catch {
+    return defaultView;
+  }
+}
 
 export interface Bar {
   /** Erster Tag des Balkens. */
@@ -33,11 +74,24 @@ export function bars(
       values.set(point.day, (values.get(point.day) ?? 0) + point.value);
   const days: string[] = [];
   for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
+  // Bestände und die Kündigungsrate laufen bis zur nächsten Änderung weiter.
+  // Bei Wochen zählt nur der Stand am letzten Tag.
+  const level = metric === 'mrr' || metric === 'active_members' || metric === 'churn_bps';
+  if (level) {
+    let value = 0;
+    for (const day of days) {
+      value = values.get(day) ?? value;
+      values.set(day, value);
+    }
+  }
   const size = isWeekly(days.length) ? 7 : 1;
   const list: Bar[] = [];
   for (let end = days.length; end > 0; end -= size) {
     const slot = days.slice(Math.max(0, end - size), end);
-    list.unshift({ day: slot[0]!, value: slot.reduce((sum, day) => sum + (values.get(day) ?? 0), 0) });
+    list.unshift({
+      day: slot[0]!,
+      value: level ? values.get(slot.at(-1)!)! : slot.reduce((sum, day) => sum + (values.get(day) ?? 0), 0),
+    });
   }
   return list;
 }

@@ -2,6 +2,15 @@ import type { statsDe } from '../stats-de';
 
 export const statsNl: typeof statsDe = {
   stats: {
+    customize: 'Weergave aanpassen',
+    customizeHint:
+      'Kies je statistieken en pas de volgorde aan. Je keuzes worden in deze browser opgeslagen.',
+    restore: 'Standaard herstellen',
+    lines: 'Lijnen',
+    bars: 'Balken',
+    dayEnd: 'aan het einde van elke dag',
+    weekEnd: 'aan het einde van elke week',
+    cumulative: 'sinds het begin van de periode',
     period: 'Periode',
     periods: { 7: '7 dagen', 30: '30 dagen', 90: '90 dagen', 365: '1 jaar' },
     numbers: 'Kerncijfers',

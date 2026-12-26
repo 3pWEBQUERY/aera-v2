@@ -73,14 +73,33 @@ export async function summary(db: DbLike, range: Range) {
   const by = (column: Prisma.Sql) => db.$queryRaw<Sum[]>`
     select ${column}::text as key, currency, sum(amount)::bigint as amount from (${revenue(range)}) sales
     where ${column} is not null group by 1, 2 order by 3 desc, 1`;
-  const [mrr, [members], [rescued], cases, reasons, byKind, bySource, byPost, byDay, joined, visits] =
-    await Promise.all([
-      db.$queryRaw<{ currency: string; amount: bigint }[]>`
-        select s.currency::text as currency, sum(e.mrr_delta_minor)::bigint as amount
-        from subscription_events e join subscriptions s on s.id = e.subscription_id
-        where e.creator_id = ${creatorId}::uuid and e.occurred_at < ${end}
-        group by 1 having sum(e.mrr_delta_minor) <> 0 order by 1`,
-      db.$queryRaw<{ before: number; started: number; canceled: number; lost: number }[]>`
+  const [
+    balances,
+    members,
+    rescued,
+    cases,
+    reasons,
+    byKind,
+    bySource,
+    byPost,
+    byDay,
+    joined,
+    visits,
+    views,
+    active,
+  ] = await Promise.all([
+    // Der erste Tagesstand schliesst alle früheren Änderungen ein.
+    db.$queryRaw<{ currency: string; day: string; amount: bigint }[]>`
+        select currency, day, sum(delta) over (partition by currency order by day)::bigint as amount
+        from (
+          select s.currency::text as currency,
+            greatest((e.occurred_at at time zone ${range.zone})::date, ${from}::date)::text as day,
+            sum(e.mrr_delta_minor) as delta
+          from subscription_events e join subscriptions s on s.id = e.subscription_id
+          where e.creator_id = ${creatorId}::uuid and e.occurred_at < ${end}
+          group by 1, 2 having sum(e.mrr_delta_minor) <> 0
+        ) changes order by currency, day`,
+    db.$queryRaw<{ day: string | null; before: number; started: number; canceled: number; lost: number }[]>`
         with life as (
           select subscription_id,
             min(occurred_at) filter (where type = 'started') as started,
@@ -88,43 +107,65 @@ export async function summary(db: DbLike, range: Range) {
           from subscription_events where creator_id = ${creatorId}::uuid group by 1
         )
         select
+          case when canceled >= ${start} and canceled < ${end}
+            then (canceled at time zone ${range.zone})::date::text end as day,
           count(*) filter (where started < ${start} and (canceled is null or canceled >= ${start}))::int as before,
           count(*) filter (where started >= ${start} and started < ${end})::int as started,
           count(*) filter (where canceled >= ${start} and canceled < ${end})::int as canceled,
           count(*) filter (where started < ${start} and canceled >= ${start} and canceled < ${end})::int as lost
-        from life`,
-      db.$queryRaw<{ count: number; amounts: { currency: string; amount_minor: number }[] | null }[]>`
-        select coalesce(sum(n), 0)::int as count,
-          json_agg(json_build_object('currency', currency, 'amount_minor', amount) order by currency) as amounts
-        from (
-          select currency::text as currency, count(*) as n, sum(gross_minor) as amount from payments
-          where creator_id = ${creatorId}::uuid and is_recovered and status in ('succeeded', 'partially_refunded')
-            and paid_at >= ${start} and paid_at < ${end}
-          group by 1
-        ) sums`,
-      db.dunning_cases.groupBy({
-        by: ['status'],
-        where: { creator_id: creatorId, closed_at: { gte: start, lt: end } },
-        _count: true,
-      }),
-      db.cancellation_feedback.groupBy({
-        by: ['reason'],
-        where: { creator_id: creatorId, accepted: false, created_at: { gte: start, lt: end } },
-        _count: true,
-      }),
-      by(Prisma.sql`kind`),
-      by(Prisma.sql`source`),
-      by(Prisma.sql`post_id`),
-      by(Prisma.sql`day`),
-      db.$queryRaw<{ day: string; value: number }[]>`
+        from life group by 1 order by 1`,
+    db.$queryRaw<{ day: string; currency: string; value: number; amount: bigint }[]>`
+        select (paid_at at time zone ${range.zone})::date::text as day, currency::text as currency,
+          count(*)::int as value, sum(gross_minor)::bigint as amount from payments
+        where creator_id = ${creatorId}::uuid and is_recovered and status in ('succeeded', 'partially_refunded')
+          and paid_at >= ${start} and paid_at < ${end}
+        group by 1, 2 order by 2`,
+    db.dunning_cases.groupBy({
+      by: ['status'],
+      where: { creator_id: creatorId, closed_at: { gte: start, lt: end } },
+      _count: true,
+    }),
+    db.cancellation_feedback.groupBy({
+      by: ['reason'],
+      where: { creator_id: creatorId, accepted: false, created_at: { gte: start, lt: end } },
+      _count: true,
+    }),
+    by(Prisma.sql`kind`),
+    by(Prisma.sql`source`),
+    by(Prisma.sql`post_id`),
+    by(Prisma.sql`day`),
+    db.$queryRaw<{ day: string; value: number }[]>`
         select (occurred_at at time zone ${range.zone})::date::text as day, count(*)::int as value
         from subscription_events
         where creator_id = ${creatorId}::uuid and type = 'started' and occurred_at >= ${start} and occurred_at < ${end}
         group by 1`,
-      db.$queryRaw<{ day: string; source: string; value: number }[]>`
+    db.$queryRaw<{ day: string; source: string; value: number }[]>`
         select day::text as day, dimension as source, value::int as value from analytics_daily
         where creator_id = ${creatorId}::uuid and metric = 'visits' and day between ${from}::date and ${to}::date`,
-    ]);
+    db.$queryRaw<{ day: string; value: number }[]>`
+        select day::text as day, sum(views)::int as value from post_stats_daily
+        where creator_id = ${creatorId}::uuid and day between ${from}::date and ${to}::date group by 1`,
+    // Überlappende Abos je Person vereinen. Nur Bestandsänderungen lesen, auch im Jahresverlauf.
+    db.$queryRaw<{ day: string; value: number }[]>`
+        with life as (
+          select s.user_id, min(e.occurred_at) filter (where e.type = 'started') as started,
+            min(e.occurred_at) filter (where e.type = 'canceled') as canceled
+          from subscription_events e join subscriptions s on s.id = e.subscription_id
+          where e.creator_id = ${creatorId}::uuid group by e.subscription_id, s.user_id
+        ), spans as (
+          select unnest(range_agg(daterange(
+            greatest((started at time zone ${range.zone})::date, ${from}::date),
+            least((canceled at time zone ${range.zone})::date, ${to}::date + 1)
+          ))) as span from life
+          where started < ${end} and (canceled is null or (canceled >= ${start} and canceled > started))
+          group by user_id
+        ), changes as (
+          select lower(span) as day, 1 as delta from spans
+          union all select upper(span), -1 from spans
+        )
+        select day::text as day, sum(sum(delta)) over (order by day)::int as value
+        from changes where day <= ${to}::date group by day having sum(delta) <> 0`,
+  ]);
   const top = named(byPost).slice(0, 5);
   const posts = await db.posts.findMany({
     where: { id: { in: top.map((p) => p.key) } },
@@ -136,15 +177,28 @@ export async function summary(db: DbLike, range: Range) {
     for (const row of rows) sums.set(key(row), (sums.get(key(row)) ?? 0) + row.value);
     return [...sums].sort((a, b) => b[1] - a[1]);
   };
+  const mrr = new Map(balances.map((row) => [row.currency, Number(row.amount)]));
+  const recovered = new Map<string, number>();
+  for (const row of rescued)
+    recovered.set(row.currency, (recovered.get(row.currency) ?? 0) + Number(row.amount));
+  const opening = members.reduce((sum, row) => sum + row.before, 0);
+  let lost = 0;
+  const churn = members.flatMap(({ day, lost: n }) => {
+    if (!day || !n) return [];
+    lost += n;
+    return [{ day, metric: 'churn_bps', value: share(lost, opening)!, currency: null }];
+  });
   return {
     from,
     to,
-    mrr: mrr.map(({ currency, amount }) => ({ currency, amount_minor: Number(amount) })),
-    churn_bps: share(members!.lost, members!.before),
-    new_members: members!.started,
-    canceled_members: members!.canceled,
-    recovered_payments: rescued!.count,
-    recovered_amount: rescued!.amounts ?? [],
+    mrr: [...mrr]
+      .filter(([, amount]) => amount !== 0)
+      .map(([currency, amount_minor]) => ({ currency, amount_minor })),
+    churn_bps: share(lost, opening),
+    new_members: members.reduce((sum, row) => sum + row.started, 0),
+    canceled_members: members.reduce((sum, row) => sum + row.canceled, 0),
+    recovered_payments: rescued.reduce((sum, row) => sum + row.value, 0),
+    recovered_amount: [...recovered].map(([currency, amount_minor]) => ({ currency, amount_minor })),
     recovery_rate_bps: share(count('recovered'), count('recovered') + count('lost')),
     revenue_by_kind: named(byKind),
     revenue_by_source: named(bySource),
@@ -156,13 +210,28 @@ export async function summary(db: DbLike, range: Range) {
     cancellation_reasons: reasons
       .map((r) => ({ key: r.reason, count: r._count }))
       .sort((a, b) => b.count - a.count),
-    // Nur Tage, an denen etwas war.
+    // Bei Beständen und Kündigungsrate gilt der letzte Stand bis zur nächsten Änderung.
     series: [
       ...byDay.map((r) => ({ day: r.key, metric: 'revenue', value: Number(r.amount), currency: r.currency })),
       ...joined.map((r) => ({ ...r, metric: 'new_members', currency: null })),
       ...total(visits, (v) => v.day).map(([day, value]) => ({
         day,
         metric: 'visits',
+        value,
+        currency: null,
+      })),
+      ...views.map((r) => ({ ...r, metric: 'post_views', currency: null })),
+      ...active.map((r) => ({ ...r, metric: 'active_members', currency: null })),
+      ...balances.map(({ day, currency, amount }) => ({
+        day,
+        currency,
+        metric: 'mrr',
+        value: Number(amount),
+      })),
+      ...churn,
+      ...total(rescued, (v) => v.day).map(([day, value]) => ({
+        day,
+        metric: 'recovered_payments',
         value,
         currency: null,
       })),

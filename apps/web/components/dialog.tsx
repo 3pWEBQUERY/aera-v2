@@ -29,7 +29,10 @@ export function Dialog({
         event.preventDefault();
         onClose();
       }}
-      onClose={onClose}
+      onClose={(event) => {
+        // Beim erneuten Mount in Strict Mode kommt das erste close erst nach dem zweiten showModal.
+        if (!event.currentTarget.open) onClose();
+      }}
     >
       <div className="stack">
         <h2 id={id}>{title}</h2>

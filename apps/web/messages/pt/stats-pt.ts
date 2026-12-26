@@ -2,6 +2,14 @@ import type { statsDe } from '../stats-de';
 
 export const statsPt: typeof statsDe = {
   stats: {
+    customize: 'Personalizar vista',
+    customizeHint: 'Escolhe as métricas e altera a ordem. As tuas escolhas ficam guardadas neste navegador.',
+    restore: 'Repor predefinições',
+    lines: 'Linhas',
+    bars: 'Barras',
+    dayEnd: 'no fim de cada dia',
+    weekEnd: 'no fim de cada semana',
+    cumulative: 'desde o início do período',
     period: 'Período',
     periods: { 7: '7 dias', 30: '30 dias', 90: '90 dias', 365: '1 ano' },
     numbers: 'Números-chave',

@@ -153,9 +153,21 @@ it('rechnet Umsatz, Abos, Kündigungen und gerettete Zahlungen aus', async () =>
     cancellation_reasons: [{ key: 'too_expensive', count: 1 }],
     series: [
       { day: '2026-03-01', metric: 'revenue', value: 800, currency: 'CHF' },
+      { day: '2026-03-01', metric: 'active_members', value: 2, currency: null },
+      { day: '2026-03-01', metric: 'mrr', value: 1600, currency: 'CHF' },
+      { day: '2026-03-01', metric: 'recovered_payments', value: 1, currency: null },
       { day: '2026-03-02', metric: 'revenue', value: 1000, currency: 'CHF' },
+      { day: '2026-03-05', metric: 'active_members', value: 1, currency: null },
+      { day: '2026-03-05', metric: 'mrr', value: 800, currency: 'CHF' },
+      { day: '2026-03-05', metric: 'churn_bps', value: 5000, currency: null },
       { day: '2026-03-10', metric: 'new_members', value: 1, currency: null },
+      { day: '2026-03-10', metric: 'active_members', value: 2, currency: null },
+      { day: '2026-03-10', metric: 'mrr', value: 1600, currency: 'CHF' },
       { day: '2026-03-11', metric: 'new_members', value: 1, currency: null },
+      { day: '2026-03-11', metric: 'active_members', value: 3, currency: null },
+      { day: '2026-03-11', metric: 'mrr', value: 2400, currency: 'CHF' },
+      { day: '2026-03-12', metric: 'active_members', value: 2, currency: null },
+      { day: '2026-03-12', metric: 'mrr', value: 1600, currency: 'CHF' },
     ],
   });
   expect(await c.get('/analytics?from=2026-02-01&to=2026-02-28')).toMatchObject({
@@ -204,7 +216,10 @@ it('liest gezählte Besuche und den Kaufanteil der Vorschau', async () => {
       { key: 'instagram', count: 3 },
       { key: 'newsletter', count: 1 },
     ],
-    series: [{ day: today, metric: 'visits', value: 4 }],
+    series: [
+      { day: today, metric: 'visits', value: 4 },
+      { day: today, metric: 'post_views', value: 3 },
+    ],
   });
 
   await sale(c, lea.id, 400, today, { post_id: shut.id });

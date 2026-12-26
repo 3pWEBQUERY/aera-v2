@@ -1,6 +1,15 @@
 /** Texte der Auswertungen im Studio. */
 export const statsDe = {
   stats: {
+    customize: 'Ansicht anpassen',
+    customizeHint:
+      'Wähle deine Kennzahlen und ändere ihre Reihenfolge. Die Auswahl bleibt in diesem Browser gespeichert.',
+    restore: 'Standard wiederherstellen',
+    lines: 'Linien',
+    bars: 'Balken',
+    dayEnd: 'zum Tagesende',
+    weekEnd: 'zum Wochenende',
+    cumulative: 'seit Beginn des Zeitraums',
     period: 'Zeitraum',
     periods: { 7: '7 Tage', 30: '30 Tage', 90: '90 Tage', 365: '1 Jahr' },
     numbers: 'Kennzahlen',

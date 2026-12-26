@@ -123,6 +123,22 @@ test('wertet Umsatz, Aufrufe und einzelne Beiträge aus', async ({ page }) => {
   await expect(page.getByRole('row').last()).toContainText('2');
   await expectAccessible(page);
 
+  await numbers.getByRole('button', { name: 'Ansicht anpassen' }).click();
+  const settings = page.getByRole('dialog', { name: 'Ansicht anpassen' });
+  await settings.getByRole('checkbox', { name: 'Umsatz', exact: true }).uncheck();
+  await settings.getByRole('checkbox', { name: 'Beitragsaufrufe' }).check();
+  await settings.getByRole('button', { name: 'Beitragsaufrufe nach oben' }).click();
+  await settings.getByRole('button', { name: 'Speichern' }).click();
+  await numbers.getByRole('button', { name: /^Beitragsaufrufe/ }).click();
+  await numbers.getByRole('button', { name: 'Balken', exact: true }).click();
+  await numbers.getByRole('checkbox', { name: 'Vorperiode' }).uncheck();
+  await page.reload();
+  await expect(numbers.getByRole('button', { name: /^Beitragsaufrufe/, pressed: true })).toBeVisible();
+  await expect(numbers.getByRole('button', { name: /^Umsatz/ })).toHaveCount(0);
+  await expect(numbers).toContainText(/Beitragsaufrufe.*Wiederkehrend im Monat/s);
+  await expect(numbers.getByRole('button', { name: 'Balken', pressed: true })).toBeVisible();
+  await expect(numbers.getByRole('checkbox', { name: 'Vorperiode' })).not.toBeChecked();
+
   await page.goto('/studio/beitraege');
   await page.getByRole('button', { name: 'Optionen für Hallo' }).click();
   await page.getByRole('link', { name: 'Auswertung ansehen' }).click();
