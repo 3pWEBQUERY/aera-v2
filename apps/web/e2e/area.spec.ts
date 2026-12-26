@@ -196,6 +196,29 @@ test('führt vom Entwurf bis zur öffentlichen Seite', async ({ page, browser })
   expect(problems.filter((p) => !p.includes('422'))).toEqual([]);
 });
 
+test('behält den Seitennamen beim schnellen Wechsel aus einem neuen Textfeld', async ({ page }) => {
+  await openArea(page);
+  // Der Fokus muss beim Einfügen sitzen, bevor der nächste Frame mit weiteren Eingaben beginnt.
+  const write = page.getByRole('button', { name: 'Text schreiben' });
+  const firstFocus = await write.evaluate((button: HTMLButtonElement) => {
+    const firstFrame = new Promise((resolve) =>
+      requestAnimationFrame(() => resolve(document.activeElement?.getAttribute('aria-label'))),
+    );
+    button.click();
+    return firstFrame;
+  });
+  expect(firstFocus).toBe('Text zu «Über mich»');
+  const about = page.getByRole('textbox', { name: 'Text zu «Über mich»' });
+  const name = page.getByRole('textbox', { name: 'Name der Seite' });
+  await about.fill('Musik aus Basel');
+  await name.fill('Mira Live');
+  await page.keyboard.press('Enter');
+  await saved(page);
+  await page.reload();
+  await expect(name).toHaveValue('Mira Live');
+  await expect(about).toHaveValue('Musik aus Basel');
+});
+
 test('lässt einen Fan folgen und wieder aufhören', async ({ page, browser }) => {
   test.setTimeout(90_000);
   await addAuthenticator(page);
