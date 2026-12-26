@@ -43,7 +43,7 @@ Bild und Ton gehen verschlüsselt über coturn. So kommen Calls auch hinter stre
 5. In die Umgebung der API eintragen und sie neu starten: `TURN_HOST=<Adresse oder Name des Servers>` und `TURN_SECRET=<dasselbe Geheimnis>`. Ein Name muss direkt auf den Server zeigen, nicht auf einen Proxy.
 6. Prüfen: einen Call mit zwei Geräten in verschiedenen Netzen öffnen. `journalctl -u coturn` zeigt danach `ALLOCATE processed, success`.
 
-nginx reicht `/v1` samt WebSockets schon durch; für `/v1/bookings/<id>/live` ist nichts zu ändern.
+Für die Signalisierung muss nginx WebSocket-Upgrades für `/v1/bookings/<id>/live` und `/v1/group-sessions/<id>/live` direkt an die API weiterreichen. Die Vorlage `aera-api.conf` mit `/etc/nginx/snippets/aera-api.conf` abgleichen und im HTTPS-Serverblock vor allgemeineren regulären Ausdrücken einbinden. Danach `nginx -t && systemctl reload nginx` ausführen. Beim Beitritt zum gebuchten Termin müssen beide Teilnehmer HTTP 101 erhalten.
 
 # Bericht über den Server (A-11)
 
