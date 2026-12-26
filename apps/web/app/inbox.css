@@ -1095,3 +1095,83 @@ label.group-person:has(:checked) {
 .private-file .icon {
   flex: none;
 }
+
+.inbox:has(> .inbox-sync, > .inbox-connected) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.inbox-sync {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.inbox-sync > div:first-child {
+  flex: 1 1 300px;
+}
+.inbox-sync strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.inbox-sync p {
+  font-size: 0.875rem;
+  margin: 5px 0 0;
+}
+.inbox-sync code {
+  font-size: clamp(0.95rem, 4.2vw, 1.2rem);
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.inbox-sync .row {
+  flex-wrap: wrap;
+}
+@media (max-width: 860px) {
+  .inbox.chosen:has(> .inbox-sync, > .inbox-connected) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    height: 100dvh;
+  }
+  .inbox.chosen:has(> .inbox-sync, > .inbox-connected) .inbox-talk {
+    height: auto;
+    min-height: 0;
+  }
+}
+
+.inbox-connected {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 4px 14px;
+  border-bottom: 1px solid var(--line);
+  gap: 4px 12px;
+  font-size: 0.875rem;
+}
+.inbox-connected span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.inbox-connected p {
+  width: 100%;
+  margin: 0 0 8px;
+}
+dialog .inbox-sync {
+  padding: 0;
+  border: 0;
+}
+dialog .inbox-sync code {
+  width: 100%;
+  text-align: center;
+  margin-block: 6px;
+}
+dialog .inbox-sync .row {
+  width: 100%;
+  justify-content: flex-end;
+}

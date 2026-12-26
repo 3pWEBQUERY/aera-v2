@@ -1,12 +1,29 @@
 /** Texts of the inbox, for creators and fans. */
 export const inboxEn = {
   inbox: {
+    sync: {
+      connected: 'This browser is linked',
+      check: 'Link a device',
+      idle: 'No pending request. Open the inbox on your new device and retry there if necessary. The code will appear here automatically.',
+      title: 'Connect inbox',
+      question: 'Connect a new device?',
+      wait: 'This browser is not linked yet. Confirm this code in the inbox of an already linked device within three minutes.',
+      approve:
+        'The device will have access to past and future messages. Only approve if you see this exact code on your own new device.',
+      allow: 'Codes match',
+      deny: 'Decline',
+      cancel: 'Cancel',
+      expired: 'The request was declined, interrupted or expired.',
+      busy: 'This browser is not linked yet and cannot approve the other device. Open the inbox where you previously read encrypted chats.',
+      failed: 'Your inbox could not be synced.',
+      cancelled: 'Connection cancelled.',
+    },
     direct: {
       waiting: 'Both sides need to open Ovateo while signed in to start the secure chat.',
       explain:
         'Messages, reactions and files are encrypted on your device. The security code is saved automatically on first contact. Ovateo can see participants, times and payment details.',
       resetWarn:
-        'The new key applies to all direct and group chats. It cannot open earlier messages. Other devices also need the new key file.',
+        'The new key applies to all direct and group chats. You cannot read earlier messages with it. Reconnect your other devices afterwards.',
       plain: 'Not end-to-end encrypted',
       creator: 'Creator',
       member: 'Member',
@@ -24,13 +41,13 @@ export const inboxEn = {
       compare:
         'Compare codes with members through another channel. Only confirm known recipients. Authorized creator team members can also read messages.',
       backup: 'Back up key',
-      restore: 'Import key',
+      restore: 'Restore from backup',
       backupHint:
-        'Store the key file and password separately. You need both when changing browsers or clearing browser data. Ovateo cannot recover your key.',
+        'Confirm the connection in your existing inbox to add a device. Keep an optional backup and its password separately in case you lose all connected devices.',
       password: 'Key file password (at least 14 characters)',
       reset: 'Replace key',
       resetWarn:
-        'This affects all your groups. Your new key cannot read earlier messages. Other devices will need the new key file too.',
+        'The new key applies to all direct and group chats. You cannot read earlier messages with it. Reconnect your other devices afterwards.',
       resetCheck: 'I want to create a new key.',
       keyError: 'Check the key file and password or try again.',
       unavailable: 'Encryption unavailable. Allow local storage and open Ovateo via HTTPS.',

@@ -1,12 +1,29 @@
 /** Texts of the inbox, for creators and fans. */
 export const inboxNl = {
   inbox: {
+    sync: {
+      connected: 'Browser verbonden',
+      check: 'Apparaat verbinden',
+      idle: 'Geen openstaand verzoek. Open je postvak op het nieuwe apparaat en probeer het daar zo nodig opnieuw. De code verschijnt hier automatisch.',
+      title: 'Postvak verbinden',
+      question: 'Een nieuw apparaat verbinden?',
+      wait: 'Deze browser is nog niet verbonden. Bevestig deze code binnen drie minuten in het postvak van een verbonden apparaat.',
+      approve:
+        'Het apparaat krijgt toegang tot eerdere en toekomstige berichten. Bevestig alleen als je precies dezelfde code op je eigen nieuwe apparaat ziet.',
+      allow: 'Codes komen overeen',
+      deny: 'Weigeren',
+      cancel: 'Annuleren',
+      expired: 'Het verzoek is geweigerd, onderbroken of verlopen.',
+      busy: 'Deze browser is nog niet verbonden en kan het andere apparaat niet goedkeuren. Open het postvak waar je eerder versleutelde chats kon lezen.',
+      failed: 'Je postvak kon niet worden gesynchroniseerd.',
+      cancelled: 'Verbinding geannuleerd.',
+    },
     direct: {
       waiting: 'Beide personen moeten Ovateo ingelogd openen om de beveiligde chat te starten.',
       explain:
         'Berichten, reacties en bestanden worden versleuteld op je apparaat. De beveiligingscode wordt bij het eerste contact automatisch opgeslagen. Ovateo ziet deelnemers, tijden en betaalgegevens.',
       resetWarn:
-        'De nieuwe sleutel geldt voor al je privé- en groepschats. Je kunt er geen eerdere berichten mee openen. Ook andere apparaten hebben het nieuwe bestand nodig.',
+        'De nieuwe sleutel geldt voor alle privé- en groepschats. Je kunt er geen eerdere berichten mee lezen. Verbind daarna je andere apparaten opnieuw.',
       plain: 'Geen end-to-endversleuteling',
       creator: 'Maker',
       member: 'Lid',
@@ -24,13 +41,13 @@ export const inboxNl = {
       compare:
         'Vergelijk de codes via een ander kanaal. Bevestig alleen bekende ontvangers. Het bevoegde team van de creator kan ook meelezen.',
       backup: 'Sleutel opslaan',
-      restore: 'Sleutel importeren',
+      restore: 'Herstellen vanuit back-up',
       backupHint:
-        'Bewaar het bestand en het wachtwoord apart. Je hebt beide nodig na het wisselen van browser of het wissen van gegevens. Ovateo kan de sleutel niet herstellen.',
+        'Bevestig de verbinding in je huidige postvak om een apparaat toe te voegen. Bewaar een eventuele back-up en het wachtwoord apart voor het geval je alle verbonden apparaten kwijtraakt.',
       password: 'Wachtwoord voor het bestand (minstens 14 tekens)',
       reset: 'Sleutel vervangen',
       resetWarn:
-        'Dit geldt voor al je groepen. Met de nieuwe sleutel kun je eerdere berichten niet lezen. Andere apparaten hebben ook het nieuwe bestand nodig.',
+        'De nieuwe sleutel geldt voor alle privé- en groepschats. Je kunt er geen eerdere berichten mee lezen. Verbind daarna je andere apparaten opnieuw.',
       resetCheck: 'Ik wil een nieuwe sleutel maken.',
       keyError: 'Controleer het bestand en het wachtwoord of probeer het opnieuw.',
       unavailable: 'Versleuteling niet beschikbaar. Sta lokale opslag toe en open Ovateo via HTTPS.',

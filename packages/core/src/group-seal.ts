@@ -294,3 +294,61 @@ export async function importIdentity(backup: string, password: string, expected:
   });
   return restoreIdentity(plaintext, expected);
 }
+
+const syncType = 'ovateo.inbox.sync.v1';
+const syncClaim = z.strictObject({
+  owner: z.uuid(),
+  request: z.uuid(),
+  target: kid,
+  box: z
+    .string()
+    .max(4096)
+    .regex(/^[\w-]+(?:\.[\w-]+){4}$/),
+});
+export type InboxPairing = { owner: string; id: string; target: PublicPart };
+
+/** Derived from the temporary device keys on both screens, never supplied by the relay. */
+export async function pairingCode(target: PublicPart) {
+  await checkKey(target);
+  const hex = Array.from(raw(target.kid).slice(0, 8), (byte) => byte.toString(16).padStart(2, '0'));
+  return hex.join('').toUpperCase().match(/.{4}/g)!.join(' ');
+}
+
+export async function sendIdentity(identity: Identity, { owner, id, target }: InboxPairing) {
+  const box = await new CompactEncrypt(await serializeIdentity(identity))
+    .setProtectedHeader({ alg: wrap, enc, typ: syncType, kid: target.kid })
+    .encrypt((await checkKey(target)).enc);
+  return signPayload(identity, { owner, request: id, target: target.kid, box }, syncType);
+}
+
+export async function verifyTransfer(wire: string, sender: PublicPart, { owner, id, target }: InboxPairing) {
+  const claim = syncClaim.parse(await verifyPayload(wire, sender, syncType));
+  const h = decodeProtectedHeader(claim.box);
+  if (
+    claim.owner !== owner ||
+    claim.request !== id ||
+    claim.target !== target.kid ||
+    h.typ !== syncType ||
+    h.kid !== target.kid ||
+    h.alg !== wrap ||
+    h.enc !== enc
+  )
+    throw Error('pairing');
+  ephemeral.parse(h.epk);
+  return claim.box;
+}
+
+export async function receiveIdentity(
+  device: Identity,
+  sender: PublicPart,
+  owner: string,
+  id: string,
+  wire: string,
+) {
+  const box = await verifyTransfer(wire, sender, { owner, id, target: device.public });
+  const { plaintext } = await compactDecrypt(box, device.enc, {
+    keyManagementAlgorithms: [wrap],
+    contentEncryptionAlgorithms: [enc],
+  });
+  return restoreIdentity(plaintext, sender);
+}

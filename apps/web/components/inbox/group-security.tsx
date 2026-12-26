@@ -16,6 +16,8 @@ import type { Group, GroupPost } from '@/lib/inbox';
 import { saveIdentity, loadIdentity, loadTrust, saveTrust, type Trust } from '@/lib/group-vault';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
+import { inboxAccount, prepareInbox, syncEvent } from '@/lib/inbox-identity';
+import { StandaloneSync } from './inbox-sync';
 import { Dialog } from '../dialog';
 
 const fingerprint = (kid: string) => kid.match(/.{1,5}/g)?.join(' ');
@@ -77,16 +79,7 @@ async function reveal(
 }
 
 type Local = { slot: string; key: Identity | null; pins: Trust };
-const pending = new Map<string, Promise<void>>();
-export async function ensureIdentity(owner: string, group = 'dm:') {
-  let promise = pending.get(owner);
-  if (!promise) {
-    promise = register(group, owner, null).finally(() => pending.delete(owner));
-    pending.set(owner, promise);
-  }
-  await promise;
-}
-async function register(group: string, owner: string, previous: string | null) {
+async function resetIdentity(group: string, owner: string, previous: string) {
   const key = await newIdentity();
   await saveIdentity(owner, key);
   await api(
@@ -155,13 +148,22 @@ export function useChatIdentity(
       if (!window.isSecureContext || !crypto.subtle) throw Error('secure context');
       if (!current || !selfSign || !selfEnc) {
         try {
-          await ensureIdentity(actor, id);
+          await prepareInbox(actor, null, id);
         } finally {
           if (alive) await refresh();
         }
         return;
       }
       const found = await loadIdentity(actor, { kid: current, enc: selfEnc, sign: selfSign });
+      if (!found && alive) {
+        // An older directory response can arrive after the setup event in this or another tab.
+        const latest = await inboxAccount();
+        if (latest.owner !== actor) throw Error('account');
+        if (latest.key?.kid !== current) {
+          if (alive) await refresh();
+          return;
+        }
+      }
       let pins = await loadTrust(slot);
       // Beim ersten Direktkontakt die beiden bekannten Seiten lokal merken. Änderungen und weitere Teamkonten erfordern den Codevergleich.
       if (
@@ -177,10 +179,17 @@ export function useChatIdentity(
       }
       if (alive) setLocal({ slot, key: found, pins });
     }
+    const reload = () => {
+      // A new key changes the recipient directory as well as our local identity.
+      void refresh();
+      tryAgain((n) => n + 1);
+    };
+    window.addEventListener(syncEvent, reload);
     load(owner).catch(() => {
       if (alive) setFailed(true);
     });
     return () => {
+      window.removeEventListener(syncEvent, reload);
       alive = false;
     };
   }, [id, owner, current, selfSign, selfEnc, refresh, slot, attempt, direct, peerList]);
@@ -229,16 +238,16 @@ export function useChatIdentity(
       if (!(file instanceof File) || file.size > 8192) throw Error('file');
       const restored = await importIdentity(await file.text(), password, keyOf(mine));
       await saveIdentity(owner, restored);
-      tryAgain((n) => n + 1);
+      window.dispatchEvent(new Event(syncEvent));
     } else if (task === 'reset') {
-      await register(id, owner, mine.kid);
+      await resetIdentity(id, owner, mine.kid);
       await refresh();
     }
   };
   const status = failed
     ? g.unavailable
     : missing
-      ? g.restore
+      ? t.sync.title
       : !key
         ? g.preparing
         : security?.waiting
@@ -257,23 +266,28 @@ export function useChatIdentity(
       <Icon name="lock" size={18} />
     </button>
   );
-  const banner = need && (
-    <div className="seal-note">
-      <Icon name="lock" size={16} />
-      <span>{status}</span>
-      {failed ? (
-        <button className="btn small" type="button" onClick={() => tryAgain((n) => n + 1)}>
-          {t.retry}
-        </button>
-      ) : (
-        (missing || review) && (
-          <button className="btn small" type="button" onClick={openSecurity}>
-            {g.security}
-          </button>
-        )
-      )}
-    </div>
-  );
+  const banner =
+    missing && !failed ? (
+      <StandaloneSync />
+    ) : (
+      need && (
+        <div className="seal-note">
+          <Icon name="lock" size={16} />
+          <span>{status}</span>
+          {failed ? (
+            <button className="btn small" type="button" onClick={() => tryAgain((n) => n + 1)}>
+              {t.retry}
+            </button>
+          ) : (
+            (missing || review) && (
+              <button className="btn small" type="button" onClick={openSecurity}>
+                {g.security}
+              </button>
+            )
+          )}
+        </div>
+      )
+    );
   const modal = show && security && (
     <Dialog title={g.security} onClose={close} style={{ width: 'min(525px, calc(100vw - 24px))' }}>
       {task === 'keys' ? (

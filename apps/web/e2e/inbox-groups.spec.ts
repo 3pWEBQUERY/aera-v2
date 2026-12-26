@@ -24,7 +24,8 @@ test('lädt im Studio in eine private Gruppe ein und aktualisiert beide Postfäc
   const baseURL = new URL(page.url()).origin;
   const fan = await browser.newPage({ baseURL, viewport: page.viewportSize() });
   await isolateRequests(fan.context(), baseURL);
-  await signIn(fan, newEmail());
+  const fanEmail = newEmail();
+  await signIn(fan, fanEmail);
   await expect(fan).toHaveURL('/uebersicht');
   await fan.goto('/nachricht/' + handle);
   await fan.getByLabel('Dein Name').fill('Mia Blum');
@@ -89,7 +90,29 @@ test('lädt im Studio in eine private Gruppe ein und aktualisiert beide Postfäc
   await expect(log).toContainText('Wunderbar!');
   await expect(log).toContainText('❤️');
   await expect(log.locator('img')).toHaveAttribute('src', /^blob:/);
-  // Nur die Sitzung übertragen. Erst der lokale Schlüssel aus der Sicherung öffnet den Verlauf.
+  // Eine eigene Anmeldung erhält den bisherigen Verlauf erst nach der Gerätefreigabe.
+  await expect(fan.getByText('Dieser Browser ist verbunden')).toBeVisible();
+  await fan.getByRole('button', { name: 'Gerät verbinden', exact: true }).click();
+  await expect(fan.getByText(/Keine offene Anfrage/)).toBeVisible();
+  const linked = await browser.newPage({ baseURL, viewport: page.viewportSize() });
+  await isolateRequests(linked.context(), baseURL);
+  await signIn(linked, fanEmail, 2);
+  await expect(linked).toHaveURL('/uebersicht');
+  await linked.goto(fan.url());
+  const code = linked.locator('.inbox-sync code');
+  await expect(code).toHaveText(/^[0-9A-F]{4}( [0-9A-F]{4}){3}$/);
+  await expect(linked.getByRole('log')).not.toContainText('Wunderbar!');
+  await expect(fan.locator('.inbox-sync code')).toHaveText(await code.innerText(), { timeout: 15000 });
+  const prompt = fan.getByRole('dialog', { name: 'Neues Gerät verbinden?' });
+  await expect(prompt).toBeVisible();
+  await prompt.getByRole('button', { name: 'Codes stimmen überein' }).click();
+  await expect(linked.getByRole('log')).toContainText('Wunderbar!', { timeout: 15000 });
+  await expect(linked.locator('.inbox-sync')).toHaveCount(0);
+  await linked.reload();
+  await expect(linked.getByRole('log')).toContainText('Wunderbar!');
+  await linked.close();
+
+  // Eine freiwillige Sicherung funktioniert auch nach Verlust des bisherigen Geräts.
   await fan.getByRole('button', { name: 'Verschlüsselung' }).click();
   const safe = fan.getByRole('dialog');
   await safe.getByRole('button', { name: 'Schlüssel sichern' }).click();
@@ -105,11 +128,11 @@ test('lädt im Studio in eine private Gruppe ein und aktualisiert beide Postfäc
   });
   await isolateRequests(second.context(), baseURL);
   await second.goto(fan.url());
-  await expect(second.locator('.seal-note')).toContainText('Schlüssel importieren');
+  await expect(second.locator('.inbox-sync')).toContainText('Postfach verbinden');
   await expect(second.getByRole('log')).not.toContainText('Wunderbar!');
-  await second.locator('.seal-note').getByRole('button').click();
+  await second.getByRole('button', { name: 'Verschlüsselung' }).click();
   const restore = second.getByRole('dialog');
-  await restore.getByRole('button', { name: 'Schlüssel importieren' }).click();
+  await restore.getByRole('button', { name: 'Aus Sicherung wiederherstellen' }).click();
   await restore.locator('input[type=file]').setInputFiles(saved);
   await restore.getByLabel(/Passwort für/).fill(password);
   await restore.locator('button[type=submit]').click();

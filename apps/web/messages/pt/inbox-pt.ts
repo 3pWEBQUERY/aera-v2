@@ -1,12 +1,29 @@
 /** Texts of the inbox, for creators and fans. */
 export const inboxPt = {
   inbox: {
+    sync: {
+      connected: 'Navegador ligado',
+      check: 'Ligar dispositivo',
+      idle: 'Nenhum pedido pendente. Abre a caixa de entrada no novo dispositivo e volta a tentar se necessário. O código aparece aqui automaticamente.',
+      title: 'Ligar caixa de entrada',
+      question: 'Ligar um novo dispositivo?',
+      wait: 'Este navegador ainda não está ligado. Confirma o código dentro de três minutos na caixa de entrada de um dispositivo já ligado.',
+      approve:
+        'O dispositivo terá acesso às mensagens anteriores e futuras. Confirma apenas se vires o mesmo código no teu novo dispositivo.',
+      allow: 'Os códigos coincidem',
+      deny: 'Recusar',
+      cancel: 'Cancelar',
+      expired: 'O pedido foi recusado, interrompido ou expirou.',
+      busy: 'Este navegador ainda não está ligado e não pode autorizar o outro dispositivo. Abre a caixa de entrada onde conseguias ler as conversas encriptadas.',
+      failed: 'Não foi possível sincronizar a caixa de entrada.',
+      cancelled: 'Ligação cancelada.',
+    },
     direct: {
       waiting: 'Ambos devem abrir o Ovateo com a sessão iniciada para começar a conversa segura.',
       explain:
         'As mensagens, reações e ficheiros são encriptados no seu dispositivo. O código de segurança é guardado automaticamente no primeiro contacto. A Ovateo vê os participantes, horários e dados de pagamento.',
       resetWarn:
-        'A nova chave aplica-se a todas as conversas individuais e de grupo. Não abre mensagens anteriores. Os outros dispositivos também precisam do novo ficheiro.',
+        'A nova chave aplica-se a todas as conversas privadas e de grupo. Não abre mensagens anteriores. Volta a ligar os outros dispositivos.',
       plain: 'Sem encriptação de ponta a ponta',
       creator: 'Criador',
       member: 'Membro',
@@ -24,13 +41,13 @@ export const inboxPt = {
       compare:
         'Compara os códigos por outro canal. Confirma apenas destinatários conhecidos. A equipa autorizada do criador também pode ler as mensagens.',
       backup: 'Guardar chave',
-      restore: 'Importar chave',
+      restore: 'Restaurar uma cópia de segurança',
       backupHint:
-        'Guarda o ficheiro e a palavra-passe em separado. Precisas de ambos se mudares de navegador ou apagares os dados. A Ovateo não consegue recuperar a chave.',
+        'Confirma a ligação na caixa de entrada atual para adicionar um dispositivo. Podes guardar uma cópia de segurança e a palavra-passe em separado para o caso de perderes todos os dispositivos ligados.',
       password: 'Palavra-passe do ficheiro (mínimo de 14 caracteres)',
       reset: 'Substituir chave',
       resetWarn:
-        'Afeta todos os grupos. A nova chave não permite ler mensagens anteriores. Os outros dispositivos também precisam do novo ficheiro.',
+        'A nova chave aplica-se a todas as conversas privadas e de grupo. Não abre mensagens anteriores. Volta a ligar os outros dispositivos.',
       resetCheck: 'Quero criar uma nova chave.',
       keyError: 'Verifica o ficheiro e a palavra-passe ou volta a tentar.',
       unavailable: 'Encriptação indisponível. Permite o armazenamento local e abre a Ovateo por HTTPS.',

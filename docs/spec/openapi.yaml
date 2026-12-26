@@ -9958,6 +9958,269 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/inbox/sync:
+    get:
+      operationId: getInboxSync
+      tags:
+      - Postfach
+      summary: Offene Geräteanfrage des eigenen Postfachs abrufen
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      responses:
+        "200":
+          description: Geräteanfrage der angemeldeten Person
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxSync"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    post:
+      operationId: startInboxSync
+      tags:
+      - Postfach
+      summary: Postfach für drei Minuten zur Kopplung anfragen
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [owner, kid, target]
+              properties:
+                owner: { type: string, format: uuid }
+                kid: { type: string }
+                target: { $ref: "#/components/schemas/ChatPublicKey" }
+      responses:
+        "200":
+          description: Geräteanfrage der angemeldeten Person
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxSync"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/inbox/sync/{id}:
+    put:
+      operationId: approveInboxSync
+      tags:
+      - Postfach
+      summary: Signierte und verschlüsselte Übertragung hinterlegen
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - $ref: "#/components/parameters/CsrfToken"
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [transfer]
+              properties:
+                transfer: { type: string, maxLength: 6400 }
+      responses:
+        "204":
+          description: Anfrage bearbeitet
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    delete:
+      operationId: closeInboxSync
+      tags:
+      - Postfach
+      summary: Kopplung ablehnen, abbrechen oder abschliessen
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - $ref: "#/components/parameters/CsrfToken"
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Anfrage bearbeitet
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/inbox/setup:
+    get:
+      operationId: getInboxSetup
+      tags:
+      - Postfach
+      summary: Einmalige Einrichtung eines unbenutzten Postfachs prüfen
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      responses:
+        "200":
+          description: Einmalige Einrichtung eines unbenutzten Postfachs prüfen
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  owner:
+                    type: string
+                    format: uuid
+                  eligible:
+                    anyOf:
+                    - type: string
+                    - type: "null"
+                required:
+                - owner
+                - eligible
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    put:
+      operationId: initializeUnusedInbox
+      tags:
+      - Postfach
+      summary: Bestätigte Einrichtung eines weiterhin unbenutzten Postfachs abschliessen
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                owner:
+                  type: string
+                  format: uuid
+                previous:
+                  type: string
+                  minLength: 43
+                  maxLength: 43
+                key:
+                  $ref: "#/components/schemas/ChatPublicKey"
+                proof:
+                  type: string
+              required:
+              - owner
+              - previous
+              - key
+              - proof
+              additionalProperties: false
+      responses:
+        "204":
+          description: Gespeichert
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/inbox/key:
     get:
       operationId: getInboxKey
@@ -31617,6 +31880,24 @@ components:
       - name
       - avatar
       additionalProperties: false
+    InboxSync:
+      type: object
+      additionalProperties: false
+      required: [pending]
+      properties:
+        pending:
+          anyOf:
+          - type: "null"
+          - type: object
+            additionalProperties: false
+            required: [id, owner, kid, target, mine, transfer]
+            properties:
+              id: { type: string, format: uuid }
+              owner: { type: string, format: uuid }
+              kid: { type: string }
+              target: { $ref: "#/components/schemas/ChatPublicKey" }
+              mine: { type: boolean }
+              transfer: { type: [string, "null"], maxLength: 6400 }
     ChatPublicKey:
       type: object
       properties:
