@@ -6,6 +6,7 @@ import { textLines, type TextBlock } from '@aera/core/rich-text';
 import { Prisma, type Db } from '@aera/db';
 import { liveChannels, liveFans } from '@aera/db/channels';
 import { sendNotification, WebPushError } from 'web-push';
+import { createApplePush, type ApplePushConfig } from './apns';
 import { loadCommunityNotice } from './community-email';
 import { loadReply } from './reply-email';
 import { money } from './receipt-email';
@@ -30,7 +31,19 @@ export type SendPush = (target: PushTarget, text: PushText) => Promise<'sent' | 
 const TTL_SECONDS = 24 * 3600;
 const BODY_MAX = 200;
 
-export function createPush(env: { VAPID_PRIVATE_KEY?: string; WEB_ORIGIN: string }): SendPush | null {
+type PushConfig = ApplePushConfig & { VAPID_PRIVATE_KEY?: string; WEB_ORIGIN: string };
+export function createPush(env: PushConfig): SendPush | null {
+  const web = createWebPush(env);
+  const apple = createApplePush(env);
+  if (!web && !apple) return null;
+  return async (target, text) => {
+    const send = target.endpoint.startsWith('apns://') ? apple : web;
+    if (!send) throw new Error('Der angeforderte Push-Dienst ist nicht konfiguriert');
+    return send(target, text);
+  };
+}
+
+function createWebPush(env: PushConfig): SendPush | null {
   const { VAPID_PRIVATE_KEY: privateKey, WEB_ORIGIN } = env;
   if (!privateKey) return null;
   const vapidDetails = {
@@ -368,6 +381,7 @@ export async function sendPushNotice({ db, push }: { db: Db; push: SendPush | nu
   const user = Prisma.sql`${user_id}::uuid`;
   const targets = await db.$queryRaw<(PushTarget & { id: string })[]>`
     select s.id, s.endpoint, s.p256dh, s.auth ${devices(user)}
+      and (${!['creator_tasks', 'post_comment'].includes(pref)} or s.endpoint not like 'apns://%')
       and ${wanted(user, Prisma.sql`${creator_id}::uuid`, pref)}`;
   if (!targets.length) return 'obsolete';
   const results = await Promise.allSettled(
@@ -378,7 +392,9 @@ export async function sendPushNotice({ db, push }: { db: Db; push: SendPush | nu
     return result.status === 'fulfilled' && result.value === 'gone';
   });
   if (gone.length)
-    await db.push_subscriptions.deleteMany({ where: { id: { in: gone.map((target) => target.id) } } });
+    await db.push_subscriptions.deleteMany({
+      where: { OR: gone.map(({ id, endpoint }) => ({ id, endpoint })) },
+    });
   const failed = results.find((result) => result.status === 'rejected');
   if (failed) throw failed.reason;
   return 'sent';

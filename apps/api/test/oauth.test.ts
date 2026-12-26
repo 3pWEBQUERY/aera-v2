@@ -260,3 +260,46 @@ it('nennt die eingerichteten Anbieter', async () => {
     google: true,
   });
 });
+
+it.each(['apple', 'google'] as const)(
+  'iOS über %s bindet die Sitzung an die App und akzeptiert den Code genau einmal',
+  async (provider) => {
+    const browser = h.browser();
+    const app = h.browser();
+    const verifier = 'v'.repeat(43);
+    const state = 's'.repeat(43);
+    const challenge = createHash('sha256').update(verifier).digest('base64url');
+    const first = await browser.request(
+      'GET',
+      '/v1/auth/oauth/' + provider + '/start?ios_challenge=' + challenge + '&ios_state=' + state,
+    );
+    const sent = new URL(first.headers.location!).searchParams;
+    const email = 'ios-' + provider + (provider === 'apple' ? '@icloud.com' : '@gmail.com');
+    claims = { sub: 'ios-' + provider, nonce: sent.get('nonce'), email_verified: true, email };
+    const answer =
+      provider === 'apple'
+        ? await browser.request(
+            'POST',
+            '/v1/auth/oauth/apple/callback',
+            new URLSearchParams({ code: 'ok', state: sent.get('state')! }).toString(),
+            { 'content-type': 'application/x-www-form-urlencoded', origin: issuer },
+          )
+        : await browser.request(
+            'GET',
+            '/v1/auth/oauth/google/callback?state=' + sent.get('state') + '&code=ok',
+          );
+    const target = new URL(answer.headers.location!);
+    expect(target.protocol).toBe('com.ovateo.members.auth:');
+    expect(target.host).toBe('signin');
+    expect(target.searchParams.get('state')).toBe(state);
+    expect(browser.cookies.session).toBeUndefined();
+    const code = target.searchParams.get('code');
+    const exchange = (input: string) =>
+      app.request('POST', '/v1/auth/ios/exchange', { code, verifier: input });
+    expect((await exchange('z'.repeat(43))).statusCode).toBe(401);
+    expect((await exchange(verifier)).statusCode).toBe(204);
+    expect(app.cookies.csrf).toBeTruthy();
+    expect((await app.request('GET', '/v1/me')).json().email).toBe(email);
+    expect((await exchange(verifier)).statusCode).toBe(401);
+  },
+);

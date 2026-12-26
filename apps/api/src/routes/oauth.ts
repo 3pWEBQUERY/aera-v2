@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { safeRedirectPath } from '@aera/core/redirect';
 import { createToken } from '@aera/core/tokens';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -15,6 +16,19 @@ const DEFAULT_PATH = '/konto';
 /** Steht im «state» selbst, damit auch eine abgelaufene Anmeldung noch weiss, dass sie in einem Popup läuft. */
 const POPUP = 'popup.';
 
+// ASWebAuthenticationSession erhält nur einen Einmalcode. Das Sitzungscookie
+// entsteht erst beim Einlösen mit dem auf dem iPhone verbliebenen Verifier.
+const iosField = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+const iosHandoff = (code: string, challenge: string) =>
+  'ios:oauth:' + createHash('sha256').update(code).digest('hex') + ':' + challenge;
+const iosCallback = (reply: FastifyReply, state: string, result: { code: string } | { error: string }) => {
+  const query = new URLSearchParams({ state, ...result });
+  return reply
+    .header('cache-control', 'no-store')
+    .header('referrer-policy', 'no-referrer')
+    .redirect('com.ovateo.members.auth://signin?' + query.toString(), 302);
+};
+
 const params = z.object({ provider: providerName });
 const callbackInput = z.object({
   state: z.string().max(200).optional(),
@@ -26,6 +40,7 @@ interface PendingLogin {
   nonce: string;
   verifier: string;
   redirect_path: string | null;
+  ios?: { challenge: string; state: string };
 }
 
 export async function oauthRoutes(app: App) {
@@ -45,7 +60,14 @@ export async function oauthRoutes(app: App) {
       config: { perMinute: 20 },
       schema: {
         params,
-        querystring: z.object({ redirect_path: z.string().optional(), popup: z.literal('1').optional() }),
+        querystring: z
+          .object({
+            redirect_path: z.string().optional(),
+            popup: z.literal('1').optional(),
+            ios_challenge: iosField.optional(),
+            ios_state: iosField.optional(),
+          })
+          .refine((q) => (q.ios_challenge ? !!q.ios_state && !q.popup && !q.redirect_path : !q.ios_state)),
       },
     },
     async (request, reply) => {
@@ -57,7 +79,13 @@ export async function oauthRoutes(app: App) {
         provider: name,
         nonce: createToken(),
         verifier: createToken(),
-        redirect_path: safeRedirectPath(request.query.redirect_path),
+        redirect_path: request.query.ios_challenge
+          ? '/uebersicht'
+          : safeRedirectPath(request.query.redirect_path),
+        ...(request.query.ios_challenge &&
+          request.query.ios_state && {
+            ios: { challenge: request.query.ios_challenge, state: request.query.ios_state },
+          }),
       };
       await redis.set(stateKey(state), JSON.stringify(pending), 'EX', STATE_SECONDS);
       // Bindet die Anmeldung an diesen Browser. Apple kommt mit einem Formular von aussen zurück,
@@ -94,16 +122,19 @@ export async function oauthRoutes(app: App) {
         env.WEB_ORIGIN + (popup ? `/anmelden/fertig?weiter=${encodeURIComponent(path)}` : path),
         302,
       );
-    const fail = (code: string) => back(`/anmelden?fehler=${code}`);
     const provider = oauth[name];
     if (!provider) throw notFound();
 
     const cookie = request.cookies[COOKIE];
     reply.clearCookie(COOKIE, { path: cookiePath });
-    if (!input.state || !cookie || !safeEqual(cookie, input.state)) return fail('abgelaufen');
+    if (!input.state || !cookie || !safeEqual(cookie, input.state))
+      return back('/anmelden?fehler=abgelaufen');
     const stored = await redis.getdel(stateKey(input.state));
     const pending: PendingLogin | null = stored && JSON.parse(stored);
-    if (pending?.provider !== name) return fail('abgelaufen');
+    if (pending?.provider !== name) return back('/anmelden?fehler=abgelaufen');
+    const ios = pending.ios;
+    const fail = (code: string) =>
+      ios ? iosCallback(reply, ios.state, { error: code }) : back(`/anmelden?fehler=${code}`);
     if (!input.code)
       return fail(
         input.error?.includes('cancel') || input.error === 'access_denied' ? 'abgebrochen' : 'anbieter',
@@ -134,7 +165,7 @@ export async function oauthRoutes(app: App) {
         if (!identity.ownsMailbox) {
           await letGo(request, identity);
           await app.ctx.sendSignInEmail({ email, redirect_path: pending.redirect_path, locale });
-          return back('/anmelden?gesendet=1');
+          return ios ? fail('gesendet') : back('/anmelden?gesendet=1');
         }
         userId = await db.$transaction(async (tx) => {
           const id = await resolveVerifiedUser(tx, email, locale);
@@ -154,6 +185,11 @@ export async function oauthRoutes(app: App) {
           },
         });
       }
+      if (ios) {
+        const code = createToken();
+        await redis.set(iosHandoff(code, ios.challenge), userId, 'EX', 90);
+        return iosCallback(reply, ios.state, { code });
+      }
       const auth = await startSession(request, reply, userId, { secondFactor: false });
       const target = pending.redirect_path ?? DEFAULT_PATH;
       return back(
@@ -164,6 +200,23 @@ export async function oauthRoutes(app: App) {
       throw err;
     }
   }
+
+  app.post(
+    '/auth/ios/exchange',
+    {
+      config: { perMinute: 20 },
+      schema: { body: z.strictObject({ code: iosField, verifier: iosField }) },
+    },
+    async (request, reply) => {
+      const challenge = createHash('sha256').update(request.body.verifier).digest('base64url');
+      const userId = await redis.getdel(iosHandoff(request.body.code, challenge));
+      if (!userId) throw new Problem(401, 'login_expired', 'Die Anmeldung ist abgelaufen');
+      const account = await db.users.findUnique({ where: { id: userId }, select: { status: true } });
+      if (account?.status !== 'active') throw accountUnavailable();
+      await startSession(request, reply, userId, { secondFactor: false });
+      return reply.header('cache-control', 'no-store').code(204).send();
+    },
+  );
 
   app.get(
     '/auth/oauth/:provider/callback',

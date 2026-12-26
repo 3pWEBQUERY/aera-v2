@@ -354,3 +354,33 @@ it('versendet neutrale Heft-Hinweise nur nach Einwilligung und prüft Rückzug u
   expect(await send(jobs[0]!)).toBe('obsolete');
   expect(sent).toHaveLength(1);
 });
+
+it('liefert an iOS nur die Mitgliederseite aus und berücksichtigt Abmeldungen', async () => {
+  const { id: member } = await db.users.create({ data: { email: 'ios@example.com' } });
+  await db.follows.create({ data: { user_id: member, creator_id } });
+  const talk = await db.conversations.create({ data: { creator_id, user_id: member } });
+  for (const user of [mira, member]) {
+    const deviceInfo = await device(user);
+    await db.push_subscriptions.update({
+      where: { endpoint: deviceInfo.endpoint },
+      data: { endpoint: 'apns://api.push.apple.com/' + user.replaceAll('-', '') },
+    });
+  }
+  for (const from_creator of [false, true]) {
+    const message = await db.messages.create({
+      data: {
+        creator_id,
+        conversation_id: talk.id,
+        sender_user_id: from_creator ? mira : member,
+        from_creator,
+        body: 'Hallo',
+      },
+    });
+    expect(await send({ kind: 'message', id: message.id })).toBe(from_creator ? 'sent' : 'obsolete');
+  }
+  expect(sent).toHaveLength(1);
+  expect(sent[0]?.[1].path).toBe('/postfach/' + talk.id);
+  const item = await post();
+  await db.sessions.updateMany({ where: { user_id: member }, data: { revoked_at: new Date() } });
+  expect(await send({ kind: 'new_post', id: item.id, user_id: member })).toBe('obsolete');
+});

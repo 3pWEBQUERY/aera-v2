@@ -150,6 +150,44 @@ paths:
                     type: boolean
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/auth/ios/exchange:
+    post:
+      operationId: exchangeIosLogin
+      tags: [Anmeldung]
+      summary: Gerätegebundenen Einmalcode einlösen und Sitzung mit bestehender Zwei-Faktor-Prüfung anlegen
+      x-requirements: [F-1]
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, verifier]
+              properties:
+                code: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+                verifier: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+      responses:
+        '204':
+          description: Erfolg ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/auth/oauth/{provider}/start:
     get:
       operationId: startOauth
@@ -176,6 +214,14 @@ paths:
         in: query
         schema:
           type: string
+      - name: ios_challenge
+        in: query
+        description: S256-Challenge der iOS-App, nur zusammen mit ios_state
+        schema: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+      - name: ios_state
+        in: query
+        description: Rückgabewert für die laufende iOS-Anmeldung
+        schema: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
       - name: popup
         in: query
         description: Die Anmeldung läuft in einem Popup und endet auf /anmelden/fertig
@@ -1013,6 +1059,43 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/ios-push:
+    put:
+      operationId: enableIosPush
+      tags: [Konto]
+      summary: Apple-Gerät für diese Sitzung und die persönlichen Benachrichtigungen registrieren
+      x-requirements: [F-8]
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [environment, token]
+              properties:
+                environment: { type: string, enum: [sandbox, production] }
+                token: { type: string, pattern: '^(?:[a-f0-9]{2}){16,256}$' }
+      responses:
+        '204':
+          description: Erfolg ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
         '429':

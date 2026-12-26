@@ -37,6 +37,19 @@ const schema = z
     ...channelEnv,
     ...discordEnv,
     ...pushEnv,
+    APNS_TEAM_ID: z
+      .string()
+      .regex(/^[A-Z0-9]{10}$/)
+      .optional(),
+    APNS_KEY_DIR: z.string().min(1).optional(),
+    APNS_SANDBOX_KEY_ID: z
+      .string()
+      .regex(/^[A-Z0-9]{10}$/)
+      .optional(),
+    APNS_PRODUCTION_KEY_ID: z
+      .string()
+      .regex(/^[A-Z0-9]{10}$/)
+      .optional(),
   })
   .refine(isSecureOrigin, { path: ['WEB_ORIGIN'], message: 'muss in Produktion mit https:// beginnen' })
   .refine((env) => Boolean(env.SHIELD_USERNAME) === Boolean(env.SHIELD_PASSWORD), {

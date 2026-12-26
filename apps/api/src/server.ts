@@ -99,7 +99,7 @@ const app = await buildApp({
   fetchLinkPreview: (job) => media.add(LINK_PREVIEW, job, linkPreviewOptions),
   // Eine Antwort lässt sich in der ersten Minute noch zurücknehmen, wie bei der E-Mail dazu.
   sendPush: async (job) =>
-    env.VAPID_PRIVATE_KEY &&
+    (env.VAPID_PRIVATE_KEY || env.APNS_ENABLED) &&
     pushes.add(
       'push',
       job,

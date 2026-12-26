@@ -29,3 +29,23 @@ export function isPushEndpoint(value: string) {
   const { protocol, hostname, port, username } = new URL(value);
   return protocol === 'https:' && !port && !username && SERVICES.some((service) => service.test(hostname));
 }
+
+/** Interne Geräteadresse, nie eine vom Client frei wählbare APNs-URL. */
+export const iosPush = z.strictObject({
+  environment: z.enum(['sandbox', 'production']),
+  token: z.string().regex(/^(?:[a-f0-9]{2}){16,256}$/),
+});
+export type IosPush = z.infer<typeof iosPush>;
+export const appleHost = (environment: IosPush['environment']) =>
+  environment === 'production' ? 'api.push.apple.com' : 'api.sandbox.push.apple.com';
+export const iosEndpoint = ({ environment, token }: IosPush) =>
+  'apns://' + appleHost(environment) + '/' + token;
+
+export function parseIosEndpoint(endpoint: string): IosPush | null {
+  const token = endpoint.split('/').at(-1);
+  for (const environment of ['sandbox', 'production'] as const) {
+    const result = iosPush.safeParse({ environment, token });
+    if (result.success && iosEndpoint(result.data) === endpoint) return result.data;
+  }
+  return null;
+}

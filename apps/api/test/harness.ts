@@ -170,6 +170,7 @@ export async function createHarness(
     STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
     STRIPE_ACCOUNT_WEBHOOK_SECRET: WEBHOOK_SECRET,
     RESEND_WEBHOOK_SECRET: WEBHOOK_SECRET,
+    APNS_ENABLED: '1',
     VAPID_PRIVATE_KEY: Buffer.alloc(32, 7).toString('base64url'),
   });
   const db = createDb(database.url);

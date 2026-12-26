@@ -1,10 +1,10 @@
 import { FAN_NOTIFICATIONS, NOTIFICATIONS } from '@aera/core/page';
-import { isPushEndpoint, vapidPublicKey } from '@aera/core/push';
+import { iosEndpoint, iosPush, isPushEndpoint, vapidPublicKey } from '@aera/core/push';
 import { z } from 'zod';
 import { avatarView } from '../lib/images';
 import { libraryCreators, validEntitlement } from '../lib/library';
 import { setNotification } from '../lib/notifications';
-import { invalidField } from '../lib/problem';
+import { invalidField, notFound } from '../lib/problem';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -153,6 +153,41 @@ export async function notificationRoutes(app: App) {
     },
   );
 
+  // Die vorhandene Abo-Tabelle bindet auch ein Apple-Gerät an exakt eine Sitzung.
+  // Nur Web Push benötigt die beiden Browser-Schlüssel.
+  async function registerDevice(
+    user_id: string,
+    session_id: string,
+    endpoint: string,
+    p256dh = '',
+    auth = '',
+  ) {
+    const data = { user_id, session_id, p256dh, auth };
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw`select id from sessions where id = ${session_id}::uuid for update`;
+      await tx.push_subscriptions.deleteMany({ where: { session_id, endpoint: { not: endpoint } } });
+      await tx.push_subscriptions.upsert({
+        where: { endpoint },
+        create: { endpoint, ...data },
+        update: data,
+      });
+    });
+  }
+
+  app.put(
+    '/me/ios-push',
+    {
+      config: { access: 'user', perMinute: 30 },
+      schema: { body: iosPush },
+    },
+    async (request, reply) => {
+      if (!env.APNS_ENABLED) throw notFound();
+      const { userId, sessionId } = requireAuth(request);
+      await registerDevice(userId, sessionId, iosEndpoint(request.body));
+      return reply.code(204).send();
+    },
+  );
+
   /** Schaltet Mitteilungen auf diesem Gerät ein. Sie gelten, bis die Sitzung endet. */
   app.put(
     '/me/push-subscription',
@@ -168,12 +203,8 @@ export async function notificationRoutes(app: App) {
     },
     async (request, reply) => {
       const { userId: user_id, sessionId: session_id } = requireAuth(request);
-      const { endpoint, ...keys } = request.body;
-      const data = { user_id, session_id, ...keys };
-      await db.$transaction([
-        db.push_subscriptions.deleteMany({ where: { session_id, endpoint: { not: endpoint } } }),
-        db.push_subscriptions.upsert({ where: { endpoint }, create: { endpoint, ...data }, update: data }),
-      ]);
+      const { endpoint, p256dh, auth } = request.body;
+      await registerDevice(user_id, session_id, endpoint, p256dh, auth);
       return reply.code(204).send();
     },
   );

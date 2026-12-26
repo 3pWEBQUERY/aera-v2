@@ -214,3 +214,27 @@ it('meldet dem Creator neue Kommentare an der Glocke, ohne E-Mail und abschaltba
   expect((await notices(mira)).unread).toBe(0);
   expect(h.pushes).toEqual([]);
 });
+
+it('bindet ein iOS-Gerät an genau eine Mitgliedersitzung und akzeptiert keine fremden Ziele', async () => {
+  const lea = await fan(h, 'Lea');
+  const tom = await fan(h, 'Tom');
+  const url = '/v1/me/ios-push';
+  const device = { token: 'af'.repeat(32), environment: 'sandbox' };
+  const endpoint = 'apns://api.sandbox.push.apple.com/' + device.token;
+  expect((await h.browser().request('PUT', url, device)).statusCode).toBe(401);
+  for (const wrong of [
+    { token: 'abcd' },
+    { environment: 'other' },
+    { token: '../' + device.token },
+    { endpoint: 'https://example.com/' },
+  ]) {
+    expect((await lea.request('PUT', url, { ...device, ...wrong })).statusCode).toBe(422);
+  }
+  for (const client of [lea, tom]) {
+    expect((await client.request('PUT', url, device)).statusCode).toBe(204);
+    const stored = await h.db.push_subscriptions.findUnique({ where: { endpoint } });
+    expect(stored?.user_id).toBe(client.user.id);
+  }
+  expect((await tom.request('DELETE', '/v1/me/push-subscription')).statusCode).toBe(204);
+  expect(await h.db.push_subscriptions.findUnique({ where: { endpoint } })).toBeNull();
+});
