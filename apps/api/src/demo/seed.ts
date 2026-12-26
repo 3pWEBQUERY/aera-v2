@@ -11,6 +11,7 @@ import { community, posts } from './community';
 import { demoMedia } from './media';
 import { offers } from './offers';
 import { profiles, type Profile } from './profiles';
+import { seedWishlist } from './wishlists';
 
 const email = (p: Profile) => p.handle + '@example.test';
 
@@ -122,6 +123,7 @@ async function createProfile(
   const { story, poll } = await posts(tx, creator_id, p, media, tiers, now);
   await tx.fan_referral_programs.create({ data: { creator_id, enabled: true, reward_kind: 'free_month' } });
   await community(tx, creator_id, owner_user_id, p, now);
+  await seedWishlist(tx, storage, uploaded, creator_id, owner_user_id, p.handle);
   return { creator_id, owner_user_id, story, poll, tier: tiers[2]!, comment: p.comment };
 }
 
@@ -168,7 +170,8 @@ export async function seedDemo(db: Db, storage: Storage, env: Env) {
   try {
     return await db.$transaction(
       async (tx) => {
-        const existing = await tx.creators.count({
+        const existing = await tx.creators.findMany({
+          select: { id: true, handle: true, owner_user_id: true },
           where: {
             OR: profiles.map((p) => ({
               handle: p.handle,
@@ -183,7 +186,14 @@ export async function seedDemo(db: Db, storage: Storage, env: Env) {
             })),
           },
         });
-        if (existing === profiles.length) return 0;
+        if (existing.length === profiles.length) {
+          // Nur die verifizierten Demo-Konten von vor Einführung der Wunschlisten ergänzen.
+          for (const p of profiles) {
+            const c = existing.find((row) => row.handle === p.handle)!;
+            await seedWishlist(tx, storage, uploaded, c.id, c.owner_user_id, p.handle);
+          }
+          return 0;
+        }
         const occupied = await tx.creators.count({
           where: { handle: { in: profiles.map((p) => p.handle) } },
         });
