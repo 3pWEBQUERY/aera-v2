@@ -180,7 +180,8 @@ export const studioPt: typeof studioDe = {
     collection: {
       add: 'Nova coleção',
       edit: 'Editar coleção',
-      none: 'Nenhuma coleção ainda. Posts de grupo que pertencem juntos, ou colocá-los em ordem como uma série.',
+      headline: { start: 'Um tema,', end: 'vários posts.' },
+      intro: 'Junte textos, fotos e vídeos numa coleção ou organize-os numa série numerada.',
       kind: 'Tipo',
       kinds: { collection: 'Colecção', series: 'Série, com partes numeradas' },
       kindShort: { collection: 'Colecção', series: 'Série' },

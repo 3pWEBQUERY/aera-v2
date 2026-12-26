@@ -1,54 +1,80 @@
 'use client';
+import Image from 'next/image';
 import type { PostDraft } from '@/lib/types';
 import { useArea } from '../area/area';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
+import styles from './collections.module.css';
 import { FeatureOff } from './feature-off';
+import { Thumb } from './post-parts';
 import { Shell } from './shell';
 
 export function Collections({ posts }: { posts: PostDraft[] }) {
   const messages = useMessages().studio;
   const t = messages.collection;
   const { data, open } = useArea();
-  const add = (
-    <button type="button" className="btn" onClick={() => open({ kind: 'collection', posts })}>
-      <Icon name="plus" size={18} />
-      {t.add}
-    </button>
-  );
+  const hasCollections = data.collections.length > 0;
+  const postsById = new Map(posts.map((post) => [post.id, post]));
   return (
-    <Shell view="collections" actions={data.collections.length ? add : undefined}>
+    <Shell view="collections">
       <FeatureOff feature="posts" />
-      <section className="panel spill" aria-label={messages.collections}>
-        {data.collections.length ? (
-          <ul>
-            {data.collections.map((item) => (
-              <li className="post-row" key={item.id}>
-                <button
-                  type="button"
-                  className="post-open"
-                  onClick={() => open({ kind: 'collection', id: item.id, posts })}
-                >
-                  <span className="art">
-                    <Icon name="collections" size={22} />
-                  </span>
-                  <span className="post-info">
-                    <strong>{item.title}</strong>
-                    <small>
-                      {t.kindShort[item.kind]} · {t.count(item.post_ids.length)}
-                    </small>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="nothing">
-            <p>{t.none}</p>
-            {add}
-          </div>
-        )}
+      <section
+        className={`scheme-light ${styles.hero}`}
+        data-compact={hasCollections || undefined}
+        aria-labelledby="collections-title"
+      >
+        <Image
+          className={styles.photo}
+          src="/sammlungen.webp"
+          width={1659}
+          height={948}
+          sizes="(max-width: 720px) 100vw, (max-width: 1600px) 58vw, 920px"
+          alt=""
+          loading="eager"
+        />
+        <div className={styles.copy}>
+          <h2 id="collections-title">
+            {t.headline.start} <em>{t.headline.end}</em>
+          </h2>
+          {!hasCollections && <p>{t.intro}</p>}
+          <button type="button" className="btn primary" onClick={() => open({ kind: 'collection', posts })}>
+            <Icon name="plus" size={18} />
+            {t.add}
+          </button>
+        </div>
       </section>
+      {hasCollections && (
+        <section className="panel spill" aria-label={messages.collections}>
+          <ul>
+            {data.collections.map((item) => {
+              const cover = postsById.get(item.post_ids[0] ?? '');
+              return (
+                <li className="post-row" key={item.id}>
+                  <button
+                    type="button"
+                    className="post-open"
+                    onClick={() => open({ kind: 'collection', id: item.id, posts })}
+                  >
+                    {cover?.media.length ? (
+                      <Thumb post={cover} />
+                    ) : (
+                      <span className="art">
+                        <Icon name="collections" size={22} />
+                      </span>
+                    )}
+                    <span className="post-info">
+                      <strong>{item.title}</strong>
+                      <small>
+                        {t.kindShort[item.kind]} · {t.count(item.post_ids.length)}
+                      </small>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </Shell>
   );
 }

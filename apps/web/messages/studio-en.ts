@@ -179,7 +179,8 @@ export const studioEn: typeof studioDe = {
     collection: {
       add: 'New collection',
       edit: 'Edit collection',
-      none: 'No collections yet. Group posts that belong together, or put them in order as a series.',
+      headline: { start: 'One topic,', end: 'many posts.' },
+      intro: 'Group text, photos and videos in a collection or arrange your posts as a numbered series.',
       kind: 'Type',
       kinds: { collection: 'Collection', series: 'Series, with numbered parts' },
       kindShort: { collection: 'Collection', series: 'Series' },
