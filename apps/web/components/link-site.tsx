@@ -363,7 +363,7 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
               title={w.networks[network]}
               data-network={network}
             >
-              <SocialIcon network={network} size={24} />
+              <SocialIcon network={network} size={24} unframed />
             </a>
           </li>,
         );
