@@ -6,6 +6,7 @@ export default tseslint.config(
     ignores: [
       '**/dist/',
       '**/public/fm-reader/runtime/',
+      'apps/ios/Ovateo/EmailProof.js',
       '**/.next/',
       '**/generated/',
       '**/next-env.d.ts',
