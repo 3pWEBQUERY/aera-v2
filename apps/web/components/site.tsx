@@ -52,12 +52,13 @@ import {
 import { TierCard, trialLabel } from './tier-card';
 import { MembershipTiers } from './membership-tiers';
 import { SectionTabs } from './section-tabs';
+import { menuTabs, savedMenu, type MenuTab } from '@/lib/page-menu';
 import { Tooltip } from './tooltip';
 
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
 export interface SiteLinks {
   home: string;
-  sections?: { kind: SiteSection; title: string }[];
+  sections?: MenuTab[];
   /** Übersicht der Foren. */
   forum?: string;
   chat?: string;
@@ -790,6 +791,9 @@ export function Site({
   const { creator, tiers, products, bundles } = page;
   const { post_display: display } = page.theme;
   const sections = siteSections(page, posts.length > 0, t);
+  const banner = page.theme.layout === 'banner';
+  const tabs = menuTabs(savedMenu(page.page.sections), sections, t.area.tabStart, banner);
+  const navigation = tabs.length > 0 && <SectionTabs items={tabs} />;
   const goal = page.funding_goal;
   const body = {
     header: () => null,
@@ -907,10 +911,9 @@ export function Site({
     <SiteFrame page={page} {...shared}>
       <div className="cp">
         <SiteProfile page={page} {...shared} />
-        {page.theme.layout === 'banner' && sections.length > 0 && (
-          <SectionTabs items={sections.map(({ kind, title }) => ({ kind, title }))} />
-        )}
+        {banner && navigation}
         <div className="cp-main">
+          {!banner && navigation}
           {!!football?.length && (
             <section className="fm-links">
               <h2>{t.fm.directory}</h2>

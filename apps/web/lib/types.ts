@@ -24,7 +24,7 @@ import type { LessonKind, Quiz } from '@aera/core/courses';
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageFont, PageMode } from '@aera/core/theme';
-import type { NOTIFICATIONS, PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
+import type { NOTIFICATIONS, PageEvent, PageLayout, PageMenu, Question, SectionKind } from '@aera/core/page';
 import type { LinkBackground, LinkBlockKind, LinkContent, LinkSettings } from '@aera/core/link-page';
 import type { Messages } from '@/messages';
 import type { DomainProblem } from '@aera/core/domain';
@@ -193,7 +193,13 @@ export interface Section {
   id?: string;
   kind: SectionKind;
   is_visible: boolean;
-  content: { title?: string; text?: string; items?: (Question | PageEvent)[] };
+  content: {
+    title?: string;
+    text?: string;
+    items?: (Question | PageEvent)[];
+    menu?: PageMenu;
+    menu_hidden?: boolean;
+  };
 }
 export interface SitePage {
   id: string;
