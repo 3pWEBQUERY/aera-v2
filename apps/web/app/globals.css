@@ -441,10 +441,20 @@ input[aria-invalid='true'] {
 /* Impressum, Datenschutz, Richtlinie und Bedingungen */
 .legal {
   gap: 28px;
+  overflow-wrap: anywhere;
+}
+.legal summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.legal details ul {
+  margin-top: 12px;
 }
 .legal section {
   display: grid;
   gap: 12px;
+  scroll-margin-top: 20px;
+  line-height: 1.6;
 }
 .legal ul {
   display: grid;

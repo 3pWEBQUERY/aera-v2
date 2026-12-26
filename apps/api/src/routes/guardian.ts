@@ -1,3 +1,4 @@
+import { LEGAL_VERSION } from '@aera/core/legal';
 import { hashToken } from '@aera/core/tokens';
 import type { guardian_consents } from '@aera/db';
 import { z } from 'zod';
@@ -7,9 +8,6 @@ import { rateLimit } from '../lib/rate-limit';
 import { normalizeEmail } from '../lib/users';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
-
-/** Stand der Bedingungen, denen die gesetzliche Vertretung zustimmt. Bei jeder Änderung des Textes anpassen. */
-const TERMS_VERSION = 'entwurf-1';
 
 const token = z.string().min(1).max(200);
 
@@ -156,7 +154,7 @@ export async function guardianRoutes(app: App) {
         where: open,
         data: {
           identity_reference: check.reference,
-          terms_version: TERMS_VERSION,
+          terms_version: LEGAL_VERSION,
           decided_at: new Date(),
         },
       });

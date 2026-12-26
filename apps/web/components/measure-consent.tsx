@@ -1,7 +1,7 @@
 'use client';
+import { LEGAL_VERSION } from '@aera/core/legal';
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import { PRIVACY_VERSION } from '@/lib/paths';
 import { useMessages } from './i18n';
 import { useAction } from './use-action';
 
@@ -21,7 +21,7 @@ export function MeasureConsent({ initial }: { initial: boolean }) {
             void run('measure', async () => {
               setChecked(analytics);
               try {
-                await api('PUT', '/privacy-consent', { analytics, policy_version: PRIVACY_VERSION });
+                await api('PUT', '/privacy-consent', { analytics, policy_version: LEGAL_VERSION });
               } catch (err) {
                 setChecked(!analytics);
                 throw err;

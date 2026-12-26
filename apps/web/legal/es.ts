@@ -1,9 +1,7 @@
-import type { LegalTexts, Operator } from './types';
+import { legalTexts } from './types';
 
-export const legalEs = ({ name, address, email, site }: Operator): LegalTexts => ({
-  draft:
-    'Este texto es un borrador, que será revisado por un abogado antes del lanzamiento y que todavía puede cambiar.',
-  updated: 'Última actualización: 24 de diciembre de 2026',
+export const legalEs = legalTexts(({ operator, imprint, contact }) => ({
+  updated: 'Actualizado el',
   others: 'Más textos jurídicos',
   names: {
     impressum: 'Aviso legal',
@@ -14,32 +12,30 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
   pages: {
     impressum: {
       title: 'Aviso legal',
-      lead: 'Que corre Ovateo y cómo llegar a nosotros.',
+      lead: 'Datos de quien gestiona Ovateo y vende los productos y servicios que se pagan en la plataforma.',
       sections: [
         {
-          title: 'Operador',
-          body: [
-            name ?? 'Nombre que se añadirá antes del lanzamiento',
-            address ?? 'Dirección que se añadirá antes del lanzamiento',
-            `Sitio web: ${site}`,
-          ],
+          title: 'Prestador y parte contratante',
+          body: imprint,
         },
-        { title: 'Contacto', body: [`Correo electrónico: [${email}](mailto:${email})`] },
+        {
+          title: 'Contacto',
+          body: [`Correo electrónico: ${contact}`],
+        },
         {
           title: 'Contenido de los creadores',
           body: [
-            'Los creadores son responsables de lo que publican en sus páginas. Si algo infringe los derechos o rompe nuestro [Política de contenido](/inhaltsrichtlinie), usted puede [reportar](/melden). Usted no necesita una cuenta.',
+            'Los creadores responden de sus publicaciones. Puede [denunciar](/melden) infracciones de sus derechos o de nuestra [política de contenidos](/inhaltsrichtlinie) sin una cuenta.',
           ],
         },
         {
           title: 'Imágenes y películas en la página de inicio',
           body: [
-            'Las imágenes y películas en la página de inicio fueron generadas con inteligencia artificial. La gente y los perfiles mostrados allí como ejemplos no existen.',
+            'La página de inicio incluye imágenes y vídeos generados con inteligencia artificial y perfiles ficticios. No se garantizan ingresos ni audiencia.',
           ],
         },
       ],
     },
-
     datenschutz: {
       title: 'Política de privacidad',
       lead: 'Qué datos procesamos, por qué, quién lo recibe y qué usted puede decidir.',
@@ -47,8 +43,8 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: '¿Quién es responsable?',
           body: [
-            `El controlador es ${[name ?? 'el operador de Ovateo', address].filter(Boolean).join(', ')}. Respondemos a las preguntas de privacidad en [${email}](mailto:${email}).`,
-            'Se aplica la Ley de Protección de Datos Suiza. Para las personas de la UE, también se aplica el Reglamento General de Protección de Datos (GDPR).',
+            `El responsable del tratamiento es ${operator}. Para cuestiones de protección de datos, escriba a ${contact}.`,
+            'Se aplica la Ley Federal Suiza de Protección de Datos. También respetamos el Reglamento General de Protección de Datos de la UE (RGPD) cuando el tratamiento entra en su ámbito de aplicación.',
           ],
         },
         {
@@ -56,19 +52,22 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
           body: [
             {
               list: [
-                'Cuenta: dirección de correo electrónico, nombre de la pantalla, imagen, idioma, colores, claves y segundo factor. No hay contraseña.',
+                'La cuenta incluye correo, nombre visible, imagen, idioma, preferencias de visualización, claves de acceso y segundo factor. Ovateo no almacena contraseñas de acceso.',
                 'Sesiones: dirección IP, navegador y tiempo de último uso, para que pueda detectar los registros que no son suyos.',
                 'Creadores: fecha de nacimiento, nombre y contenido de la página, y para personas menores de 18 años el nombre y dirección de correo electrónico de su tutor legal.',
                 'Compras: lo que usted compró, cantidad, moneda, recibos, y la marca y los últimos cuatro dígitos de la tarjeta. Nunca vemos el número completo de la tarjeta.',
                 'Usar con una cuenta: a quién sigues, comentarios, reacciones, respuestas de encuestas, mensajes, hasta dónde has visto o escuchado y, mientras eres miembro, en qué días has visitado la página del creador. El creador sólo aprende que visitas menos que antes. Eliminamos estos días después de 90 días.',
                 'Canales que los creadores vinculan en Twitch, YouTube y Kick: ver la sección “Canales enlazados” a continuación.',
-                'Archivos que subes. Eliminamos los datos de ubicación de las imágenes.',
+                'Almacenamos los archivos que se suben. Las imágenes preparadas para su visualización no incluyen los metadatos de la cámara ni la ubicación. Los creadores pueden guardar notas internas sobre los miembros.',
                 'Informes, solicitudes de formulario de contacto y solicitudes de reserva.',
                 'Llamadas de vídeo: el tiempo, el tema y cuando ambos lados estaban en la habitación. Imágenes y sonido viaje cifrado de navegador a navegador o a través de nuestro servidor y no se registran. Si un creador conecta un calendario, sólo almacenamos cuando están ocupados.',
                 'Sesiones de grupo: el tiempo, tu lugar y cuando estabas en la habitación. Todo el grupo ve tu nombre y lo que compartas a través de tu cámara y micrófono. Viajes de imagen y sonido encriptados de navegador a navegador o a través de nuestro servidor y no se registran.',
                 'Descargas: cuando descargas un archivo protegido, lleva tu nombre y un código. El creador puede utilizarlo para ver quién lo ha descargado.',
                 'Alimentación de podcast: cuando su enlace personal fue usado por última vez y, por un día, de cuántas conexiones.',
                 'Registros técnicos: nuestros servidores registran solicitudes con la dirección IP para detectar errores y ataques.',
+                'Las personas autorizadas del equipo pueden leer mensajes y adjuntos y contestar en nombre de la página. Las preguntas de pago son visibles en el foro correspondiente. Las conexiones directas de vídeo pueden revelar la IP a otros participantes.',
+                'Guardamos el progreso y los resultados de los cursos. Contamos visitas y clics diarios y podemos asociar campañas y recomendaciones a pedidos. Las compras, la suscripción y la actividad pueden activar mensajes o ventajas personalizadas. Gestione sus [notificaciones](/konto/benachrichtigungen).',
+                'Recibimos datos de contacto de quienes envían regalos o invitaciones e importan miembros de Patreon. Para importar perfiles de Instagram, Facebook, TikTok o X utilizamos un token temporal y conservamos el enlace propuesto diez minutos. Solo se publica al guardarlo.',
               ],
             },
           ],
@@ -104,20 +103,21 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
           body: [
             {
               list: [
-                'El creador que sigue, escribe o compra de: su nombre de pantalla y lo que sucede entre usted. Sólo ven su dirección de correo electrónico si usted es un miembro o ha acordado recibir sus correos electrónicos.',
+                'Los creadores ven las interacciones y compras. Las listas muestran el correo de los miembros y seguidores que aceptaron los envíos. Para tramitar pedidos, el creador recibe los datos de contacto, dirección, personalización, seguimiento y devoluciones. El transportista recibe los datos necesarios para la entrega.',
                 'Los espectadores de un flujo en vivo: si un creador se transmite, pueden mostrar su nombre de pantalla y la cantidad cuando usted propina, se une o compra, incluso en una tabla de clasificación. Su mensaje con una punta puede aparecer y ser leído en voz alta. Una persona que aprueba los mensajes para el creador puede verlo primero.',
-                'Stripe para pagos, pagos, protección del fraude y verificación de la identidad de los creadores ([Política de privacidad de Stripe](https://stripe.com/privacy)).',
-                'Reenviar por enviar nuestros correos electrónicos ([Política de privacidad de Resend](https://resend.com/legal/privacy-policy)).',
+                '[Stripe](https://stripe.com/privacy) gestiona pagos, transferencias, prevención del fraude y verificación de identidad de creadores y representantes legales.',
+                '[Resend](https://resend.com/legal/privacy-policy) recibe la dirección, el asunto y el mensaje para enviar correos y comunica devoluciones y quejas.',
                 'Google, Apple, Mozilla o Microsoft, si se activan las notificaciones. La empresa detrás de su navegador las entrega. Encriptamos el contenido para que sólo su dispositivo pueda leerlo.',
-                'OpenAI, si usted como creador busca un video para resaltar. Convertimos el sonido en texto en nuestro propio servidor. Sólo este texto va a la IA de OpenAI, que sugiere momentos, sin imagen, sonido o su nombre. OpenAI generalmente lo mantiene durante no más de 30 días y no entrena modelos con él ([cómo OpenAI maneja los datos](https://developers.openai.com/api/docs/guides/your-data)).',
-                'El proveedor de nuestro servidor. La base de datos, archivos y copias de seguridad se almacenan allí.',
+                'Si el creador solicita fragmentos destacados, nuestro servidor transcribe el audio. [OpenAI](https://developers.openai.com/api/docs/guides/your-data) recibe el texto con marcas de tiempo, incluidos posibles datos personales mencionados, sin audio ni vídeo.',
+                '[netcup GmbH](https://www.netcup.com/de/kontakt/datenschutzerklaerung) aloja nuestros servidores, archivos, bases de datos y copias de seguridad en Alemania.',
+                'Desde su activación, [Cloudflare](https://www.cloudflare.com/privacypolicy/) procesa en su red direcciones IP, solicitudes, datos del navegador y registros de seguridad para distribuir contenidos y evitar ataques. Puede utilizar cookies de seguridad.',
                 'Apple o Google, si firmas con ellos. La siguiente sección explica lo que sucede entonces.',
                 'Jugadores de terceros: si una página de enlace contiene vídeo o música de YouTube, Vimeo, Spotify, Apple, SoundCloud, TikTok o Twitch, o una página del creador muestra un flujo en vivo de Twitch, YouTube o Kick, que el proveedor recibe su dirección IP y puede establecer sus propias cookies. El jugador sólo carga cuando la toca.',
                 'Autoridades, donde la ley lo requiera.',
               ],
             },
             'No vendemos datos y no mostramos anuncios.',
-            'Stripe, Reenviar, OpenAI, Apple, Google y los proveedores de terceros jugadores también procesan datos en los EE.UU. La transferencia se basa en salvaguardias reconocidas como el Marco de Privacidad de Datos o cláusulas contractuales estándar.',
+            `Además de Suiza y Alemania, los destinos incluyen Irlanda, Estados Unidos y, para Shield, Canadá. Sin protección adecuada se precisan garantías como cláusulas tipo adaptadas a Suiza o una excepción legal. El Swiss-U.S. Data Privacy Framework solo cubre a destinatarios certificados dentro de su ámbito. Solicite detalles a ${contact}.`,
           ],
         },
         {
@@ -134,11 +134,11 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
             },
             'Utilizamos estos detalles solo para crear tu cuenta, reconocerte y enviarte correos electrónicos del Ovateo. La base es nuestro contrato contigo. Almacenamos el identificador y el tiempo de la conexión, para una nueva cuenta también la dirección de correo electrónico, y para Apple el token, cifrado. No almacenamos ninguna ficha del Google.',
             'Si el proveedor no ejecuta su buzón de correo en sí mismo, le enviaremos un enlace de inicio de sesión para estar seguro y no conecte nada.',
-            'No vendemos detalles de su cuenta de Apple o Google, no los use para publicidad y no entrena inteligencia artificial con ellos. Sólo su dirección de correo electrónico se transmite: a los servicios de la sección anterior donde Ovateo lo necesita, como Resend para el envío de correos electrónicos, y a los creadores cuyo miembro usted es o cuyos correos electrónicos usted accedió. Por nuestro lado, alguien mira estos detalles sólo para ayudarle, para proteger la seguridad o para cumplir con la ley.',
+            'Usamos los datos de acceso de Apple y Google para gestionar la cuenta y las comunicaciones asociadas. No los vendemos ni utilizamos para publicidad o entrenamiento de modelos de IA. Para el correo se aplican las reglas de comunicación anteriores.',
             'El uso de Ovateo de la información recibida de Google APIs se ajusta a los [Google API Servicios Política de datos de usuario](https://developers.google.com/terms/api-services-user-data-policy), incluyendo los requisitos de Uso Limitado.',
             {
               list: [
-                'Si eliminas tu cuenta Ovateo, eliminamos el identificador y el token y revocamos el acceso en Apple. Desaparecen de copias de seguridad después de 14 días.',
+                'Si eliminas tu cuenta Ovateo, eliminamos el identificador y el token y revocamos el acceso en Apple.',
                 'Puede terminar la conexión en cualquier momento, en [Google bajo “Connecciones”](https://myaccount.google.com/connections) o [en la configuración de su cuenta de Apple](https://support.apple.com/102571).',
                 'Si lo terminas en Apple, te firmamos por todas partes y eliminamos la conexión. Queda tu cuenta Ovateo. Con una dirección oculta, nuestros correos electrónicos ya no te llegan. Así que si ya no quieres usar Ovateo, borra [su cuenta](/konto/datenschutz) primero.',
               ],
@@ -178,7 +178,7 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: 'Comprobando las cargas',
           body: [
-            'Verificamos automáticamente cada archivo cargado para malware en nuestro propio servidor. Si se encuentra algo, bloqueamos el archivo y le decimos a la persona por correo electrónico. Usted puede pedir a un humano que mire el caso.',
+            `Analizamos archivos en nuestro servidor para detectar software malicioso. Una vez activado, [Shield de Project Arachnid](https://projectarachnid.com/en/) recibe en Canadá imágenes y vídeos para detectar material conocido de abuso sexual infantil. Se excluyen los adjuntos de mensajes privados. Ante un bloqueo automático puede presentar alegaciones y solicitar una revisión humana a ${contact}.`,
             'Nuestros moderadores miran el contenido reportado y las muestras aleatorias. Sólo leen mensajes privados si alguien en la conversación los informa.',
           ],
         },
@@ -188,11 +188,14 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
             {
               table: [
                 ['Nombre', '¿Para qué?'],
-                ['sesiones, csrf', 'Mantiene su firma y protege contra el acceso no autorizado'],
+                [
+                  'session, csrf',
+                  'Acceso y seguridad de las solicitudes hasta 400 días. La sesión caduca tras 30 días de inactividad.',
+                ],
                 ['locale', 'Recuerda tu idioma por un año'],
-                ['barra lateral', 'Recuerda cómo configurar la barra lateral durante un año'],
-                ['Inicia sesión con Apple, Google o Discord', 'Protege el registro por unos minutos'],
-                ['Identificador de medición', 'Sólo con su consentimiento'],
+                ['sidebar', 'Recuerda cómo configurar la barra lateral durante un año'],
+                ['oauth_state, channel_state, discord_state, profile_state', '10 min'],
+                ['visitor', 'Guarda la elección de medición durante 24 horas.'],
                 [
                   'Aplicación web',
                   'Una página para cuando estés fuera de línea, los mensajes en tu lista de lectura, y si este dispositivo recibe notificaciones',
@@ -204,6 +207,7 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
               ],
             },
             'Durante un pago, Stripe establece sus propias cookies para detectar fraude. No hay cookies publicitarias.',
+            'Puede rechazar cookies y borrar los datos del sitio, incluido el carrito, en el navegador. Algunas funciones pueden quedar inhabilitadas. Desactive la medición opcional en [Privacidad](/konto/datenschutz).',
           ],
         },
         {
@@ -218,7 +222,7 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Exportaciones de datos durante siete días.',
                 'Copias Watermarked por un día. El registro de quién ha descargado el archivo hasta que elimine su cuenta o el archivo se elimina.',
                 'Eventos de canales conectados durante 14 días, alertas creadas desde ellos durante 30 días.',
-                'Copias de seguridad durante 14 días. Después de eso, los datos borrados se han ido de ellos también.',
+                'La cuenta se elimina pasados al menos 14 días. Las suscripciones, liquidaciones o disputas pendientes pueden retrasarlo. Pueden conservarse documentos obligatorios y accesos adquiridos. Las copias de seguridad se sustituyen periódicamente.',
               ],
             },
           ],
@@ -227,7 +231,7 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
           title: 'Sus derechos',
           body: [
             'Usted puede ver, corregir, tomar con usted y eliminar sus datos. Usted puede comenzar una exportación o eliminación usted mismo debajo de [Cuenta, Privacidad](/konto/datenschutz). También puede oponerse al procesamiento o tener restringido.',
-            `Escríbanos al [${email}](mailto:${email}). Respondemos dentro de 30 días.`,
+            `Para ejercer sus derechos o retirar el consentimiento, escriba a ${contact}. El acceso suele ser gratuito y se facilita en 30 días.`,
             'Usted puede presentar una queja con el [Federal Data Protection and Information Commissioner](https://www.edoeb.admin.ch), o en la UE con la autoridad supervisora donde vive.',
           ],
         },
@@ -239,7 +243,6 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
         },
       ],
     },
-
     inhaltsrichtlinie: {
       title: 'Política de contenido',
       lead: 'Se aplica a todo en Ovateo: publicaciones, archivos, mensajes, comentarios, perfiles y ofertas. También se aplica al contenido hecho con inteligencia artificial.',
@@ -248,6 +251,7 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
           title: 'Lo que se permite',
           body: [
             'Usted puede publicar y vender su propio contenido si usted tiene todos los derechos necesarios. Describe cada oferta para que los fans sepan lo que obtendrán antes de comprar. Label pagó publicidad.',
+            'Obtenga permiso antes de grabar llamadas. Identifique las representaciones sintéticas realistas que puedan inducir a error. Se prohíben la suplantación, el acoso sexual a menores, las amenazas, la difusión de datos privados y el phishing.',
           ],
         },
         {
@@ -276,7 +280,7 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: 'Edad',
           body: [
-            'Los creadores y aficionados tienen al menos 16 años. Los creadores menores de 18 años necesitan el consentimiento de su tutor legal y no pueden ofrecer mensajes pagados o apegos.',
+            'Los creadores menores de 18 años necesitan autorización de su representante legal. No pueden cobrar por mensajes, adjuntos, peticiones personalizadas, rondas de preguntas, videollamadas ni sesiones de grupo.',
           ],
         },
         {
@@ -285,7 +289,7 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
             {
               list: [
                 'Stripe verifica la identidad de cada creador antes de que las ofertas pagadas sean visibles.',
-                'Cada carga se verifica automáticamente para el malware. También revisamos muestras aleatorias a mano.',
+                'Hacemos controles por muestreo. Puede solicitar una revisión humana de los bloqueos automáticos.',
                 'Miramos la página antes del primer pago.',
               ],
             },
@@ -294,7 +298,7 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: 'Contenido de presentación',
           body: [
-            'Puedes informar de cualquier página, correo, comentario, producto y cualquier mensaje que recibas. Revisamos casos graves dentro de 24 horas y todos los demás dentro de 3 días hábiles.',
+            'Puede denunciar contenido público sin cuenta indicando su correo y mensajes privados desde la conversación. Los plazos previstos son 24 horas para protección de menores y contenido ilegal, 72 horas para derechos de autor, acoso, fraude y contenido sexual y 7 días para los demás casos.',
             'Si algo infringe sus derechos de autor, elija “Copyright” en el [formulario de informe](/melden). Entonces pediremos los detalles que necesitamos.',
           ],
         },
@@ -316,12 +320,11 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
                 ],
               ],
             },
-            `La persona afectada recibe las razones por correo electrónico y puede apelar dentro de 14 días: [${email}](mailto:${email}). Un humano revisa cada apelación. En el caso de los delitos, podemos dejar fuera las razones.`,
+            `La persona afectada recibe las razones por correo electrónico y puede apelar dentro de 14 días: ${contact}. Un humano revisa cada apelación. En el caso de los delitos, podemos dejar fuera las razones.`,
           ],
         },
       ],
     },
-
     nutzungsbedingungen: {
       title: 'Términos de uso',
       lead: 'Lo que se aplica cuando usas Ovateo como fan o como creador.',
@@ -329,8 +332,8 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: '1. Con quién está el contrato',
           body: [
-            `Ovateo es operado por ${[name ?? 'el operador nombrado en el aviso legal', address].filter(Boolean).join(', ')}. Al crear una cuenta o hacer su primera compra, usted entra en un contrato con nosotros.`,
-            'Cuando usted compra algo en la página de un creador, Ovateo es el vendedor. El creador hace el contenido y es responsable de él.',
+            `Ovateo es operado por ${operator}. Al crear una cuenta o hacer su primera compra, usted entra en un contrato con nosotros.`,
+            `El vendedor de los pedidos pagados en Ovateo es ${operator}. Los creadores suministran el contenido, bienes o servicios. Diríjase a nosotros en caso de problemas de entrega, acceso o defectos.`,
           ],
         },
         {
@@ -338,15 +341,17 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
           body: [
             'Usted debe tener al menos 16 años y dar la información correcta. Proteger el acceso a su buzón de correo electrónico, porque lo utiliza para iniciar sesión. No comparta su cuenta.',
             'Si usted compra como invitado, creamos una cuenta para su dirección de correo electrónico para que pueda encontrar sus compras de nuevo.',
+            'Los creadores menores de 18 años necesitan autorización de su representante legal. No pueden cobrar por mensajes, adjuntos, peticiones personalizadas, rondas de preguntas, videollamadas ni sesiones de grupo.',
           ],
         },
         {
           title: '3. Compra',
           body: [
-            'El contrato se concluye cuando se hace clic en el botón que muestra la cantidad a la salida y el pago tiene éxito. Usted recibe un recibo por correo electrónico.',
+            'Revise y corrija el pedido antes de confirmarlo. Su confirmación es vinculante. Aceptamos el pedido al confirmar el pago o habilitar el acceso y enviamos una confirmación electrónica.',
             'El precio mostrado es el precio final. Dependiendo de su tarjeta, su banco puede cobrar sus propios honorarios. Los pagos son procesados por Stripe.',
             'El contenido comprado es para su uso personal. Usted no puede pasar, revenderlo o mostrarlo públicamente a menos que el creador lo permita.',
             'Si un creador archiva un post o producto, usted mantiene su acceso. Si tenemos que bloquear algo que compró por razones legales, usted puede pedir un reembolso.',
+            'En mercancías y encargos rigen la variante, el plazo y la entrega o recogida elegidos. Pueden aplicarse gastos de importación. En [Pedidos](/bestellungen) puede seguir envíos, solicitar devoluciones y cancelar paquetes mensuales. Estos incluyen el envío y requieren una suscripción de pago activa y existencias.',
           ],
         },
         {
@@ -359,6 +364,7 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Puedes pausarla entre 1 y 3 meses. Durante ese tiempo no pagas ni tienes acceso.',
                 'Si un pago falla, le avisaremos y probaremos de nuevo. Su acceso continúa durante 7 días y luego se suspende. Después de 21 días sin pago, la membresía termina.',
                 'Si el creador cambia el precio de un nivel, usted mantiene su precio actual.',
+                'Si no cancela antes de que termine la prueba, la suscripción pasa a ser de pago al precio indicado. Los regalos, alquileres y pases temporales no se renuevan automáticamente.',
               ],
             },
           ],
@@ -366,15 +372,15 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: '5. Derecho de retiro',
           body: [
-            'Si usted vive en la UE, generalmente puede retirarse de una compra dentro de 14 días sin dar una razón.',
-            'Para el contenido digital, este derecho termina tan pronto como desbloqueamos el contenido. Es por eso que usted está expresamente de acuerdo en el checkout que desea acceso de inmediato y así perder su derecho de retiro. Para un mensaje pagado, termina con la respuesta.',
-            `Para retirarse, envíe un correo electrónico a [${email}](mailto:${email}) con su nombre y el número de recibo. Reembolsamos la cantidad dentro de 14 días utilizando el mismo método de pago.`,
+            'En Suiza no existe por regla general un derecho de desistimiento para compras en línea. Se mantienen los derechos por defectos y las cancelaciones pactadas. Cuando se aplica la normativa de la UE, el plazo suele ser de 14 días desde la recepción del bien o la celebración del contrato de servicios o contenido digital.',
+            'Los bienes personalizados pueden quedar excluidos. Para perder anticipadamente el derecho sobre contenido digital de pago deben iniciarse las prestaciones con consentimiento expreso, reconocimiento de la pérdida y la confirmación exigida. Los servicios requieren en general ejecución completa con dicho consentimiento y reconocimiento.',
+            `Envíe una declaración inequívoca a ${contact} o por correo postal. Si procede, devuelva los bienes en 14 días. Por regla general reembolsamos en 14 días por el medio original, sujeto a la recepción de los bienes o del justificante de envío.`,
           ],
         },
         {
           title: '6. Reembolsos',
           body: [
-            `Si algo no funciona o algo que se anunció falta, póngase en contacto con el creador o [${email}](mailto:${email}). El creador o podemos devolver una compra en su totalidad o en parte. Después de un reembolso completo, su acceso termina.`,
+            `Si algo no funciona o algo que se anunció falta, póngase en contacto con el creador o ${contact}. El creador o podemos devolver una compra en su totalidad o en parte. Después de un reembolso completo, su acceso termina.`,
           ],
         },
         {
@@ -382,20 +388,21 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
           body: [
             'Para un mensaje pagado, usted ve antes de comprar por cuando el creador tiene que responder. Si no contestan a tiempo, usted obtiene automáticamente la cantidad completa de vuelta.',
             'Los consejos son voluntarios y no reciben nada a cambio. No son donaciones para fines fiscales.',
+            'Reembolsamos las preguntas sin respuesta tres días después del cierre y las solicitudes retiradas antes de la aceptación, rechazadas o no entregadas a tiempo.',
+            'Puede cancelar sin coste dentro del plazo indicado. Reembolsamos si el creador cancela o no se conecta antes de la mitad de la sesión. Su propia ausencia no basta para exigir un reembolso.',
           ],
         },
         {
           title: '8. También para los creadores: su página',
           body: [
-            'En la versión actual, cada cuenta puede tener una página de creador. Para ofertas pagadas, usted establece los pagos y verificar su identidad con Stripe. Los [Stripe términos para cuentas conectadas](https://stripe.com/legal/connect-account) se aplican a esto también.',
-            'Si usted es menor de 18 años, necesita el consentimiento de su tutor legal. Los mensajes pagados y los apegos sólo están disponibles a partir de los 18 años.',
+            'Para ofrecer servicios de pago necesita una cuenta de cobro habilitada y verificar su identidad. Se aplica el [acuerdo de cuentas conectadas de Stripe](https://stripe.com/legal/connect-account).',
             'Su contenido sigue siendo suyo. Usted nos permite almacenar, convertir, mostrar y vender en su nombre durante tanto tiempo como sea en Ovateo o los compradores tienen acceso a él.',
             'Si vincula un canal, las reglas de la plataforma siguen vigentes allí, para YouTube el [YouTube Condiciones de servicio](https://www.youtube.com/t/terms). Usted decide lo que su canal responde al comando chat.',
             'Usted confirma que usted tiene todos los derechos necesarios y usted sigue el [Política de contenido](/inhaltsrichtlinie). Si terceros hacen reclamaciones contra nosotros debido a su contenido, usted es responsable de ellos si la infracción fue su culpa.',
           ],
         },
         {
-          title: '9. También para los creadores: honorarios y pagos',
+          title: '9. Comisiones y pagos a creadores',
           body: [
             {
               table: [
@@ -405,7 +412,7 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
                 ['Ventas en el plan Premium, CHF 99 por mes', '1%'],
                 ['Ventas en el plan de negocios, CHF 149 por mes', '0%'],
                 ['Propinas', '0%'],
-                ['Stripe cuota de pago', 'Según las tarifas de Stripe, sin recargo'],
+                ['Comisiones de pago de Stripe', 'Coste real sin recargo'],
               ],
             },
             'Cargamos un plan pagado cada mes con antelación. Puedes cancelarlo en cualquier momento, efectivo al final del mes pagado. Una actualización se aplica de inmediato y cuesta la diferencia para el resto del mes; una rebaja se aplica desde el siguiente cargo.',
@@ -419,6 +426,7 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
               ],
             },
             'Usted puede archivar los mensajes y productos que han sido vendidos pero no eliminarlos, por lo que los compradores mantienen su acceso.',
+            'Las comisiones excluyen impuestos y portes netos. Gestione su plan en el [estudio](/studio/tarif). Rigen las participaciones acordadas al pagar. Los creadores deben disponer de los derechos, atender los pedidos y proteger los datos de los clientes.',
           ],
         },
         {
@@ -451,10 +459,11 @@ export const legalEs = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: '14. Derecho y jurisdicción',
           body: [
-            'Se aplica la ley suiza. Si usted vive en la UE, las protecciones obligatorias de su país de residencia permanecen en vigor. Los tribunales en el lugar de negocio del operador tienen jurisdicción, y para los consumidores también los tribunales donde viven.',
+            'Rige el derecho sustantivo suizo cuando la elección de ley sea admisible. Se mantienen las normas imperativas de protección al consumidor. Se aplican los fueros legales, incluidos los obligatorios en materia de consumo.',
           ],
         },
       ],
     },
   },
-});
+  contents: 'Índice',
+}));

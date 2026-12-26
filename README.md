@@ -264,7 +264,7 @@ Unter `/studio/discord` verbindet ein Creator seinen Server und ordnet jeder Stu
 
 - Die Oberfläche, das Hilfecenter und die Anmeldelinks unterstützen Deutsch, Englisch, Spanisch, Französisch, Italienisch, Niederländisch und Portugiesisch. `PAGE_LOCALES` in `packages/core/src/translation.ts` ist die gemeinsame Liste für Web und API.
 - Beim ersten Aufruf entscheidet `Accept-Language` mit den Gewichtungen des Browsers. Regionale Varianten wie `fr-CH` und `pt-BR` verwenden die passende Grundsprache. Ohne passenden Eintrag gilt standardmässig Deutsch. Eine manuelle Auswahl im Sprachmenü hat Vorrang. «Automatisch» entfernt das Sprach-Cookie der aktuellen Domain.
-- Die Texte liegen unter `apps/web/messages`. `apps/web/lib/languages.test.ts` vergleicht die Sprachdateien und prüft unter anderem Platzhalter und die Hilfesuche. Die Rechtstexte unter `apps/web/legal` sind Entwürfe.
+- Die Texte liegen unter `apps/web/messages`. `apps/web/lib/languages.test.ts` vergleicht die Sprachdateien und prüft unter anderem Platzhalter und die Hilfesuche. Die Rechtstexte unter `apps/web/legal` sind in allen sieben Sprachen verfügbar.
 - Transaktionsmails, Belege, Monatsabrechnungen und Zertifikate unterstützen alle sieben Sprachen. E-Mails verwenden die gespeicherte Sprache des Empfängers, bei Terminbuchungen und Wartelisten die Sprache der Anmeldung. Für [Rechnungen und Belegmails von Stripe](https://docs.stripe.com/invoicing/customize#customer-preferred-languages) übergibt die API die Kontosprache beim Anlegen des Stripe-Kunden und beim Speichern der Sprache im Profil.
 - Die Flaggenbilder im Sprachmenü stammen von [Flagpedia](https://flagpedia.net/download/api) und werden lokal ausgeliefert.
 - `creators.locale` bezeichnet die Originalsprache. Unter `/studio/sprachen` können Creator für jede weitere Sprache einen eigenen Entwurf bearbeiten und veröffentlichen. Das betrifft Profil, Abschnitte, Mitgliedschaften, Produkte und Link-Seiten. Beiträge bleiben in ihrer Sprache.
@@ -525,7 +525,11 @@ Der Worker erneuert seine Bereitschaft in Redis alle 15 Sekunden. Bleibt sie 45 
 
 ## Rechtstexte
 
-`/impressum`, `/datenschutz`, `/inhaltsrichtlinie` und `/nutzungsbedingungen` stehen in `apps/web/legal/`, deutsch und englisch. Name und Adresse kommen aus `LEGAL_NAME` und `LEGAL_ADDRESS`, die Kontaktadresse aus `SUPPORT_EMAIL`; alle drei braucht auch das Web. Es sind Entwürfe: Der Hinweis oben auf jeder Seite (`draft`) fällt erst nach der rechtlichen Prüfung weg. Zu klären sind dabei besonders der Widerruf in der EU samt Widerrufsschaltfläche (Pflicht seit 19. Juni 2026), eine Vertretung in der EU nach Art. 27 DSGVO und der Anbieter des Servers. Kommt Shield dazu, braucht die Datenschutzerklärung einen Satz dazu.
+Die vier Seiten `/impressum`, `/datenschutz`, `/inhaltsrichtlinie` und `/nutzungsbedingungen` liegen unter `apps/web/legal/`. Für den Livebetrieb in Web und API dieselben Werte für `LEGAL_NAME` und `LEGAL_ADDRESS` hinterlegen. Web und Worker verwenden `SUPPORT_EMAIL`. Die im Web hinterlegte `VAT_NUMBER` erscheint im Impressum, sofern sie gesetzt ist.
+
+Bei Änderungen der Rechtstexte alle Übersetzungen abgleichen und `LEGAL_VERSION` in `packages/core/src/legal.ts` aktualisieren. Das Datum steht auf den Seiten und in neuen Nachweisen für Messung und Zustimmung der gesetzlichen Vertretung. Frühere Nachweise bleiben unverändert. Der Sprach- und Navigationstest steht in `apps/web/e2e/legal.spec.ts`.
+
+Hosting und Sicherungen liegen bei netcup in Deutschland. Für Cloudflare und Shield von Project Arachnid beschreibt der Text die Verarbeitung ab Aktivierung. Vor dem Einschalten die konkreten Datenflüsse, Empfängerländer und vertraglichen Garantien mit den Angaben abgleichen. Bei Angeboten an EU-Verbraucher insbesondere die Online-Widerrufsfunktion und eine mögliche Vertretung nach Art. 27 DSGVO prüfen.
 
 ## Betrieb auf Railway
 

@@ -1,3 +1,4 @@
+import { LEGAL_VERSION } from '@aera/core/legal';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { legalDe } from '@/legal/de';
@@ -10,9 +11,10 @@ import { LanguageSwitch } from './i18n';
 
 /** Name und Adresse gelten wie in der Kasse. */
 const operator = (): Operator => ({
-  name: process.env.LEGAL_NAME || undefined,
-  address: process.env.LEGAL_ADDRESS || undefined,
-  email: process.env.SUPPORT_EMAIL || 'support@ovateo.com',
+  name: process.env.LEGAL_NAME?.trim() || 'Ovateo',
+  address: process.env.LEGAL_ADDRESS?.trim() || undefined,
+  vatNumber: process.env.VAT_NUMBER?.trim() || undefined,
+  email: process.env.SUPPORT_EMAIL?.trim() || 'support@ovateo.com',
   site: webOrigin(),
 });
 
@@ -84,14 +86,17 @@ function Block({ block }: { block: LegalBlock }) {
   );
 }
 
-export const legalMetadata = (page: LegalPage) => async (): Promise<Metadata> => ({
-  title: (await texts()).pages[page].title,
-});
+export const legalMetadata = (page: LegalPage) => async (): Promise<Metadata> => {
+  const { title, lead } = (await texts()).pages[page];
+  return { title, description: lead };
+};
 
-/** Eine der vier Rechtsseiten. Der Hinweis «Entwurf» bleibt, bis die Texte rechtlich geprüft sind. */
 export async function Legal({ page }: { page: LegalPage }) {
   const t = await texts();
   const { title, lead, sections } = t.pages[page];
+  const date = new Intl.DateTimeFormat(await getLocale(), { dateStyle: 'long', timeZone: 'UTC' }).format(
+    new Date(LEGAL_VERSION),
+  );
   return (
     <>
       <header className="mast">
@@ -101,16 +106,29 @@ export async function Legal({ page }: { page: LegalPage }) {
       <main id="inhalt" className="column legal">
         <h1>{title}</h1>
         <p className="lead">{lead}</p>
-        <p className="notice">{t.draft}</p>
-        {sections.map((section) => (
-          <section key={section.title}>
+        <p className="sub">
+          {t.updated} <time dateTime={LEGAL_VERSION}>{date}</time>
+        </p>
+        {sections.length > 5 && (
+          <details>
+            <summary>{t.contents}</summary>
+            <ul>
+              {sections.map((section, i) => (
+                <li key={section.title}>
+                  <a href={`#s${i + 1}`}>{section.title}</a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {sections.map((section, i) => (
+          <section key={section.title} id={`s${i + 1}`}>
             <h2>{section.title}</h2>
             {section.body.map((block, i) => (
               <Block key={i} block={block} />
             ))}
           </section>
         ))}
-        <p className="sub">{t.updated}</p>
         <nav aria-label={t.others}>
           {LEGAL_PAGES.filter((other) => other !== page).map((other) => (
             <Link key={other} href={`/${other}`}>

@@ -1,9 +1,7 @@
-import type { LegalTexts, Operator } from './types';
+import { legalTexts } from './types';
 
-export const legalNl = ({ name, address, email, site }: Operator): LegalTexts => ({
-  draft:
-    'Deze tekst is een ontwerp, zal vóór de lancering door een advocaat worden herzien en kan nog veranderen.',
-  updated: 'Laatst bijgewerkt: 24 december 2026',
+export const legalNl = legalTexts(({ operator, imprint, contact }) => ({
+  updated: 'Bijgewerkt op',
   others: 'Meer wetteksten',
   names: {
     impressum: 'Colofon',
@@ -14,32 +12,30 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
   pages: {
     impressum: {
       title: 'Colofon',
-      lead: 'Die Ovateo rijdt en ons kan bereiken.',
+      lead: 'Gegevens van de aanbieder die Ovateo beheert en de verkopen via de kassa van Ovateo afhandelt.',
       sections: [
         {
-          title: 'Operator',
-          body: [
-            name ?? 'Naam die vóór lancering moet worden toegevoegd',
-            address ?? 'Adres dat vóór de lancering moet worden toegevoegd',
-            `Website: ${site}`,
-          ],
+          title: 'Aanbieder en contractspartij',
+          body: imprint,
         },
-        { title: 'Contactpersoon', body: [`E-mail: [${email}](mailto:${email})`] },
+        {
+          title: 'Contactpersoon',
+          body: [`E-mail: ${contact}`],
+        },
         {
           title: 'Inhoud door makers',
           body: [
-            "Makers zijn verantwoordelijk voor wat ze publiceren op hun pagina's. Als iets inbreuk maakt op rechten of onze [inhoudsbeleid](/inhaltsrichtlinie), kunt u [rapporteer het](/melden). U hoeft niet nodig een account.",
+            'Makers zijn verantwoordelijk voor hun publicaties. U kunt inbreuken op uw rechten of ons [inhoudsbeleid](/inhaltsrichtlinie) zonder account [melden](/melden).',
           ],
         },
         {
           title: 'Afbeeldingen en films op de homepage',
           body: [
-            'De beelden en films op de homepage werden gegenereerd met kunstmatige intelligentie. De mensen en profielen die daar worden getoond als voorbeelden bestaan niet.',
+            'De startpagina bevat met AI gemaakte beelden en films en fictieve profielen. Bereik en inkomsten zijn niet gegarandeerd.',
           ],
         },
       ],
     },
-
     datenschutz: {
       title: 'Privacybeleid',
       lead: 'Welke data we verwerken, waarom, wie het ontvangt en wat je kunt beslissen.',
@@ -47,8 +43,8 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: 'Wie is verantwoordelijk?',
           body: [
-            `De controller is ${[name ?? 'de exploitant van Ovateo', address].filter(Boolean).join(', ')}. We beantwoorden privacy vragen op [${email}](mailto:${email}).`,
-            'De Swiss Data Protection Act is van toepassing. Voor mensen in de EU geldt ook de Algemene Verordening Gegevensbescherming (AVG).',
+            `De verwerkingsverantwoordelijke is ${operator}. Voor privacyvragen kunt u terecht bij ${contact}.`,
+            'De Zwitserse federale wet op de gegevensbescherming geldt. Wij volgen ook de Europese Algemene verordening gegevensbescherming (AVG) voor zover de verwerking binnen het toepassingsgebied valt.',
           ],
         },
         {
@@ -56,19 +52,22 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
           body: [
             {
               list: [
-                'Account: e-mailadres, naam, afbeelding, taal, kleuren, wachtwoorden en tweede factor. Er is geen wachtwoord.',
+                'Uw account bevat uw e-mailadres, schermnaam, afbeelding, taal, weergavevoorkeuren, passkeys en tweede factor. Ovateo bewaart geen inlogwachtwoord.',
                 'Sessions: IP-adres, browser en tijd van het laatste gebruik, zodat u zich kunt inschrijven die niet van u zijn.',
                 'Makers: geboortedatum, naam en inhoud van de pagina, en voor mensen onder de 18 jaar de naam en het e-mailadres van hun wettelijke voogd.',
                 'Aankopen: wat u kocht, bedrag, valuta, ontvangstbewijzen, en het merk en de laatste vier cijfers van de kaart. We zien nooit het volledige kaartnummer.',
                 'Gebruik met een account: wie je volgt, opmerkingen, reacties, peilingen, berichten, hoe ver je hebt gekeken of geluisterd en, terwijl je lid bent, op welke dagen je de pagina van de maker bezocht. De maker leert alleen dat je minder dan voorheen bezoekt. We verwijderen deze dagen na 90 dagen.',
                 'Kanalen die makers linken op Twitch, YouTube en Kick: zie de sectie',
-                'Bestanden die u uploadt. We verwijderen locatiegegevens van afbeeldingen.',
+                'Wij bewaren uploads. In de afbeeldingen die we voor weergave maken, laten we cameragegevens zoals de locatie weg. Makers kunnen interne notities over leden bijhouden.',
                 'Rapporten, contactformulierverzoeken en boekingsverzoeken.',
                 'Videogesprekken: de tijd, het onderwerp en wanneer beide zijden in de kamer waren. Foto en geluid reizen gecodeerd van browser naar browser of via onze server en worden niet opgenomen. Als een maker een agenda verbindt, slaan we alleen op als ze bezet zijn.',
                 'Groepssessies: de tijd, je plek en toen je in de kamer was. Iedereen in de groep ziet je naam en wat je ook deelt via je camera en microfoon. Foto en geluid reizen versleuteld van browser naar browser of via onze server en worden niet opgenomen.',
                 'Downloads: wanneer u een beveiligd bestand downloadt, draagt het uw naam en een code. De maker kan het gebruiken om te zien wie het gedownload heeft.',
                 'Podcast feeds: wanneer uw persoonlijke link voor het laatst werd gebruikt en, voor een dag, van hoeveel verbindingen.',
                 'Technische logs: onze servers registreren verzoeken met het IP-adres om fouten en aanvallen op te sporen.',
+                'Bevoegde teamleden kunnen berichten en bijlagen lezen en namens de pagina antwoorden. Betaalde vragen zijn zichtbaar in het betreffende forum. Bij directe videogesprekken kunnen anderen uw IP-adres zien.',
+                'We bewaren cursusvoortgang en quizresultaten. We tellen bezoeken en klikken per dag en kunnen campagnegegevens en verwijscodes aan bestellingen koppelen. Aankopen, lidmaatschap en activiteit kunnen leiden tot gerichte berichten of beloningen. Beheer uw [meldingen](/konto/benachrichtigungen).',
+                'We krijgen contactgegevens van wie een cadeau of uitnodiging stuurt en van makers die leden van Patreon importeren. Voor Instagram, Facebook, TikTok en X gebruiken we een tijdelijk token en bewaren we het linkvoorstel tien minuten. Alleen opgeslagen links worden gepubliceerd.',
               ],
             },
           ],
@@ -104,20 +103,21 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
           body: [
             {
               list: [
-                'De maker die u volgt, schrijft of koopt van: uw schermnaam en wat er tussen u gebeurt. Ze zien alleen uw e-mailadres als u lid bent of akkoord gaat met het ontvangen van hun e-mails.',
+                'Makers zien uw interacties en aankopen. Ledenlijsten vermelden het e-mailadres van leden en volgers die zich voor e-mail hebben aangemeld. Voor bestellingen krijgt de maker contactgegevens, adres, maatwerkkeuzes, verzendstatus en retourgegevens. De vervoerder krijgt de noodzakelijke bezorggegevens.',
                 'Viewers van een livestream: als een maker streamt, kunnen ze uw naam en het bedrag tonen wanneer u tip, join of buy, inclusief in een leaderboard. Uw bericht met een tip kan verschijnen en voorlezen. Een persoon die berichten goedkeurt voor de maker kan het eerst zien.',
-                'Stripe voor betalingen, uitbetalingen, fraudebescherming en verificatie van de identiteit van de makers ([Stripe ... privacybeleid](https://stripe.com/privacy)).',
-                'Resend voor het versturen van onze e-mails ([Privacybeleid herroepen](https://resend.com/legal/privacy-policy)).',
+                '[Stripe](https://stripe.com/privacy) verzorgt betalingen, uitbetalingen, fraudepreventie en identiteitscontroles van makers en wettelijke vertegenwoordigers.',
+                '[Resend](https://resend.com/legal/privacy-policy) krijgt het adres, onderwerp en bericht voor de verzending van e-mail en meldt bezorgproblemen en klachten.',
                 'Google, Apple, Mozilla of Microsoft, als u meldingen aan te zetten. Het bedrijf achter uw browser levert hen. Wij versleutelen de inhoud zodat alleen uw apparaat kan lezen.',
-                'OpenAI, wanneer je als maker hoogtepunten in een video zoekt. We zetten de audio op onze eigen server om in tekst. Alleen die tekst gaat naar de AI van OpenAI, zonder beeld, geluid of je naam. De AI stelt fragmenten voor. OpenAI bewaart de tekst normaal maximaal 30 dagen en traint er geen modellen mee ([hoe OpenAI gegevens verwerkt](https://developers.openai.com/api/docs/guides/your-data)).',
-                'De provider van onze server. De database, bestanden en back-ups worden daar opgeslagen.',
+                'Als een maker videohoogtepunten zoekt, zet onze server het geluid om in tekst. [OpenAI](https://developers.openai.com/api/docs/guides/your-data) krijgt de tekst met tijdcodes, mogelijk inclusief uitgesproken persoonsgegevens, zonder beeld of geluid.',
+                '[netcup GmbH](https://www.netcup.com/de/kontakt/datenschutzerklaerung) host onze servers, bestanden, database en back-ups in Duitsland.',
+                'Vanaf activering verwerkt [Cloudflare](https://www.cloudflare.com/privacypolicy/) IP-adressen, verzoeken, browsergegevens en beveiligingslogboeken op zijn netwerk voor de levering van inhoud en bescherming tegen aanvallen. Daarbij kan het beveiligingscookies plaatsen.',
                 'Apple of Google, als je je bij hen inschrijft. In het volgende gedeelte wordt uitgelegd wat er dan gebeurt.',
                 'Spelers van derden: als een link pagina video of muziek bevat van YouTube, Vimeo, Spotify, Apple, SoundCloud, TikTok of Twitch, of een maker pagina toont een live stream van Twitch, YouTube of Kick, die provider ontvangt uw IP-adres en kan zijn eigen cookies instellen. De speler laadt alleen wanneer u erop tikt.',
                 'Autoriteiten, waar de wet het vereist.',
               ],
             },
             'We verkopen geen gegevens en we tonen geen advertenties.',
-            'Stripe, Resend, OpenAI, Apple, Google en de aanbieders van derden verwerken ook gegevens in de VS. De overdracht is gebaseerd op erkende waarborgen zoals het Data Privacy Framework of standaard contractuele clausules.',
+            `Naast Zwitserland en Duitsland gaat het onder meer om Ierland, de VS en voor Shield om Canada. Zonder passend beschermingsniveau zijn waarborgen vereist zoals voor Zwitserland aangepaste standaardbepalingen of een wettelijke uitzondering. Het Swiss-U.S. Data Privacy Framework geldt uitsluitend binnen de certificering van de ontvanger. Informatie via ${contact}.`,
           ],
         },
         {
@@ -134,11 +134,11 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
             },
             'We gebruiken deze gegevens alleen om uw account aan te maken, u te herkennen en u e-mails te sturen van Ovateo. De basis is ons contract met u. We bewaren de identificatiecode en het tijdstip van de verbinding, voor een nieuw account ook het e-mailadres, en voor Apple de token, versleuteld. We slaan geen token op van Google.',
             'Als de provider uw mailbox zelf niet draait, sturen wij u een inloglink om veilig te zijn en niets aan te sluiten.',
-            'Wij verkopen geen gegevens van uw Apple-account of Google account, gebruiken ze niet voor reclame en trainen geen kunstmatige intelligentie met hen. Alleen uw e-mailadres wordt doorgegeven: naar diensten van de vorige sectie waar Ovateo het nodig heeft, zoals Resend voor het verzenden van e-mails, en naar makers wiens lid u bent of wiens e-mails u akkoord ging met. Aan onze kant, iemand kijkt naar deze gegevens alleen om u te helpen, om de veiligheid te beschermen of om te voldoen aan de wet.',
+            'We gebruiken inloggegevens van Apple en Google voor uw account en de bijbehorende communicatie. We verkopen deze niet en gebruiken ze niet voor reclame of AI-training. Voor het delen van het e-mailadres gelden de bovengenoemde regels.',
             "OvateoGebruik van de van de Commissie ontvangen informatie Google API's houden zich aan de [Google API Diensten Gebruikersgegevensbeleid](https://developers.google.com/terms/api-services-user-data-policy), met inbegrip van de vereisten inzake beperkt gebruik.",
             {
               list: [
-                'Als u uw Ovateo account verwijdert, verwijderen we de identificatiecode en het token en trekken we de toegang bij Apple in. Ze verdwijnen na 14 dagen uit back-ups.',
+                'Als u uw Ovateo account verwijdert, verwijderen we de identificatiecode en het token en trekken we de toegang bij Apple in.',
                 'U kunt de verbinding zelf op elk moment beëindigen, op [Google in het kader van de overeenkomst](https://myaccount.google.com/connections) of [in de instellingen van uw Apple-account](https://support.apple.com/102571).',
                 'Als je het bij Apple afsluit, tekenen we je overal uit en verwijderen we de verbinding. Je Ovateo account blijft. Met een verborgen adres bereiken onze e-mails je niet meer. Dus als je geen Ovateo meer wilt gebruiken, verwijder dan eerst [uw account](/konto/datenschutz).',
               ],
@@ -178,7 +178,7 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: 'Uploaden controleren',
           body: [
-            'We controleren automatisch elk geüpload bestand voor malware op onze eigen server. Als er iets wordt gevonden, blokkeren we het bestand en vertellen het de persoon per e-mail. U kunt vragen om een mens om naar de zaak te kijken.',
+            `Onze server controleert bestanden op malware. Na activering ontvangt [Shield van Project Arachnid](https://projectarachnid.com/en/) in Canada beelden en video’s om bekend materiaal van seksueel kindermisbruik te herkennen. Bijlagen van privéberichten zijn uitgesloten. Bij automatische blokkering kunt u uw standpunt toelichten en menselijke beoordeling vragen via ${contact}.`,
             'Onze moderatoren kijken naar de gerapporteerde inhoud en willekeurige samples. Ze lezen alleen privéberichten als iemand in het gesprek ze rapporteert.',
           ],
         },
@@ -188,11 +188,14 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
             {
               table: [
                 ['Naam', 'Waarvoor?'],
-                ['sessie, csrf', 'Houdt u ingelogd en beschermt tegen onbevoegde toegang'],
-                ['taalgebied', 'Herinnert zich uw taal voor een jaar'],
-                ['zijbalk', 'Herinnert zich hoe je de zijbalk voor een jaar opzet.'],
-                ['Aanmelden met Apple, Google of Discord', 'Beschermt de aanmelding voor een paar minuten'],
-                ['Meetidentificatiecode', 'Alleen met uw toestemming.'],
+                [
+                  'session, csrf',
+                  'Aanmelding en beveiliging tot 400 dagen. Sessies verlopen na 30 dagen inactiviteit.',
+                ],
+                ['locale', 'Herinnert zich uw taal voor een jaar'],
+                ['sidebar', 'Herinnert zich hoe je de zijbalk voor een jaar opzet.'],
+                ['oauth_state, channel_state, discord_state, profile_state', '10 min'],
+                ['visitor', 'Onthoudt uw keuze over metingen 24 uur.'],
                 [
                   'Webapp',
                   'Een pagina voor wanneer u offline bent, de berichten op uw leeslijst, en of dit apparaat meldingen krijgt',
@@ -201,6 +204,7 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
               ],
             },
             'Tijdens een betaling stelt Stripe zijn eigen cookies in om fraude op te sporen. Er zijn geen reclamecookies.',
+            'U kunt cookies weigeren en de websitegegevens, inclusief het winkelmandje, in uw browser wissen. Sommige functies kunnen dan wegvallen. Schakel optionele meting uit onder [Privacy](/konto/datenschutz).',
           ],
         },
         {
@@ -215,7 +219,7 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Data export voor zeven dagen.',
                 'Watermarked kopieën voor een dag. Het record van wie welk bestand gedownload is totdat u uw account verwijdert of het bestand wordt verwijderd.',
                 'Gebeurtenissen van verbonden kanalen gedurende 14 dagen, waarschuwingen gemaakt van hen gedurende 30 dagen.',
-                'Back-ups voor 14 dagen. Daarna verwijderde gegevens is verdwenen van hen ook.',
+                'Uw account wordt na minstens 14 dagen verwijderd. Lopende lidmaatschappen, uitbetalingen of geschillen kunnen dit vertragen. Verplichte documenten en gekochte toegang kunnen behouden blijven. Back-ups worden periodiek overschreven.',
               ],
             },
           ],
@@ -224,7 +228,7 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
           title: 'Uw rechten',
           body: [
             'U kunt uw gegevens bekijken, corrigeren, meenemen en verwijderen. U kunt zelf een export starten of verwijderen onder [Account, Privacy](/konto/datenschutz). U kunt ook bezwaar maken tegen verwerking of beperking ervan.',
-            `Schrijf ons op [${email}](mailto:${email}). We antwoorden binnen 30 dagen.`,
+            `Om uw rechten uit te oefenen of toestemming in te trekken, schrijft u naar ${contact}. Inzage is doorgaans gratis en wordt binnen 30 dagen verleend.`,
             'U kunt een klacht indienen bij de [Federaal commissaris voor gegevensbescherming en informatie](https://www.edoeb.admin.ch), of in de EU bij de toezichthoudende autoriteit waar u woont.',
           ],
         },
@@ -236,7 +240,6 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
         },
       ],
     },
-
     inhaltsrichtlinie: {
       title: 'Inhoudsbeleid',
       lead: 'Het geldt voor alles op Ovateo: berichten, bestanden, berichten, opmerkingen, profielen en aanbiedingen. Het geldt ook voor inhoud gemaakt met kunstmatige intelligentie.',
@@ -245,6 +248,7 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
           title: 'Wat is toegestaan?',
           body: [
             'U mag uw eigen inhoud publiceren en verkopen als u alle nodige rechten bezit. Beschrijf elk aanbod zodat fans weten wat ze krijgen voordat ze kopen. Label betaalde reclame.',
+            'Vraag toestemming voor het opnemen van gesprekken. Markeer realistische kunstmatig gemaakte beelden die kunnen misleiden. Identiteitsmisbruik, grooming, bedreiging, verspreiding van privégegevens en phishing zijn verboden.',
           ],
         },
         {
@@ -273,7 +277,7 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: 'Leeftijd',
           body: [
-            'Makers en fans zijn minstens 16 jaar oud. Makers onder de 18 hebben de toestemming van hun wettelijke voogd nodig en kunnen geen betaalde berichten of bijlagen aanbieden.',
+            'Makers onder 18 hebben toestemming van hun wettelijke vertegenwoordiger nodig. Ze mogen geen betaalde berichten, bijlagen, opdrachten op verzoek, vragenrondes, videogesprekken of groepssessies aanbieden.',
           ],
         },
         {
@@ -282,7 +286,7 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
             {
               list: [
                 'Stripe controleert de identiteit van elke maker voordat betaalde aanbiedingen zichtbaar worden.',
-                'Elke upload wordt automatisch gecontroleerd op malware. We beoordelen ook willekeurige monsters met de hand.',
+                'We voeren steekproeven uit. Bij automatische blokkering kunt u een menselijke beoordeling vragen.',
                 'We kijken naar de pagina voor de eerste uitbetaling.',
               ],
             },
@@ -291,7 +295,7 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: 'Rapportage-inhoud',
           body: [
-            'U kunt elke pagina, post, commentaar, product en elk bericht dat u ontvangt melden. Wij beoordelen ernstige gevallen binnen 24 uur en alle anderen binnen 3 werkdagen.',
+            'Meld openbare inhoud zonder account met uw e-mailadres en privéberichten vanuit het gesprek. We streven naar 24 uur voor minderjarigen en illegale inhoud, 72 uur voor auteursrecht, intimidatie, fraude en seksuele inhoud en 7 dagen voor overige meldingen.',
             'Als iets uw copyright schendt, kies dan voor Copyright in de [rapportageformulier](/melden). We zullen dan vragen om de details die we nodig hebben.',
           ],
         },
@@ -313,12 +317,11 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
                 ],
               ],
             },
-            `De betrokken persoon ontvangt de redenen per e-mail en kan beroep aantekenen binnen 14 dagen: [${email}](mailto:${email}). Een mens beoordeelt elk beroep. In het geval van misdrijven, kunnen we de redenen weg te laten.`,
+            `De betrokken persoon ontvangt de redenen per e-mail en kan beroep aantekenen binnen 14 dagen: ${contact}. Een mens beoordeelt elk beroep. In het geval van misdrijven, kunnen we de redenen weg te laten.`,
           ],
         },
       ],
     },
-
     nutzungsbedingungen: {
       title: 'Gebruiksvoorwaarden',
       lead: 'Wat geldt er als je Ovateo gebruikt als fan of als maker.',
@@ -326,8 +329,8 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: '1. Met wie het contract is',
           body: [
-            `Ovateo wordt beheerd door ${[name ?? 'de in de wettelijke kennisgeving genoemde exploitant', address].filter(Boolean).join(', ')}. Door het maken van een account of het maken van uw eerste aankoop, sluit u een contract met ons.`,
-            'Wanneer u iets koopt op een maker pagina, Ovateo is de verkoper. De maker maakt de inhoud en is verantwoordelijk voor het.',
+            `Ovateo wordt beheerd door ${operator}. Door het maken van een account of het maken van uw eerste aankoop, sluit u een contract met ons.`,
+            `De verkoper bij bestellingen via de kassa van Ovateo is ${operator}. Makers leveren de inhoud, goederen of diensten. Neem bij problemen met bezorging, toegang of gebreken contact met ons op.`,
           ],
         },
         {
@@ -335,15 +338,17 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
           body: [
             'U moet minstens 16 jaar oud zijn en correcte informatie geven. Bescherm de toegang tot uw e-mail inbox, omdat u deze gebruikt om u aan te melden.',
             'Als u koopt als gast, maken we een account aan voor uw e-mailadres zodat u uw aankopen weer kunt vinden.',
+            'Makers onder 18 hebben toestemming van hun wettelijke vertegenwoordiger nodig. Ze mogen geen betaalde berichten, bijlagen, opdrachten op verzoek, vragenrondes, videogesprekken of groepssessies aanbieden.',
           ],
         },
         {
           title: '3. Kopen',
           body: [
-            'Het contract wordt gesloten wanneer u klikt op de knop tonen van het bedrag bij de kassa en de betaling slaagt. U ontvangt een ontvangstbewijs per e-mail.',
+            'Controleer en corrigeer uw bestelling voor de bindende bevestiging. We aanvaarden de bestelling door de betaling te bevestigen of toegang te verlenen en sturen een elektronische bevestiging.',
             'De getoonde prijs is de uiteindelijke prijs. Afhankelijk van uw kaart, kan uw bank zijn eigen kosten in rekening brengen. Betalingen worden verwerkt door Stripe.',
             'Gekochte inhoud is voor persoonlijk gebruik. U mag het niet doorgeven, doorverkopen of openbaar laten zien tenzij de maker het toestaat.',
             'Als een maker een post of product archiveert, houdt u uw toegang. Als we iets moeten blokkeren wat u om juridische redenen hebt gekocht, kunt u een terugbetaling vragen.',
+            'Voor goederen en maatwerk gelden de gekozen variant, termijn en bezorg- of afhaalvoorwaarden. Invoerkosten zijn mogelijk. Onder [Bestellingen](/bestellungen) kunt u zendingen volgen, retouren aanvragen en maandpakketten stopzetten. Deze vereisen een actief betaald lidmaatschap en voorraad en zijn inclusief verzending.',
           ],
         },
         {
@@ -356,6 +361,7 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Je kunt 1 tot 3 maanden pauzeren. In die tijd betaal je niets en heb je geen toegang.',
                 'Als een betaling mislukt, laten we het u weten en proberen het opnieuw. Uw toegang duurt 7 dagen en wordt dan opgeschort. Na 21 dagen zonder betaling eindigt het lidmaatschap.',
                 'Als de maker de prijs van een tier verandert, houdt u uw huidige prijs.',
+                'Zonder opzegging voor het einde van de proefperiode gaat het betaalde lidmaatschap in voor de getoonde prijs. Cadeaus, huur en tijdelijke passen worden niet automatisch verlengd.',
               ],
             },
           ],
@@ -363,15 +369,15 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: '5. Herroepingsrecht',
           body: [
-            'Als u in de EU woont, kunt u zich over het algemeen binnen 14 dagen zonder opgave van redenen terugtrekken uit een aankoop.',
-            'Voor digitale inhoud eindigt dit recht zodra we de inhoud ontgrendelen. Daarom gaat u er bij de kassa uitdrukkelijk mee akkoord dat u direct toegang wilt en daarmee uw herroepingsrecht verliest. Voor een betaald bericht eindigt het met het antwoord.',
-            `Om in te trekken, stuur een e-mail naar [${email}](mailto:${email}) met uw naam en het ontvangstnummer. Wij betalen het bedrag terug binnen 14 dagen volgens dezelfde betaalmethode.`,
+            'Het Zwitserse recht kent in het algemeen geen herroepingsrecht voor onlineaankopen. Rechten bij gebreken en overeengekomen annuleringen blijven gelden. Onder toepasselijk EU-consumentenrecht bedraagt de termijn doorgaans 14 dagen vanaf ontvangst van de goederen of de sluiting van de overeenkomst voor diensten of digitale inhoud.',
+            'Maatwerk kan uitgesloten zijn. Bij betaalde digitale inhoud kan het recht vervallen bij aanvang van de levering met uitdrukkelijke toestemming, erkenning van het verlies en de vereiste bevestiging. Voor diensten is doorgaans volledige uitvoering met die toestemming en erkenning vereist.',
+            `Stuur een duidelijke verklaring naar ${contact} of ons postadres. Retourneer goederen zo nodig binnen 14 dagen. We betalen doorgaans binnen 14 dagen terug via de oorspronkelijke betaalwijze, onder voorbehoud van ontvangst van de goederen of het verzendbewijs.`,
           ],
         },
         {
           title: '6. Bedrag van de restitutie',
           body: [
-            `Als iets niet werkt of iets dat werd aangekondigd ontbreekt, neem dan contact op met de maker of [${email}](mailto:${email}). De maker of wij kunnen een aankoop volledig of gedeeltelijk terugbetalen. Na een volledige terugbetaling eindigt uw toegang.`,
+            `Als iets niet werkt of iets dat werd aangekondigd ontbreekt, neem dan contact op met de maker of ${contact}. De maker of wij kunnen een aankoop volledig of gedeeltelijk terugbetalen. Na een volledige terugbetaling eindigt uw toegang.`,
           ],
         },
         {
@@ -379,20 +385,21 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
           body: [
             'Voor een betaald bericht, zie je voordat het kopen door wanneer de maker moet antwoorden. Als ze niet antwoord op tijd, krijg je automatisch het volledige bedrag terug.',
             'Tips zijn vrijwillig en je krijgt er niets voor terug. Het zijn geen donaties voor belastingdoeleinden.',
+            'We vergoeden onbeantwoorde betaalde vragen drie dagen na sluiting en verzoeken die vóór aanvaarding zijn ingetrokken, geweigerd of te laat geleverd.',
+            'Annuleer kosteloos binnen de aangegeven termijn. We betalen terug als de maker annuleert of halverwege nog niet is verschenen. Uw eigen afwezigheid alleen geeft geen recht op terugbetaling.',
           ],
         },
         {
           title: '8. Ook voor makers: uw pagina',
           body: [
-            'In de huidige versie, kan elk account een pagina maker. Voor betaalde aanbiedingen, u het opzetten van uitbetalingen en uw identiteit te verifiëren met Stripe. De [Stripe voorwaarden voor aangesloten rekeningen](https://stripe.com/legal/connect-account) van toepassing zijn op dit ook.',
-            'Als u jonger bent dan 18, heeft u de toestemming van uw wettelijke voogd nodig. Betaalde berichten en bijlagen zijn alleen beschikbaar vanaf 18 jaar.',
+            'Voor betaalde aanbiedingen zijn een goedgekeurde uitbetalingsrekening en identiteitscontrole nodig. De [Stripe-overeenkomst voor gekoppelde accounts](https://stripe.com/legal/connect-account) geldt.',
             'Uw inhoud blijft van u. U laat ons toe om het op te slaan, te converteren, te tonen en te verkopen namens u zolang het op Ovateo is of kopers hebben toegang tot het.',
             'Als u een kanaal linkt, gelden de regels van het platform nog steeds daar, voor YouTube de [YouTube Servicevoorwaarden](https://www.youtube.com/t/terms). U bepaalt wat uw kanaal antwoordt op het chatcommando.',
             'U bevestigt dat u alle nodige rechten hebt en u volgt de [inhoudsbeleid](/inhaltsrichtlinie). Als derden vorderingen tegen ons maken vanwege uw inhoud, bent u voor hen aansprakelijk als de inbreuk uw schuld was.',
           ],
         },
         {
-          title: '9. Ook voor makers: kosten en uitbetalingen',
+          title: '9. Commissies en uitbetalingen aan makers',
           body: [
             {
               table: [
@@ -402,7 +409,7 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
                 ['Verkoop op het Premium plan, CHF 99 per maand', '1%'],
                 ['Verkoop op het bedrijfsplan, CHF 149 per maand', '0%'],
                 ['Fooien', '0%'],
-                ['StripeBetalingskosten', 'Zoals berekend door Stripe, zonder opslag'],
+                ['Betaalkosten van Stripe', 'Werkelijke kosten zonder opslag'],
               ],
             },
             'We rekenen elke maand van tevoren een betaald plan. U kunt het op elk moment annuleren, effectief aan het einde van de betaalde maand. Een upgrade geldt meteen en kost het verschil voor de rest van de maand; een downgrade geldt vanaf de volgende kosten.',
@@ -416,6 +423,7 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
               ],
             },
             'U kunt posts en producten die zijn verkocht maar niet verwijderen, dus kopers houden hun toegang.',
+            'Belasting en nettoverzendkosten tellen niet mee voor de commissie. Beheer het tarief in de [studio](/studio/tarif). De afgesproken verdeling geldt bij betaling. Makers moeten de nodige rechten hebben, bestellingen uitvoeren en klantgegevens beschermen.',
           ],
         },
         {
@@ -448,10 +456,11 @@ export const legalNl = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: '14. Recht en bevoegdheid',
           body: [
-            'De Zwitserse wetgeving is van toepassing. Als u in de EU woont, blijven de verplichte beschermingen van uw land van verblijf van kracht. De rechtbanken op de plaats van vestiging van de exploitant zijn bevoegd, en voor consumenten ook de rechtbanken waar zij wonen.',
+            'Voor zover rechtskeuze mogelijk is, geldt Zwitsers materieel recht. Dwingende consumentenbescherming blijft gelden. De wettelijke bevoegdheidsregels zijn van toepassing, met inbegrip van de dwingende regels voor consumenten.',
           ],
         },
       ],
     },
   },
-});
+  contents: 'Inhoud',
+}));

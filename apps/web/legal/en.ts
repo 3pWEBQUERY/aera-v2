@@ -1,8 +1,7 @@
-import type { LegalTexts, Operator } from './types';
+import { legalTexts } from './types';
 
-export const legalEn = ({ name, address, email, site }: Operator): LegalTexts => ({
-  draft: 'This text is a draft. It will be reviewed by a lawyer before launch and may still change.',
-  updated: 'Last updated: 24 December 2026',
+export const legalEn = legalTexts(({ operator, imprint, contact }) => ({
+  updated: 'Last updated on',
   others: 'More legal texts',
   names: {
     impressum: 'Legal notice',
@@ -13,32 +12,30 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
   pages: {
     impressum: {
       title: 'Legal notice',
-      lead: 'Who runs Ovateo and how to reach us.',
+      lead: 'Provider of Ovateo, operator of the platform and seller for purchases through Ovateo checkout.',
       sections: [
         {
-          title: 'Operator',
-          body: [
-            name ?? 'Name to be added before launch',
-            address ?? 'Address to be added before launch',
-            `Website: ${site}`,
-          ],
+          title: 'Provider and contracting party',
+          body: imprint,
         },
-        { title: 'Contact', body: [`Email: [${email}](mailto:${email})`] },
+        {
+          title: 'Contact',
+          body: [`Email: ${contact}`],
+        },
         {
           title: 'Content by creators',
           body: [
-            'Creators are responsible for what they publish on their pages. If something infringes rights or breaks our [content policy](/inhaltsrichtlinie), you can [report it](/melden). You don’t need an account.',
+            'Creators are responsible for their publications. You can [report a violation](/melden) of your rights or our [content policy](/inhaltsrichtlinie) without an account.',
           ],
         },
         {
           title: 'Images and films on the home page',
           body: [
-            'The images and films on the home page were generated with artificial intelligence. The people and profiles shown there as examples do not exist.',
+            'Our home page includes AI-generated images, films and fictional profiles. These do not imply any promise of earnings or reach.',
           ],
         },
       ],
     },
-
     datenschutz: {
       title: 'Privacy policy',
       lead: 'Which data we process, why, who receives it and what you can decide.',
@@ -46,8 +43,8 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: 'Who is responsible',
           body: [
-            `The controller is ${[name ?? 'the operator of Ovateo', address].filter(Boolean).join(', ')}. We answer privacy questions at [${email}](mailto:${email}).`,
-            'The Swiss Data Protection Act applies. For people in the EU, the General Data Protection Regulation (GDPR) applies as well.',
+            `The controller is ${operator}. For privacy requests contact ${contact}.`,
+            'The Swiss Federal Act on Data Protection applies. We also comply with the EU General Data Protection Regulation (GDPR) where it applies to the processing in question.',
           ],
         },
         {
@@ -55,19 +52,22 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
           body: [
             {
               list: [
-                'Account: email address, display name, picture, language, colours, passkeys and second factor. There is no password.',
+                'Account details include email address, display name, picture, language, appearance, passkeys and second factor. Ovateo does not store a sign-in password.',
                 'Sessions: IP address, browser and time of last use, so you can spot sign-ins that aren’t yours.',
                 'Creators: date of birth, name and content of the page, and for people under 18 the name and email address of their legal guardian.',
                 'Purchases: what you bought, amount, currency, receipts, and the brand and last four digits of the card. We never see the full card number.',
                 'Use with an account: who you follow, comments, reactions, poll answers, messages, how far you have watched or listened and, while you are a member, on which days you visited the creator’s page. The creator only learns that you visit less than before. We delete these days after 90 days.',
                 'Channels that creators link on Twitch, YouTube and Kick: see the section “Linked channels” below.',
-                'Files you upload. We remove location data from images.',
+                'We store uploads and prepare them for display. We remove camera metadata, including location, from the image versions we generate. Creators can keep internal notes about members.',
                 'Reports, contact form requests and booking requests.',
                 'Video calls: the time, the topic and when both sides were in the room. Picture and sound travel encrypted from browser to browser or through our server and are not recorded. If a creator connects a calendar, we only store when they are busy.',
                 'Group sessions: the time, your spot and when you were in the room. Everyone in the group sees your name and whatever you share through your camera and microphone. Picture and sound travel encrypted from browser to browser or through our server and are not recorded.',
                 'Downloads: when you download a protected file, it carries your name and a code. The creator can use it to see who downloaded it.',
                 'Podcast feeds: when your personal link was last used and, for one day, from how many connections.',
                 'Technical logs: our servers record requests with the IP address to detect errors and attacks.',
+                'Authorised team members may read and reply to messages and attachments on behalf of a creator. Forum posts and paid questions are visible to the respective audience. People in a direct video call may see your IP address.',
+                'We store progress and quiz scores. We count daily visits and clicks. Campaign links and referral codes can be linked to orders. Membership, purchases and changes in activity may trigger targeted offers, rewards or messages. Manage them in [Notifications](/konto/benachrichtigungen).',
+                'We receive contact details from senders of gifts and invitations and from creators importing Patreon members. Optional profile imports from Instagram, Facebook, TikTok or X use a temporary token and retain the proposed link for ten minutes. Only saved links are published.',
               ],
             },
           ],
@@ -103,20 +103,21 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
           body: [
             {
               list: [
-                'The creator you follow, write to or buy from: your display name and what happens between you. They only see your email address if you are a member or have agreed to receive their emails.',
+                'Creators see your interactions and purchases. Member lists show email addresses for members and followers who have opted in to emails. Creators fulfilling orders receive your name, email, delivery address, customisation, tracking and return details. Carriers receive the data needed for delivery.',
                 'Viewers of a live stream: if a creator streams, they can show your display name and the amount when you tip, join or buy, including in a leaderboard. Your message with a tip can appear and be read aloud. A person who approves messages for the creator may see it first.',
-                'Stripe for payments, payouts, fraud protection and verifying the identity of creators ([Stripe’s privacy policy](https://stripe.com/privacy)).',
-                'Resend for sending our emails ([Resend’s privacy policy](https://resend.com/legal/privacy-policy)).',
+                '[Stripe](https://stripe.com/privacy) handles payments, payouts, fraud prevention and identity checks for creators and legal guardians.',
+                '[Resend](https://resend.com/legal/privacy-policy) receives the email address, subject and message for delivery and reports bounces and complaints.',
                 'Google, Apple, Mozilla or Microsoft, if you turn on notifications. The company behind your browser delivers them. We encrypt the content so that only your device can read it.',
-                'OpenAI, if you as a creator search a video for highlights. We turn the sound into text on our own server. Only this text goes to OpenAI’s AI, which suggests moments, without picture, sound or your name. OpenAI usually keeps it for no more than 30 days and doesn’t train models with it ([how OpenAI handles data](https://developers.openai.com/api/docs/guides/your-data)).',
-                'The provider of our server. The database, files and backups are stored there.',
+                'When a creator requests video highlights, our server transcribes the audio. [OpenAI](https://developers.openai.com/api/docs/guides/your-data) receives the timed text, which may include spoken personal details, without the recording.',
+                '[netcup GmbH](https://www.netcup.com/de/kontakt/datenschutzerklaerung) hosts our servers, files, database and backups in Germany.',
+                'Once enabled, [Cloudflare](https://www.cloudflare.com/privacypolicy/) processes IP addresses, requests, device data and security logs across its network for delivery and attack prevention. It may set security cookies.',
                 'Apple or Google, if you sign in with them. The next section explains what happens then.',
                 'Third-party players: if a link page contains video or music from YouTube, Vimeo, Spotify, Apple, SoundCloud, TikTok or Twitch, or a creator’s page shows a live stream from Twitch, YouTube or Kick, that provider receives your IP address and may set its own cookies. The player only loads when you tap it.',
                 'Authorities, where the law requires it.',
               ],
             },
             'We don’t sell data and we don’t show ads.',
-            'Stripe, Resend, OpenAI, Apple, Google and the providers of third-party players also process data in the USA. The transfer relies on recognised safeguards such as the Data Privacy Framework or standard contractual clauses.',
+            `Alongside Switzerland and Germany, these services may process data in Ireland, the US and, for Shield, Canada. Where adequate protection is absent, transfers require appropriate safeguards such as Swiss-adapted standard clauses or a legal exception. The Swiss-U.S. Data Privacy Framework covers only certified recipients within its scope. Request details at ${contact}.`,
           ],
         },
         {
@@ -133,11 +134,11 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
             },
             'We use these details only to create your account, recognise you and send you emails from Ovateo. The basis is our contract with you. We store the identifier and the time of the connection, for a new account also the email address, and for Apple the token, encrypted. We do not store any token from Google.',
             'If the provider does not run your mailbox itself, we send you a sign-in link to be safe and do not connect anything.',
-            'We do not sell details from your Apple or Google account, do not use them for advertising and do not train artificial intelligence with them. Only your email address is passed on: to services from the previous section where Ovateo needs it, such as Resend for sending emails, and to creators whose member you are or whose emails you agreed to. On our side, someone looks at these details only to help you, to protect security or to comply with the law.',
+            'We use Apple and Google sign-in details only to manage your account and related communications. We never sell them or use them for advertising or AI training. The email sharing rules above apply.',
             'Ovateo’s use of information received from Google APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.',
             {
               list: [
-                'If you delete your Ovateo account, we delete the identifier and the token and revoke the access at Apple. They disappear from backups after 14 days.',
+                'If you delete your Ovateo account, we delete the identifier and the token and revoke the access at Apple.',
                 'You can end the connection yourself at any time, at [Google under “Connections”](https://myaccount.google.com/connections) or [in the settings of your Apple Account](https://support.apple.com/102571).',
                 'If you end it at Apple, we sign you out everywhere and delete the connection. Your Ovateo account remains. With a hidden address, our emails then no longer reach you. So if you no longer want to use Ovateo, delete [your account](/konto/datenschutz) first.',
               ],
@@ -177,7 +178,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: 'Checking uploads',
           body: [
-            'We automatically check every uploaded file for malware on our own server. If something is found, we block the file and tell the person by email. You can ask for a human to look at the case.',
+            `Malware checks run on our server. Once activated, [Shield by Project Arachnid](https://projectarachnid.com/en/) receives images and videos in Canada to detect known child abuse material. Private message attachments are excluded from Shield. A match may automatically block a file. You may state your case and request human review at ${contact}.`,
             'Our moderators look at reported content and random samples. They only read private messages if someone in the conversation reports them.',
           ],
         },
@@ -187,11 +188,14 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
             {
               table: [
                 ['Name', 'What for'],
-                ['session, csrf', 'Keeps you signed in and protects against unauthorised access'],
+                [
+                  'session, csrf',
+                  'Sign-in and request protection for up to 400 days. Sessions expire after 30 inactive days.',
+                ],
                 ['locale', 'Remembers your language for one year'],
                 ['sidebar', 'Remembers how you set up the sidebar for one year'],
-                ['Sign-in with Apple, Google or Discord', 'Protects the sign-in for a few minutes'],
-                ['Measurement identifier', 'Only with your consent'],
+                ['oauth_state, channel_state, discord_state, profile_state', '10 min'],
+                ['visitor', 'Records the measurement choice for 24 hours.'],
                 [
                   'Web app',
                   'A page for when you’re offline, the posts on your reading list, and whether this device gets notifications',
@@ -200,6 +204,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
               ],
             },
             'During a payment, Stripe sets its own cookies to detect fraud. There are no advertising cookies.',
+            'You can block cookies and clear site storage, including your cart, in your browser. Essential functions may then be unavailable. Optional measurement can be turned off in [Privacy](/konto/datenschutz).',
           ],
         },
         {
@@ -214,7 +219,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Data exports for seven days.',
                 'Watermarked copies for one day. The record of who downloaded which file until you delete your account or the file is deleted.',
                 'Events from linked channels for 14 days, alerts created from them for 30 days.',
-                'Backups for 14 days. After that, deleted data is gone from them too.',
+                'Account deletion takes at least 14 days. Open memberships, payouts and disputes may delay it. Records required by law and existing purchases may remain. Backups rotate periodically.',
               ],
             },
           ],
@@ -223,7 +228,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
           title: 'Your rights',
           body: [
             'You can view, correct, take with you and delete your data. You can start an export or deletion yourself under [Account, Privacy](/konto/datenschutz). You can also object to processing or have it restricted.',
-            `Write to us at [${email}](mailto:${email}). We reply within 30 days.`,
+            `For access, correction, objections or withdrawal of consent, write to ${contact}. Access is generally free and provided within 30 days.`,
             'You can lodge a complaint with the [Federal Data Protection and Information Commissioner](https://www.edoeb.admin.ch), or in the EU with the supervisory authority where you live.',
           ],
         },
@@ -235,7 +240,6 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
         },
       ],
     },
-
     inhaltsrichtlinie: {
       title: 'Content policy',
       lead: 'It applies to everything on Ovateo: posts, files, messages, comments, profiles and offers. It also applies to content made with artificial intelligence.',
@@ -244,6 +248,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
           title: 'What is allowed',
           body: [
             'You may publish and sell your own content if you hold all the necessary rights. Describe every offer so that fans know what they will get before they buy. Label paid advertising.',
+            'Respect privacy and obtain consent before recording calls. Label realistic synthetic media that could mislead. Impersonation, grooming, threats, exposing private details, phishing and attempts to bypass access controls are prohibited.',
           ],
         },
         {
@@ -272,7 +277,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: 'Age',
           body: [
-            'Creators and fans are at least 16 years old. Creators under 18 need the consent of their legal guardian and may not offer paid messages or attachments.',
+            'Creators under 18 need their legal guardian’s consent and may not offer paid messages, attachments, custom requests, question rounds, video calls or group sessions for a fee.',
           ],
         },
         {
@@ -281,7 +286,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
             {
               list: [
                 'Stripe verifies the identity of every creator before paid offers become visible.',
-                'Every upload is automatically checked for malware. We also review random samples by hand.',
+                'We review reports and samples. Automated checks can block files, subject to human review on request.',
                 'We look at the page before the first payout.',
               ],
             },
@@ -290,7 +295,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: 'Reporting content',
           body: [
-            'You can report any page, post, comment, product and any message you receive. We review serious cases within 24 hours and all others within 3 working days.',
+            'Report public content without an account using your email address. Report private messages in the conversation. We aim to review child safety and illegal content within 24 hours, copyright, harassment, fraud and adult content within 72 hours, and other reports within 7 days.',
             'If something infringes your copyright, choose “Copyright” in the [report form](/melden). We will then ask for the details we need.',
           ],
         },
@@ -312,12 +317,11 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
                 ],
               ],
             },
-            `The person affected receives the reasons by email and can appeal within 14 days: [${email}](mailto:${email}). A human reviews every appeal. In the case of crimes, we may leave out the reasons.`,
+            `The person affected receives the reasons by email and can appeal within 14 days: ${contact}. A human reviews every appeal. In the case of crimes, we may leave out the reasons.`,
           ],
         },
       ],
     },
-
     nutzungsbedingungen: {
       title: 'Terms of use',
       lead: 'What applies when you use Ovateo as a fan or as a creator.',
@@ -325,8 +329,8 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: '1. Who the contract is with',
           body: [
-            `Ovateo is run by ${[name ?? 'the operator named in the legal notice', address].filter(Boolean).join(', ')}. By creating an account or making your first purchase, you enter into a contract with us.`,
-            'When you buy something on a creator’s page, Ovateo is the seller. The creator makes the content and is responsible for it.',
+            `Ovateo is run by ${operator}. By creating an account or making your first purchase, you enter into a contract with us.`,
+            `The seller for orders placed at Ovateo checkout is ${operator}. Creators supply the content, goods or services. Contact us about delivery, access or defects.`,
           ],
         },
         {
@@ -334,15 +338,17 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
           body: [
             'You must be at least 16 years old and give correct information. Protect access to your email inbox, because you use it to sign in. Don’t share your account.',
             'If you buy as a guest, we create an account for your email address so you can find your purchases again.',
+            'Creators under 18 need their legal guardian’s consent and may not offer paid messages, attachments, custom requests, question rounds, video calls or group sessions for a fee.',
           ],
         },
         {
           title: '3. Buying',
           body: [
-            'The contract is concluded when you click the button showing the amount at checkout and the payment succeeds. You receive a receipt by email.',
+            'Check and correct your order before confirming. Your order is binding on submission. We accept it by confirming payment or granting access and send an electronic confirmation.',
             'The price shown is the final price. Depending on your card, your bank may charge its own fees. Payments are processed by Stripe.',
             'Purchased content is for your personal use. You may not pass it on, resell it or show it publicly unless the creator allows it.',
             'If a creator archives a post or product, you keep your access. If we have to block something you bought for legal reasons, you can ask for a refund.',
+            'For goods and custom work, the selected variant, lead time, shipping or collection terms apply. Import charges may apply. Track deliveries, request returns or stop optional monthly parcels in [Orders](/bestellungen). Parcels depend on active paid membership and stock. Shipping is included for these parcels.',
           ],
         },
         {
@@ -355,6 +361,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
                 'You can pause it for 1 to 3 months. During that time you pay nothing and have no access.',
                 'If a payment fails, we let you know and try again. Your access continues for 7 days and is then suspended. After 21 days without payment, the membership ends.',
                 'If the creator changes the price of a tier, you keep your current price.',
+                'Unless cancelled before the displayed trial ends, a free trial becomes a paid subscription at the stated price. Gifts, rentals and time passes do not renew automatically.',
               ],
             },
           ],
@@ -362,15 +369,15 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: '5. Right of withdrawal',
           body: [
-            'If you live in the EU, you can generally withdraw from a purchase within 14 days without giving a reason.',
-            'For digital content, this right ends as soon as we unlock the content. That is why you expressly agree at checkout that you want access right away and thereby lose your right of withdrawal. For a paid message, it ends with the reply.',
-            `To withdraw, send an email to [${email}](mailto:${email}) with your name and the receipt number. We refund the amount within 14 days using the same payment method.`,
+            'Swiss law generally provides no automatic right to withdraw from online purchases. Statutory rights for defects and agreed cancellation rights remain. Where EU consumer law applies, the withdrawal period is generally 14 days from receipt of goods or conclusion of a service or digital content contract.',
+            'Custom-made goods may be exempt. For paid digital content, early loss of this right requires performance to begin with express consent, acknowledgment of the loss and the required confirmation. Services generally require full performance, express consent and acknowledgment.',
+            `To withdraw, send a clear statement to ${contact} or our postal address. Where applicable, return goods within 14 days. We generally reimburse within 14 days by the original method, subject to receipt of the goods or proof of dispatch.`,
           ],
         },
         {
           title: '6. Refunds',
           body: [
-            `If something doesn’t work or something that was announced is missing, contact the creator or [${email}](mailto:${email}). The creator or we can refund a purchase in full or in part. After a full refund, your access ends.`,
+            `If something doesn’t work or something that was announced is missing, contact the creator or ${contact}. The creator or we can refund a purchase in full or in part. After a full refund, your access ends.`,
           ],
         },
         {
@@ -378,20 +385,21 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
           body: [
             'For a paid message, you see before buying by when the creator has to reply. If they don’t reply in time, you automatically get the full amount back.',
             'Tips are voluntary and you receive nothing in return. They are not donations for tax purposes.',
+            'We refund unanswered paid forum questions three days after the round ends and custom requests withdrawn before acceptance, declined or not delivered on time.',
+            'Cancel calls or group seats free of charge before the stated deadline. We refund if the creator cancels or has not joined by halfway through. A customer no-show alone does not qualify for a refund.',
           ],
         },
         {
           title: '8. Also for creators: your page',
           body: [
-            'In the current version, each account can have one creator page. For paid offers, you set up payouts and verify your identity with Stripe. The [Stripe terms for connected accounts](https://stripe.com/legal/connect-account) apply to this as well.',
-            'If you are under 18, you need the consent of your legal guardian. Paid messages and attachments are only available from the age of 18.',
+            'Creators need an approved payout account and identity checks for paid offers. The [Stripe Connected Account Agreement](https://stripe.com/legal/connect-account) applies.',
             'Your content remains yours. You allow us to store, convert, display and sell it on your behalf for as long as it is on Ovateo or buyers have access to it.',
             'If you link a channel, the platform’s rules still apply there, for YouTube the [YouTube Terms of Service](https://www.youtube.com/t/terms). You decide what your channel answers to the chat command.',
             'You confirm that you hold all the necessary rights and you follow the [content policy](/inhaltsrichtlinie). If third parties make claims against us because of your content, you are liable for them if the infringement was your fault.',
           ],
         },
         {
-          title: '9. Also for creators: fees and payouts',
+          title: '9. Platform fees and payouts',
           body: [
             {
               table: [
@@ -401,7 +409,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
                 ['Sales on the Premium plan, CHF 99 per month', '1%'],
                 ['Sales on the Business plan, CHF 149 per month', '0%'],
                 ['Tips', '0%'],
-                ['Stripe’s payment fee', 'As charged by Stripe, without a markup'],
+                ['Stripe processing fees', 'Actual cost without markup'],
               ],
             },
             'We charge a paid plan every month in advance. You can cancel it at any time, effective at the end of the paid month. An upgrade applies right away and costs the difference for the rest of the month; a downgrade applies from the next charge.',
@@ -415,6 +423,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
               ],
             },
             'You can archive posts and products that have been sold but not delete them, so buyers keep their access.',
+            'Fees exclude tax and net postage. Manage plans in the [studio](/studio/tarif). Agreed revenue shares apply at payment. Creators must secure rights, fulfil orders and protect customer data.',
           ],
         },
         {
@@ -447,10 +456,11 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: '14. Law and jurisdiction',
           body: [
-            'Swiss law applies. If you live in the EU, the mandatory protections of your country of residence remain in force. The courts at the operator’s place of business have jurisdiction, and for consumers also the courts where they live.',
+            'Swiss substantive law applies where a choice of law is permitted. Mandatory consumer protections remain in force. Statutory rules of jurisdiction apply, including mandatory consumer venues.',
           ],
         },
       ],
     },
   },
-});
+  contents: 'Contents',
+}));

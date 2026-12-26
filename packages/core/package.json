@@ -10,6 +10,7 @@
     "./redirect": "./src/redirect.ts",
     "./queues": "./src/queues.ts",
     "./env": "./src/env.ts",
+    "./legal": "./src/legal.ts",
     "./exports": "./src/exports.ts",
     "./onboarding": "./src/onboarding.ts",
     "./gifts": "./src/gifts.ts",

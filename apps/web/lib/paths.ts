@@ -28,6 +28,3 @@ export const pagePath = (handle: string, pathname: string) =>
 
 /** Merkt sich, dass dieser Browser den Link angefordert hat. Dann meldet der Link ohne weiteren Klick an. */
 export const REQUESTED_KEY = 'link-requested';
-
-/** Stand des Datenschutztextes, auf den sich die Einwilligung in die Messung bezieht. */
-export const PRIVACY_VERSION = 'entwurf-1';
