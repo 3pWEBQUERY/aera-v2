@@ -6,7 +6,8 @@ const source = JSON.parse(await readFile(process.argv[2], 'utf8'));
 const outlines = {};
 for (const { geometry, properties } of source.features) {
   const regions = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
-  const code = properties.GU_A3;
+  // Belgium has one national association. Natural Earth splits it into three regions.
+  const code = properties.ADM0_A3 === 'BEL' ? 'BEL' : properties.GU_A3;
   let path = '';
   for (const polygon of regions) {
     for (const ring of polygon) {

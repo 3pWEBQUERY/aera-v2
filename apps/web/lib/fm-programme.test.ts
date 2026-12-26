@@ -1,9 +1,19 @@
 import { expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { edition, type Frame } from '@aera/core/fm';
 import { season } from '../../../packages/core/test/fm-fixture';
 import { itinerary, mapLayout } from './fm-atlas';
 import { staffRows } from './fm-staff';
 import { grounds, playerDirectory, sideTable, spells } from './fm-programme';
+
+it('zeichnet für jeden hinterlegten Spielort auch die zugehörige Region', () => {
+  const atlas = JSON.parse(readFileSync(new URL('../public/fm-reader/atlas.json', import.meta.url), 'utf8'));
+  const grounds = JSON.parse(
+    readFileSync(new URL('../../api/src/lib/fm/grounds.json', import.meta.url), 'utf8'),
+  ) as { id: string; region: string }[];
+  expect(new Set(grounds.map((g) => g.id)).size).toBe(grounds.length);
+  for (const g of grounds) expect(atlas[g.region]).toMatch(/^M/);
+});
 
 function issue(episode: number): Frame {
   const data = season(episode);
