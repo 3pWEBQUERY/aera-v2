@@ -258,6 +258,7 @@ export interface CommunityNotice {
   kind: 'reply' | 'mention' | 'approved' | 'removed' | 'post_comment' | 'question';
   creator: { id: string; name: string; handle: string };
   actor: string | null;
+  actor_avatar: MemberImage | null;
   /** Thema im Forum oder, bei `post_comment`, der Beitrag. Das andere ist null. */
   thread: { id: string; title: string } | null;
   post: { id: string; title: string } | null;

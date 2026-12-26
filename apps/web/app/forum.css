@@ -634,6 +634,34 @@
   padding: 14px 16px;
   color: var(--secondary);
 }
+.notices .face {
+  width: 44px;
+  height: 44px;
+  font-size: 15px;
+}
+.notice-avatar {
+  position: relative;
+  align-self: flex-start;
+  flex: none;
+}
+.notice-kind {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--secondary);
+  color: var(--surface);
+}
+.fresh .notice-kind {
+  border-color: var(--accent-soft);
+  background: var(--accent);
+  color: light-dark(#fff, #0f1115);
+}
 .notices li + li {
   border-top: 1px solid var(--rule);
 }

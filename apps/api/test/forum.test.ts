@@ -474,7 +474,7 @@ it('moderiert mit Moderatoren, Gründen, Stummschalten und Sperren (C-3, FO-14)'
   });
   expect((await ok(mod, 'GET', `${at}/queue?status=reported`)).items).toEqual([]);
   expect((await ok(tom, 'GET', '/community-notices')).items).toMatchObject([
-    { kind: 'removed', reason: 'Bitte freundlich' },
+    { kind: 'removed', actor: null, actor_avatar: null, reason: 'Bitte freundlich' },
   ]);
   const seen = async (client: Client) =>
     (await ok(client, 'GET', `/threads/${thread.id}/comments`)).items.map((x: { id: string }) => x.id);
@@ -557,6 +557,34 @@ it('lässt auch das Team moderieren, solange der Tarif es enthält (ST-9)', asyn
   expect(await codeOf(helper, 'PATCH', `/forums/${forum.id}`, { name: 'Neu' })).toMatch(/^40[34]/);
   await h.db.creator_plans.update({ where: { id: plan.id }, data: { ended_at: new Date() } });
   expect(await codeOf(helper, 'GET', `${at}/queue`)).toBe('403 forbidden');
+});
+
+it('zeigt in Mitteilungen zu Creator-Antworten das zugeschnittene Seitenbild', async () => {
+  const { c, forum } = await setup();
+  const lea = await follower(c, 'Lea');
+  const thread = await post(lea, forum, 'Kameras');
+  await answer(c, thread, 'Hier ist mein Tipp.');
+  const avatar = await h.db.media_assets.create({
+    data: {
+      creator_id: c.id,
+      uploaded_by: c.user.id,
+      kind: 'image',
+      purpose: 'public_image',
+      status: 'ready',
+      file_name: 'avatar.jpg',
+      mime_type: 'image/jpeg',
+      size_bytes: 1,
+      avatar_crop: { x: 20, y: 30, zoom: 210, version: 'abc', size: 160 },
+    },
+  });
+  await h.db.creators.update({ where: { id: c.id }, data: { avatar_media_id: avatar.id } });
+  expect((await ok(lea, 'GET', '/community-notices')).items).toMatchObject([
+    {
+      kind: 'reply',
+      actor: 'Mira Vale',
+      actor_avatar: { media_id: avatar.id, url: expect.stringContaining('/avatar?v=abc'), width: 160 },
+    },
+  ]);
 });
 
 it('verschiebt Themen, sucht, speichert und benachrichtigt (FO-7, FO-12, FO-13, FO-14)', async () => {

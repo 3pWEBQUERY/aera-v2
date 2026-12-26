@@ -41294,6 +41294,11 @@ components:
           type:
           - string
           - 'null'
+        actor_avatar:
+          description: Profilbild der handelnden Person auf dieser Creator-Seite, sonst null.
+          anyOf:
+          - $ref: '#/components/schemas/MemberImage'
+          - type: 'null'
         thread:
           type:
           - object
@@ -41344,6 +41349,7 @@ components:
       - kind
       - creator
       - actor
+      - actor_avatar
       - thread
       - post
       - path

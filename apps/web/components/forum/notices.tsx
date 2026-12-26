@@ -4,7 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import type { CommunityNotice, NoticePage } from '@/lib/community';
+import { imagePath } from '@/lib/images';
 import { announce, useRealtime } from '@/lib/realtime';
+import { initials } from '../creator-page';
 import { useLocale, useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 import { useAction } from '../use-action';
@@ -18,6 +20,47 @@ const ICONS: Record<CommunityNotice['kind'], IconName> = {
   post_comment: 'chat',
   question: 'help',
 };
+
+function NoticeAvatar({ notice }: { notice: CommunityNotice }) {
+  const [failed, setFailed] = useState<string>();
+  const icon = ICONS[notice.kind];
+  const src = notice.actor_avatar ? imagePath(notice.actor_avatar) : null;
+  if (notice.actor === null && !src) {
+    return (
+      <span className="face" aria-hidden="true">
+        <Icon name={icon} />
+      </span>
+    );
+  }
+  return (
+    <span className="notice-avatar" aria-hidden="true">
+      <span className="face">
+        {src && src !== failed ? (
+          <img
+            key={src}
+            src={src}
+            alt=""
+            width={44}
+            height={44}
+            loading="lazy"
+            ref={(img) => {
+              // Auch Ladefehler vor der Hydrierung abfangen.
+              if (img?.complete && !img.naturalWidth) setFailed(src);
+            }}
+            onError={() => setFailed(src)}
+          />
+        ) : notice.actor ? (
+          initials(notice.actor)
+        ) : (
+          <Icon name="person" />
+        )}
+      </span>
+      <span className="notice-kind">
+        <Icon name={icon} size={13} />
+      </span>
+    </span>
+  );
+}
 
 /** Antworten, Erwähnungen und Entscheide der Moderation aus allen Foren, dazu Kommentare zu den eigenen Beiträgen. */
 export function Notices({ first, sites }: { first: NoticePage; sites: Record<string, string> }) {
@@ -80,7 +123,7 @@ export function Notices({ first, sites }: { first: NoticePage; sites: Record<str
             const fresh = !notice.read && !read;
             return (
               <li key={notice.id} className={fresh ? 'fresh' : undefined}>
-                <Icon name={ICONS[notice.kind]} />
+                <NoticeAvatar notice={notice} />
                 <a href={`${sites[notice.creator.handle]}${notice.path}`}>
                   <strong>
                     {fresh && <span className="vh">{n.fresh}: </span>}
