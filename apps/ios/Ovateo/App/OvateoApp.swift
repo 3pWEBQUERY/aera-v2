@@ -34,6 +34,7 @@ struct RootView: View {
                 if let user = session.member {
                     MemberTabs(api: session.api, shelf: session.shelf)
                         .id(user.id)
+                        .task(id: user.id) { await session.inboxSync.prepare(session) }
                         .preferredColorScheme(user.colorMode == "dark" ? .dark : user.colorMode == "light" ? .light : nil)
                 }
             case .unavailable(let error):

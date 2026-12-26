@@ -11,22 +11,54 @@ import XCTest
     let tab = app.tabBars.buttons["Postfach"].firstMatch
     guard tab.waitForExistence(timeout: 20) else { throw XCTSkip("Keine aktive Mitgliedersitzung.") }
     tab.tap()
-    let code = app.descendants(matching: .any)["inbox-pairing-code"].firstMatch
-    let pending = code.waitForExistence(timeout: 10)
+    let compose = app.buttons["inbox-compose-ready"].firstMatch
+    XCTAssertTrue(compose.waitForExistence(timeout: 20))
+    XCTAssertTrue(compose.isHittable)
     XCTAssertFalse(app.buttons["Schlüssel importieren"].exists)
     XCTAssertFalse(app.secureTextFields["Passwort der Sicherung"].exists)
     XCTAssertFalse(app.buttons["Erneut verbinden"].exists)
     XCTAssertFalse(app.staticTexts["Postfach wird synchronisiert …"].exists)
-    if app.buttons["Postfach hier einrichten"].firstMatch.exists {
-      print("OVCHECK Einrichtung angeboten, keine Änderung bestätigt")
+    XCTAssertFalse(app.buttons["Postfach hier einrichten"].exists)
+    XCTAssertFalse(app.staticTexts["Postfach verbinden"].exists)
+    XCTAssertTrue(app.navigationBars["Postfach"].exists)
+    print("OVCHECK Postfach automatisch bereit, ohne Einrichtungsdialog")
+  }
+
+  /// Use a public creator with messages enabled and no prior conversation.
+  /// This test never types a message, confirms a contact or initiates a purchase.
+  func testFirstContactWithoutSetup() throws {
+    guard let name = ProcessInfo.processInfo.environment["OVATEO_CONTACT_CREATOR"], !name.isEmpty else {
+      throw XCTSkip("Kein Creator für die Erstkontaktprüfung ausgewählt.")
     }
-    if pending {
-      XCTAssertTrue(code.isHittable)
-      print("OVCHECK Geräteanfrage sichtbar, keine Freigabe erteilt")
-    } else {
-      XCTAssertTrue(app.navigationBars["Postfach"].exists)
-      print("OVCHECK Postfach ohne manuelle Wiederherstellung geöffnet")
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launch()
+    let tab = app.tabBars.buttons["Postfach"].firstMatch
+    guard tab.waitForExistence(timeout: 20) else { throw XCTSkip("Keine aktive Mitgliedersitzung.") }
+    tab.tap()
+    let compose = app.buttons["inbox-compose-ready"].firstMatch
+    XCTAssertTrue(compose.waitForExistence(timeout: 20))
+    compose.tap()
+    let recipient = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", name)).firstMatch
+    if !recipient.waitForExistence(timeout: 4) || !recipient.isHittable {
+      let search = app.searchFields.firstMatch
+      XCTAssertTrue(search.waitForExistence(timeout: 5))
+      search.tap()
+      search.typeText(name)
     }
+    XCTAssertTrue(recipient.waitForExistence(timeout: 10))
+    recipient.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["message-recipient"].firstMatch.waitForExistence(timeout: 10))
+    let encryption = app.descendants(matching: .any)["Ende-zu-Ende verschlüsselt"].firstMatch
+    XCTAssertTrue(encryption.waitForExistence(timeout: 12))
+    XCTAssertFalse(app.buttons["Postfach hier einrichten"].exists)
+    XCTAssertFalse(app.buttons["Schlüssel importieren"].exists)
+    XCTAssertFalse(app.buttons["Erneut verbinden"].exists)
+    XCTAssertFalse(app.staticTexts["Postfach verbinden"].exists)
+    let send = app.buttons.matching(NSPredicate(format: "label IN %@", ["Senden", "Kostenpflichtige Nachricht vorbereiten"])).firstMatch
+    XCTAssertTrue(send.waitForExistence(timeout: 5))
+    XCTAssertFalse(send.isEnabled)
+    print("OVCHECK Verschlüsselter Erstkontakt bereit, kein Versand")
   }
 
   func testCreatorOffersAndComments() throws {

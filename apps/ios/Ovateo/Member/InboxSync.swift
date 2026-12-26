@@ -8,15 +8,27 @@ import SwiftUI
     private(set) var status = Status.checking
     private(set) var revision = 0
     private(set) var busy = false
-    private(set) var setupKey: String?
+    private var preparation: Task<Void, Never>?
     private var checkedKey: String?
     private var device: InboxIdentity?
     private var activeID: String?
     private var inFlight = false
-    private var hasIdentity = false
+    private(set) var hasIdentity = false
     private let path = "/inbox/sync"
 
+    // Login, inbox navigation and first contact can all start at the same time.
+    // Prepare the identity once, without asking other devices to pair on login.
+    func prepare(_ session: Session) async {
+        if let preparation { await preparation.value; return }
+        guard !hasIdentity, checkedKey == nil, session.inboxSync === self else { return }
+        let task = Task { await update(session, prepareOnly: true) }
+        preparation = task
+        await task.value
+        preparation = nil
+    }
+
     func watch(_ session: Session) async {
+        await prepare(session)
         while !Task.isCancelled && session.inboxSync === self {
             if !busy && !inFlight {
                 await update(session)
@@ -25,8 +37,8 @@ import SwiftUI
         }
     }
 
-    func update(_ session: Session) async {
-        guard !inFlight, !busy, let owner = session.member?.id, session.inboxSync === self else { return }
+    func update(_ session: Session, prepareOnly: Bool = false) async {
+        guard !inFlight, !busy, !session.signingOut, let owner = session.member?.id, session.inboxSync === self else { return }
         if case .stopped = status { return }
         inFlight = true
         defer { inFlight = false }
@@ -36,12 +48,7 @@ import SwiftUI
             let kid = current["kid"].string
             if kid.isEmpty {
                 guard !current.exists else { throw ChatError.invalid }
-                let first = try InboxIdentity()
-                try first.persist(owner: owner)
-                do {
-                    _ = try await api.record("/inbox/key", .put, first.registration(owner: owner))
-                } catch APIError.service(409, _) { return } // Another device registered first.
-                connected()
+                try await register(session, owner: owner, previous: nil)
                 return
             }
             let trusted = try InboxIdentity.load(owner, expected: kid) != nil
@@ -52,12 +59,24 @@ import SwiftUI
             }
             hasIdentity = trusted
             if !trusted && checkedKey != kid {
-                let setup = try? await api.record("/inbox/setup")
+                let setup = try await api.record("/inbox/setup")
                 try Task.checkCancellation()
-                guard session.inboxSync === self, !busy else { return }
-                setupKey = setup?["owner"].string == owner && setup?["eligible"].string == kid ? kid : nil
+                guard session.inboxSync === self, !session.signingOut, !busy,
+                      session.member?.id == owner, setup["owner"].string == owner else { throw ChatError.invalid }
+                if setup["eligible"].exists {
+                    // Only this exact unused generation may be replaced. The API checks
+                    // again under the registration lock. Never use /inbox/key as fallback.
+                    guard setup["eligible"].string == kid else { return }
+                    if try InboxIdentity.load(owner, expected: kid) != nil {
+                        connected()
+                    } else {
+                        try await register(session, owner: owner, previous: kid)
+                    }
+                    return
+                }
                 checkedKey = kid
             }
+            if prepareOnly { return }
             let pending = try await api.record(path)["pending"]
             try Task.checkCancellation()
             guard !busy, session.inboxSync === self else { return }
@@ -109,6 +128,7 @@ import SwiftUI
         } catch {
             guard !Task.isCancelled, !busy else { return }
             if hasIdentity { status = .ready }
+            else if prepareOnly { status = .checking }
             else if case APIError.service(409, _) = error { status = .anotherDevice }
             else { status = .stopped("Das Postfach konnte nicht synchronisiert werden. " + error.localizedDescription) }
         }
@@ -145,37 +165,22 @@ import SwiftUI
         await update(session)
     }
 
-    /// Only called from the separate confirmation dialog. The server repeats
-    /// the unused-inbox check while holding the key registration lock.
-    func setupEmptyInbox(_ session: Session, previous: String) async throws {
-        guard !busy, setupKey == previous, !hasIdentity, let owner = session.member?.id,
-              session.inboxSync === self else { throw ChatError.changed }
-        busy = true
-        defer { busy = false }
-        let current = try await account(session, owner)
-        guard current["kid"].string == previous else {
-            setupKey = nil
-            status = .checking
-            throw ChatError.changed
-        }
-        if try InboxIdentity.load(owner, expected: previous) != nil {
-            connected()
-            return
-        }
+    private func register(_ session: Session, owner: String, previous: String?) async throws {
+        try Task.checkCancellation()
+        guard session.inboxSync === self, !session.signingOut, session.member?.id == owner else { return }
         let fresh = try InboxIdentity()
+        // Store first so an interrupted response cannot strand a registered key.
         try fresh.persist(owner: owner)
+        let endpoint = previous == nil ? "/inbox/key" : "/inbox/setup"
         do {
-            _ = try await session.api.record("/inbox/setup", .put, fresh.registration(owner: owner, previous: previous))
-            guard session.inboxSync === self else { return }
+            _ = try await session.api.record(endpoint, .put, fresh.registration(owner: owner, previous: previous))
+            guard session.inboxSync === self, session.member?.id == owner else { return }
             connected()
         } catch APIError.service(409, _) {
-            setupKey = nil
-            stop("Das Postfach hat sich geändert. Die Einrichtung wurde gestoppt. Verbinde dieses iPhone mit dem bisherigen Gerät.")
-        } catch {
-            setupKey = nil
-            checkedKey = nil
+            // A chat or a competing registration won the race. Read the current
+            // identity again on the next pass and keep the existing chat intact.
+            checkedKey = previous
             status = .checking
-            throw error
         }
     }
 
@@ -198,7 +203,6 @@ import SwiftUI
     }
 
     private func connected() {
-        setupKey = nil
         checkedKey = nil
         device = nil
         activeID = nil
@@ -252,16 +256,6 @@ struct InboxSyncPanel: View {
                     try await sync.decide(session, pending: pending, approve: false)
                 }.buttonStyle(.borderless)
             }.disabled(sync.busy).id(pending.id)
-        }
-        if let key = sync.setupKey {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Noch keine Chats?").font(.headline)
-                Text("Wenn du kein verbundenes Gerät hast, kannst du dein unbenutztes Postfach auf diesem iPhone einrichten.").font(.subheadline)
-                ActionButton("Postfach hier einrichten", system: "lock.shield",
-                             confirm: "Der bisherige Nachrichtenschlüssel wird ersetzt. Andere Geräte musst du danach erneut verbinden. Ovateo prüft vorab, ob das Postfach noch unbenutzt ist.") {
-                    try await sync.setupEmptyInbox(session, previous: key)
-                }.buttonStyle(.borderedProminent).disabled(sync.busy)
-            }.id(key)
         }
     }
 

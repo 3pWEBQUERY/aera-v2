@@ -51,17 +51,36 @@ import XCTest
         transport.imageData[portrait] = try XCTUnwrap(headshot.jpegData(compressionQuality: 0.9))
         let author = TestTransport.creator.replacingOccurrences(of: #""id":"c""#, with: #""id":"c","avatar":{"url":"\#(portrait)"}"#)
         transport.responses["/v1/creators/lina/contact"] = #"{"can_write_free":true}"#
-        transport.responses["/v1/inbox/directory?creator_id=c"] = #"{"owner":"alice","peers":[]}"#
         let existing = try InboxIdentity()
-        transport.responses["/v1/inbox/key"] = String(decoding: try Record(["owner":"alice", "key":existing.publicPart] as [String:Any]).data(), as: UTF8.self)
+        let creatorKey = try InboxIdentity()
+        var activeKey = existing.publicPart
+        let trust = "inbox.pins.alice.dm.c"
+        defer {
+            if let kid = activeKey["kid"], kid != existing.kid {
+                SecureStorage.remove("inbox.alice." + kid)
+                SecureStorage.remove("inbox.alice." + kid, synchronized: true)
+            }
+            SecureStorage.remove(trust)
+        }
         transport.responses["/v1/inbox/setup"] = String(decoding: try Record(["owner":"alice", "eligible":existing.kid]).data(), as: UTF8.self)
         transport.responses["/v1/inbox/sync"] = #"{"pending":null}"#
         transport.respond = { call in
-            guard call.path == "/v1/inbox/sync", call.method == .post, let body = call.body else { return nil }
-            var pending = try Record(data: body).object
-            pending["id"] = TestTransport.id
-            pending["mine"] = true
-            return try Record(["pending":pending]).data()
+            switch (call.method, call.path) {
+            case (.get, "/v1/inbox/key"):
+                return try Record(["owner":"alice", "key":activeKey] as [String:Any]).data()
+            case (.put, "/v1/inbox/setup"):
+                let registration = try Record(data: XCTUnwrap(call.body))
+                XCTAssertEqual(registration["previous"].string, existing.kid)
+                activeKey = try XCTUnwrap(registration["key"].raw as? [String:String])
+                return Data()
+            case (.get, "/v1/inbox/directory?creator_id=c"):
+                var mine: [String:Any] = activeKey
+                mine["me"] = true
+                var peer: [String:Any] = creatorKey.publicPart
+                peer["admin"] = true
+                return try Record(["owner":"alice","creator":"c","fan":"alice","waiting":0,"peers":[mine,peer]] as [String:Any]).data()
+            default: return nil
+            }
         }
         transport.responses["/v1/creators/lina"] = """
         {"creator":\(author),"member_count":843,"post_count":24,"messages_enabled":true,"chat_enabled":true,"forum_enabled":true,
@@ -174,8 +193,10 @@ import XCTest
             try await Task.sleep(for: .milliseconds(450))
             XCTAssertTrue(transport.calls.contains { $0.path == page.2 }, page.0)
             if page.0 == "Nachricht" {
-                guard case .waiting = session.inboxSync.status else {
-                    XCTFail("Die Verbindungsanfrage ist im Nachrichtenfenster nicht sichtbar.")
+                XCTAssertEqual(transport.calls.filter { $0.path == "/v1/inbox/setup" && $0.method == .put }.count, 1)
+                XCTAssertFalse(transport.calls.contains { $0.path == "/v1/inbox/sync" && $0.method == .post })
+                guard case .ready = session.inboxSync.status else {
+                    XCTFail("Das leere Postfach muss ohne Einrichtung zum Schreiben bereit sein.")
                     continue
                 }
             }

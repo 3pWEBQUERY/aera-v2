@@ -65,6 +65,7 @@ struct InboxView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink { NewMessageView() } label: { Label("Nachricht schreiben", systemImage: "square.and.pencil") }
+                    .accessibilityIdentifier(session.inboxSync.hasIdentity ? "inbox-compose-ready" : "inbox-compose")
             }
         }
         .task(id: "\(onlyUnread)-\(session.revision)-\(session.push.revision)-\(scene == .active)") {
@@ -134,9 +135,15 @@ private struct NewMessageView: View {
     }
     @ViewBuilder private func row(_ creator: Creator) -> some View {
         if creator.id != session.member?.creatorId {
-            Button { session.open("/nachricht/" + creator.handle, creator.name) } label: {
-                HStack { Avatar(creator: creator); Text(creator.name); Spacer(); Image(systemName: "envelope").foregroundStyle(.secondary) }
-            }.buttonStyle(.plain)
+            NavigationLink {
+                ComposeView(handle: creator.handle, initialRecipient: creator)
+                    .navigationTitle("Nachricht").navigationBarTitleDisplayMode(.inline)
+            } label: {
+                HStack(spacing: 12) {
+                    Avatar(creator: creator)
+                    Text(creator.name)
+                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
         }
     }
 }

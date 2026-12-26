@@ -153,7 +153,7 @@ struct ComposeView: View {
                 }.task { await load() }.refreshable { await load() }
                     .syncInbox()
                     .onChange(of: session.inboxSync.revision) { _, _ in
-                        if chat.identity == nil { Task { await load() } }
+                        if !chat.owner.isEmpty && chat.identity == nil { Task { await load() } }
                     }
             }
         }.problem($chat.problem)
@@ -164,6 +164,8 @@ struct ComposeView: View {
             contact = try await session.api.record(path + "/contact")
             if let id = contact["conversation_id"].string.nonempty { existing = id; return }
             creator = try await session.api.record(path)["creator"]
+            await session.inboxSync.prepare(session)
+            try Task.checkCancellation()
             let room = try await session.api.record("/inbox/directory?creator_id=" + creator.id.segment)
             try await chat.load(api: session.api, directory: room, scope: "dm." + creator.id)
         } catch { if !Task.isCancelled { chat.problem = error.localizedDescription } }

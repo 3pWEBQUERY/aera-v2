@@ -10170,7 +10170,8 @@ paths:
       operationId: initializeUnusedInbox
       tags:
       - Postfach
-      summary: Bestätigte Einrichtung eines weiterhin unbenutzten Postfachs abschliessen
+      summary: Schlüssel eines weiterhin unbenutzten Postfachs einmalig ersetzen
+      description: Der Server prüft unter Sperre, ob der angegebene Schlüssel noch aktuell und das Postfach weiterhin unbenutzt ist. Bei einem Konflikt bleibt der aktive Schlüssel unverändert.
       x-requirements:
       - D-1
       x-role: Angemeldet
