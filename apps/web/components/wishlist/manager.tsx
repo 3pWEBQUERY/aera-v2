@@ -471,8 +471,8 @@ export function WishManager({
           <button
             type="button"
             className="btn small"
-            aria-label={t.manage}
-            title={studio.settings}
+            aria-label={compact ? t.manage : `${studio.settings} · ${t.manage}`}
+            title={compact ? t.manage : undefined}
             disabled={busy}
             onClick={() => edit('settings')}
           >
