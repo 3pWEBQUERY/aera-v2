@@ -316,7 +316,7 @@ const withOthers = (bundle: BundleView, handle: string, t: Messages, locale: Loc
   return names.length ? t.packs.with(new Intl.ListFormat(locale).format(names)) : '';
 };
 
-const Shelf = ({
+export const shelfCards = ({
   handle,
   bundles = [],
   products,
@@ -332,9 +332,11 @@ const Shelf = ({
   t: Messages;
   locale: Locale;
   links: SiteLinks;
-}) => (
-  <div className="cp-posts shelf">
-    {bundles.map((bundle) => (
+}) => [
+  ...bundles.map((bundle) => ({
+    id: bundle.id,
+    label: bundle.name,
+    content: (
       <a
         className="post"
         key={bundle.id}
@@ -358,8 +360,13 @@ const Shelf = ({
         </small>
         <PriceLine prices={bundle.prices} currency={currency} t={t} locale={locale} />
       </a>
-    ))}
-    {products.map((product) => (
+    ),
+  })),
+  ...products.map((product) => ({
+    id: product.id,
+    label: product.name,
+    keywords: product.prices.map((price) => formatPrice(price.amount_minor, price.currency)).join(' '),
+    content: (
       <a className="post" key={product.id} href={links.product(product.slug)}>
         <span className="art">
           {product.cover ? (
@@ -378,8 +385,12 @@ const Shelf = ({
           <PriceLine prices={product.prices} currency={currency} t={t} locale={locale} />
         )}
       </a>
-    ))}
-  </div>
+    ),
+  })),
+];
+
+const Shelf = (props: Parameters<typeof shelfCards>[0]) => (
+  <div className="cp-posts shelf">{shelfCards(props).map((item) => item.content)}</div>
 );
 
 /** Kurse nebeneinander, mit Preis oder den Stufen, die sie enthalten (K-4). */
@@ -540,6 +551,231 @@ function SiteProfile({ page, path, ...shared }: Shared & { page: PublicPage; pat
   );
 }
 
+/** Gleiche Karten und Kaufaktionen auf Start- und Link-Seite. */
+export function offerCards(page: Omit<PublicPage, 'page'>, { t, locale, links, preview }: Shared) {
+  const { creator, tiers, passes, pass_ends_at, request_offers, call_offers, group_offers } = page;
+  const memberships = tiers.map((tier) => {
+    const months = tier.prices.filter((p) => p.billing_interval === 'month');
+    const price = months.find((p) => p.currency === creator.default_currency) ?? months[0];
+    return {
+      id: tier.id,
+      label: tier.name,
+      keywords: [
+        price && formatPrice(price.amount_minor, price.currency),
+        ...tier.benefits,
+        !creator.membership_tier_id && trialLabel(tier, t.trial),
+      ]
+        .filter(Boolean)
+        .join(' '),
+      content: (
+        <TierCard key={tier.id} tier={tier}>
+          <h3>{tier.name}</h3>
+          {price && <Amount price={price} t={t} locale={locale} />}
+          {tier.trial_days && !creator.membership_tier_id && (
+            <p className="ok-line">{trialLabel(tier, t.trial)}</p>
+          )}
+          <Benefits list={tier.benefits} />
+          <div className="offer-acts">
+            {tier.giftable && tier.member_limit === null && price && (
+              <Tooltip text={t.gifts.giveTier(tier.name)}>
+                <BuyButton
+                  preview={preview}
+                  className="btn gift-btn"
+                  item={{
+                    kind: 'gift',
+                    id: tier.id,
+                    months: 3,
+                    currency: price.currency,
+                    currencies: months.map((p) => p.currency),
+                  }}
+                  label={t.gifts.giveTier(tier.name)}
+                >
+                  <Icon name="gift" size={20} />
+                </BuyButton>
+              </Tooltip>
+            )}
+            {creator.membership_tier_id === tier.id ? (
+              <span className="tag">
+                <Icon name="ok" size={14} /> {t.checkout.yourTier}
+              </span>
+            ) : (
+              // Eine laufende Mitgliedschaft wechselt man im Konto, nicht mit einem zweiten Kauf.
+              (preview || !creator.membership_tier_id) &&
+              price && (
+                <BuyButton
+                  preview={preview}
+                  item={{
+                    kind: 'tier',
+                    id: tier.id,
+                    price_id: price.id ?? '',
+                    currency: price.currency,
+                  }}
+                  label={`${t.page.join}: ${tier.name}`}
+                >
+                  {t.page.join}
+                </BuyButton>
+              )
+            )}
+          </div>
+        </TierCard>
+      ),
+    };
+  });
+  const other = [
+    ...passes.flatMap((pass) => {
+      const price = priceIn(pass.prices, creator.default_currency);
+      const label = t.packs.pass(t.packs.times[pass.hours]);
+      return price
+        ? [
+            {
+              id: pass.id,
+              label,
+              content: (
+                <div className="offer" key={pass.id}>
+                  <h3>{label}</h3>
+                  <Amount price={price} t={t} locale={locale} />
+                  <p className="sub">{t.packs.passText}</p>
+                  {pass_ends_at && (
+                    <p className="ok-line">
+                      {t.packs.passUntil(postTime(pass_ends_at, 'Europe/Zurich', locale))}
+                    </p>
+                  )}
+                  <BuyButton preview={preview} item={{ kind: 'pass', id: pass.id, currency: price.currency }}>
+                    {pass_ends_at ? t.packs.passMore : t.packs.passBuy}
+                  </BuyButton>
+                </div>
+              ),
+            },
+          ]
+        : [];
+    }),
+    ...request_offers.map((offer) => {
+      const price = offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
+      const label = t.requests.fan.orderLabel(offer.title);
+      return {
+        id: offer.id,
+        label: offer.title,
+        keywords: offer.description ?? undefined,
+        content: (
+          <div className="offer" key={offer.id}>
+            <h3>{offer.title}</h3>
+            <p className="price-line">{formatPrice(price.amount_minor, price.currency)}</p>
+            {offer.description && <p className="offer-text">{offer.description}</p>}
+            <p className="sub">{t.requests.days(offer.delivery_days)}</p>
+            {links.request ? (
+              <a className="bbtn" aria-label={label} href={links.request(offer.id)}>
+                {t.requests.fan.order}
+              </a>
+            ) : (
+              <button type="button" className="bbtn" aria-label={label}>
+                {t.requests.fan.order}
+              </button>
+            )}
+          </div>
+        ),
+      };
+    }),
+    ...call_offers.map((offer) => {
+      const price = offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
+      const label = t.calls.fan.bookLabel(offer.title);
+      return {
+        id: offer.id,
+        label: offer.title,
+        keywords: offer.description ?? undefined,
+        content: (
+          <div className="offer" key={offer.id}>
+            <h3>{offer.title}</h3>
+            <p className="price-line">{formatPrice(price.amount_minor, price.currency)}</p>
+            {offer.description && <p className="offer-text">{offer.description}</p>}
+            <p className="sub">{t.calls.minutes(offer.minutes)}</p>
+            {links.call ? (
+              <a className="bbtn" aria-label={label} href={links.call(offer.id)}>
+                {t.calls.fan.book}
+              </a>
+            ) : (
+              <button type="button" className="bbtn" aria-label={label}>
+                {t.calls.fan.book}
+              </button>
+            )}
+          </div>
+        ),
+      };
+    }),
+    ...group_offers.map((offer) => {
+      const price = offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
+      // Wer schon einen Platz hat, findet ihn auch bei einer ausgebuchten Session.
+      const [text, label] = offer.seats_left
+        ? [t.groups.fan.book, t.groups.fan.bookLabel(offer.title)]
+        : [t.groups.fan.view, t.groups.fan.viewLabel(offer.title)];
+      return {
+        id: offer.id,
+        label: offer.title,
+        keywords: offer.description ?? undefined,
+        content: (
+          <div className="offer" key={offer.id}>
+            <h3>{offer.title}</h3>
+            <p className="price-line">{formatPrice(price.amount_minor, price.currency)}</p>
+            <p>
+              <strong>
+                <MeetingTime at={offer.starts_at} />
+              </strong>
+            </p>
+            {offer.description && <p className="offer-text">{offer.description}</p>}
+            <p className="sub">
+              {t.groups.kind(t.calls.duration(offer.minutes))}
+              <br />
+              {t.groups.left(offer.seats_left, offer.seats)}
+            </p>
+            {links.group ? (
+              <a className="bbtn" aria-label={label} href={links.group(offer.id)}>
+                {text}
+              </a>
+            ) : (
+              <button type="button" className="bbtn" aria-label={label}>
+                {text}
+              </button>
+            )}
+          </div>
+        ),
+      };
+    }),
+
+    ...(page.tips_enabled
+      ? [
+          {
+            id: 'tip',
+            label: t.page.tip,
+            content: (
+              <div key="tip" className="offer">
+                <TipHead t={t.page} />
+                <div className="amounts">
+                  {TIP_AMOUNTS.map((amount) => {
+                    const price = formatPrice(amount, creator.default_currency);
+                    return (
+                      <BuyButton
+                        key={amount}
+                        preview={preview}
+                        className="btn"
+                        item={{ kind: 'tip', currency: creator.default_currency, amount_minor: amount }}
+                        label={t.checkout.tipAmount(price)}
+                      >
+                        {price}
+                      </BuyButton>
+                    );
+                  })}
+                </div>
+                <BuyButton preview={preview} item={{ kind: 'tip', currency: creator.default_currency }}>
+                  {t.page.tip}
+                </BuyButton>
+              </div>
+            ),
+          },
+        ]
+      : []),
+  ];
+  return { memberships, other };
+}
+
 /** Seite eines Creators, wie Fans sie sehen. */
 export function Site({
   page,
@@ -550,204 +786,22 @@ export function Site({
   ...shared
 }: ListShared & { page: PublicPage; collections: Collection[]; football?: import('@aera/core/fm').Book[] }) {
   const { t, locale, links, preview } = shared;
-  const {
-    creator,
-    tiers,
-    products,
-    request_offers,
-    call_offers,
-    group_offers,
-    bundles,
-    passes,
-    pass_ends_at,
-  } = page;
+  const { creator, tiers, products, bundles } = page;
   const { post_display: display } = page.theme;
   const sections = siteSections(page, posts.length > 0, t);
   const goal = page.funding_goal;
   const body = {
     header: () => null,
     about: ({ text }: { text?: string }) => <p className="cp-text">{text}</p>,
-    offers: () => (
-      <div className="offers">
-        <MembershipTiers>
-          {tiers.map((tier) => {
-            const months = tier.prices.filter((p) => p.billing_interval === 'month');
-            const price = months.find((p) => p.currency === creator.default_currency) ?? months[0];
-            return (
-              <TierCard key={tier.id} tier={tier}>
-                <h3>{tier.name}</h3>
-                {price && <Amount price={price} t={t} locale={locale} />}
-                {tier.trial_days && !creator.membership_tier_id && (
-                  <p className="ok-line">{trialLabel(tier, t.trial)}</p>
-                )}
-                <Benefits list={tier.benefits} />
-                <div className="offer-acts">
-                  {tier.giftable && tier.member_limit === null && price && (
-                    <Tooltip text={t.gifts.giveTier(tier.name)}>
-                      <BuyButton
-                        preview={preview}
-                        className="btn gift-btn"
-                        item={{
-                          kind: 'gift',
-                          id: tier.id,
-                          months: 3,
-                          currency: price.currency,
-                          currencies: months.map((p) => p.currency),
-                        }}
-                        label={t.gifts.giveTier(tier.name)}
-                      >
-                        <Icon name="gift" size={20} />
-                      </BuyButton>
-                    </Tooltip>
-                  )}
-                  {creator.membership_tier_id === tier.id ? (
-                    <span className="tag">
-                      <Icon name="ok" size={14} /> {t.checkout.yourTier}
-                    </span>
-                  ) : (
-                    // Eine laufende Mitgliedschaft wechselt man im Konto, nicht mit einem zweiten Kauf.
-                    (preview || !creator.membership_tier_id) &&
-                    price && (
-                      <BuyButton
-                        preview={preview}
-                        item={{
-                          kind: 'tier',
-                          id: tier.id,
-                          price_id: price.id ?? '',
-                          currency: price.currency,
-                        }}
-                        label={`${t.page.join}: ${tier.name}`}
-                      >
-                        {t.page.join}
-                      </BuyButton>
-                    )
-                  )}
-                </div>
-              </TierCard>
-            );
-          })}
-        </MembershipTiers>
-        {passes.map((pass) => {
-          const price = priceIn(pass.prices, creator.default_currency);
-          return (
-            price && (
-              <div className="offer" key={pass.id}>
-                <h3>{t.packs.pass(t.packs.times[pass.hours])}</h3>
-                <Amount price={price} t={t} locale={locale} />
-                <p className="sub">{t.packs.passText}</p>
-                {pass_ends_at && (
-                  <p className="ok-line">
-                    {t.packs.passUntil(postTime(pass_ends_at, 'Europe/Zurich', locale))}
-                  </p>
-                )}
-                <BuyButton preview={preview} item={{ kind: 'pass', id: pass.id, currency: price.currency }}>
-                  {pass_ends_at ? t.packs.passMore : t.packs.passBuy}
-                </BuyButton>
-              </div>
-            )
-          );
-        })}
-        {request_offers.map((offer) => {
-          const price = offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
-          const label = t.requests.fan.orderLabel(offer.title);
-          return (
-            <div className="offer" key={offer.id}>
-              <h3>{offer.title}</h3>
-              <p className="price-line">{formatPrice(price.amount_minor, price.currency)}</p>
-              {offer.description && <p className="offer-text">{offer.description}</p>}
-              <p className="sub">{t.requests.days(offer.delivery_days)}</p>
-              {links.request ? (
-                <a className="bbtn" aria-label={label} href={links.request(offer.id)}>
-                  {t.requests.fan.order}
-                </a>
-              ) : (
-                <button type="button" className="bbtn" aria-label={label}>
-                  {t.requests.fan.order}
-                </button>
-              )}
-            </div>
-          );
-        })}
-        {call_offers.map((offer) => {
-          const price = offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
-          const label = t.calls.fan.bookLabel(offer.title);
-          return (
-            <div className="offer" key={offer.id}>
-              <h3>{offer.title}</h3>
-              <p className="price-line">{formatPrice(price.amount_minor, price.currency)}</p>
-              {offer.description && <p className="offer-text">{offer.description}</p>}
-              <p className="sub">{t.calls.minutes(offer.minutes)}</p>
-              {links.call ? (
-                <a className="bbtn" aria-label={label} href={links.call(offer.id)}>
-                  {t.calls.fan.book}
-                </a>
-              ) : (
-                <button type="button" className="bbtn" aria-label={label}>
-                  {t.calls.fan.book}
-                </button>
-              )}
-            </div>
-          );
-        })}
-        {group_offers.map((offer) => {
-          const price = offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
-          // Wer schon einen Platz hat, findet ihn auch bei einer ausgebuchten Session.
-          const [text, label] = offer.seats_left
-            ? [t.groups.fan.book, t.groups.fan.bookLabel(offer.title)]
-            : [t.groups.fan.view, t.groups.fan.viewLabel(offer.title)];
-          return (
-            <div className="offer" key={offer.id}>
-              <h3>{offer.title}</h3>
-              <p className="price-line">{formatPrice(price.amount_minor, price.currency)}</p>
-              <p>
-                <strong>
-                  <MeetingTime at={offer.starts_at} />
-                </strong>
-              </p>
-              {offer.description && <p className="offer-text">{offer.description}</p>}
-              <p className="sub">
-                {t.groups.kind(t.calls.duration(offer.minutes))}
-                <br />
-                {t.groups.left(offer.seats_left, offer.seats)}
-              </p>
-              {links.group ? (
-                <a className="bbtn" aria-label={label} href={links.group(offer.id)}>
-                  {text}
-                </a>
-              ) : (
-                <button type="button" className="bbtn" aria-label={label}>
-                  {text}
-                </button>
-              )}
-            </div>
-          );
-        })}
-        {page.tips_enabled && (
-          <div className="offer">
-            <TipHead t={t.page} />
-            <div className="amounts">
-              {TIP_AMOUNTS.map((amount) => {
-                const price = formatPrice(amount, creator.default_currency);
-                return (
-                  <BuyButton
-                    key={amount}
-                    preview={preview}
-                    className="btn"
-                    item={{ kind: 'tip', currency: creator.default_currency, amount_minor: amount }}
-                    label={t.checkout.tipAmount(price)}
-                  >
-                    {price}
-                  </BuyButton>
-                );
-              })}
-            </div>
-            <BuyButton preview={preview} item={{ kind: 'tip', currency: creator.default_currency }}>
-              {t.page.tip}
-            </BuyButton>
-          </div>
-        )}
-      </div>
-    ),
+    offers: () => {
+      const { memberships, other } = offerCards(page, shared);
+      return (
+        <div className="offers">
+          <MembershipTiers>{memberships.map((item) => item.content)}</MembershipTiers>
+          {other.map((item) => item.content)}
+        </div>
+      );
+    },
     courses: () => (
       <Courses
         courses={page.courses}

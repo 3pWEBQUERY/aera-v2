@@ -4,6 +4,7 @@ import {
   expectPageFooter,
   expectFullScreen,
   openArea,
+  openCheckout,
   openVisitor,
   PHOTO,
   publishPage,
@@ -11,6 +12,7 @@ import {
   shot,
   test,
 } from './helpers';
+import { openShop, visitor as shopVisitor } from './shop';
 
 test('baut eine Link-Seite aus Bausteinen und zählt ihre Klicks', async ({ page, browser, baseURL }) => {
   test.setTimeout(180_000);
@@ -117,6 +119,12 @@ test('baut eine Link-Seite aus Bausteinen und zählt ihre Klicks', async ({ page
     'href',
     'https://www.tiktok.com/@miravale',
   );
+  await expect(visitor.locator('.link-socials a')).toHaveCount(2);
+  const follow = (await visitor.locator('.cp-act > :first-child').boundingBox())!;
+  const socials = (await visitor.locator('.link-socials').boundingBox())!;
+  expect(socials.x).toBeGreaterThan(follow.x + follow.width);
+  expect(socials.y).toBeCloseTo(follow.y, 0);
+  await expect(visitor.locator('.link-socials a').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(visitor.getByText('Später')).toHaveCount(0);
   expect(await visitor.content()).not.toContain('geheim.example');
   await expectAccessible(visitor);
@@ -163,7 +171,7 @@ test('baut eine Link-Seite aus Bausteinen und zählt ihre Klicks', async ({ page
   await expect(page.getByText('Die Umleitung ist an')).toHaveCount(0);
 });
 
-test('stellt die Link-Seite in jeder Ansicht der Creator-Seite in die Mitte', async ({
+test('richtet das Profil am linken Rand der zentrierten Link-Seite aus', async ({
   page,
   browser,
   baseURL,
@@ -186,8 +194,8 @@ test('stellt die Link-Seite in jeder Ansicht der Creator-Seite in die Mitte', as
       expect(cards.width).toBeCloseTo(Math.min(width - 32, 900), 0);
       let below = 0;
       for (const part of ['.cp-ava', '.cp-name', '.cp-act']) {
-        const { x, y, width: size, height } = (await visitor.locator(part).boundingBox())!;
-        expect(Math.abs(x + size / 2 - width / 2), `${part} bei ${width}, ${layout}`).toBeLessThan(2);
+        const { x, y, height } = (await visitor.locator(part).boundingBox())!;
+        expect(x, `${part} bei ${width}, ${layout}`).toBeCloseTo(cards.x, 0);
         expect(y, `${part} bei ${width}, ${layout}`).toBeGreaterThanOrEqual(below);
         below = y + height;
       }
@@ -257,6 +265,7 @@ test('zeigt das Profilbild vor dem Titelbild und das grosse Bild in Inhaltsbreit
       if (header === 'banner') {
         const avatar = visitor.locator('.cp-ava');
         const box = (await avatar.boundingBox())!;
+        expect(box.x).toBeCloseTo(cards.x, 0);
         expect(box.y + box.height / 2).toBeCloseTo(photo.y + photo.height, 0);
         // Ein sichtbarer Begrenzungsrahmen allein erkennt ein verdecktes Gesicht nicht.
         expect(
@@ -275,4 +284,83 @@ test('zeigt das Profilbild vor dem Titelbild und das grosse Bild in Inhaltsbreit
     }
   }
   await visitor.context().close();
+});
+
+test('blättert durch zwei Angebotskarten, öffnet die Kasse und filtert den separaten Shop', async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const { home, handle } = await openShop(page);
+  for (const [name, amount_minor] of [
+    ['Premiere', 1500],
+    ['Zugabe', 2200],
+  ] as const)
+    await send(page, 'POST', '/tiers', {
+      name,
+      benefits: ['Alle Aufnahmen und exklusive Proben'],
+      status: 'published',
+      prices: [{ currency: 'CHF', model: 'fixed', amount_minor, billing_interval: 'month' }],
+    });
+  await send(page, 'PATCH', '/creators/me/features/shop', { enabled: true });
+  const product = await send(page, 'POST', '/products', {
+    kind: 'license_key',
+    name: 'Notenstudio',
+    prices: [{ currency: 'CHF', model: 'fixed', amount_minor: 2900, billing_interval: 'once' }],
+  });
+  await send(page, 'POST', `/products/${product.id}/license-keys`, { keys: ['MD-091'] });
+  await send(page, 'PATCH', `/products/${product.id}`, { status: 'published' });
+  await send(page, 'PATCH', '/creators/me/theme', { layout: 'banner' });
+  await page.goto('/studio/links');
+  await expect(page.locator('.design-page .block-shop .post')).toHaveCount(1);
+  const { page: fan, context } = await shopVisitor(page);
+  await fan.goto(home + '/links');
+  const offers = fan.locator('.block-offers');
+  const shop = fan.locator('.block-shop');
+  await expect(offers.locator('.offer')).toHaveCount(4);
+  await expect(offers.getByText('Alle Beiträge')).toBeVisible();
+  await expect(shop.getByRole('heading', { name: /Shop/ })).toBeVisible();
+  await expect(shop.getByRole('link', { name: /Notenstudio/ })).toHaveAttribute(
+    'href',
+    home + '/produkt/notenstudio',
+  );
+  await expect(offers.getByText('Notenstudio')).toHaveCount(0);
+  const track = offers.locator('.tier-track');
+  const cards = track.locator('.offer');
+  await track.scrollIntoViewIfNeeded();
+  await expect(cards.nth(1)).toBeInViewport({ ratio: 0.95 });
+  const view = (await track.boundingBox())!;
+  expect((await shop.locator('.post').boundingBox())!.width).toBeCloseTo(view.width, 0);
+  const second = (await cards.nth(1).boundingBox())!;
+  expect(second.x + second.width).toBeCloseTo(view.x + view.width, 0);
+  expect((await cards.nth(2).boundingBox())!.x).toBeGreaterThan(view.x + view.width);
+  expect(await fan.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await shot(fan, 'links-shop', true);
+  await expectAccessible(fan);
+  await offers.getByRole('button', { name: 'Nächstes Angebot' }).click();
+  await expect.poll(() => track.evaluate((el) => el.scrollLeft)).toBeGreaterThan(view.width * 0.45);
+  await track.press('End');
+  await expect(offers.getByRole('button', { name: 'Nächstes Angebot' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  await shot(fan, 'links-angebote-ende', true);
+  await fan.getByRole('button', { name: 'Shop', exact: true }).click();
+  await expect(offers).toBeHidden();
+  await shop.getByRole('button', { name: 'Merken · Notenstudio' }).click();
+  await fan.reload();
+  await fan.getByRole('button', { name: /Gemerkt/ }).click();
+  await expect(shop.getByText('Notenstudio')).toBeVisible();
+  await expect(offers).toBeHidden();
+  await fan.getByRole('button', { name: 'Alle', exact: true }).click();
+  await fan.getByRole('searchbox').fill('Premiere');
+  await expect(offers.locator('.offer')).toHaveCount(1);
+  await expect(shop).toBeHidden();
+  await expect(offers.locator('.tier-controls')).toHaveCount(0);
+  await openCheckout(fan, 'Mitglied werden: Premiere');
+  await fan.goto(`http://kurz.test:${new URL(baseURL!).port}/${handle}`);
+  await fan.getByRole('searchbox').fill('Premiere');
+  await openCheckout(fan, 'Mitglied werden: Premiere');
+  await expect(fan).toHaveURL(home + '/links');
+  await context.close();
 });

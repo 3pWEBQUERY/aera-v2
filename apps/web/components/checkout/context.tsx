@@ -21,6 +21,7 @@ export function CheckoutProvider({
   origin,
   color,
   elsewhere,
+  elsewherePath,
   onBought,
   children,
 }: {
@@ -32,6 +33,8 @@ export function CheckoutProvider({
   color?: string;
   /** Seite des Creators unter name.<Domain>, wenn gerade eine eigene Domain offen ist. */
   elsewhere?: string;
+  /** Auf der kurzen Domain entspricht /name/seite dem Pfad /links/seite beim Creator. */
+  elsewherePath?: string;
   /** Der Kauf ist bestätigt und die Kasse wieder zu. */
   onBought?: (kind: CheckoutStatus['kind']) => void;
   children: React.ReactNode;
@@ -68,7 +71,7 @@ export function CheckoutProvider({
   const buy = (item: BuyItem) => {
     if (!elsewhere) return setOpen({ item });
     if (item.kind === 'cart') return;
-    const target = new URL(location.pathname + location.search, elsewhere);
+    const target = new URL((elsewherePath ?? location.pathname) + location.search, elsewhere);
     target.searchParams.set(BUY_PARAM, writeItem(item));
     location.assign(target);
   };
