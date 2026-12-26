@@ -1,5 +1,6 @@
 import { settleSeat, settleMemberSeat } from './football';
 import type { Parcel } from '@aera/core/shop';
+import { WISH_BPS } from '@aera/core/goals';
 import { splitPayment } from '@aera/core/fees';
 import { giftLabel } from '@aera/core/gifts';
 import { passLabel } from '@aera/core/passes';
@@ -49,6 +50,18 @@ export type OrderLine = { amount: number; priceId?: string } & (
     }
   /** `accessHours`: Dauer des Zeitpasses. */
   | { kind: 'pass'; passId: string; accessHours: number }
+  | {
+      kind: 'wish';
+      contribution: {
+        wish_id: string;
+        title: string;
+        thanks: string;
+        amount_minor: number;
+        fee_minor: number;
+        anonymous: boolean;
+        message: string;
+      };
+    }
   | { kind: 'tip'; message?: string }
   | { kind: 'paid_message'; seal: string; verified?: { id: string; key_id: string }; replyDays: number }
   | { kind: 'message_unlock'; messageUnlockId: string }
@@ -105,6 +118,7 @@ export async function createOrder(
       tracking_link_id: order.trackingLinkId,
       fan_referral_link_id: order.fanReferralLinkId,
       utm: order.utm,
+      wish_contributions: line.kind === 'wish' ? { create: line.contribution } : undefined,
       order_items: {
         create: parcel
           ? parcel.lines.map((l) => ({ kind: 'product', product_id: l.product, amount_minor: l.amount }))
@@ -592,6 +606,7 @@ async function itemName(tx: DbLike, target: { orderId: string } | { subscription
       orders: {
         include: {
           users: true,
+          wish_contributions: true,
           requests: true,
           bookings: true,
           group_seats: { include: { group_sessions: true } },
@@ -603,6 +618,7 @@ async function itemName(tx: DbLike, target: { orderId: string } | { subscription
   if (item?.gifts) return giftLabel(locale, giftName(item.gifts), item.gifts.months);
   if (item?.passes) return passLabel(locale, item.passes.hours);
   return (
+    item?.orders.wish_contributions?.title ??
     item?.posts?.title ??
     item?.products?.name ??
     item?.courses?.name ??
@@ -690,7 +706,9 @@ export async function bookPayment(
     where: { id: paymentId },
     include: {
       creators: true,
-      orders: { include: { order_items: true, shipments: { select: { postage: true } } } },
+      orders: {
+        include: { order_items: true, wish_contributions: true, shipments: { select: { postage: true } } },
+      },
     },
   });
   if (payment.creator_net_minor !== null) return false;
@@ -706,33 +724,44 @@ export async function bookPayment(
     orderBy: { started_at: 'desc' },
   });
   // Die Regel für einen einzelnen Creator geht der allgemeinen vor.
-  const rule = await tx.fee_rules.findFirstOrThrow({
-    where: {
-      plan_code: await planAt(tx, plan, paid_at!),
-      item_kind: kind,
-      valid_from: { lte: paid_at! },
-      AND: [
-        { OR: [{ creator_id }, { creator_id: null }] },
-        { OR: [{ valid_until: null }, { valid_until: { gt: paid_at! } }] },
-      ],
-    },
-    orderBy: { creator_id: { sort: 'asc', nulls: 'last' } },
-  });
+  const wish = payment.orders?.wish_contributions;
+  const rule = wish
+    ? { fee_bps: WISH_BPS }
+    : await tx.fee_rules.findFirstOrThrow({
+        where: {
+          plan_code: await planAt(tx, plan, paid_at!),
+          item_kind: kind,
+          valid_from: { lte: paid_at! },
+          AND: [
+            { OR: [{ creator_id }, { creator_id: null }] },
+            { OR: [{ valid_until: null }, { valid_until: { gt: paid_at! } }] },
+          ],
+        },
+        orderBy: { creator_id: { sort: 'asc', nulls: 'last' } },
+      });
   const gross = Number(payment.gross_minor);
   const tax = Number(payment.tax_minor);
   const { processingFee } = costs;
   const shipping = payment.orders?.shipments?.postage ?? 0;
   const shippingNet = shipping ? shipping - Math.round((tax * shipping) / gross) : 0;
-  const { platformFee } = splitPayment({
-    gross: gross - shippingNet,
-    tax,
-    processingFee,
-    feeBps: rule.fee_bps,
-  });
-  const creatorNet = gross - tax - processingFee - platformFee;
+  // Die 8 % werden auf den Wunschbetrag aufgeschlagen. Zahlungsgebühren und Steuer
+  // trägt Ovateo auch dann, wenn sie den Aufschlag übersteigen.
+  if (wish && (gross !== wish.amount_minor + wish.fee_minor || kind !== 'wish'))
+    throw new Error('Wunschbetrag stimmt nicht mit Zahlung überein');
+  const subsidy = wish ? Math.max(0, processingFee + tax - wish.fee_minor) : 0;
+  const platformFee = wish
+    ? Math.max(0, wish.fee_minor - processingFee - tax)
+    : splitPayment({
+        gross: gross - shippingNet,
+        tax,
+        processingFee,
+        feeBps: rule.fee_bps,
+      }).platformFee;
+  const creatorNet = gross + subsidy - tax - processingFee - platformFee;
   await tx.payments.update({
     where: { id: paymentId },
     data: {
+      wish_cost_minor: subsidy,
       processing_fee_minor: processingFee,
       platform_fee_bps: rule.fee_bps,
       platform_fee_minor: platformFee,
@@ -752,6 +781,7 @@ export async function bookPayment(
             ['gross', gross],
             ['tax', -tax],
             ['processing_fee', -processingFee],
+            ['platform_cost', subsidy],
             ['platform_fee', -platformFee],
             ['creator_balance', -creatorNet],
           ] as const
@@ -766,12 +796,9 @@ export async function bookPayment(
     platformFee,
     sourceKey: `payment/${payment.stripe_charge_id}`,
   });
-  const shares = await splitSale(
-    tx,
-    payment,
-    creatorNet - shippingNet,
-    `payment/${payment.stripe_charge_id}`,
-  );
+  const shares = wish
+    ? []
+    : await splitSale(tx, payment, creatorNet - shippingNet, `payment/${payment.stripe_charge_id}`);
   if (creatorNet > 0) {
     const first = await tx.payments.aggregate({
       where: { creator_id, paid_at: { not: null } },

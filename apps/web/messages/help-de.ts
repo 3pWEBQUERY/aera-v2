@@ -25,6 +25,21 @@ export const helpDe = {
     keywords: 'Video Videos Videoanleitungen Anleitungen Tutorial Tutorials Schritt für Schritt',
   },
   articles: {
+    wunschliste: {
+      title: 'Wunschliste einrichten und teilen',
+      intro:
+        'Der Creator erhält den Wunschbetrag und kauft selbst ein. Ovateo bestellt und versendet nichts. Auch Teilbeträge gehen unabhängig vom Ziel an den Creator.',
+      steps: [
+        'Öffne „Meine Seite“ oder „Studio → Verkaufen → Wunschliste“. Schalte „Auf meiner Seite anzeigen“ ein. Für Zahlungen muss dein Auszahlungskonto freigeschaltet sein.',
+        'Wähle „Neuer Wunsch“. Füge einen HTTPS-Shop-Link ein und klicke auf „Importieren“ oder trage den Artikel von Hand ein. Prüfe Bildrechte, Preis und Währung. Bei abweichenden Shop-Preisen bleibt dein gespeicherter Betrag massgeblich.',
+        'Lege einen Wunschbetrag von 10 bis 900 fest. Fans sehen den Gesamtpreis inklusive 8 % Servicegebühr. Bei CHF 100 Wunschbetrag sind das CHF 108. Trinkgeld bleibt separat.',
+        'Mit „Teilbeträge erlauben“ finanzieren mehrere Fans einen Wunsch. Jeder Beitrag und der verbleibende Rest betragen mindestens 10. Offene Zahlungen reservieren ihren Anteil. Jede bestätigte Zahlung wird unabhängig vom Gesamtziel berücksichtigt.',
+        'Markiere Geburtstagswünsche und gib bei Bedarf Tag und Monat an. Diese Angaben sind öffentlich. Verschiebe Wünsche, kopiere den Einzellink oder archiviere sie. Nach dem ersten Beitrag bleibt der ursprüngliche Wunsch geschützt.',
+        'Aktiviere Vorschläge und prüfe sie vor der Veröffentlichung. Hinterlege einen Dank für die E-Mail. Für OBS aktiviere zusätzlich den Kauf-Alert unter „Stream-Alerts“. Namen können öffentlich verborgen werden. Persönliche Nachrichten bleiben im Studio.',
+        'Im Studio siehst du Fortschritt und Beiträge. Beim Hinweis „Testmodus“ fliessen keine echten Gelder. Es gibt keine automatische Bestellung oder Lieferung.',
+      ],
+      action: 'Wunschliste bearbeiten',
+    },
     umfrage: {
       title: 'Eine Umfrage erstellen und planen',
       intro:

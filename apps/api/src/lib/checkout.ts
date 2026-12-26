@@ -1,3 +1,5 @@
+import { wishFee, wishTotal } from '@aera/core/goals';
+import { checkWish } from './wishlist';
 import { isDemoCreator } from '@aera/core/demo';
 import { GIFT_MESSAGE_MAX, GIFT_MONTHS, GIFT_NAME_MAX, giftAmount, giftLabel } from '@aera/core/gifts';
 import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
@@ -35,6 +37,18 @@ import { cartInput } from '@aera/core/shop';
 import { priceCart, unavailable } from './shop';
 const item = z.discriminatedUnion('kind', [
   cartInput,
+  z.strictObject({
+    kind: z.literal('wish'),
+    id: z.uuid(),
+    amount_minor: amount,
+    anonymous: z.boolean().default(true),
+    message: z
+      .string()
+      .trim()
+      .max(300)
+      .refine((s) => !s.includes('\0'))
+      .optional(),
+  }),
   z.strictObject({ kind: z.literal('tier'), id: z.uuid(), price_id: z.uuid() }),
   z.strictObject({ kind: z.literal('post'), id: z.uuid(), amount_minor: amount.optional() }),
   z.strictObject({ kind: z.literal('product'), id: z.uuid(), amount_minor: amount.optional() }),
@@ -240,6 +254,27 @@ export async function findPurchase(
     );
   }
 
+  if (item.kind === 'wish') {
+    const { id, amount_minor, anonymous, message } = item;
+    const { title, thanks } = await checkWish(db, creator_id, currency, id, amount_minor);
+    const total = wishTotal(amount_minor);
+    return result(title, total, {
+      kind: 'order',
+      line: {
+        kind: 'wish',
+        amount: total,
+        contribution: {
+          wish_id: id,
+          title,
+          thanks,
+          amount_minor,
+          fee_minor: wishFee(amount_minor),
+          anonymous,
+          message: message ?? '',
+        },
+      },
+    });
+  }
   if (item.kind === 'tip') {
     if (!on.has('tips')) throw notForSale();
     const { amount_minor: total, message } = item;

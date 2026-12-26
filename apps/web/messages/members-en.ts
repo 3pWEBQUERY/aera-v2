@@ -132,6 +132,7 @@ export const membersEn: typeof membersDe = {
       subscription: 'Membership',
       post: 'Single post',
       product: 'Product',
+      wish: 'Wish',
       tip: 'Tip',
       paid_message: 'Paid message',
       message_unlock: 'Unlocked message',

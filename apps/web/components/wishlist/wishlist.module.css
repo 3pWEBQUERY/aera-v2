@@ -1,0 +1,327 @@
+.manager,
+.public,
+.body,
+.progress,
+.detail,
+.bill,
+.note {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.manager {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  padding: clamp(14px, 2.4vw, 26px);
+  gap: 20px;
+  container-type: inline-size;
+}
+.public {
+  gap: 18px;
+}
+.manager small,
+.public small,
+.public p,
+.detail p,
+.bill,
+.note,
+.empty {
+  color: var(--secondary);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.row,
+.heading,
+.item,
+.tools,
+.filters,
+.check,
+.success,
+.share,
+.tools button,
+.import {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.heading {
+  justify-content: space-between;
+  gap: 12px;
+}
+.heading p {
+  flex: 1 1 330px;
+  margin: 0;
+}
+.heading h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.3;
+}
+.check {
+  cursor: pointer;
+  flex-wrap: nowrap;
+  font-size: 14px;
+  font-weight: 550;
+}
+.check input {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+}
+.import {
+  align-items: end;
+}
+.import label,
+.row label:has(input[type='file']) {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.row input {
+  max-width: 100%;
+}
+.row input[type='file'] {
+  width: 100%;
+  font-size: 13px;
+}
+.note,
+.bill {
+  padding: 14px 16px;
+  gap: 3px;
+  background: var(--canvas);
+  border-radius: 12px;
+}
+.note strong,
+.bill b {
+  color: var(--text);
+}
+.numbers {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 16px;
+}
+.numbers div {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding-inline: 14px;
+  border-inline-start: 3px solid var(--line);
+}
+.numbers div:first-child {
+  border-color: var(--accent);
+}
+.numbers strong {
+  font-size: clamp(20px, 3cqw, 30px);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.filters {
+  gap: 6px;
+}
+.filters button,
+.tools button,
+.share {
+  background: none;
+  color: var(--secondary);
+  cursor: pointer;
+  border: 0;
+}
+.filters button {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: var(--canvas);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.filters button[aria-pressed='true'] {
+  color: var(--surface);
+  background: var(--text);
+}
+.filters button:hover,
+.tools button:not(:disabled):hover,
+.share:hover {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.tools button,
+.share {
+  justify-content: center;
+  min-height: 36px;
+  min-width: 36px;
+  border-radius: 10px;
+}
+.tools {
+  gap: 2px;
+}
+.tools button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.empty {
+  justify-content: center;
+  display: flex;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 34px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+}
+.item {
+  gap: 16px;
+  padding: 18px 0;
+  border-top: 1px solid var(--rule);
+}
+.item:last-child {
+  padding-bottom: 0;
+}
+.detail {
+  gap: 4px;
+  flex: 1 1 138px;
+}
+.detail p,
+.body p {
+  margin: 0;
+  white-space: pre-line;
+}
+.image {
+  background: var(--canvas);
+  color: var(--secondary);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 4/3;
+}
+.image img,
+.thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.item .image,
+.thumb {
+  width: 76px;
+  height: 76px;
+  border-radius: 12px;
+  aspect-ratio: 1;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(255px, 100%), 1fr));
+  gap: 18px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--surface);
+  overflow: hidden;
+  scroll-margin-top: 94px;
+}
+.card:target {
+  outline: 2px solid var(--brand, var(--accent));
+  outline-offset: 3px;
+}
+.body {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  flex: 1;
+  padding: 17px;
+}
+.body .heading {
+  flex-wrap: nowrap;
+  align-items: start;
+}
+.body .share {
+  margin: -6px -6px 0 0;
+}
+.progress {
+  margin-top: auto;
+  padding-top: 12px;
+  gap: 6px;
+}
+.progress b {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+  margin-top: 4px;
+}
+.progress small,
+.detail small {
+  font-size: 13px;
+}
+.detail progress,
+.progress progress {
+  width: 100%;
+  background: var(--line);
+  accent-color: var(--brand, var(--accent));
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  height: 7px;
+}
+.detail progress {
+  max-width: 270px;
+  margin-top: 4px;
+}
+.detail progress::-webkit-progress-bar,
+.progress progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.detail progress::-webkit-progress-value,
+.progress progress::-webkit-progress-value {
+  background: var(--brand, var(--accent));
+  border-radius: 10px;
+}
+.external {
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  width: fit-content;
+}
+.success {
+  color: var(--up);
+  font-weight: 650;
+}
+.manager summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+@container (max-width:555px) {
+  .item {
+    gap: 12px;
+  }
+  .item .image {
+    width: 58px;
+    height: 58px;
+  }
+  .tools {
+    flex-basis: 100%;
+    justify-content: end;
+  }
+  .numbers {
+    grid-template-columns: 1fr 1fr;
+  }
+  .numbers div:first-child {
+    grid-column: 1/-1;
+  }
+  .filters button {
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+}

@@ -38,6 +38,7 @@ import { linkPagesRoutes } from './routes/link-pages';
 import { linkRequestRoutes } from './routes/link-requests';
 import { linkPageRoutes } from './routes/links';
 import { avatarPackRoutes } from './routes/avatar-packs';
+import { wishlistRoutes } from './routes/wishlist';
 import { goalRoutes } from './routes/goals';
 import { highlightRoutes } from './routes/highlights';
 import { growthRoutes, shortLinkRoutes } from './routes/growth';
@@ -215,6 +216,7 @@ export async function buildApp(ctx: Context) {
       splitRoutes,
       campaignRoutes,
       goalRoutes,
+      wishlistRoutes,
       avatarPackRoutes,
       highlightRoutes,
       importRoutes,

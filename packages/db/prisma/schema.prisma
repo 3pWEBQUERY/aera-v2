@@ -305,6 +305,9 @@ model creator_statements {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model creators {
+  wishlist_settings wishlist_settings?
+  wishes wishes[]
+  wish_suggestions wish_suggestions[]
   id                                                                   String                    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   owner_user_id                                                        String                    @unique @db.Uuid
   handle                                                               String                    @unique @db.Citext
@@ -864,6 +867,7 @@ model login_tokens {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model media_assets {
+  wishes wishes[]
   id                                                              String                  @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   creator_id                                                      String?                 @db.Uuid
   uploaded_by                                                     String                  @db.Uuid
@@ -1225,6 +1229,7 @@ model order_items {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model orders {
+  wish_contributions wish_contributions?
   id                         String                @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   creator_id                 String                @db.Uuid
   user_id                    String                @db.Uuid
@@ -1367,6 +1372,7 @@ model payment_methods {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model payments {
+  wish_cost_minor BigInt @default(0)
   id                   String                @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   creator_id           String                @db.Uuid
   user_id              String                @db.Uuid
@@ -2172,6 +2178,7 @@ model transfers {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model users {
+  wish_suggestions wish_suggestions[]
   id                                                                     String                    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   email                                                                  String?                   @unique @db.Citext
   email_verified_at                                                      DateTime?                 @db.Timestamptz(6)
@@ -4682,4 +4689,60 @@ model inbox_keys {
   inbox_posts  inbox_posts[]
   messages     messages[]
   reactions    reactions[]
+}
+
+model wishlist_settings {
+  creator_id String @id @db.Uuid
+  enabled Boolean @default(false)
+  suggestions Boolean @default(false)
+  birthday String?
+  thanks String @default("")
+  stream Boolean @default(false)
+  creators creators @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model wishes {
+  id String @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String @db.Uuid
+  title String
+  description String @default("")
+  url String?
+  media_id String? @db.Uuid
+  currency String
+  target_minor Int
+  collective Boolean @default(false)
+  birthday Boolean @default(false)
+  position Int @default(0)
+  archived Boolean @default(false)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  creators creators @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  media_assets media_assets? @relation(fields: [media_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  wish_contributions wish_contributions[]
+  @@index([creator_id, position])
+}
+
+model wish_suggestions {
+  id String @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String @db.Uuid
+  user_id String @db.Uuid
+  title String
+  url String?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  creators creators @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users users @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@index([creator_id])
+}
+
+model wish_contributions {
+  order_id String @id @db.Uuid
+  wish_id String @db.Uuid
+  title String
+  amount_minor Int
+  fee_minor Int
+  anonymous Boolean @default(true)
+  message String @default("")
+  thanks String @default("")
+  orders orders @relation(fields: [order_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  wishes wishes @relation(fields: [wish_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([wish_id])
 }

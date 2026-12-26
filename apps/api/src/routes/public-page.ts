@@ -21,6 +21,7 @@ import {
 } from '../lib/creators';
 import { forumsOpen } from '../lib/forum';
 import { runningSales } from '../lib/discount';
+import { wishlist } from '../lib/wishlist';
 import { publicOpenGoal } from '../lib/goals';
 import { inboxSettings, paidMessageOffer } from '../lib/inbox';
 import { linkPageView } from '../lib/link-page';
@@ -284,6 +285,7 @@ export async function publicPageRoutes(app: App) {
         url: await siteUrl(db, env.WEB_ORIGIN, creator),
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
+        wishlist: page.kind === 'home' ? await wishlist(db, env, creator_id, false, paid) : null,
         funding_goal: goal && { ...goal, title: tr.t(goal.title), text: tr.t(goal.text) },
         call_offers: await callOffers(db, creator, { preview: viewer.kind !== 'user' }),
         group_offers: await groupOffers(db, creator, { preview: viewer.kind !== 'user' }),

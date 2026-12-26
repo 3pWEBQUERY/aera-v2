@@ -132,6 +132,7 @@ export const membersDe = {
       subscription: 'Mitgliedschaft',
       post: 'Einzelner Beitrag',
       product: 'Produkt',
+      wish: 'Wunsch',
       tip: 'Trinkgeld',
       paid_message: 'Bezahlte Nachricht',
       message_unlock: 'Freigeschaltete Nachricht',

@@ -919,7 +919,44 @@ export interface RecommendedCreator {
   avatar: ApiImage | null;
   url: string;
 }
+export interface Wish {
+  id: string;
+  title: string;
+  description: string;
+  image: ApiImage | null;
+  url: string | null;
+  currency: string;
+  target_minor: number;
+  raised_minor: number;
+  reserved_minor: number;
+  collective: boolean;
+  birthday: boolean;
+  archived: boolean;
+  contributors: number;
+}
+export interface Wishlist {
+  enabled: boolean;
+  suggestions: boolean;
+  birthday: string | null;
+  mode: 'test' | 'off';
+  items: Wish[];
+}
+export interface ManagedWishlist extends Wishlist {
+  stream: boolean;
+  thanks: string;
+  proposals: { id: string; title: string; url: string | null }[];
+  contributions: {
+    id: string;
+    title: string;
+    name: string | null;
+    message: string;
+    currency: string;
+    amount_minor: number;
+    paid_at: string;
+  }[];
+}
 export interface PublicPage {
+  wishlist?: Wishlist | null;
   member_count: number;
   post_count: number;
   creator: Pick<Creator, 'id' | 'handle' | 'name' | 'bio' | 'avatar' | 'cover'> & {
@@ -1940,6 +1977,7 @@ export interface StudioPayment {
     | 'post'
     | 'product'
     | 'tip'
+    | 'wish'
     | 'paid_message'
     | 'message_unlock'
     | 'request'
@@ -2110,6 +2148,7 @@ export interface CheckoutStatus {
     | 'post'
     | 'product'
     | 'tip'
+    | 'wish'
     | 'paid_message'
     | 'message_unlock'
     | 'request'

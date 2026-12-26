@@ -25,6 +25,21 @@ export const helpEs = {
     keywords: 'vídeos videos videotutoriales guías paso a paso',
   },
   articles: {
+    wunschliste: {
+      title: 'Crear y compartir una lista de deseos',
+      intro:
+        'El creador recibe el importe y compra el producto. Ovateo no compra ni envía nada. Las aportaciones se abonan aunque no se alcance la meta.',
+      steps: [
+        'Abre Mi página o Estudio → Vender → Lista de deseos. Activa la visibilidad y verifica la cuenta de cobro.',
+        'Añade un producto o importa un enlace HTTPS. Revisa precio, moneda y derechos de imagen.',
+        'Elige entre 10 y 900. Con el 8 % de servicio, un deseo de CHF 100 cuesta CHF 108.',
+        'Permite aportaciones desde 10. Los pagos pendientes reservan su parte.',
+        'Marca los deseos de cumpleaños y publica día y mes si quieres. Ordena, comparte o archiva deseos.',
+        'Revisa sugerencias, añade un agradecimiento por correo y activa las alertas de compra en OBS. Los mensajes son privados.',
+        'Consulta el progreso en el estudio. En modo de prueba no se transfiere dinero real.',
+      ],
+      action: 'Editar lista',
+    },
     umfrage: {
       title: 'Crear y programar una encuesta',
       intro: 'Deja que tus fans elijan el próximo tutorial y decide cuándo abrir la encuesta.',

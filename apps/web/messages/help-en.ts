@@ -25,6 +25,21 @@ export const helpEn = {
     keywords: 'Video videos tutorials guides walkthrough step by step',
   },
   articles: {
+    wunschliste: {
+      title: 'Set up and share a wishlist',
+      intro:
+        'The creator receives the funds and shops independently. Ovateo does not order or ship anything. Contributions are credited even if the goal is missed.',
+      steps: [
+        'Open My page or Studio → Sell → Wishlist. Enable visibility. Payments require a verified payout account.',
+        'Add a wish, import an HTTPS shop link or enter the product manually. Check image rights, currency and price.',
+        'Set an amount from 10 to 900. Fans pay an 8% service fee on top. A CHF 100 wish costs CHF 108.',
+        'Enable contributions to share a wish. Each payment and any remaining balance must be at least 10. Pending payments reserve their share.',
+        'Add birthday wishes and optionally show the day and month. Reorder, archive or share each wish by link.',
+        'Review fan suggestions, add an email thank-you and enable purchase alerts for OBS. Public names are optional. Messages stay in the studio.',
+        'View progress in the studio. Test mode does not move real money.',
+      ],
+      action: 'Edit wishlist',
+    },
     umfrage: {
       title: 'Create and schedule a poll',
       intro: 'Let fans vote on your next tutorial. Choose who can see your poll and when it goes live.',
