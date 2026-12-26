@@ -18,6 +18,8 @@ import { useLocale, useMessages } from './i18n';
 import { SeenComments } from './fan-notices';
 import { Icon } from './icons';
 import { EmojiPicker } from './inbox/emoji';
+import { FeedActions } from './feed-actions';
+import { useReactions } from './use-reactions';
 import { useAction } from './use-action';
 import { useUpload } from './use-upload';
 import { VideoPlayer } from './video-player';
@@ -42,28 +44,9 @@ export function Reactions({
   signIn: string | null;
 }) {
   const t = useMessages().comments;
-  const [counts, setCounts] = useState(initial);
-  const { run, error } = useAction();
+  const { counts, toggle, error } = useReactions(path, initial);
   const choices: readonly string[] = picker ? COMMENT_REACTIONS : REACTIONS;
   const shown = choices.filter((emoji, i) => !picker || i === 0 || counts.some((c) => c.emoji === emoji));
-  const toggle = (emoji: string) =>
-    run(emoji, async () => {
-      const mine = counts.find((c) => c.emoji === emoji)?.mine ?? false;
-      const before = counts;
-      const count = (counts.find((c) => c.emoji === emoji)?.count ?? 0) + (mine ? -1 : 1);
-      setCounts([
-        ...counts.filter((c) => c.emoji !== emoji),
-        ...(count > 0 ? [{ emoji, count, mine: !mine }] : []),
-      ]);
-      try {
-        await (mine
-          ? api('DELETE', `${path}/reaction?emoji=${encodeURIComponent(emoji)}`)
-          : api('PUT', `${path}/reaction`, { emoji }));
-      } catch (err) {
-        setCounts(before);
-        throw err;
-      }
-    });
   return (
     <div className="reactions" role="group" aria-label={t.reactions}>
       {shown.map((emoji) => {
@@ -420,25 +403,71 @@ function Ago({ at }: { at: string }) {
 }
 
 /** Kommentare unter einem Beitrag (I-7). Antworten stehen eingerückt unter ihrem Kommentar. */
-export function Comments({
+interface DiscussionProps {
+  handle: string;
+  signIn: string | null;
+  /** Meldeformular zum Beitrag, ergänzt um den jeweiligen Kommentar. */
+  report?: string;
+  platform?: string;
+}
+
+export function PostDiscussion({
+  post,
+  first,
+  saved,
+  href,
+  ...props
+}: DiscussionProps & {
+  post: { id: string; title: string; reactions: ReactionCount[]; total: number };
+  first?: CommentPage | null;
+  saved: boolean;
+  href: string;
+}) {
+  const [count, setCount] = useState(post.total);
+  const [enabled, setEnabled] = useState(first?.enabled ?? false);
+  return (
+    <>
+      <FeedActions
+        post={{ ...post, open: true, comments: enabled ? count : null }}
+        href={href}
+        signIn={props.signIn}
+        saved={saved}
+        list={`${props.platform ?? ''}/leseliste`}
+      />
+      {/* Sind Kommentare aus, kann der Creator sie hier wieder einschalten. */}
+      {first && (enabled || first.viewer.role === 'creator') && (
+        <Comments
+          {...props}
+          postId={post.id}
+          first={first}
+          count={count}
+          setCount={setCount}
+          enabled={enabled}
+          setEnabled={setEnabled}
+        />
+      )}
+    </>
+  );
+}
+
+function Comments({
   postId,
   handle,
   first,
-  total,
+  count,
+  setCount,
+  enabled,
+  setEnabled,
   signIn,
   report,
   platform = '',
-}: {
+}: DiscussionProps & {
   postId: string;
-  handle: string;
   first: CommentPage;
-  /** Zahl aller Kommentare samt Antworten. */
-  total: number;
-  signIn: string | null;
-  /** Meldeformular zum Beitrag; der Kommentar kommt als Angabe dazu. */
-  report?: string;
-  /** Adresse der Hauptdomain, auf der das Studio liegt. */
-  platform?: string;
+  count: number;
+  setCount: React.Dispatch<React.SetStateAction<number>>;
+  enabled: boolean;
+  setEnabled: (enabled: boolean) => void;
 }) {
   const {
     comments: t,
@@ -449,8 +478,6 @@ export function Comments({
   const locale = useLocale();
   const [items, setItems] = useState(first.items);
   const [cursor, setCursor] = useState(first.next_cursor);
-  const [count, setCount] = useState(total);
-  const [enabled, setEnabled] = useState(first.enabled);
   const [needsName, setNeedsName] = useState(first.viewer.needs_name);
   const [replying, setReplying] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);

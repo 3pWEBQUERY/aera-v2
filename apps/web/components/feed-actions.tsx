@@ -1,11 +1,15 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import { REACTIONS } from '@aera/core/page';
 import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { syncReadingList } from '@/lib/reading-list';
 import type { ReactionCount } from '@/lib/types';
 import { Menu } from './area/menu';
-import { useMessages } from './i18n';
+import { Dialog } from './dialog';
+import { SavePost } from './reading-list';
+import { useReactions } from './use-reactions';
+import { useLocale, useMessages } from './i18n';
 import { Icon } from './icons';
 import { useAction } from './use-action';
 
@@ -72,6 +76,7 @@ export function FeedActions({
   signIn,
   report,
   saved: initial,
+  list,
   preview,
 }: {
   post: {
@@ -86,46 +91,52 @@ export function FeedActions({
   signIn: string | null;
   report?: string;
   saved: boolean;
+  /** Auf der Beitragsseite hat die Leseliste einen eigenen Platz unter der Leiste. */
+  list?: string;
   preview?: boolean;
 }) {
   const messages = useMessages();
   const t = messages.postDisplay.feed;
-  const [liked, setLiked] = useState(post.reactions.some((r) => r.emoji === HEART && r.mine));
-  const [likes, setLikes] = useState(post.reactions.reduce((sum, { count }) => sum + count, 0));
+  const locale = useLocale();
+  const { counts, toggle, pending, error: reactionError } = useReactions(`/posts/${post.id}`, post.reactions);
+  const liked = counts.some((r) => r.emoji === HEART && r.mine);
+  const likes = counts.reduce((sum, { count }) => sum + count, 0);
+  const number = (n: number) =>
+    n < 1000
+      ? n
+      : n.toLocaleString(formatLocale(locale), { notation: 'compact', maximumSignificantDigits: 2 });
+  const [recommend, setRecommend] = useState('');
+  const trigger = useRef<HTMLButtonElement>(null);
+  const closeRecommendation = () => {
+    setRecommend('');
+    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+  };
   const [saved, setSaved] = useState(initial);
   const [note, setNote] = useState('');
-  const { run, pending, error } = useAction();
+  const { run, error } = useAction();
   useEffect(() => {
     if (!note) return;
     const timer = setTimeout(() => setNote(''), NOTE_MS);
     return () => clearTimeout(timer);
   }, [note]);
 
-  const like = () =>
-    run('like', async () => {
-      const show = (on: boolean) => {
-        setLiked(on);
-        setLikes((n) => n + (on ? 1 : -1));
-      };
-      show(!liked);
-      try {
-        await (liked
-          ? api('DELETE', `/posts/${post.id}/reaction?emoji=${encodeURIComponent(HEART)}`)
-          : api('PUT', `/posts/${post.id}/reaction`, { emoji: HEART }));
-      } catch (err) {
-        show(liked);
-        throw err;
-      }
-    });
   const share = async () => {
-    const url = new URL(href!, location.href).href;
-    // Am Computer ist der kopierte Link schneller am Ziel als das Fenster des Systems.
-    if (navigator.share && matchMedia('(pointer: coarse)').matches)
-      return void navigator.share({ title: post.title, url }).catch(() => {});
-    await navigator.clipboard.writeText(url).then(
-      () => setNote(t.copied),
-      () => setNote(t.notCopied),
-    );
+    if (!href) return;
+    const url = new URL(href, location.href).href;
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      try {
+        await navigator.share({ title: post.title, url });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setNote(t.copied);
+    } catch {
+      setNote(t.notCopied);
+    }
   };
   const save = () =>
     run('save', async () => {
@@ -139,12 +150,10 @@ export function FeedActions({
     <>
       <Icon name="heart" size={20} />
       <span className="vh">{t.like}</span>
-      {likes > 0 && (
-        <span>
-          <span className="vh">{messages.comments.reactions}: </span>
-          {likes}
-        </span>
-      )}
+      <span>
+        <span className="vh">{messages.comments.reactions}: </span>
+        {number(likes)}
+      </span>
     </>
   );
   const keep = (
@@ -155,42 +164,65 @@ export function FeedActions({
   );
   return (
     <>
-      <div className="feed-actions">
+      <div
+        className={list ? 'feed-actions post-dock' : 'feed-actions'}
+        role="group"
+        aria-label={messages.comments.reactions}
+      >
         {!post.open ? (
           likes > 0 && (
-            <span className="pill">
+            <span className="post-control">
               <Icon name="heart" size={20} />
               <span className="vh">{messages.comments.reactions}: </span>
-              {likes}
+              {number(likes)}
             </span>
           )
         ) : signIn && !preview ? (
-          <a className="pill" href={signIn}>
+          <a className="post-control" href={signIn}>
             {heart}
           </a>
         ) : (
           <button
             type="button"
-            className="pill"
+            className="post-control"
             aria-pressed={liked}
-            aria-disabled={pending === 'like'}
-            onClick={preview ? undefined : like}
+            aria-disabled={pending !== null}
+            onClick={preview ? undefined : () => toggle(HEART)}
           >
             {heart}
           </button>
         )}
         {post.comments !== null && (post.open || post.comments > 0) && (
-          <a className="pill" href={href && `${href}#kommentare`}>
+          <a className="post-control" href={list ? '#kommentare' : href && `${href}#kommentare`}>
             <Icon name="comment" size={20} />
-            {post.comments > 0 && <span aria-hidden="true">{post.comments}</span>}
+            <span aria-hidden="true">{number(post.comments)}</span>
             <span className="vh">{messages.comments.title(post.comments)}</span>
           </a>
         )}
-        <button type="button" className="pill" aria-label={t.share} onClick={preview ? undefined : share}>
+        <button
+          type="button"
+          className="post-control"
+          aria-label={t.recommend}
+          aria-haspopup="dialog"
+          ref={trigger}
+          onClick={preview || !href ? undefined : () => setRecommend(new URL(href, location.href).href)}
+        >
+          <Icon name="repeat" size={20} />
+        </button>
+        <button
+          type="button"
+          className="post-control"
+          aria-label={t.share}
+          onClick={preview ? undefined : share}
+        >
           <Icon name="share" size={20} />
         </button>
-        {(post.open || report) && (
-          <Menu className="pill" label={t.actions(post.title)} button={<Icon name="dots" size={20} />}>
+        {!list && (post.open || report) && (
+          <Menu
+            className="post-control"
+            label={t.actions(post.title)}
+            button={<Icon name="dots" size={20} />}
+          >
             {post.open &&
               (signIn && !preview ? (
                 <a href={signIn}>{keep}</a>
@@ -210,10 +242,77 @@ export function FeedActions({
         <span className="feed-note" role="status">
           {note}
         </span>
+        <span className="feed-note" role="alert">
+          {reactionError || error}
+        </span>
       </div>
-      <p className="err" role="alert">
-        {error}
-      </p>
+      {list && (
+        <div className="post-extras">
+          <Menu
+            className="btn small"
+            button={
+              <>
+                <Icon name="smile" size={16} />
+                {messages.comments.reactions}
+              </>
+            }
+          >
+            {REACTIONS.map((emoji) => {
+              const reaction = counts.find((r) => r.emoji === emoji);
+              const label = (
+                <>
+                  <span aria-hidden="true">{emoji}</span>
+                  {messages.comments.emoji[emoji]} {reaction?.count}
+                </>
+              );
+              return signIn ? (
+                <a key={emoji} href={signIn}>
+                  {label}
+                </a>
+              ) : (
+                <button
+                  key={emoji}
+                  type="button"
+                  aria-pressed={!!reaction?.mine}
+                  aria-disabled={pending !== null}
+                  onClick={() => toggle(emoji)}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </Menu>
+          <SavePost postId={post.id} initial={initial} list={list} signIn={signIn} />
+        </div>
+      )}
+      {recommend && (
+        <Dialog title={t.recommend} onClose={closeRecommendation}>
+          <p>{post.title}</p>
+          {[
+            [
+              'X',
+              `https://twitter.com/intent/tweet?url=${encodeURIComponent(recommend)}&text=${encodeURIComponent(post.title)}`,
+            ],
+            [
+              'Bluesky',
+              `https://bsky.app/intent/compose?text=${encodeURIComponent(post.title + ' ' + recommend)}`,
+            ],
+            ['WhatsApp', `https://wa.me/?text=${encodeURIComponent(post.title + ' ' + recommend)}`],
+            [
+              messages.notifications.email,
+              `mailto:?subject=${encodeURIComponent(post.title)}&body=${encodeURIComponent(recommend)}`,
+            ],
+          ].map(([name, url]) => (
+            <a key={name} className="btn" target="_blank" rel="noopener noreferrer" href={url}>
+              {name}
+              <Icon name="share" size={16} />
+            </a>
+          ))}
+          <button type="button" className="btn" onClick={closeRecommendation}>
+            {messages.comments.cancel}
+          </button>
+        </Dialog>
+      )}
     </>
   );
 }

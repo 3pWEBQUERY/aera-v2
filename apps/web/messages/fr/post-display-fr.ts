@@ -88,6 +88,7 @@ export const postDisplayFr: typeof postDisplayDe = {
       more: 'Afficher plus',
       less: 'Afficher moins',
       like: 'Comme',
+      recommend: 'Recommander la publication',
       share: 'Partager la publication',
       actions: (title: string) => `Pour plus d'informations${title}”`,
       copied: 'Lien copié',

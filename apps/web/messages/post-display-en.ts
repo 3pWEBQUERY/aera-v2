@@ -83,6 +83,7 @@ export const postDisplayEn: typeof postDisplayDe = {
       more: 'Show more',
       less: 'Show less',
       like: 'Like',
+      recommend: 'Recommend post',
       share: 'Share post',
       actions: (title: string) => `More for “${title}”`,
       copied: 'Link copied',

@@ -83,6 +83,7 @@ export const postDisplayNl: typeof postDisplayDe = {
       more: 'Meer tonen',
       less: 'Minder tonen',
       like: 'Zoals',
+      recommend: 'Bericht aanbevelen',
       share: 'Post delen',
       actions: (title: string) => `Meer voor${title}”`,
       copied: 'Koppeling gekopieerd',

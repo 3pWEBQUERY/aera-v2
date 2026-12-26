@@ -145,6 +145,22 @@ test('zeigt Beiträge als Feed zum Lesen, Abspielen und Reagieren', async ({
   await liked.getByRole('link', { name: 'Kommentare' }).click();
   await expect(fan).toHaveURL(/\/beitrag\/.+#kommentare$/);
 
+  // Beim Lesen bleibt die Leiste im Bild. Unterhalb des Beitrags gibt sie den Platz wieder frei.
+  const dock = fan.locator('.post-dock');
+  await fan.waitForLoadState('load');
+  await fan.setViewportSize({ width: phone ? 320 : 1280, height: 600 });
+  await fan.evaluate(() => scrollTo(0, 0));
+  await expect(dock).toBeInViewport({ ratio: 1 });
+  const box = (await dock.boundingBox())!;
+  expect(box.height).toBeLessThan(64);
+  expect(box.y + box.height).toBeGreaterThan(550);
+  expect(box.x).toBeGreaterThan(0);
+  expect(box.x + box.width).toBeLessThan(fan.viewportSize()!.width);
+  await fan.emulateMedia({ colorScheme: phone ? 'dark' : 'light' });
+  await shot(fan, 'post-glass');
+  await fan.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await expect.poll(async () => (await dock.boundingBox())!.y).toBeLessThan(box.y);
+
   // Dieselbe Ansicht im Studio, in Listen und beim breiten Titelbild
   await page.goto('/studio/beitragsansicht');
   await expect(items(page)).toHaveCount(6);

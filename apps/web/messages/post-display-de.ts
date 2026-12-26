@@ -83,6 +83,7 @@ export const postDisplayDe = {
       more: 'Mehr anzeigen',
       less: 'Weniger anzeigen',
       like: 'Gefällt mir',
+      recommend: 'Beitrag weiterempfehlen',
       share: 'Beitrag teilen',
       actions: (title: string) => `Mehr zu «${title}»`,
       copied: 'Link kopiert',

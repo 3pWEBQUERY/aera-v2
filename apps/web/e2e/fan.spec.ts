@@ -31,16 +31,31 @@ test('lässt Fans reagieren, kommentieren und antworten', async ({ page, browser
   await expect(fan.getByRole('link', { name: 'Melde dich an,' })).toHaveAttribute('href', /anmelden/);
   await signIn(fan, newEmail());
   await expect(fan).toHaveURL('/uebersicht');
-  await fan.goto(post);
-  const like = fan
-    .getByRole('group', { name: 'Reaktionen' })
-    .first()
-    .getByRole('button', { name: 'Gefällt mir' });
+  await fan.goto(`${post}?ansicht=persoenlich`);
+  const actions = fan.getByRole('group', { name: 'Reaktionen' }).first();
+  const like = actions.getByRole('button', { name: 'Gefällt mir' });
   await expect(async () => {
     if ((await like.getAttribute('aria-pressed')) === 'false') await like.click();
     await expect(like).toHaveAttribute('aria-pressed', 'true', { timeout: 500 });
   }).toPass();
   await expect(like).toContainText('1');
+  await expect(like).toHaveAttribute('aria-disabled', 'false');
+  await fan.getByRole('button', { name: 'Reaktionen', exact: true }).click();
+  const applause = fan.getByRole('button', { name: 'Applaus' });
+  await applause.click();
+  await expect(like).toContainText('2');
+  await expect(like).toHaveAttribute('aria-pressed', 'true');
+  const recommend = actions.getByRole('button', { name: 'Beitrag weiterempfehlen' });
+  await recommend.click();
+  const share = fan.getByRole('dialog', { name: 'Beitrag weiterempfehlen' });
+  const link = await share.getByRole('link', { name: 'X', exact: true }).getAttribute('href');
+  const publicPost = new URL('/beitrag/hallo', fan.url());
+  publicPost.hostname = `${handle}.${publicPost.hostname}`;
+  expect(new URL(link!).searchParams.get('url')).toBe(publicPost.href);
+  await fan.keyboard.press('Escape');
+  await expect(recommend).toBeFocused();
+  await actions.getByRole('link', { name: 'Kommentare' }).click();
+  await expect(fan.getByRole('heading', { name: 'Kommentare', exact: true })).toBeFocused();
 
   await fan.getByLabel('Schreib einen Kommentar').fill('Der Einstieg gefällt mir.\nMehr davon!');
   await fan.getByRole('button', { name: 'Kommentieren' }).click();
@@ -48,6 +63,7 @@ test('lässt Fans reagieren, kommentieren und antworten', async ({ page, browser
   await fan.getByLabel('Dein Name').fill('Lea Brunner');
   await fan.getByRole('button', { name: 'Kommentieren' }).click();
   await expect(fan.getByRole('heading', { name: 'Ein Kommentar' })).toBeVisible();
+  await expect(actions.getByRole('link', { name: 'Ein Kommentar' })).toContainText('1');
   await expect(fan.getByLabel('Dein Name')).toBeHidden();
   await fan.getByLabel('Schreib einen Kommentar').fill('Wann kommt der nächste?');
   await fan.getByRole('button', { name: 'Kommentieren' }).click();
@@ -114,6 +130,7 @@ test('lässt Fans reagieren, kommentieren und antworten', async ({ page, browser
   await fan.goto(post);
   await expect(fan.getByRole('heading', { name: 'Hallo' })).toBeVisible();
   await expect(fan.getByLabel('Schreib einen Kommentar')).toBeHidden();
+  await expect(actions.getByRole('link', { name: /Kommentar/ })).toHaveCount(0);
 });
 
 test('sammelt in der Bibliothek, wem ein Fan folgt, und setzt Angefangenes fort', async ({

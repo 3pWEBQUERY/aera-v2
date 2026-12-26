@@ -31,12 +31,11 @@ import { FeedPost } from './feed-post';
 import { ChannelLinks, LivePlayer } from './live-now';
 import { JoinButton } from './join';
 import { behindGlass, GuestName, PostCard, PostTiles } from './post-tiles';
-import { SavePost } from './reading-list';
 import { RichText } from './rich-text';
 import { Icon, LESSON_ICONS } from './icons';
 import { AudioPlayer } from './audio-player';
 import { VideoPlayer } from './video-player';
-import { Comments, Reactions } from './comments';
+import { PostDiscussion } from './comments';
 import { FileDownload, PollBox } from './post-media';
 import {
   Benefits,
@@ -1179,22 +1178,6 @@ export function SitePost({
             <GivePost post={post} {...shared} />
           </>
         )}
-        {post.has_access && !preview && (
-          <Reactions
-            path={`/posts/${post.id}`}
-            initial={post.reactions}
-            signIn={signedIn ? null : links.signIn(post.slug)}
-          />
-        )}
-        {post.has_access && !preview && (
-          <SavePost
-            postId={post.id}
-            initial={saved}
-            list={`${links.platform ?? ''}/leseliste`}
-            signIn={signedIn ? null : links.signIn(post.slug)}
-          />
-        )}
-        {/* Sind Kommentare aus, kann der Creator sie hier wieder einschalten. */}
         {post.related?.length ? (
           <Shelf
             products={post.related}
@@ -1205,13 +1188,20 @@ export function SitePost({
             links={links}
           />
         ) : null}
-        {comments && (comments.enabled || comments.viewer.role === 'creator') && (
-          <Comments
-            postId={post.id}
+        {post.has_access && !preview && (
+          <PostDiscussion
+            key={post.id}
+            post={{
+              id: post.id,
+              title: post.title,
+              reactions: post.reactions,
+              total: post.comment_count ?? 0,
+            }}
             handle={page.creator.handle}
             first={comments}
-            total={post.comment_count ?? 0}
-            signIn={links.signIn(post.slug)}
+            saved={saved}
+            href={links.post(post.slug)}
+            signIn={signedIn ? null : links.signIn(post.slug)}
             report={links.report?.(`/beitrag/${post.slug}`)}
             platform={links.platform}
           />
