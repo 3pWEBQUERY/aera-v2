@@ -355,3 +355,63 @@ extension NativeMemberTests {
         XCTAssertEqual(try InboxIdentity.load(owner, expected: kid)?.kid, kid)
     }
 }
+
+extension NativeMemberTests {
+    @MainActor func testTwoMissingDevicesAndExplicitEmptySetup() async throws {
+        let transport = TestTransport()
+        let session = transport.makeSession()
+        await session.verify()
+        let owner = try XCTUnwrap(session.member?.id)
+        let first = try InboxIdentity(), other = try InboxIdentity()
+        let pending: [String:Any] = ["id": TestTransport.id, "owner": owner, "kid": first.kid,
+                                     "target": other.publicPart, "mine": false]
+        transport.responses["/v1/inbox/key"] = String(decoding: try Record(["owner": owner, "key": first.publicPart] as [String:Any]).data(), as: UTF8.self)
+        transport.responses["/v1/inbox/setup"] = String(decoding: try Record(["owner": owner, "eligible": first.kid]).data(), as: UTF8.self)
+        transport.responses["/v1/inbox/sync"] = String(decoding: try Record(["pending":pending]).data(), as: UTF8.self)
+        let sync = session.inboxSync
+        await sync.update(session)
+        guard case .anotherDevice = sync.status else { return XCTFail("Zweites Gerät nicht erkannt") }
+        XCTAssertEqual(sync.setupKey, first.kid)
+        await sync.retry(session)
+        XCTAssertEqual(transport.calls.filter { $0.path == "/v1/inbox/sync" }.count, 2)
+        XCTAssertTrue(transport.calls.allSatisfy { $0.method == .get })
+        try await sync.setupEmptyInbox(session, previous: first.kid)
+        let call = try XCTUnwrap(transport.calls.last)
+        XCTAssertEqual(call.path, "/v1/inbox/setup")
+        XCTAssertEqual(call.method, .put)
+        let registration = try Record(data: XCTUnwrap(call.body))
+        let kid = registration["key"]["kid"].string
+        let account = "inbox." + owner + "." + kid
+        defer {
+            SecureStorage.remove(account)
+            SecureStorage.remove(account, synchronized: true)
+        }
+        XCTAssertEqual(registration["previous"].string, first.kid)
+        XCTAssertNotEqual(kid, first.kid)
+        XCTAssertEqual(try InboxIdentity.load(owner, expected: kid)?.kid, kid)
+        XCTAssertNil(sync.setupKey)
+        guard case .ready = sync.status else { return XCTFail("Postfach nicht eingerichtet") }
+    }
+
+    @MainActor func testRetryActuallyChecksAgainAndCannotReplaceAnExistingInbox() async throws {
+        let transport = TestTransport()
+        let session = transport.makeSession()
+        await session.verify()
+        let sync = session.inboxSync
+        await sync.update(session)
+        guard case .stopped = sync.status else { return XCTFail("Fehler fehlt") }
+        let owner = try XCTUnwrap(session.member?.id)
+        let first = try InboxIdentity()
+        transport.responses["/v1/inbox/key"] = String(decoding: try Record(["owner": owner, "key": first.publicPart] as [String:Any]).data(), as: UTF8.self)
+        transport.responses["/v1/inbox/setup"] = #"{"owner":"alice","eligible":null}"#
+        transport.responses["/v1/inbox/sync"] = String(decoding: try Record(["pending":["id":TestTransport.id, "owner":owner, "kid":first.kid, "mine":false] as [String:Any]]).data(), as: UTF8.self)
+        await sync.retry(session)
+        guard case .anotherDevice = sync.status else { return XCTFail("Kein neuer Versuch") }
+        XCTAssertNil(sync.setupKey)
+        do {
+            try await sync.setupEmptyInbox(session, previous: first.kid)
+            XCTFail("Unzulässige Einrichtung")
+        } catch ChatError.changed { }
+        XCTAssertTrue(transport.calls.allSatisfy { $0.method == .get })
+    }
+}

@@ -2,16 +2,19 @@
 export const inboxPt = {
   inbox: {
     sync: {
+      connected: 'Navegador ligado',
+      check: 'Ligar dispositivo',
+      idle: 'Nenhum pedido pendente. Abre a caixa de entrada no novo dispositivo e volta a tentar se necessário. O código aparece aqui automaticamente.',
       title: 'Ligar caixa de entrada',
       question: 'Ligar um novo dispositivo?',
-      wait: 'Abre a caixa de entrada no dispositivo ou navegador anterior e confirma este código em três minutos.',
+      wait: 'Este navegador ainda não está ligado. Confirma o código dentro de três minutos na caixa de entrada de um dispositivo já ligado.',
       approve:
         'O dispositivo terá acesso às mensagens anteriores e futuras. Confirma apenas se vires o mesmo código no teu novo dispositivo.',
       allow: 'Os códigos coincidem',
       deny: 'Recusar',
       cancel: 'Cancelar',
       expired: 'O pedido foi recusado, interrompido ou expirou.',
-      busy: 'Outro dispositivo aguarda aprovação. Termina primeiro essa ligação.',
+      busy: 'Este navegador ainda não está ligado e não pode autorizar o outro dispositivo. Abre a caixa de entrada onde conseguias ler as conversas encriptadas.',
       failed: 'Não foi possível sincronizar a caixa de entrada.',
       cancelled: 'Ligação cancelada.',
     },

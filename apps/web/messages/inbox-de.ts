@@ -2,16 +2,19 @@
 export const inboxDe = {
   inbox: {
     sync: {
+      connected: 'Dieser Browser ist verbunden',
+      check: 'Gerät verbinden',
+      idle: 'Keine offene Anfrage. Öffne das Postfach auf dem neuen Gerät und tippe dort bei Bedarf auf „Erneut verbinden“. Der Prüfcode erscheint hier automatisch.',
       title: 'Postfach verbinden',
       question: 'Neues Gerät verbinden?',
-      wait: 'Öffne dein Postfach auf dem bisherigen Gerät oder im bisherigen Browser. Bestätige dort innerhalb von drei Minuten diesen Code.',
+      wait: 'Dieser Browser ist noch nicht verbunden. Bestätige den Code innerhalb von drei Minuten im Postfach eines bereits verbundenen Geräts.',
       approve:
         'Das neue Gerät erhält Zugriff auf bisherige und künftige Nachrichten. Bestätige nur, wenn du denselben Code auf deinem eigenen neuen Gerät siehst.',
       allow: 'Codes stimmen überein',
       deny: 'Ablehnen',
       cancel: 'Abbrechen',
       expired: 'Die Anfrage wurde abgelehnt, unterbrochen oder ist abgelaufen.',
-      busy: 'Ein anderes Gerät wartet auf Freigabe. Schliesse die Verbindung dort zuerst ab.',
+      busy: 'Dieser Browser ist noch nicht verbunden und kann das andere Gerät nicht freigeben. Öffne das Postfach dort, wo du deine verschlüsselten Chats bisher lesen konntest.',
       failed: 'Das Postfach konnte nicht synchronisiert werden.',
       cancelled: 'Die Verbindung wurde abgebrochen.',
     },

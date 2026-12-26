@@ -2,16 +2,19 @@
 export const inboxIt = {
   inbox: {
     sync: {
+      connected: 'Browser collegato',
+      check: 'Collega dispositivo',
+      idle: 'Nessuna richiesta in sospeso. Apri la posta sul nuovo dispositivo e riprova se necessario. Il codice apparirà qui automaticamente.',
       title: 'Collega la posta',
       question: 'Collegare un nuovo dispositivo?',
-      wait: 'Apri la posta sul dispositivo o nel browser precedente e conferma questo codice entro tre minuti.',
+      wait: 'Questo browser non è ancora collegato. Conferma il codice entro tre minuti nella posta di un dispositivo già collegato.',
       approve:
         'Il dispositivo avrà accesso ai messaggi passati e futuri. Conferma solo se vedi lo stesso codice sul tuo nuovo dispositivo.',
       allow: 'I codici coincidono',
       deny: 'Rifiuta',
       cancel: 'Annulla',
       expired: 'La richiesta è stata rifiutata, interrotta o è scaduta.',
-      busy: 'Un altro dispositivo attende la conferma. Completa prima il collegamento.',
+      busy: 'Questo browser non è ancora collegato e non può autorizzare l’altro dispositivo. Apri la posta dove leggevi le chat cifrate.',
       failed: 'Impossibile sincronizzare la posta.',
       cancelled: 'Collegamento annullato.',
     },

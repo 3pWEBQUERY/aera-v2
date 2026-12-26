@@ -78,9 +78,10 @@ struct InboxIdentity {
         return protected + "." + signature.rawRepresentation.base64URL
     }
 
-    func registration(owner: String) throws -> [String: Any] {
-        let claim: [Any] = [owner, NSNull(), kid]
-        return ["owner": owner, "previous": NSNull(), "key": publicPart, "proof": try signed(claim, type: Self.type + ".register")]
+    func registration(owner: String, previous: String? = nil) throws -> [String: Any] {
+        let before: Any = previous as Any? ?? NSNull()
+        let claim: [Any] = [owner, before, kid]
+        return ["owner": owner, "previous": before, "key": publicPart, "proof": try signed(claim, type: Self.type + ".register")]
     }
 
     // JOSE Concat KDF, RFC 7518 §4.6.2, ohne optionale Party-Informationen.

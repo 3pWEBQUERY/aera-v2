@@ -2,16 +2,19 @@
 export const inboxEn = {
   inbox: {
     sync: {
+      connected: 'This browser is linked',
+      check: 'Link a device',
+      idle: 'No pending request. Open the inbox on your new device and retry there if necessary. The code will appear here automatically.',
       title: 'Connect inbox',
       question: 'Connect a new device?',
-      wait: 'Open your inbox on your previous device or browser. Confirm this code there within three minutes.',
+      wait: 'This browser is not linked yet. Confirm this code in the inbox of an already linked device within three minutes.',
       approve:
         'The device will have access to past and future messages. Only approve if you see this exact code on your own new device.',
       allow: 'Codes match',
       deny: 'Decline',
       cancel: 'Cancel',
       expired: 'The request was declined, interrupted or expired.',
-      busy: 'Another device is waiting for approval. Finish connecting it first.',
+      busy: 'This browser is not linked yet and cannot approve the other device. Open the inbox where you previously read encrypted chats.',
       failed: 'Your inbox could not be synced.',
       cancelled: 'Connection cancelled.',
     },

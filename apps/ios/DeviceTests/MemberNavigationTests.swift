@@ -17,6 +17,9 @@ import XCTest
     XCTAssertFalse(app.secureTextFields["Passwort der Sicherung"].exists)
     XCTAssertFalse(app.buttons["Erneut verbinden"].exists)
     XCTAssertFalse(app.staticTexts["Postfach wird synchronisiert …"].exists)
+    if app.buttons["Postfach hier einrichten"].firstMatch.exists {
+      print("OVCHECK Einrichtung angeboten, keine Änderung bestätigt")
+    }
     if pending {
       XCTAssertTrue(code.isHittable)
       print("OVCHECK Geräteanfrage sichtbar, keine Freigabe erteilt")

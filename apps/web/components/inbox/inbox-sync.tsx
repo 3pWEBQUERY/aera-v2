@@ -14,6 +14,7 @@ import { api, ApiError } from '@/lib/api';
 import { loadIdentity, saveIdentity } from '@/lib/group-vault';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
+import { Dialog } from '../dialog';
 
 type Pending = InboxPairing & { kid: string; mine: boolean; transfer: string | null };
 type Status =
@@ -44,12 +45,16 @@ export function InboxSync() {
     inbox: { sync: t, retry },
   } = useMessages();
   const [status, setStatus] = useState<Status | null>(null);
+  const [connected, setConnected] = useState(false);
+  const [detail, setDetail] = useState(false);
+  const [hiddenApproval, setHiddenApproval] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [attempt, restart] = useState(0);
   const device = useRef<Identity | null>(null);
   const request = useRef<string | null>(null);
+  const identity = useRef<string | null>(null);
   const acting = useRef(false);
-  const paused = status?.kind === 'expired' || status?.kind === 'cancelled' || status?.kind === 'busy';
+  const paused = status?.kind === 'expired' || status?.kind === 'cancelled';
 
   useEffect(() => {
     if (paused) {
@@ -59,6 +64,7 @@ export function InboxSync() {
     }
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
+    let nextAccountCheck = 0;
     let trusted = false;
     let running = false;
     const poll = async () => {
@@ -68,14 +74,22 @@ export function InboxSync() {
       try {
         let { pending } = await api<Response>('GET', path);
         if (!alive || acting.current) return;
-        if (!trusted || pending) {
+        if (!trusted || pending || Date.now() >= nextAccountCheck) {
           const { owner, key } = await account();
           if (!alive || acting.current) return;
           if (!key) return; // Registration is done by useUnread / useChatIdentity.
           if (pending && (pending.owner !== owner || pending.kid !== key.kid)) throw Error('account');
+          const slot = owner + '/' + key.kid;
+          if (identity.current && identity.current !== slot) {
+            request.current = null;
+            device.current = null;
+          }
+          identity.current = slot;
           const local = await loadIdentity(owner, key);
           if (!alive || acting.current) return;
           trusted = !!local;
+          setConnected(trusted);
+          nextAccountCheck = Date.now() + 30000;
           if (local) {
             if (request.current) {
               const previous = request.current;
@@ -122,6 +136,7 @@ export function InboxSync() {
               device.current = null;
               request.current = null;
               trusted = true;
+              setConnected(true);
               setStatus(null);
               window.dispatchEvent(new Event(syncEvent));
               await close(pending.id);
@@ -132,10 +147,13 @@ export function InboxSync() {
           }
         } else setStatus(null);
       } catch {
-        if (alive && !acting.current) setStatus(trusted ? null : { kind: 'failed' });
+        if (alive && !acting.current) {
+          trusted = false;
+          setStatus({ kind: 'failed' });
+        }
       } finally {
         running = false;
-        if (alive && !acting.current) timer = setTimeout(poll, trusted ? 8000 : 2500);
+        if (alive && !acting.current) timer = setTimeout(poll, trusted ? 4000 : 2500);
       }
     };
     void poll();
@@ -195,14 +213,38 @@ export function InboxSync() {
     }
   };
 
-  if (!status) return null;
+  if (!status) {
+    if (!connected) return null;
+    return (
+      <div className="inbox-connected">
+        <span role="status">
+          <Icon name="lock" size={15} />
+          {t.connected}
+        </span>
+        <button
+          className="btn quiet small"
+          type="button"
+          aria-expanded={detail}
+          onClick={() => {
+            setDetail(!detail);
+            if (!detail) restart((n) => n + 1);
+          }}
+        >
+          {t.check}
+        </button>
+        {detail && <p>{t.idle}</p>}
+      </div>
+    );
+  }
   const approve = status.kind === 'approve';
-  return (
-    <aside className="inbox-sync" aria-label={t.title}>
+  const notice = (
+    <aside className="inbox-sync" aria-label={approve ? t.question : t.title}>
       <div>
-        <strong>
-          <Icon name="lock" size={17} /> {approve ? t.question : t.title}
-        </strong>
+        {(!approve || hiddenApproval === status.pending.id) && (
+          <strong>
+            <Icon name="lock" size={17} /> {approve ? t.question : t.title}
+          </strong>
+        )}
         <p>{t[status.kind]}</p>
       </div>
       {'pending' in status ? (
@@ -221,6 +263,8 @@ export function InboxSync() {
             )}
           </div>
         </>
+      ) : status.kind === 'busy' ? (
+        <span className="spinner" aria-hidden="true" />
       ) : (
         <button type="button" className="btn" disabled={busy} onClick={() => act('retry')}>
           {retry}
@@ -228,4 +272,12 @@ export function InboxSync() {
       )}
     </aside>
   );
+  if (approve && hiddenApproval !== status.pending.id) {
+    return (
+      <Dialog title={t.question} onClose={() => setHiddenApproval(status.pending.id)}>
+        {notice}
+      </Dialog>
+    );
+  }
+  return notice;
 }

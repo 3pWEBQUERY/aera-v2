@@ -2,16 +2,19 @@
 export const inboxEs = {
   inbox: {
     sync: {
+      connected: 'Navegador vinculado',
+      check: 'Vincular dispositivo',
+      idle: 'No hay solicitudes pendientes. Abre el buzón en el dispositivo nuevo y vuelve a intentarlo si hace falta. El código aparecerá aquí automáticamente.',
       title: 'Conectar el buzón',
       question: '¿Conectar un dispositivo nuevo?',
-      wait: 'Abre el buzón en tu dispositivo o navegador anterior y confirma este código en un plazo de tres minutos.',
+      wait: 'Este navegador todavía no está vinculado. Confirma este código en el buzón de un dispositivo vinculado antes de tres minutos.',
       approve:
         'El dispositivo podrá acceder a tus mensajes anteriores y futuros. Confirma solo si ves el mismo código en tu propio dispositivo nuevo.',
       allow: 'Los códigos coinciden',
       deny: 'Rechazar',
       cancel: 'Cancelar',
       expired: 'La solicitud se rechazó, se interrumpió o caducó.',
-      busy: 'Otro dispositivo espera tu aprobación. Termina de conectarlo primero.',
+      busy: 'Este navegador todavía no está vinculado y no puede autorizar el otro dispositivo. Abre el buzón donde antes podías leer los chats cifrados.',
       failed: 'No se pudo sincronizar el buzón.',
       cancelled: 'Conexión cancelada.',
     },

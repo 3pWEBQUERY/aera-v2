@@ -65,7 +65,7 @@ struct IdentityControls: View {
                                         let phrase = password
                                         let pair = try await Task.detached { try InboxIdentity.restore(data, password: phrase, expected: expected) }.value
                                         try pair.persist(owner: chat.owner)
-                                        session.inboxSync.retry()
+                                        await session.inboxSync.retry(session)
                                         await refresh()
                                     } catch { chat.problem = ChatError.password.localizedDescription }
                                 }

@@ -10120,6 +10120,107 @@ paths:
           $ref: "#/components/responses/Unprocessable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /v1/inbox/setup:
+    get:
+      operationId: getInboxSetup
+      tags:
+      - Postfach
+      summary: Einmalige Einrichtung eines unbenutzten Postfachs prüfen
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      responses:
+        "200":
+          description: Einmalige Einrichtung eines unbenutzten Postfachs prüfen
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  owner:
+                    type: string
+                    format: uuid
+                  eligible:
+                    anyOf:
+                    - type: string
+                    - type: "null"
+                required:
+                - owner
+                - eligible
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    put:
+      operationId: initializeUnusedInbox
+      tags:
+      - Postfach
+      summary: Bestätigte Einrichtung eines weiterhin unbenutzten Postfachs abschliessen
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                owner:
+                  type: string
+                  format: uuid
+                previous:
+                  type: string
+                  minLength: 43
+                  maxLength: 43
+                key:
+                  $ref: "#/components/schemas/ChatPublicKey"
+                proof:
+                  type: string
+              required:
+              - owner
+              - previous
+              - key
+              - proof
+              additionalProperties: false
+      responses:
+        "204":
+          description: Gespeichert
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/inbox/key:
     get:
       operationId: getInboxKey

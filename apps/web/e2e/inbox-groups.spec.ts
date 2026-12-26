@@ -91,6 +91,9 @@ test('lädt im Studio in eine private Gruppe ein und aktualisiert beide Postfäc
   await expect(log).toContainText('❤️');
   await expect(log.locator('img')).toHaveAttribute('src', /^blob:/);
   // Eine eigene Anmeldung erhält den bisherigen Verlauf erst nach der Gerätefreigabe.
+  await expect(fan.getByText('Dieser Browser ist verbunden')).toBeVisible();
+  await fan.getByRole('button', { name: 'Gerät verbinden', exact: true }).click();
+  await expect(fan.getByText(/Keine offene Anfrage/)).toBeVisible();
   const linked = await browser.newPage({ baseURL, viewport: page.viewportSize() });
   await isolateRequests(linked.context(), baseURL);
   await signIn(linked, fanEmail, 2);
@@ -100,7 +103,9 @@ test('lädt im Studio in eine private Gruppe ein und aktualisiert beide Postfäc
   await expect(code).toHaveText(/^[0-9A-F]{4}( [0-9A-F]{4}){3}$/);
   await expect(linked.getByRole('log')).not.toContainText('Wunderbar!');
   await expect(fan.locator('.inbox-sync code')).toHaveText(await code.innerText(), { timeout: 15000 });
-  await fan.getByRole('button', { name: 'Codes stimmen überein' }).click();
+  const prompt = fan.getByRole('dialog', { name: 'Neues Gerät verbinden?' });
+  await expect(prompt).toBeVisible();
+  await prompt.getByRole('button', { name: 'Codes stimmen überein' }).click();
   await expect(linked.getByRole('log')).toContainText('Wunderbar!', { timeout: 15000 });
   await expect(linked.locator('.inbox-sync')).toHaveCount(0);
   await linked.reload();

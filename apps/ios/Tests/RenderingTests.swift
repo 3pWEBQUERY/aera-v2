@@ -54,6 +54,7 @@ import XCTest
         transport.responses["/v1/inbox/directory?creator_id=c"] = #"{"owner":"alice","peers":[]}"#
         let existing = try InboxIdentity()
         transport.responses["/v1/inbox/key"] = String(decoding: try Record(["owner":"alice", "key":existing.publicPart] as [String:Any]).data(), as: UTF8.self)
+        transport.responses["/v1/inbox/setup"] = String(decoding: try Record(["owner":"alice", "eligible":existing.kid]).data(), as: UTF8.self)
         transport.responses["/v1/inbox/sync"] = #"{"pending":null}"#
         transport.respond = { call in
             guard call.path == "/v1/inbox/sync", call.method == .post, let body = call.body else { return nil }
