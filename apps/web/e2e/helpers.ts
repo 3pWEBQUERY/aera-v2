@@ -104,14 +104,20 @@ export async function expectAccessible(page: Page) {
   // Nach einem Wechsel der Seite reicht Next den Titel kurz nach dem Inhalt nach.
   await expect(page).toHaveTitle(/./);
   // Sonst misst axe Farben mitten im Einblenden eines Dialogs oder in einem Farbwechsel.
-  await page.evaluate(() =>
-    Promise.allSettled(
-      document
+  // Nach dem Seitenwechsel kann in Chromium ein altes Animation.finished offen bleiben,
+  // obwohl der Übergang schon beendet ist. Pro Bild nur die aktuell laufenden Übergänge prüfen.
+  await page.waitForFunction(
+    () =>
+      !document
         .getAnimations()
-        .filter((a) => a instanceof CSSTransition || a.effect?.getComputedTiming().iterations !== Infinity)
-        .filter((a) => a.playState === 'running' && a.timeline === document.timeline)
-        .map((a) => a.finished),
-    ),
+        .some(
+          (a) =>
+            a.playState === 'running' &&
+            a.timeline === document.timeline &&
+            (a instanceof CSSTransition || a.effect?.getComputedTiming().iterations !== Infinity),
+        ),
+    undefined,
+    { timeout: 5000 },
   );
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
