@@ -204,6 +204,7 @@ export function FootballStudio({
                   {tab === 'edit' && <Editor b={b} s={s} send={send} />}
                   {tab === 'photosFM' && editor && (
                     <ImageStudio
+                      images={s.teamImages}
                       frames={s.frames}
                       book={b.id}
                       send={send}
@@ -576,7 +577,7 @@ function Editor({ b, s, send }: { b: Book; s: Studio; send: Send }) {
           <Field label={t.episode} name="episode" type="number" min={1} initial={f.episode} required />
           <Check name="intermediate" label={t.intermediate} initial={e.intermediate} />
           <IssueCover initial={e.cover} />
-          <PhotoDesk frames={frames} f={f} />
+          <PhotoDesk frames={frames} f={f} images={s.teamImages} />
           <Field label={t.headline} name="headline" initial={e.headline} max={170} />
           <Field label={t.issueSeparatelyApprovedTeaser} name="teaser" initial={e.teaser} max={320} />
           <Field label={t.story} name="story" type="area" initial={e.story} />

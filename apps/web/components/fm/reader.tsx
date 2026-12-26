@@ -34,7 +34,8 @@ import {
   MatchHistory,
 } from './sports';
 import { DataCenter, Development, Leaders } from './analysis';
-import { Photography, Face, GroundPhoto } from './photography';
+import { Photography, Face, GroundPhoto, useClubArt } from './photography';
+import { TeamCredits } from './team-art';
 import {
   PlayerIndex,
   VenueList,
@@ -261,6 +262,7 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
     return has('profiles') ? <a href={route('profiles', id, at)}>{label}</a> : label;
   };
   const navigation = { tabs, selected, route };
+  const crest = useClubArt(f);
   return (
     <main
       id="inhalt"
@@ -298,8 +300,8 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
             {b.archived ? '· ' + t.archive : ''}
           </small>
           <div className="fm-nameplate">
-            {e?.ground?.crest ? (
-              <img width={70} src={mediaPath(e.ground.crest)} alt={t.crestFM} />
+            {crest ? (
+              <img width={70} {...crest} />
             ) : (
               <svg viewBox="0 0 76 86" aria-hidden="true">
                 <path fill="currentColor" d="M3 4h70v38c0 18-13 31-35 41C16 73 3 60 3 42z" />
@@ -943,6 +945,7 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
           </footer>
         </>
       )}
+      <TeamCredits images={v.teamImages} />
       {v.locked.map((r, i) => (
         <article key={i} className="fm-card fm-stack">
           <h2>{r.section === 'book' ? t.title : t[r.section]}</h2>

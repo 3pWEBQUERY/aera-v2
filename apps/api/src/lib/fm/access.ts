@@ -9,6 +9,7 @@ import {
   type Book,
   type Offer,
 } from '@aera/core/fm';
+import { approvedTeam } from './team-art';
 import { illustrateStadiums } from '@aera/core/fm-stadiums';
 import type { DbLike, fm_books, fm_snapshots } from '@aera/db';
 import { notFound, Problem } from '../problem';
@@ -241,8 +242,10 @@ export function filterFrame(s: fm_snapshots, rules: Rule[], a: Rights) {
     ...f,
     data,
     stadiumPhotos: illustrated.stadiumPhotos,
+    teamMatches: approvedTeam(d, e, players && !a.retained, pictures),
     editorial: {
       ...e,
+      photoSelection: undefined,
       ground: pictures ? e.ground : undefined,
       venues: illustrated.venues,
       afterword: has('journey') ? e.afterword : undefined,

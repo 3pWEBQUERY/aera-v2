@@ -45,6 +45,14 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 - [x] [Rechentests](../../apps/web/lib/fm-programme.test.ts) für Stationswechsel, kumulierte Werte, Heim- und Auswärtspunkte sowie Videofilter.
 - [ ] Reale Spielstände je Build und Datenvollständigkeit bleiben offen. Bei der Referenz wurden die Seitenarten und ausgewählte historische Beispiele geprüft. Weitere Werte wie nicht gelieferte Passdaten, nicht erfasste Ereignisse oder GPS-Daten der Auswärtsplätze lassen sich daraus nicht belegen.
 
+### FM27 · Bildvorschläge
+
+- [x] 30 Spielerfotos, das Nürnberger Vereinszeichen und ein eigenständiges WRE-Abzeichen geprüft. [Quellen, Lizenzen und Nutzungsgrenzen](TEAMFOTOS.md)
+- [x] Abgleich mit zwei FM27-Kadern. Abweichender Name, falsches oder fehlendes Geburtsdatum, doppelte Kennung, generierte Spieler und FM26 liefern keinen Treffer im [Zuordnungstest](../../apps/api/test/fm-team-art.test.ts).
+- [x] Rechte für Gäste, getrennte Rubriken, eigene Bilder, korrigierte Ausgaben und Bereinigung des Lesestands im [Dienst](../../apps/api/src/lib/fm/team-art.ts) berücksichtigt.
+- [x] Bildauswahl, Speicherung, Anzeige und Bildnachweise in der [Browserprüfung](../../apps/web/e2e/football.spec.ts) auf Desktop und Handy.
+- [ ] Eine belastbare Freigabe des offiziellen Wrexham-Wappens liegt nicht vor. Das Heft bietet ein eigenes, gekennzeichnetes Abzeichen an.
+
 ### FM27 · Lokaler Bildimport auf dem Mac
 
 - [x] Zwei echte FM27-Karrieren lokal gelesen und die Spieler-, Vereins- und Stadionkennungen mit dem Browser-Reader abgeglichen. Keine Übertragung der Originalstände oder der privaten Bilder.

@@ -20,6 +20,7 @@ import type { DbLike, fm_entries, fm_rounds, fm_seats, Prisma } from '@aera/db';
 import { hasAnalyticsConsent } from '../consent';
 import { notFound } from '../problem';
 import { historySlice, lineupHistory } from './history';
+import { teamImages } from './team-art';
 import {
   bookView,
   byDate,
@@ -476,6 +477,10 @@ export async function magazine(
         const f = visible && historySlice(visible, area, query.player, tracked, worldSeen, analysis);
         if (!f) continue;
         trim(f);
+        if (f.teamMatches)
+          f.teamMatches = f.teamMatches.filter(
+            (row) => !row.player || f.data.players.some((p) => p.id === row.player),
+          );
         bytes += Buffer.byteLength(JSON.stringify(f));
         if (bytes > 4 * 1024 * 1024) {
           historyLimited = true;
@@ -773,6 +778,7 @@ export async function magazine(
     quotations,
     sources,
     frames: current,
+    teamImages: teamImages([...frames, comparison]),
     comparison,
     lineupPool: pool?.view(),
     earlier: earlier.length ? earlier : undefined,

@@ -1374,3 +1374,75 @@ test('Bilder im Studio, Stadionpaket und eigene Uploads bleiben bei der richtige
     });
   await expectAccessible(page);
 });
+
+test('FM27-Bildvorschläge, Bildnachweise und die getrennte Auswahl für Verein und Kader', async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const edit = (body: object) => send(page, 'POST', '/fm/studio', body);
+  await edit({ op: 'enable', enabled: true });
+  const { id: book } = await edit({ op: 'book', input: { title: 'Heimspiel', slug: 'heimspiel' } });
+  const packet = season();
+  packet.game = 'FM27';
+  packet.build = '27.2.1+2536568';
+  Object.assign(packet.clubs[0]!, { name: '1. FC Nürnberg', identity: '899' });
+  Object.assign(packet.players[0]!, { name: 'Christian Mathenia', born: '1992-03-31', identity: '92021439' });
+  Object.assign(packet.players[1]!, {
+    name: 'Matty James',
+    born: '1991-07-22',
+    identity: '28000909',
+    generated: true,
+  });
+  const { id: stand } = await edit({ op: 'import', book, packet, episode: 8, confirm: true });
+  await page.goto('/studio/football-manager?book=' + book + '&view=photos');
+  const ui = page.locator('.fm'),
+    desk = ui.locator('.fm-desk');
+  await desk.getByRole('button', { name: 'Bildvorschläge · 2' }).click();
+  const panel = desk.locator('.fm-team-sheet');
+  await expect(panel.locator('article')).toHaveCount(2);
+  await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Alle Spielerfotos auswählen' }).click();
+  const crest = panel.getByRole('checkbox', { name: /Nürnberg/ });
+  await expect(crest).not.toBeChecked();
+  await expect(panel.getByRole('checkbox', { name: /Mathenia/ })).toBeChecked();
+  await crest.check();
+  await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(2);
+  await expect(panel).toContainText('Granada');
+  await expect(panel).not.toContainText('Matty James');
+  await expectAccessible(page);
+  if (process.env.FM_SCREENSHOTS) {
+    await mkdir(process.env.FM_SCREENSHOTS, { recursive: true });
+    await panel.screenshot({ path: join(process.env.FM_SCREENSHOTS, info.project.name + '-team.png') });
+  }
+  await desk.getByRole('button', { name: /Spielerbilder ·/ }).click();
+  await desk.getByLabel(/Ohne Bild/).check();
+  await expect(desk.getByText(/★ Christian Mathenia/)).toHaveCount(0);
+  const pending = page.waitForResponse(
+    (r) => r.url().endsWith('/v1/fm/studio') && r.request().method() === 'POST',
+  );
+  await ui.locator('.fm-desk-save button').click();
+  const response = await pending;
+  expect(response.status()).toBe(200);
+  expect(response.request().postDataJSON().input.photoSelection).toHaveLength(2);
+  expect(response.request().postData()).not.toMatch(/base64|92021439/);
+  await edit({ op: 'release', book, stand });
+  await page.goto('/c/' + handle + '/vereinsheft/heimspiel?section=profiles&detail=p0');
+  const face = ui.locator('.fm-profile .fm-face img');
+  await expect(face).toHaveAttribute('src', /^data:image\/webp/);
+  await expect.poll(() => face.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(168);
+  await expect(ui.locator('.fm-nameplate img')).toHaveAttribute('src', /^data:image\/webp/);
+  const credits = ui.locator('.fm-team-notes');
+  await credits.locator('summary').click();
+  await expect(credits).toContainText('Granada');
+  await expect(credits.getByRole('link', { name: 'CC BY-SA 4.0' })).toHaveAttribute(
+    'href',
+    /^https:\/\/creativecommons.org\/licenses\/by-sa\/4.0/,
+  );
+  await expect(credits.getByRole('link', { name: /FC Nürnberg logo.svg/ })).toHaveAttribute(
+    'href',
+    /^https:\/\/commons.wikimedia.org\/wiki\/File:/,
+  );
+  await expectAccessible(page);
+});
