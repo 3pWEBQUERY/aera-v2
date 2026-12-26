@@ -174,7 +174,7 @@ test('zeigt die eigene Seite mit breitem Titelbild und Reitern', async ({ page }
 
 test('zeigt den Fokusrahmen nur bei Bedienung mit der Tastatur', async ({ page }) => {
   await openArea(page);
-  await page.getByRole('link', { name: 'Studio' }).click();
+  await page.getByRole('link', { name: 'Studio', exact: true }).click();
   await expect(page).toHaveURL('/studio');
   await expect(page.getByRole('heading', { level: 1, name: 'Start' })).toBeVisible();
   await page.getByRole('button', { name: 'Erstellen', exact: true }).click();

@@ -104,7 +104,7 @@ test('führt vom Entwurf bis zur öffentlichen Seite', async ({ page, browser })
   await expect(order.nth(2)).toHaveValue('Fragen und Antworten');
 
   // MB-4: Beitrag über «Erstellen», auch im Studio.
-  await page.getByRole('link', { name: 'Studio' }).click();
+  await page.getByRole('link', { name: 'Studio', exact: true }).click();
   await expect(page).toHaveURL('/studio');
   await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
   await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
