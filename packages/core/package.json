@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./fm": "./src/fm.ts",
+    "./fm-team/*.webp": "./assets/fm-team/*.webp",
     "./fm-stadiums": "./src/fm-stadiums.ts",
     "./demo": "./src/demo.ts",
     "./shop": "./src/shop.ts",

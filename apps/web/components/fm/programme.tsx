@@ -6,7 +6,7 @@ import { distinctions, foldName, recordOf, results, travel, type Route } from '@
 import { grounds, playerDirectory, spells } from '@/lib/fm-programme';
 import { useMessages } from '../i18n';
 import { Star, usePlayerMarks } from './navigation';
-import { Face, GroundPhoto, MatchPhoto, PhotoFrame, useGround } from './photography';
+import { Face, GroundPhoto, MatchPhoto, PhotoFrame, useGround, useClubArt } from './photography';
 import { clubName } from './common';
 import { useReadingFilter } from './reading';
 
@@ -260,6 +260,7 @@ export function GroundGuide({ frames, route }: Props) {
   const { fm: t } = useMessages();
   const f = frames.at(-1)!;
   const { g, c, capacity, image } = useGround(f);
+  const crest = useClubArt(f);
   const fields = [
     [t.club, c?.name],
     [t.cityFM, [g?.city, c?.country].filter(Boolean).join(' · ')],
@@ -280,7 +281,7 @@ export function GroundGuide({ frames, route }: Props) {
       <section className="fm-card fm-stack">
         <div className="fm-line">
           <div className="fm-row">
-            {g?.crest && <img alt={t.crestFM} width={68} src={mediaPath(g.crest)} />}
+            {crest && <img width={68} {...crest} />}
             <div>
               <small>
                 {t.groundGuide} · {f.day}

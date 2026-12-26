@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { matchTeam, teamImages } from './team-art';
 import { z } from 'zod';
 import {
   snapshot,
@@ -311,12 +312,18 @@ export async function studio(
       : [];
   const visible = new Set(frames.map((s) => s.id));
   const reports = book_id && can('finance') ? await report(db, book_id, creator_id) : [];
+  const issues = frames.reverse().map((row) => {
+    const issue = frame(row);
+    if (!issue.withdrawn_at) issue.teamMatches = matchTeam(issue.data);
+    return issue;
+  });
   return {
     enabled: available,
     index,
     active: on,
     books: books.map((b) => bookView(b, config!.creators.handle)),
-    frames: frames.reverse().map(frame),
+    frames: issues,
+    teamImages: teamImages(issues),
     questions:
       book_id && !auth.team
         ? await db.forum_threads.findMany({
@@ -788,6 +795,8 @@ export async function runCommand(db: DbLike, request: FastifyRequest, c: creator
         editorial: {
           ...edition.parse(old?.editorial ?? {}),
           ...(old ? carryPictures(old.content as Snapshot, data, old.editorial as Edition) : {}),
+          // A corrected packet can have different identities. Review again before release.
+          photoSelection: undefined,
           correction: x.reason,
         },
       },
@@ -801,6 +810,10 @@ export async function runCommand(db: DbLike, request: FastifyRequest, c: creator
     const { ground, portraits = [], favourites = [], venues = [] } = x.input;
     const snapshot = s.content as Snapshot;
     const roster = new Set(snapshot.players.map((p) => p.id));
+    if (x.input.photoSelection?.length) {
+      const choices = new Set(matchTeam(snapshot)?.map((p) => p.image));
+      if (x.input.photoSelection.some((id) => !choices.has(id))) throw notFound();
+    }
     if (venues.some((v) => !snapshot.matches.some((m) => m.stadium === v.stadium && m.home === v.home)))
       throw notFound();
     if (portraits.some((p) => !roster.has(p.player)) || favourites.some((id) => !roster.has(id)))

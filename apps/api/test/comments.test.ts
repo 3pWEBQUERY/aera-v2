@@ -83,16 +83,20 @@ describe('Kommentare', () => {
       const [item] = (await read(who, path)).items;
       return (item.comment ?? item).author.avatar;
     };
+    const noticeAvatar = async () => (await read(c, '/v1/community-notices')).items[0].actor_avatar;
+    expect(await noticeAvatar()).toEqual(await avatar(visitor, c.comments));
     expect(await avatar(visitor, c.comments)).toMatchObject({ media_id });
     expect(await avatar(c, '/v1/comments')).toMatchObject({ media_id });
     expect(await image(visitor)).toBe(200);
 
     // Gesperrtes und Entferntes sieht niemand mehr.
     await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'blocked' } });
+    expect(await noticeAvatar()).toBeNull();
     expect(await avatar(visitor, c.comments)).toBeNull();
     expect(await image(visitor)).toBe(404);
     await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'ready' } });
     expect((await choose(lea, null)).json().avatar).toBeNull();
+    expect(await noticeAvatar()).toBeNull();
     expect(await avatar(visitor, c.comments)).toBeNull();
     expect(await image(visitor)).toBe(404);
   });

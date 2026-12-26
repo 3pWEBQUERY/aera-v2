@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
-import type { Frame, Magazine, Player, Snapshot, Ground } from '@aera/core/fm';
+import type { Frame, Magazine, Player, Snapshot, Ground, TeamImages } from '@aera/core/fm';
 import { photoBySlug, stadiumSrc, type StadiumPhoto } from '@aera/core/fm-stadiums';
 import { StadiumCredit } from './stadium-credit';
 import { mediaPath } from '@/lib/images';
@@ -32,7 +32,12 @@ type Photo = {
   caption?: string;
   credit?: StadiumPhoto;
 };
-const Pictures = createContext<{ demo: boolean; current?: Frame; display?: (photo: Photo) => void }>({
+const Pictures = createContext<{
+  demo: boolean;
+  images?: TeamImages;
+  current?: Frame;
+  display?: (photo: Photo) => void;
+}>({
   demo: false,
 });
 export function Photography({ v, children }: { v: Magazine; children: ReactNode }) {
@@ -45,7 +50,7 @@ export function Photography({ v, children }: { v: Magazine; children: ReactNode 
     dialog.current?.showModal();
   }
   return (
-    <Pictures.Provider value={{ demo, current: v.frames.at(-1), display }}>
+    <Pictures.Provider value={{ demo, current: v.frames.at(-1), images: v.teamImages, display }}>
       {children}
       <dialog
         className="fm-photo-reader"
@@ -113,6 +118,17 @@ export function PhotoFrame({ photo, children }: { photo: Photo; children: ReactN
     </div>
   );
 }
+export function useClubArt(f?: Frame) {
+  const { images } = useContext(Pictures);
+  const { fm: t } = useMessages();
+  if (!f?.editorial.sections.includes('club')) return;
+  const id = f.editorial.ground?.crest;
+  if (id) return { src: mediaPath(id), alt: t.crestFM };
+  const match = f.teamMatches?.find((m) => !m.player);
+  const badge = match && images?.[match.image];
+  if (badge) return { src: badge.src, alt: badge.rights ? t.crestFM : t.unofficialBadge };
+}
+
 export function useGround(f: Frame) {
   const { demo } = useContext(Pictures);
   const c = f.data.clubs.find((c) => c.id === f.data.club);
@@ -150,7 +166,7 @@ export function useGround(f: Frame) {
   };
 }
 export function Face({ player, frame }: { player: Pick<Player, 'name' | 'id' | 'position'>; frame?: Frame }) {
-  const { demo, current } = useContext(Pictures);
+  const { demo, current, images } = useContext(Pictures);
   const issue = frame ?? current;
   const [failed, fail] = useState('');
   const approved = issue?.editorial.sections.some((k) => k === 'profiles' || k === 'squad');
@@ -159,9 +175,19 @@ export function Face({ player, frame }: { player: Pick<Player, 'name' | 'id' | '
     demo && approved && issue?.data.players.some((p) => p.id === player.id)
       ? demoTeam.findIndex((name, i) => name === player.name && 'p' + (i + 1) === player.id)
       : -1;
-  const url = id ? mediaPath(id) : index >= 0 ? path + 'team.webp' : '';
+  const match = !id && approved ? issue?.teamMatches?.find((p) => p.player === player.id) : undefined;
+  const photo = match && images?.[match.image];
+  const library =
+    photo && issue?.data.players.some((p) => p.id === player.id && p.name === player.name)
+      ? photo
+      : undefined;
+  const url = id ? mediaPath(id) : (library?.src ?? (index >= 0 ? path + 'team.webp' : ''));
   return (
-    <span className="fm-face" aria-hidden="true">
+    <span
+      className="fm-face"
+      aria-hidden="true"
+      title={library && [library.name, library.year, library.credit, library.rights?.license].join(' · ')}
+    >
       {url && url !== failed ? (
         <img
           alt=""
@@ -169,7 +195,7 @@ export function Face({ player, frame }: { player: Pick<Player, 'name' | 'id' | '
           src={url}
           onError={() => fail(url)}
           style={
-            !id && index >= 0
+            !id && !library && index >= 0
               ? {
                   width: '400%',
                   height: '400%',

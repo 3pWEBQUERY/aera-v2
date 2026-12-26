@@ -1,4 +1,22 @@
 export const programmeLabels = {
+  imageSuggestions:
+    'Bildvorschläge|Suggested images|Imágenes sugeridas|Images proposées|Immagini suggerite|Voorgestelde afbeeldingen|Imagens sugeridas',
+  selectPortraits:
+    'Alle Spielerfotos auswählen|Select all player photos|Seleccionar todas las fotos de jugadores|Sélectionner toutes les photos des joueurs|Seleziona tutte le foto dei giocatori|Alle spelersfoto’s selecteren|Selecionar todas as fotos dos jogadores',
+  clearPortraits:
+    'Spielerfotos abwählen|Deselect player photos|Desmarcar fotos de jugadores|Désélectionner les photos des joueurs|Deseleziona le foto dei giocatori|Spelersfoto’s deselecteren|Desmarcar fotos dos jogadores',
+  imageConsent:
+    'Wähle nur Bilder, die du in dieser Ausgabe verwenden darfst. Prüfe Persönlichkeits- und Markenrechte, auch bei freien Bildlizenzen. Verwende die Bilder nicht für Werbung. Die Nachweise erscheinen automatisch im Heft.|Choose only images you may use in this issue. Check personality and trademark rights even for openly licensed images. Do not use for advertising. Credits appear automatically in the magazine.|Elige solo imágenes permitidas en esta edición. Revisa los derechos de imagen y de marca incluso con licencias libres. No las uses en publicidad. Los créditos aparecen automáticamente.|Sélectionne uniquement les images autorisées pour ce numéro. Vérifie le droit à l’image et les marques, même sous licence libre. Pas de publicité. Les crédits sont ajoutés automatiquement.|Scegli solo immagini consentite in questo numero. Verifica i diritti di immagine e i marchi anche per licenze libere. Niente pubblicità. I crediti compaiono automaticamente.|Kies alleen beelden die je in deze uitgave mag gebruiken. Controleer ook bij vrije licenties de portret- en merkrechten. Geen reclame. De bronvermelding verschijnt automatisch.|Escolhe apenas imagens permitidas nesta edição. Verifica os direitos de imagem e de marca mesmo com licenças livres. Não uses em publicidade. Os créditos aparecem automaticamente.',
+  imageCreditsFM:
+    'Bildnachweise|Image credits|Créditos de imágenes|Crédits photos|Crediti immagini|Beeldverantwoording|Créditos de imagens',
+  teamCrop:
+    'Bildausschnitt · verkleinert|Cropped and resized|Recorte reducido|Recadrée et réduite|Ritagliata e ridotta|Bijgesneden en verkleind|Recortada e reduzida',
+  crestCredit:
+    'Vereinszeichen · Markenrechte vorbehalten|Club mark · trademark rights reserved|Escudo · derechos de marca reservados|Blason · droits de marque réservés|Stemma · diritti di marchio riservati|Clublogo · merkrechten voorbehouden|Emblema · direitos de marca reservados',
+  unofficialBadge:
+    'Inoffizielles Heftabzeichen|Unofficial magazine badge|Insignia no oficial de la revista|Écusson non officiel du magazine|Distintivo non ufficiale della rivista|Onofficieel bladlogo|Emblema não oficial da revista',
+  editorialPictures:
+    'Die Fotos zeigen reale Spieler, teils aus früheren Saisons. Die Karriere ist eine Simulation. Es besteht keine Verbindung zu den abgebildeten Spielern oder Vereinen.|Real players, sometimes in past seasons. The career is simulated. No player or club affiliation is implied.|Fotos reales, algunas de temporadas anteriores. Carrera simulada sin vinculación con jugadores ni clubes.|Photos réelles, parfois de saisons passées. Carrière simulée sans affiliation aux joueurs ni aux clubs.|Foto reali, anche di stagioni passate. Carriera simulata senza affiliazione a giocatori o club.|Echte spelers, soms uit eerdere seizoenen. Gesimuleerde carrière zonder banden met spelers of clubs.|Fotos reais, algumas de épocas anteriores. Carreira simulada sem ligação a jogadores ou clubes.',
   photosFM: 'Bilder|Images|Imágenes|Images|Immagini|Afbeeldingen|Imagens',
   stadiumCredit:
     'Wikimedia Commons · verkleinert|Wikimedia Commons · resized|Wikimedia Commons · tamaño reducido|Wikimedia Commons · redimensionnée|Wikimedia Commons · ridimensionata|Wikimedia Commons · verkleind|Wikimedia Commons · redimensionada',

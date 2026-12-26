@@ -43,6 +43,7 @@ Die [Illustrationen der Demo](BILDER.md) sind für die fiktive Karriere von Game
 
 - **Verein / Stadion** zeigt das Wappen, das Heimstadion und das Trainingsgelände. Unter **Spielorte** kannst du jedem Eintrag ein Foto zuweisen. Eigene Bilder haben Vorrang. Nach dem Entfernen erscheint wieder das passende Foto aus dem Stadionpaket, wenn es eingeschaltet ist.
 - **Spielerbilder** bietet eine Suche nach Namen, Position, Spielstand- und FM-Kennung. Mit **Ohne Bild** findest du Lücken. Du kannst einzeln hochladen oder mehrere Dateien mit der FM-Kennung als Namen auswählen. PNG, JPEG und WebP bis 15 MB je Datei sind möglich.
+- **Bildvorschläge** zeigt automatisch zugeordnete Spielerfotos und Vereinszeichen. Sieh dir die [Quellen und Nutzungsbedingungen](TEAMFOTOS.md) an. Mit **Alle Spielerfotos auswählen** markierst du nur die Porträts. Du kannst jede Auswahl einzeln ändern und das Vereinszeichen separat auswählen. Das Speichern und Veröffentlichen sind zwei getrennte Schritte.
 - **FM27 · Spielstände** öffnet das auf dem Mac vorbereitete Bildpaket. Kontrolliere die Vorschau und gib nur Bilder frei, für die du die Rechte zur Veröffentlichung hast.
 - **Speichern** übernimmt die Zuordnungen für die Ausgabe. Für eine bereits veröffentlichte Ausgabe entsteht ein neuer Entwurf. Der Upload eigener Dateien erstellt öffentliche Bildadressen. Ein Entwurf bleibt bis zur gesonderten Veröffentlichung privat. Das Entfernen einer Zuordnung löscht keine Datei aus anderen Ausgaben.
 

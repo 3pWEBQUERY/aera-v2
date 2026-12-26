@@ -34,6 +34,8 @@ it('gibt Mitgliedern ohne eigenes Bild eines aus dem Paket des Creators', async 
   const visitor = h.browser();
   await lea.request('POST', c.comments, { body: 'Hallo' });
   const face = async () => (await visitor.request('GET', c.comments)).json().items[0].author.avatar;
+  const noticeAvatar = async () =>
+    (await c.request('GET', '/v1/community-notices')).json().items[0].actor_avatar;
   const seen = async (id: string) => (await visitor.request('GET', `/v1/images/${id}/display`)).statusCode;
   const choose = (body: object) => c.request('PATCH', '/v1/creators/me', body);
 
@@ -50,12 +52,14 @@ it('gibt Mitgliedern ohne eigenes Bild eines aus dem Paket des Creators', async 
   expect(await face()).toBeNull();
 
   await choose({ avatar_pack: 'glow' });
+  expect(await noticeAvatar()).toEqual(await face());
   expect((await choose({ own_avatar_pack_id: pack.id })).json()).toMatchObject({
     avatar_pack: null,
     own_avatar_pack_id: pack.id,
   });
   const first = await face();
   expect(first).toMatchObject({ media_id: null, width: 512 });
+  expect(await noticeAvatar()).toEqual(first);
   const worn = ids.find((id) => first.url.endsWith(`/v1/images/${id}/display`))!;
   expect(worn).toBeDefined();
   await lea.request('POST', `/v1/creators/${c.handle}/follow`, { email_opt_in: false });
@@ -68,6 +72,7 @@ it('gibt Mitgliedern ohne eigenes Bild eines aus dem Paket des Creators', async 
   expect(await face()).toEqual(first);
   await h.db.media_assets.update({ where: { id: worn }, data: { status: 'blocked' } });
   expect((await face()).url).not.toBe(first.url);
+  expect(await noticeAvatar()).toEqual(await face());
   expect((await c.request('GET', PACKS)).json().items[0].images).toHaveLength(1);
 
   expect((await choose({ avatar_pack: 'heroes' })).json()).toMatchObject({ own_avatar_pack_id: null });
