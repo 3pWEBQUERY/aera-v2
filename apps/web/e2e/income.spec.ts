@@ -101,7 +101,10 @@ test('wertet Umsatz, Aufrufe und einzelne Beiträge aus', async ({ page }) => {
 
   await page.goto('/studio/auswertungen?tage=90');
   const numbers = page.getByRole('region', { name: 'Kennzahlen' });
-  await expect(numbers).toContainText('CHF\u00a024aus laufenden Mitgliedschaften');
+  const recurring = numbers.getByRole('button', { name: /^Wiederkehrend im Monat/ });
+  await expect(recurring.locator('strong')).toHaveText('CHF\u00a024');
+  await expect(recurring).toContainText('+200%');
+  await expect(recurring).toContainText('aus laufenden Mitgliedschaften');
   await expect(numbers).toContainText('Besuche2');
   await expect(page.getByText('Instagram')).toBeVisible();
   // Drei Eintrittsmonate; Lea ist seit sieben Monaten dabei und damit in ihrer Zeile immer noch da.
