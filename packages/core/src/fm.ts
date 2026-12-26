@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const builds = [
   '26.1.0+2245540',
+  '26.3.0+2286575',
   '26.3.1+2314564',
   '26.3.2+2329565',
   '27.0.0+2486695',
@@ -156,6 +157,14 @@ const match = z.strictObject({
   formation: text().optional(),
   video: film.optional(),
   shots: z.tuple([count, count]).optional(),
+  onTarget: z.tuple([count, count]).optional(),
+  possession: z.tuple([z.int().min(0).max(100), z.int().min(0).max(100)]).optional(),
+  corners: z.tuple([count, count]).optional(),
+  fouls: z.tuple([count, count]).optional(),
+  yellowCards: z.tuple([count, count]).optional(),
+  redCards: z.tuple([count, count]).optional(),
+  passes: z.tuple([count, count]).optional(),
+  completed: z.tuple([count, count]).optional(),
   xg: z.tuple([z.number().nonnegative(), z.number().nonnegative()]).optional(),
   events: z.array(event).max(180).default([]),
   performances: z
@@ -171,7 +180,11 @@ const club = z.strictObject({
   stadium: text().optional(),
   stadiumId: key.optional(),
   stadiumCapacity: z.int().min(1).max(500000).optional(),
-  staff: text(1000).optional(),
+  seats: z.int().min(1).max(500000).optional(),
+  builtYear: z.int().min(1800).max(9999).optional(),
+  rebuiltYear: z.int().min(1800).max(9999).optional(),
+  pitchMetres: z.tuple([z.number().min(90).max(120), z.number().min(45).max(90)]).optional(),
+  staff: text(12000).optional(),
   facilities: text(800).optional(),
   youth: text(700).optional(),
   goals: text(600).optional(),
@@ -575,7 +588,9 @@ export type TeamImage = {
 };
 export type TeamImages = Record<string, TeamImage>;
 export type TeamMatch = { image: string; player?: string };
+export type GroundPoint = { lat: number; lon: number; city: string; region: string; stadium: string };
 export type Frame = {
+  places?: { home?: GroundPoint; games?: Record<string, GroundPoint> };
   teamMatches?: TeamMatch[];
   id: string;
   lineage: string;

@@ -1218,6 +1218,9 @@ function Contributions({
                     t.labelSeasonGoals,
                   ][i]!
                 }
+                type={k === 'staff' ? 'area' : 'text'}
+                max={k === 'staff' ? 12000 : undefined}
+                hint={k === 'staff' ? t.staffFormat : undefined}
                 initial={club[k]}
               />
             ))}

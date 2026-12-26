@@ -1455,3 +1455,76 @@ test('FM27-Bildvorschläge, Bildnachweise und die getrennte Auswahl für Verein 
   );
   await expectAccessible(page);
 });
+
+test('Karrierekarte ohne manuelle Koordinaten und Trainerstab eines Altimports in der Gastvorschau', async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const edit = (body: object) => send(page, 'POST', '/fm/studio', body);
+  await edit({ op: 'enable', enabled: true });
+  const { id: book } = await edit({ op: 'book', input: { title: 'Auf Reisen', slug: 'reisen' } });
+  const packet = season();
+  packet.game = 'FM27';
+  packet.build = '27.2.1+2536568';
+  packet.clubs = [
+    {
+      id: packet.club,
+      identity: '741',
+      name: 'Wrexham',
+      stadium: '#741',
+      stadiumId: '741',
+      staff: 'Robin West · Assistant Manager, Lou Berg · Physio, Luca Kern · Chief Scout',
+      seats: 10859,
+      pitchMetres: [105, 68],
+    },
+  ];
+  Object.assign(packet.matches[0]!, {
+    home: 'Alliance Club Horsens',
+    away: 'Wrexham',
+    homeId: '385',
+    awayId: packet.team,
+    stadiumId: '861',
+    stadium: '#861',
+    possession: [46, 54],
+  });
+  const { id: stand } = await edit({ op: 'import', book, packet, episode: 8, confirm: true });
+  const link =
+    '/c/' + handle + '/vereinsheft/reisen?preview=guest&draft=' + stand + '&stand=' + stand + '&section=';
+  await page.goto(link + 'journey');
+  const map = page.locator('.fm-map');
+  await expect(map.locator('defs g path').first()).toBeAttached();
+  await expect(map.locator('a')).toHaveCount(1);
+  await expect(map).toContainText('Wrexham');
+  const dot = map.getByRole('button', { name: /Horsens Stadion/ });
+  await dot.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.fm-map-popup')).toContainText('Horsens Stadion');
+  await expect(page.locator('.fm-score-row b')).toHaveText('1 : 2');
+  await page.locator('.fm-map-controls button').first().click();
+  await expect(page.locator('.fm-map-controls button').last()).toBeEnabled();
+  await page.locator('.fm-map-reset').click();
+  await expect(page.locator('.fm-map-popup')).toHaveCount(0);
+  await expect(page.locator('.fm-map-controls button').last()).toBeDisabled();
+  await expectAccessible(page);
+  if (process.env.FM_SCREENSHOTS)
+    await page
+      .locator('.fm-route-chart')
+      .screenshot({ path: join(process.env.FM_SCREENSHOTS, info.project.name + '-reise.png') });
+  await page.locator('.fm-score-row a').first().click();
+  await expect(page.locator('.fm-facts').first()).toContainText('46 % / 54 %');
+  await page.goto(link + 'club');
+  const staff = page.locator('.fm-staff-directory');
+  await expect(staff.locator('li')).toHaveCount(3);
+  await expect(staff).toContainText('Co-Trainer');
+  await expect(page.locator('.fm-facts').first()).toContainText('105 × 68 m');
+  await expectAccessible(page);
+  await staff.getByRole('button', { name: 'Scouting & Analyse' }).click();
+  await expect(staff.locator('li')).toHaveCount(1);
+  await expect(staff.locator('li')).toContainText('Luca Kern');
+  await staff.getByRole('button', { name: 'Alle', exact: true }).click();
+  await staff.getByRole('searchbox').fill('physio');
+  await expect(staff.locator('li')).toHaveCount(1);
+  await expect(staff.locator('li')).toContainText('Lou Berg');
+});

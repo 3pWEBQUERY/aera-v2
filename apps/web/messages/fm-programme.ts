@@ -1,4 +1,49 @@
 export const programmeLabels = {
+  coachingFM: 'Training|Coaching|Entrenamiento|Entraînement|Allenamento|Training|Treino',
+  medicineFM:
+    'Medizin & Fitness|Medical & fitness|Salud y preparación|Santé et forme|Salute e forma|Gezondheid en fitheid|Saúde e condição',
+  scoutingFM:
+    'Scouting & Analyse|Scouting & analysis|Ojeo y análisis|Recrutement et analyse|Scouting e analisi|Scouting en analyse|Observação e análise',
+  officeFM: 'Vereinsführung|Club management|Dirección|Direction|Dirigenza|Clubbestuur|Direção',
+  othersFM:
+    'Weitere Mitarbeitende|Other staff|Otro personal|Autres membres|Altro personale|Overige medewerkers|Outros membros',
+  findStaff:
+    'Name oder Aufgabe|Name or role|Nombre o función|Nom ou fonction|Nome o ruolo|Naam of functie|Nome ou função',
+  staffFormat:
+    'Eine Person pro Zeile, z. B. Alex Müller · Co-Trainer|One person per line, e.g. Alex Miller · Assistant coach|Una persona por línea, p. ej. Alex · Ayudante|Une personne par ligne, ex. Alex · Adjoint|Una persona per riga, es. Alex · Vice|Eén persoon per regel, bijv. Alex · Assistent|Uma pessoa por linha, ex. Alex · Adjunto',
+  previousStaff:
+    'Dieser ältere Import enthält nur einen Teil des Trainerstabs.|This older import only includes part of the staff.|Esta importación anterior solo incluye parte del personal.|Cet ancien import ne contient qu’une partie du staff.|Questa vecchia importazione include solo parte dello staff.|Deze oudere import bevat slechts een deel van de staf.|Esta importação antiga só inclui parte da equipa técnica.',
+  seatsFM: 'Sitzplätze|Seats|Asientos|Places assises|Posti a sedere|Zitplaatsen|Lugares sentados',
+  rebuildFM: 'Umbau|Rebuilt|Remodelación|Rénovation|Ristrutturazione|Verbouwing|Remodelação',
+  pitchFM: 'Spielfeld|Pitch|Campo|Terrain|Campo|Veld|Campo',
+  onTargetFM: 'Aufs Tor|On target|A puerta|Cadrés|In porta|Op doel|À baliza',
+  possessionFM: 'Ballbesitz|Possession|Posesión|Possession|Possesso|Balbezit|Posse',
+  cornersFM: 'Ecken|Corners|Córneres|Corners|Calci d’angolo|Hoekschoppen|Cantos',
+  foulsFM: 'Fouls|Fouls|Faltas|Fautes|Falli|Overtredingen|Faltas',
+  passesFM: 'Pässe|Passes|Pases|Passes|Passaggi|Passes|Passes',
+  completedFM:
+    'Erfolgreiche Pässe|Completed passes|Pases completados|Passes réussies|Passaggi riusciti|Geslaagde passes|Passes certos',
+  mapPlaceFM: 'Spielort|Venue|Sede|Lieu|Sede|Speellocatie|Recinto',
+  mapFixtureFM: 'Spiel|Game|Partido|Match|Partita|Wedstrijd|Jogo',
+  mapFixturesFM: 'Spiele|Games|Partidos|Matchs|Partite|Wedstrijden|Jogos',
+  mapFM:
+    'Karrierekarte|Career map|Mapa de carrera|Carte de carrière|Mappa carriera|Carrièrekaart|Mapa da carreira',
+  countriesFM: 'Länder|Countries|Países|Pays|Paesi|Landen|Países',
+  noGeoFM:
+    'Für diese Station fehlen noch Ortsdaten.|No location data yet for this spell.|Faltan datos de ubicación para esta etapa.|Lieu inconnu pour cette étape.|Mancano i dati geografici della tappa.|Locatiegegevens voor deze periode ontbreken.|Ainda não há localização para esta etapa.',
+  unknownPlacesFM:
+    'Ohne Kartenposition|Without map location|Sin ubicación|Sans position sur la carte|Senza posizione|Geen kaartpositie|Sem localização',
+  moreWinsFM: 'Mehr Siege|More wins|Más victorias|Plus de victoires|Più vittorie|Meer winst|Mais vitórias',
+  levelFM: 'Ausgeglichen|Even|Equilibrado|Équilibre|Parità|Gelijk|Equilíbrio',
+  moreLossesFM:
+    'Mehr Niederlagen|More losses|Más derrotas|Plus de défaites|Più sconfitte|Meer verlies|Mais derrotas',
+  dragMapFM:
+    'Karte mit Maus oder Pfeiltasten verschieben|Pan with the mouse or arrow keys|Mover con ratón o flechas|Déplacer avec la souris ou les flèches|Sposta con mouse o frecce|Verplaats met muis of pijltjes|Mover com rato ou setas',
+  mapGamesFM: 'Spiele am Ort|Games here|Partidos aquí|Matchs ici|Partite qui|Wedstrijden hier|Jogos aqui',
+  titleFinalFM:
+    'Titel & Endspiele|Titles & finals|Títulos y finales|Titres et finales|Titoli e finali|Titels en finales|Títulos e finais',
+  venueKeyFM:
+    'Punktgrösse nach Spielen|Dot size by games|Tamaño según partidos|Taille selon les matchs|Dimensione per partite|Grootte per wedstrijdental|Tamanho por jogos',
   imageSuggestions:
     'Bildvorschläge|Suggested images|Imágenes sugeridas|Images proposées|Immagini suggerite|Voorgestelde afbeeldingen|Imagens sugeridas',
   selectPortraits:

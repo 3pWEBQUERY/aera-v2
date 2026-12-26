@@ -36,6 +36,9 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 ### Ergänzungen nach Prüfung der Unterseiten
 
 - [x] Eigene Heftgestaltung mit Vereinsfarben, Titelbild, Bildunterschriften, Sammelkarten und Blättern. Die [Bilder](BILDER.md) für die fiktive Demo zeigen 16 Spieler und drei Spielorte.
+- [x] Karte mit Ländergrenzen, 111 belegten Standorten, Stationsfolge, Spielbilanzen, Filtern und Zoom. Bei fehlenden Koordinaten keine erfundene Position.
+- [x] Trainerstab in Personenkarten, Abteilungsfilter, Namenssuche und mehrzeilige Redaktion. Altimporte und Personen ohne Rollenbezeichnung berücksichtigt.
+- [x] FM26 und FM27 liefern zusätzliche Stadion- und Spielstatistiken. Vier reale Dateien lokal eingelesen. Feldvergleich gegen die Spielansicht bleibt offen.
 - [x] Chronik, Stationswechsel, gruppierte Vereinsansicht, Karte mit Zoom und Stationswahl, Spielorte, Bilanz und Videofilter. Das Register filtert nach Station, Positionsbezeichnung, mehreren Stationen und persönlichen Sternen.
 - [x] Jahrbuch mit Titelalbum, Saisonübersicht, Endspielen, verknüpften Titelpartien und Ausgaben, Publikumslieblingen, Trainerstationen und Schlusswort mit Karte und Spielerlinks.
 - [x] Saison mit Punkteabständen, Platzverlauf, Heim- und Auswärtstabelle, Monatsbilanzen, Verfügbarkeit und Spielberichten mit Nachbarpartien, direktem Vergleich und Stadionbildern.

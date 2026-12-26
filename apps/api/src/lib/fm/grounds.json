@@ -1,0 +1,890 @@
+[
+  {
+    "id": "603",
+    "city": "Birmingham",
+    "region": "ENG",
+    "lat": 52.50917,
+    "lon": -1.88472,
+    "source": "Q175339"
+  },
+  {
+    "id": "609",
+    "city": "Birmingham",
+    "region": "ENG",
+    "lat": 52.4757,
+    "lon": -1.86819,
+    "source": "Q819179"
+  },
+  {
+    "id": "612",
+    "city": "Blackburn",
+    "region": "ENG",
+    "lat": 53.72861,
+    "lon": -2.48917,
+    "source": "Q245085"
+  },
+  {
+    "id": "614",
+    "city": "Bolton",
+    "region": "ENG",
+    "lat": 53.58056,
+    "lon": -2.53556,
+    "source": "Q242772"
+  },
+  {
+    "id": "619",
+    "city": "Bristol",
+    "region": "ENG",
+    "lat": 51.44,
+    "lon": -2.62028,
+    "source": "Q726370"
+  },
+  {
+    "id": "622",
+    "city": "Burnley",
+    "region": "ENG",
+    "lat": 53.78906,
+    "lon": -2.23022,
+    "source": "Q683112"
+  },
+  {
+    "id": "628",
+    "city": "London",
+    "region": "ENG",
+    "lat": 51.48749,
+    "lon": 0.03563,
+    "source": "Q958319"
+  },
+  {
+    "id": "630",
+    "city": "London",
+    "region": "ENG",
+    "lat": 51.48167,
+    "lon": -0.19111,
+    "source": "Q171458"
+  },
+  {
+    "id": "642",
+    "city": "London",
+    "region": "ENG",
+    "lat": 51.39833,
+    "lon": -0.08556,
+    "source": "Q1066373"
+  },
+  {
+    "id": "654",
+    "city": "London",
+    "region": "ENG",
+    "lat": 51.475,
+    "lon": -0.22167,
+    "source": "Q318043"
+  },
+  {
+    "id": "667",
+    "city": "Ipswich",
+    "region": "ENG",
+    "lat": 52.055,
+    "lon": 1.14528,
+    "source": "Q619558"
+  },
+  {
+    "id": "671",
+    "city": "Leeds",
+    "region": "ENG",
+    "lat": 53.77778,
+    "lon": -1.57222,
+    "source": "Q619505"
+  },
+  {
+    "id": "675",
+    "city": "Lincoln",
+    "region": "ENG",
+    "lat": 53.21829,
+    "lon": -0.54081,
+    "source": "Q619105"
+  },
+  {
+    "id": "676",
+    "city": "Liverpool",
+    "region": "ENG",
+    "lat": 53.43083,
+    "lon": -2.96083,
+    "source": "Q45671"
+  },
+  {
+    "id": "680",
+    "city": "Manchester",
+    "region": "ENG",
+    "lat": 53.46306,
+    "lon": -2.29139,
+    "source": "Q83457"
+  },
+  {
+    "id": "685",
+    "city": "Middlesbrough",
+    "region": "ENG",
+    "lat": 54.57833,
+    "lon": -1.21694,
+    "source": "Q822886"
+  },
+  {
+    "id": "686",
+    "city": "London",
+    "region": "ENG",
+    "lat": 51.48583,
+    "lon": -0.05083,
+    "source": "Q908481"
+  },
+  {
+    "id": "688",
+    "city": "Newcastle",
+    "region": "ENG",
+    "lat": 54.97556,
+    "lon": -1.62167,
+    "source": "Q191774"
+  },
+  {
+    "id": "691",
+    "city": "Norwich",
+    "region": "ENG",
+    "lat": 52.62222,
+    "lon": 1.30917,
+    "source": "Q123017"
+  },
+  {
+    "id": "692",
+    "city": "Nottingham",
+    "region": "ENG",
+    "lat": 52.94,
+    "lon": -1.13278,
+    "source": "Q593446"
+  },
+  {
+    "id": "699",
+    "city": "Portsmouth",
+    "region": "ENG",
+    "lat": 50.79639,
+    "lon": -1.06389,
+    "source": "Q619531"
+  },
+  {
+    "id": "700",
+    "city": "Preston",
+    "region": "ENG",
+    "lat": 53.77222,
+    "lon": -2.68806,
+    "source": "Q1141958"
+  },
+  {
+    "id": "701",
+    "city": "London",
+    "region": "ENG",
+    "lat": 51.50917,
+    "lon": -0.23222,
+    "source": "Q31670"
+  },
+  {
+    "id": "708",
+    "city": "Sheffield",
+    "region": "ENG",
+    "lat": 53.37028,
+    "lon": -1.47083,
+    "source": "Q897533"
+  },
+  {
+    "id": "709",
+    "city": "Sheffield",
+    "region": "ENG",
+    "lat": 53.41139,
+    "lon": -1.50056,
+    "source": "Q642557"
+  },
+  {
+    "id": "722",
+    "city": "Sunderland",
+    "region": "ENG",
+    "lat": 54.91443,
+    "lon": -1.38817,
+    "source": "Q31969"
+  },
+  {
+    "id": "732",
+    "city": "Watford",
+    "region": "ENG",
+    "lat": 51.64993,
+    "lon": -0.40161,
+    "source": "Q10626"
+  },
+  {
+    "id": "734",
+    "city": "West Bromwich",
+    "region": "ENG",
+    "lat": 52.50917,
+    "lon": -1.96389,
+    "source": "Q31678"
+  },
+  {
+    "id": "740",
+    "city": "Wolverhampton",
+    "region": "ENG",
+    "lat": 52.59028,
+    "lon": -2.13028,
+    "source": "Q380823"
+  },
+  {
+    "id": "741",
+    "city": "Wrexham",
+    "region": "WLS",
+    "lat": 53.05194,
+    "lon": -3.00361,
+    "source": "Q1202579"
+  },
+  {
+    "id": "742",
+    "city": "High Wycombe",
+    "region": "ENG",
+    "lat": 51.63056,
+    "lon": -0.80028,
+    "source": "Q351946"
+  },
+  {
+    "id": "774",
+    "city": "Maasmechelen",
+    "region": "BEL",
+    "lat": 50.99443,
+    "lon": 5.7037,
+    "source": "Q109045011"
+  },
+  {
+    "id": "861",
+    "city": "Horsens",
+    "region": "DNK",
+    "lat": 55.8716,
+    "lon": 9.8576,
+    "source": "Q1022855"
+  },
+  {
+    "id": "1282",
+    "city": "Magdeburg",
+    "region": "DEU",
+    "lat": 52.12556,
+    "lon": 11.67083,
+    "source": "Q473032"
+  },
+  {
+    "id": "1284",
+    "city": "Dresden",
+    "region": "DEU",
+    "lat": 51.04028,
+    "lon": 13.74778,
+    "source": "Q170154"
+  },
+  {
+    "id": "1285",
+    "city": "Kaiserslautern",
+    "region": "DEU",
+    "lat": 49.43444,
+    "lon": 7.77583,
+    "source": "Q154298"
+  },
+  {
+    "id": "1286",
+    "city": "Köln",
+    "region": "DEU",
+    "lat": 50.93361,
+    "lon": 6.875,
+    "source": "Q151893"
+  },
+  {
+    "id": "1287",
+    "city": "Nürnberg",
+    "region": "DEU",
+    "lat": 49.42624,
+    "lon": 11.12562,
+    "source": "Q152599"
+  },
+  {
+    "id": "1288",
+    "city": "Saarbrücken",
+    "region": "DEU",
+    "lat": 49.2475,
+    "lon": 6.98417,
+    "source": "Q703651"
+  },
+  {
+    "id": "1291",
+    "city": "Leverkusen",
+    "region": "DEU",
+    "lat": 51.03826,
+    "lon": 7.00221,
+    "source": "Q156630"
+  },
+  {
+    "id": "1293",
+    "city": "Dortmund",
+    "region": "DEU",
+    "lat": 51.4925,
+    "lon": 7.45167,
+    "source": "Q150928"
+  },
+  {
+    "id": "1297",
+    "city": "Bielefeld",
+    "region": "DEU",
+    "lat": 52.03139,
+    "lon": 8.51694,
+    "source": "Q706435"
+  },
+  {
+    "id": "1299",
+    "city": "Frankfurt",
+    "region": "DEU",
+    "lat": 50.06861,
+    "lon": 8.64528,
+    "source": "Q157273"
+  },
+  {
+    "id": "1302",
+    "city": "Braunschweig",
+    "region": "DEU",
+    "lat": 52.29,
+    "lon": 10.52139,
+    "source": "Q662597"
+  },
+  {
+    "id": "1303",
+    "city": "Cottbus",
+    "region": "DEU",
+    "lat": 51.75139,
+    "lon": 14.34556,
+    "source": "Q290234"
+  },
+  {
+    "id": "1306",
+    "city": "Rostock",
+    "region": "DEU",
+    "lat": 54.08495,
+    "lon": 12.09519,
+    "source": "Q700314"
+  },
+  {
+    "id": "1310",
+    "city": "Kiel",
+    "region": "DEU",
+    "lat": 54.34917,
+    "lon": 10.12361,
+    "source": "Q872915"
+  },
+  {
+    "id": "1311",
+    "city": "Gelsenkirchen",
+    "region": "DEU",
+    "lat": 51.5545,
+    "lon": 7.06759,
+    "source": "Q150961"
+  },
+  {
+    "id": "1312",
+    "city": "Hamburg",
+    "region": "DEU",
+    "lat": 53.55444,
+    "lon": 9.96778,
+    "source": "Q339572"
+  },
+  {
+    "id": "1315",
+    "city": "Hamburg",
+    "region": "DEU",
+    "lat": 53.58694,
+    "lon": 9.89861,
+    "source": "Q150933"
+  },
+  {
+    "id": "1316",
+    "city": "Hannover",
+    "region": "DEU",
+    "lat": 52.36,
+    "lon": 9.73111,
+    "source": "Q152633"
+  },
+  {
+    "id": "1317",
+    "city": "Berlin",
+    "region": "DEU",
+    "lat": 52.51472,
+    "lon": 13.23944,
+    "source": "Q151374"
+  },
+  {
+    "id": "1318",
+    "city": "Karlsruhe",
+    "region": "DEU",
+    "lat": 49.02,
+    "lon": 8.41306,
+    "source": "Q590268"
+  },
+  {
+    "id": "1322",
+    "city": "Duisburg",
+    "region": "DEU",
+    "lat": 51.40903,
+    "lon": 6.77864,
+    "source": "Q685570"
+  },
+  {
+    "id": "1325",
+    "city": "Münster",
+    "region": "DEU",
+    "lat": 51.92972,
+    "lon": 7.62458,
+    "source": "Q462720"
+  },
+  {
+    "id": "1330",
+    "city": "Fürth",
+    "region": "DEU",
+    "lat": 49.48694,
+    "lon": 10.99917,
+    "source": "Q684301"
+  },
+  {
+    "id": "1335",
+    "city": "Darmstadt",
+    "region": "DEU",
+    "lat": 49.85778,
+    "lon": 8.67222,
+    "source": "Q878622"
+  },
+  {
+    "id": "1339",
+    "city": "Bremen",
+    "region": "DEU",
+    "lat": 53.06639,
+    "lon": 8.8375,
+    "source": "Q154475"
+  },
+  {
+    "id": "1347",
+    "city": "Stuttgart",
+    "region": "DEU",
+    "lat": 48.79222,
+    "lon": 9.23194,
+    "source": "Q152349"
+  },
+  {
+    "id": "1348",
+    "city": "Bochum",
+    "region": "DEU",
+    "lat": 51.48994,
+    "lon": 7.23649,
+    "source": "Q373769"
+  },
+  {
+    "id": "1350",
+    "city": "Osnabrück",
+    "region": "DEU",
+    "lat": 52.28083,
+    "lon": 8.07111,
+    "source": "Q265199"
+  },
+  {
+    "id": "1351",
+    "city": "Wolfsburg",
+    "region": "DEU",
+    "lat": 52.43194,
+    "lon": 10.80389,
+    "source": "Q155603"
+  },
+  {
+    "id": "1417",
+    "city": "Amsterdam",
+    "region": "NLD",
+    "lat": 52.31417,
+    "lon": 4.94194,
+    "source": "Q207109"
+  },
+  {
+    "id": "1605",
+    "city": "Wien",
+    "region": "AUT",
+    "lat": 48.16231,
+    "lon": 16.38669,
+    "source": "Q696476"
+  },
+  {
+    "id": "100076",
+    "city": "Stoke-on-Trent",
+    "region": "ENG",
+    "lat": 52.98833,
+    "lon": -2.17556,
+    "source": "Q500922"
+  },
+  {
+    "id": "107145",
+    "city": "Derby",
+    "region": "ENG",
+    "lat": 52.915,
+    "lon": -1.44722,
+    "source": "Q201612"
+  },
+  {
+    "id": "126070",
+    "city": "Brighton",
+    "region": "ENG",
+    "lat": 50.86182,
+    "lon": -0.08328,
+    "source": "Q619409"
+  },
+  {
+    "id": "129503",
+    "city": "Vaduz",
+    "region": "LIE",
+    "lat": 47.14028,
+    "lon": 9.51028,
+    "source": "Q597004"
+  },
+  {
+    "id": "879644",
+    "city": "Köln",
+    "region": "DEU",
+    "lat": 50.9452,
+    "lon": 7.03039,
+    "source": "Q2312740"
+  },
+  {
+    "id": "880296",
+    "city": "Heidenheim",
+    "region": "DEU",
+    "lat": 48.6685,
+    "lon": 10.1393,
+    "source": "Q548138"
+  },
+  {
+    "id": "1301218",
+    "city": "Genève",
+    "region": "CHE",
+    "lat": 46.17778,
+    "lon": 6.1275,
+    "source": "Q215295"
+  },
+  {
+    "id": "1301220",
+    "city": "Bern",
+    "region": "CHE",
+    "lat": 46.96278,
+    "lon": 7.465,
+    "source": "Q194479"
+  },
+  {
+    "id": "4000723",
+    "city": "Swansea",
+    "region": "WLS",
+    "lat": 51.6422,
+    "lon": -3.9351,
+    "source": "Q580480"
+  },
+  {
+    "id": "5005130",
+    "city": "Cardiff",
+    "region": "WLS",
+    "lat": 51.47278,
+    "lon": -3.20306,
+    "source": "Q867902"
+  },
+  {
+    "id": "5009114",
+    "city": "Coventry",
+    "region": "ENG",
+    "lat": 52.44806,
+    "lon": -1.49556,
+    "source": "Q842077"
+  },
+  {
+    "id": "5102453",
+    "city": "Southampton",
+    "region": "ENG",
+    "lat": 50.90583,
+    "lon": -1.39111,
+    "source": "Q567339"
+  },
+  {
+    "id": "5105217",
+    "city": "Hull",
+    "region": "ENG",
+    "lat": 53.74611,
+    "lon": -0.36778,
+    "source": "Q630160"
+  },
+  {
+    "id": "5110660",
+    "city": "Leicester",
+    "region": "ENG",
+    "lat": 52.62028,
+    "lon": -1.14222,
+    "source": "Q620031"
+  },
+  {
+    "id": "5114325",
+    "city": "Manchester",
+    "region": "ENG",
+    "lat": 53.48306,
+    "lon": -2.20028,
+    "source": "Q48159"
+  },
+  {
+    "id": "5114336",
+    "city": "London",
+    "region": "ENG",
+    "lat": 51.555,
+    "lon": -0.10833,
+    "source": "Q163995"
+  },
+  {
+    "id": "5114356",
+    "city": "Milton Keynes",
+    "region": "ENG",
+    "lat": 52.00944,
+    "lon": -0.73333,
+    "source": "Q1144973"
+  },
+  {
+    "id": "5722520",
+    "city": "Basel",
+    "region": "CHE",
+    "lat": 47.54139,
+    "lon": 7.62,
+    "source": "Q190010"
+  },
+  {
+    "id": "5722523",
+    "city": "Zürich",
+    "region": "CHE",
+    "lat": 47.38279,
+    "lon": 8.5038,
+    "source": "Q207623"
+  },
+  {
+    "id": "5722525",
+    "city": "Sion",
+    "region": "CHE",
+    "lat": 46.23333,
+    "lon": 7.37639,
+    "source": "Q669063"
+  },
+  {
+    "id": "5722529",
+    "city": "Winterthur",
+    "region": "CHE",
+    "lat": 47.50139,
+    "lon": 8.71639,
+    "source": "Q495324"
+  },
+  {
+    "id": "5722532",
+    "city": "Yverdon",
+    "region": "CHE",
+    "lat": 46.7833,
+    "lon": 6.64706,
+    "source": "Q677343"
+  },
+  {
+    "id": "6000016",
+    "city": "Dortmund",
+    "region": "DEU",
+    "lat": 51.4925,
+    "lon": 7.45444,
+    "source": "Q628059"
+  },
+  {
+    "id": "6000017",
+    "city": "Elversberg",
+    "region": "DEU",
+    "lat": 49.3186,
+    "lon": 7.12167,
+    "source": "Q474858"
+  },
+  {
+    "id": "6000018",
+    "city": "Berlin",
+    "region": "DEU",
+    "lat": 52.45722,
+    "lon": 13.56806,
+    "source": "Q749172"
+  },
+  {
+    "id": "6000062",
+    "city": "München",
+    "region": "DEU",
+    "lat": 48.11083,
+    "lon": 11.57444,
+    "source": "Q254903"
+  },
+  {
+    "id": "8700726",
+    "city": "München",
+    "region": "DEU",
+    "lat": 48.21878,
+    "lon": 11.62475,
+    "source": "Q127429"
+  },
+  {
+    "id": "8701013",
+    "city": "Leipzig",
+    "region": "DEU",
+    "lat": 51.34583,
+    "lon": 12.34806,
+    "source": "Q210466"
+  },
+  {
+    "id": "8701015",
+    "city": "Mönchengladbach",
+    "region": "DEU",
+    "lat": 51.17458,
+    "lon": 6.38546,
+    "source": "Q154074"
+  },
+  {
+    "id": "8718293",
+    "city": "Düsseldorf",
+    "region": "DEU",
+    "lat": 51.26154,
+    "lon": 6.73308,
+    "source": "Q155351"
+  },
+  {
+    "id": "28096287",
+    "city": "London",
+    "region": "ENG",
+    "lat": 51.60444,
+    "lon": -0.06639,
+    "source": "Q55074091"
+  },
+  {
+    "id": "29074561",
+    "city": "Mainz",
+    "region": "DEU",
+    "lat": 49.98417,
+    "lon": 8.22417,
+    "source": "Q392494"
+  },
+  {
+    "id": "29074562",
+    "city": "Ingolstadt",
+    "region": "DEU",
+    "lat": 48.74556,
+    "lon": 11.485,
+    "source": "Q479619"
+  },
+  {
+    "id": "29076584",
+    "city": "London",
+    "region": "ENG",
+    "lat": 51.53861,
+    "lon": -0.01639,
+    "source": "Q172190"
+  },
+  {
+    "id": "29128182",
+    "city": "London",
+    "region": "ENG",
+    "lat": 51.49083,
+    "lon": -0.2887,
+    "source": "Q4961609"
+  },
+  {
+    "id": "35014241",
+    "city": "Paderborn",
+    "region": "DEU",
+    "lat": 51.73139,
+    "lon": 8.71083,
+    "source": "Q567402"
+  },
+  {
+    "id": "35015249",
+    "city": "Sinsheim",
+    "region": "DEU",
+    "lat": 49.239,
+    "lon": 8.88828,
+    "source": "Q129870"
+  },
+  {
+    "id": "84151491",
+    "city": "Lausanne",
+    "region": "CHE",
+    "lat": 46.54387,
+    "lon": 6.62284,
+    "source": "Q53843608"
+  },
+  {
+    "id": "91000175",
+    "city": "Augsburg",
+    "region": "DEU",
+    "lat": 48.32332,
+    "lon": 10.88593,
+    "source": "Q167418"
+  },
+  {
+    "id": "91004216",
+    "city": "Wiesbaden",
+    "region": "DEU",
+    "lat": 50.07111,
+    "lon": 8.25667,
+    "source": "Q835749"
+  },
+  {
+    "id": "91183670",
+    "city": "Freiburg",
+    "region": "DEU",
+    "lat": 48.02154,
+    "lon": 7.83001,
+    "source": "Q64586775"
+  },
+  {
+    "id": "98004802",
+    "city": "St. Gallen",
+    "region": "CHE",
+    "lat": 47.40833,
+    "lon": 9.30639,
+    "source": "Q292010"
+  },
+  {
+    "id": "98005981",
+    "city": "Luzern",
+    "region": "CHE",
+    "lat": 47.03326,
+    "lon": 8.30519,
+    "source": "Q692534"
+  },
+  {
+    "id": "98009286",
+    "city": "Thun",
+    "region": "CHE",
+    "lat": 46.74482,
+    "lon": 7.60607,
+    "source": "Q241022"
+  },
+  {
+    "id": "2000002647",
+    "city": "Liverpool",
+    "region": "ENG",
+    "lat": 53.425,
+    "lon": -3.00278,
+    "source": "Q29347805"
+  },
+  {
+    "id": "2000035806",
+    "city": "Warrington",
+    "region": "ENG",
+    "lat": 53.40041,
+    "lon": -2.57561,
+    "source": "Q19577722"
+  },
+  {
+    "id": "2000187364",
+    "city": "Leeuwarden",
+    "region": "NLD",
+    "lat": 53.20056,
+    "lon": 5.76833,
+    "source": "Q122459692"
+  }
+]

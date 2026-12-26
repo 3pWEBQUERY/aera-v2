@@ -9,6 +9,7 @@ import {
   type Book,
   type Offer,
 } from '@aera/core/fm';
+import { locateGrounds } from './locations';
 import { approvedTeam } from './team-art';
 import { illustrateStadiums } from '@aera/core/fm-stadiums';
 import type { DbLike, fm_books, fm_snapshots } from '@aera/db';
@@ -241,6 +242,7 @@ export function filterFrame(s: fm_snapshots, rules: Rule[], a: Rights) {
   return {
     ...f,
     data,
+    places: has('journey') ? locateGrounds(d, data, has('club')) : undefined,
     stadiumPhotos: illustrated.stadiumPhotos,
     teamMatches: approvedTeam(d, e, players && !a.retained, pictures),
     editorial: {

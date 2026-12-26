@@ -8,3 +8,4 @@ next-env.d.ts
 *.md
 coverage/
 apps/web/public/fm-reader/runtime/
+apps/web/public/fm-reader/atlas.json
