@@ -5,7 +5,7 @@ import { LinkSite } from '@/components/link-site';
 import { Visit } from '@/components/visit';
 import { siteMetadata } from '@/lib/seo';
 import { getLocale, getMessages, getUser } from '@/lib/server';
-import { detailLinks, loadLinkPage, loadPosts, siteLinks } from '@/lib/site';
+import { loadLinkPage, loadPosts, siteLinks } from '@/lib/site';
 
 interface Props {
   /** `slug` gibt es nur bei einer weiteren Link-Seite. */
@@ -28,7 +28,7 @@ export default async function Page({ params }: Props) {
     getLocale(),
     loadPosts(handle, 'limit=3'),
     getUser(),
-    page.page.settings.hide_home || page.theme.layout !== 'banner' ? siteLinks(handle) : detailLinks(handle),
+    siteLinks(handle),
   ]);
   return (
     <>

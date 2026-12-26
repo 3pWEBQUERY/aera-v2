@@ -418,7 +418,7 @@ export function SiteFrame({
   path,
   active,
   look = pageLook(page.theme),
-  hideHome,
+  hideHeader,
   footer,
   children,
 }: Pick<Shared, 'links' | 't' | 'signedIn'> & {
@@ -426,28 +426,30 @@ export function SiteFrame({
   path?: string;
   active?: SiteSection;
   look?: ReturnType<typeof pageLook>;
-  hideHome?: boolean;
+  hideHeader?: boolean;
   footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   if (signedIn === undefined) return <div {...look}>{children}</div>;
   return (
     <div {...look} className={`${look.className} cp-public`}>
-      <header className="cp-header">
-        <nav className="cp-nav" aria-label={t.home.nav.label}>
-          <a className="cp-brand" href={hideHome ? undefined : links.home}>
-            <PageLogo theme={page.theme} />
-            <span>{page.creator.name}</span>
-          </a>
-          <LanguageSwitch published={page.locales} className="btn small quiet cp-language" />
-          <MemberLinks creator={page.creator} t={t} links={links} signedIn={signedIn} path={path} />
-        </nav>
-        {links.sections && links.sections.length > 0 && (
-          <div className="cp-sections">
-            <SectionTabs items={links.sections} home={links.home} active={active} />
-          </div>
-        )}
-      </header>
+      {!hideHeader && (
+        <header className="cp-header">
+          <nav className="cp-nav" aria-label={t.home.nav.label}>
+            <a className="cp-brand" href={links.home}>
+              <PageLogo theme={page.theme} />
+              <span>{page.creator.name}</span>
+            </a>
+            <LanguageSwitch published={page.locales} className="btn small quiet cp-language" />
+            <MemberLinks creator={page.creator} t={t} links={links} signedIn={signedIn} path={path} />
+          </nav>
+          {links.sections && links.sections.length > 0 && (
+            <div className="cp-sections">
+              <SectionTabs items={links.sections} home={links.home} active={active} />
+            </div>
+          )}
+        </header>
+      )}
       <main id="inhalt">{children}</main>
       {footer ?? (
         <footer>

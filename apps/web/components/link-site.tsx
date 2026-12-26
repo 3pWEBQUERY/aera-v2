@@ -456,7 +456,7 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
       links={links}
       signedIn={signedIn}
       path={path}
-      hideHome={settings.hide_home}
+      hideHeader
       look={{ className: look.className, style: look.style }}
     >
       {look.image && (

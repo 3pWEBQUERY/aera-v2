@@ -469,12 +469,12 @@
 .cp-nav,
 .cp-header .cp-tabs,
 .tier-measure > .cpage > .cp,
-.cp-header + main > :is(.cp, .article, .link-in) {
+.cp-header + main > :is(.cp, .article) {
   width: auto;
   margin-inline: var(--cp-inset);
   padding-inline: 0;
 }
-.cp-header + main > :is(.cp, .link-in) {
+.cp-header + main > .cp {
   padding-bottom: 24px;
 }
 .cp-header + main > .article {

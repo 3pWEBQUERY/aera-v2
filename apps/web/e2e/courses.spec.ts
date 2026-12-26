@@ -73,7 +73,9 @@ async function addCourse(page: Page, handle: string, extra: object = {}) {
   };
 }
 
-test('behält die Creator-Navigation bei Kursen, Beiträgen, Treffern und Links', async ({ page }) => {
+test('zeigt die Creator-Navigation bei Kursen, Beiträgen und Treffern und lässt die Link-Seite eigenständig', async ({
+  page,
+}) => {
   const shop = await openShop(page);
   const course = await addCourse(page, shop.handle);
   await send(page, 'PATCH', `/courses/${course.id}`, { status: 'published' });
@@ -89,7 +91,6 @@ test('behält die Creator-Navigation bei Kursen, Beiträgen, Treffern und Links'
     [`/kurs/${course.slug}`, 'courses'],
     [`/beitrag/${shop.slug}`, 'posts'],
     ['/?suche=Musik', 'posts'],
-    ['/links', null],
   ] as const) {
     await fan.goto(shop.home + path);
     const header = fan.getByRole('banner');
@@ -100,14 +101,9 @@ test('behält die Creator-Navigation bei Kursen, Beiträgen, Treffern und Links'
     expect(new URL(login!).searchParams.get('weiter')).toBe(`/c/${shop.handle}${path}`);
     await expect(fan.getByRole('main')).toHaveAttribute('id', 'inhalt');
     await expect(tabs.getByRole('link')).toHaveText(labels);
-    await expectCreatorLayout(fan, '.cp-tabs', path === '/links' ? '.link-in' : '.article');
-    if (section) {
-      await expect(tabs.locator('[aria-current]')).toBeInViewport();
-      await expect(tabs.locator('[aria-current]')).toHaveAttribute(
-        'href',
-        shop.home + '#abschnitt-' + section,
-      );
-    }
+    await expectCreatorLayout(fan, '.cp-tabs', '.article');
+    await expect(tabs.locator('[aria-current]')).toBeInViewport();
+    await expect(tabs.locator('[aria-current]')).toHaveAttribute('href', shop.home + '#abschnitt-' + section);
     const bar = (await header.boundingBox())!;
     expect((await fan.getByRole('main').boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
   }
@@ -118,6 +114,13 @@ test('behält die Creator-Navigation bei Kursen, Beiträgen, Treffern und Links'
   expect((await fan.locator('#abschnitt-courses').boundingBox())!.y).toBeGreaterThanOrEqual(
     nav.y + nav.height - 1,
   );
+  await fan.goto(shop.home + '/links');
+  await expect(fan.getByRole('banner')).toHaveCount(0);
+  await expect(tabs).toHaveCount(0);
+  await expect(fan.getByRole('main')).toHaveAttribute('id', 'inhalt');
+  await expect(fan.getByRole('contentinfo').getByRole('button', { name: /Sprache/ })).toBeVisible();
+  await fan.getByRole('link', { name: 'Zur ganzen Seite' }).click();
+  await expect(tabs.getByRole('link')).toHaveText(labels);
 });
 
 test('legt einen Kurs mit Modulen, Video und Quiz an und verkauft ihn', async ({ page }) => {

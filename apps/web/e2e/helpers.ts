@@ -138,6 +138,10 @@ export async function expectCreatorLayout(page: Page, ...parts: string[]) {
     expect(box.x, part).toBeCloseTo(brand.x, 0);
     expect(box.x + box.width, part).toBeCloseTo(member.x + member.width, 0);
   }
+  await expectPageFooter(page);
+}
+
+export async function expectPageFooter(page: Page) {
   const footer = page.getByRole('contentinfo');
   await expect(footer.locator('.cp-foot')).toHaveCount(1);
   const { gap, overlap } = await footer.evaluate((element) => {

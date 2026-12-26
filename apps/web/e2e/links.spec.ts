@@ -1,7 +1,7 @@
 import {
   expect,
   expectAccessible,
-  expectCreatorLayout,
+  expectPageFooter,
   expectFullScreen,
   openArea,
   openVisitor,
@@ -177,7 +177,13 @@ test('stellt die Link-Seite in jeder Ansicht der Creator-Seite in die Mitte', as
       await visitor.setViewportSize({ width, height: 800 });
       await visitor.goto(`http://kurz.test:${new URL(baseURL!).port}/${handle}`);
       await expect(visitor.locator(`.layout-${layout}`)).toBeVisible();
-      await expectCreatorLayout(visitor, '.link-in');
+      await expect(visitor.getByRole('banner')).toHaveCount(0);
+      await expectPageFooter(visitor);
+      const cards = (await visitor.locator('.block-posts').boundingBox())!;
+      const foot = (await visitor.locator('.cp-foot').boundingBox())!;
+      expect(cards.x).toBeCloseTo(foot.x, 0);
+      expect(cards.width).toBeCloseTo(foot.width, 0);
+      expect(cards.width).toBeCloseTo(Math.min(width - 32, 900), 0);
       let below = 0;
       for (const part of ['.cp-ava', '.cp-name', '.cp-act']) {
         const { x, y, width: size, height } = (await visitor.locator(part).boundingBox())!;
@@ -186,6 +192,86 @@ test('stellt die Link-Seite in jeder Ansicht der Creator-Seite in die Mitte', as
         below = y + height;
       }
       await shot(visitor, `99-links-${layout}-${width}`);
+    }
+  }
+  await visitor.context().close();
+});
+
+test('zeigt das Profilbild vor dem Titelbild und das grosse Bild in Inhaltsbreite', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const handle = await openArea(page);
+  await page.getByTestId('cover-file').setInputFiles(PHOTO);
+  const crop = page.getByRole('dialog', { name: 'Titelbild anpassen' });
+  await crop.getByRole('button', { name: 'Vergrössern' }).click({ timeout: 30_000 });
+  await crop.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByRole('button', { name: 'Titelbild ändern' })).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('avatar-file').setInputFiles(PHOTO);
+  await page
+    .getByRole('dialog', { name: 'Profilbild anpassen' })
+    .getByRole('button', { name: 'Speichern' })
+    .click({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Profilbild ändern' })).toBeVisible({ timeout: 30_000 });
+  await publishPage(page);
+  await send(page, 'PATCH', '/creators/me/theme', { layout: 'banner' });
+  const visitor = await openVisitor(browser, baseURL);
+  const url = `http://${handle}.localhost:${new URL(baseURL!).port}/links`;
+  await page.goto('/studio/links?teil=aussehen');
+  for (const [header, name] of [
+    ['banner', 'Titelbild'],
+    ['portrait', 'Grosses Bild'],
+  ] as const) {
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().includes('/pages/links') && response.request().method() === 'PATCH' && response.ok(),
+    );
+    await page
+      .locator('.link-look label')
+      .filter({ has: page.getByRole('radio', { name, exact: true }) })
+      .click();
+    await saved;
+    const preview = page.locator('.design-page .head-' + header);
+    const frame = (await preview.boundingBox())!;
+    const picture = (await preview.locator('.link-photo').boundingBox())!;
+    expect(picture.x).toBeCloseTo(frame.x, 0);
+    expect(picture.width).toBeCloseTo(frame.width, 0);
+    await shot(page, 'studio-kopf-' + header, true);
+    await visitor.goto(url);
+    await expect(visitor.locator('.head-' + header + ' .link-photo img')).toBeVisible();
+    await expect(visitor.getByRole('banner')).toHaveCount(0);
+    for (const width of [375, 1440]) {
+      await visitor.setViewportSize({ width, height: 900 });
+      const photo = (await visitor.locator('.link-photo').boundingBox())!;
+      const cards = (await visitor.locator('.block-posts').boundingBox())!;
+      expect(photo.y).toBeCloseTo(0, 0);
+      expect(photo.width).toBeCloseTo(width === 375 ? width : cards.width, 0);
+      expect(photo.x).toBeCloseTo(width === 375 ? 0 : cards.x, 0);
+      const share = (await visitor.locator('.link-share').boundingBox())!;
+      const inset = photo.x + photo.width - share.x - share.width;
+      expect(inset).toBeGreaterThanOrEqual(12);
+      expect(inset).toBeLessThanOrEqual(18);
+      await expect(visitor.locator('.cp-act')).toBeInViewport();
+      if (header === 'banner') {
+        const avatar = visitor.locator('.cp-ava');
+        const box = (await avatar.boundingBox())!;
+        expect(box.y + box.height / 2).toBeCloseTo(photo.y + photo.height, 0);
+        // Ein sichtbarer Begrenzungsrahmen allein erkennt ein verdecktes Gesicht nicht.
+        expect(
+          await avatar.evaluate((element) => {
+            const rect = element.getBoundingClientRect();
+            return element.contains(
+              document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 4),
+            );
+          }),
+        ).toBe(true);
+      } else {
+        await expect(visitor.locator('.cp-ava')).toHaveCount(0);
+      }
+      await expectPageFooter(visitor);
+      await shot(visitor, `links-kopf-${header}-${width}`, true);
     }
   }
   await visitor.context().close();

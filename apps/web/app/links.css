@@ -1,5 +1,6 @@
 /* Link-Seite: kleine Karten stehen zu zweit nebeneinander. */
 .link-page {
+  --link-pad: 16px;
   --tile-r: 14px;
   --tile-line: var(--line);
   position: relative;
@@ -16,21 +17,26 @@
 .design-page .link-page {
   min-height: 100%;
 }
+/* Gleiche Innenbreite für Kopf, Bausteine und Fuss, auch in der Studiovorschau. */
+.link-in,
+.link-page.cp-public > footer {
+  width: min(100%, calc(900px + 2 * var(--link-pad)));
+  margin-inline: auto;
+  padding-inline: var(--link-pad);
+}
 .link-in {
-  --link-pad: 18px;
+  container: linkpage / inline-size;
   position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
   justify-items: center;
   gap: 12px;
-  width: min(540px, 100%);
-  margin-inline: auto;
-  padding: 44px var(--link-pad) 48px;
+  padding-bottom: 24px;
   text-align: center;
 }
-.cp-header + main > .link-in {
-  --link-pad: 0px;
+.link-in.head-avatar {
+  padding-top: 44px;
 }
 .link-in > * {
   grid-column: 1 / -1;
@@ -82,36 +88,54 @@
   margin-top: 24px;
 }
 
-/* Titelbild und grosses Bild reichen bis an den Rand. */
+/* Der Bildausschnitt kann transformiert sein. Avatar und Name liegen immer davor. */
 .link-photo {
-  display: block;
-  width: calc(100% + 2 * var(--link-pad));
-  margin: -44px calc(-1 * var(--link-pad)) 0;
+  width: 100%;
   overflow: hidden;
+  isolation: isolate;
+}
+.link-in > :is(.cp-ava, .cp-name, .cp-identity) {
+  z-index: 1;
 }
 .head-banner .link-photo {
-  height: 190px;
+  height: clamp(180px, 34cqi, 300px);
 }
 .link-page .head-banner .cp-ava {
-  margin-top: -62px;
+  margin-top: -60px;
   background: var(--canvas);
   box-shadow: 0 0 0 4px var(--canvas);
 }
 .head-portrait .link-photo {
-  max-width: 540px;
   aspect-ratio: 1;
   margin-bottom: -44px;
   mask-image: linear-gradient(#000 50%, #0000 96%);
 }
-@media (min-width: 600px) {
+@container linkpage (width < 600px) {
+  .link-photo {
+    width: calc(100% + 2 * var(--link-pad));
+  }
+}
+@container linkpage (min-width: 600px) {
   .link-photo {
     border-radius: 0 0 var(--r-l) var(--r-l);
+  }
+  /* Auf breiten Bildschirmen bleiben Name und Profilaktionen im ersten Bildausschnitt. */
+  .head-portrait .link-photo {
+    max-height: clamp(440px, 68svh, 680px);
+    mask-image: linear-gradient(#000 62%, #0000 96%);
+  }
+  .head-portrait .link-photo > img {
+    object-position: 50% 30%;
+  }
+  .link-photo + .link-share {
+    right: 14px;
   }
 }
 .link-share {
   position: absolute;
+  z-index: 1;
   top: 14px;
-  right: var(--link-pad);
+  right: 0;
   display: grid;
   place-items: center;
   width: 40px;
@@ -1039,12 +1063,6 @@ input[type='range'] {
 }
 
 /* Verzeichnis und Bausteinbibliothek */
-.link-in {
-  container: linkpage / inline-size;
-}
-.design-page .link-in {
-  width: min(940px, 100%);
-}
 .link-page .head-avatar .cp-ava {
   box-shadow:
     0 0 0 4px var(--canvas),
@@ -1055,10 +1073,6 @@ input[type='range'] {
   max-width: 56ch;
   white-space: pre-line;
   overflow-wrap: anywhere;
-}
-.link-in > section:not(.half),
-.link-discover {
-  max-width: 900px;
 }
 .link-library,
 .link-discover,
