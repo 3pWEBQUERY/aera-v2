@@ -31,6 +31,19 @@ import XCTest
         transport.responses["/v1/creators/lina?page=links"] = #"{"creator":{"id":"c","handle":"lina","name":"Lina Keller"},"page":{"settings":{"intro":"Mein Atelier"},"sections":[{"kind":"link","content":{"url":"https://example.test","title":"Atelier"}}]}}"#
         transport.responses["/v1/link-bookings/view"] = #"{"status":"booked","title":"Atelierbesuch","creator_name":"Lina Keller","starts_at":"2027-01-04T15:00:00Z"}"#
         transport.responses["/v1/creators/lina/forums/atelier/wiki"] = #"{"wiki":{"blocks":[{"kind":"heading","content":{"text":"Regeln"}}]}}"#
+        transport.responses["/v1/me/sessions?limit=10"] = transport.responses["/v1/me/sessions"]
+        transport.responses["/v1/me/payment-methods?limit=100"] = transport.responses["/v1/me/payment-methods"]
+        transport.responses["/v1/me/notification-prefs"] = """
+        {"creators":[\(TestTransport.creator)],"prefs":[{"creator_id":"c","kind":"new_post","email_enabled":true,"push_enabled":true},{"creator_id":"c","kind":"live","email_enabled":false,"push_enabled":true},{"creator_id":"c","kind":"comment_reply","email_enabled":true,"push_enabled":false}]}
+        """
+        transport.responses["/v1/creators/lina/collections"] = #"{"items":[{"id":"atelier","title":"Werkstatt","kind":"collection"}]}"#
+        transport.responses["/v1/creators/lina"] = """
+        {"creator":\(TestTransport.creator),"member_count":843,"post_count":24,"messages_enabled":true,"chat_enabled":true,"forum_enabled":true,
+        "theme":{"social_links":[{"network":"instagram","url":"https://www.instagram.com/"}],"accent_color":"#944C94"},
+        "tiers":[{"id":"tier","name":"Im Atelier","description":"Jeden Monat eine neue Druckvorlage.","benefits":["Blick hinter die Kulissen","Live im Atelier"],"prices":[{"currency":"CHF","amount_minor":950,"billing_interval":"month"}]}],
+        "page":{"sections":[{"kind":"about","content":{"text":"Ich drucke in kleinen Auflagen auf Stoff und Papier."}},{"kind":"faq","content":{"items":[{"question":"Wann gibt es neue Motive?","answer":"Jeden Mittwoch."}]}}]}}
+        """
+        transport.responses["/v1/me/deletion"] = #"{"request":null,"blocked_by":null}"#
         func destination(_ path: String) throws -> AnyView {
             let url = try XCTUnwrap(Routes.url(path))
             return AnyView(NavigationStack { MemberDetail(url: url, title: "Ovateo") })
@@ -39,6 +52,11 @@ import XCTest
             ("Übersicht", AnyView(MemberTabs(user: member, api: session.api, shelf: session.shelf)), "/v1/feed?limit=10"),
             ("Entdecken", AnyView(NavigationStack { DiscoveryView() }), "/v1/creators?limit=24"),
             ("Creator", AnyView(NavigationStack { CreatorView(original: creator) }), "/v1/creators/lina"),
+            ("Angebote", AnyView(NavigationStack { CreatorView(original:creator,initialSection:"Angebote") }), "/v1/creators/lina"),
+            ("CreatorInfo", AnyView(NavigationStack { CreatorView(original:creator,initialSection:"Über") }), "/v1/creators/lina"),
+            ("Profil bearbeiten", try destination("/konto/profil"), "/v1/me"),
+            ("Darstellung", try destination("/konto/darstellung"), "/v1/me"),
+            ("Datenschutz", try destination("/konto/datenschutz"), "/v1/me/deletion"),
             ("Bibliothek", AnyView(NavigationStack { LibraryView() }), "/v1/library?limit=24"),
             ("Postfach", AnyView(NavigationStack { InboxView() }.environment(\.scenePhase, .active)), "/v1/conversations?as=fan&filter=all&groups=1&limit=24"),
             ("Beitrag", try destination("/c/lina/beitrag/druck"), "/v1/creators/lina/posts?slug=druck"),

@@ -27,3 +27,13 @@ Mit ⌘U laufen die Tests. Sie verwenden isolierte Testdaten und erzeugen keine 
 ## Prüfung mit einem Mitgliedskonto
 
 Vor der Verteilung die tatsächliche Anmeldung, zweiten Faktor, Push-Zustellung und Navigation nach dem Antippen einer Mitteilung prüfen. Mit dafür vorgesehenen Konten zusätzlich Mitgliedschaften, Zugriff auf gesperrte Inhalte, Downloads, Schlüsselimport, Gruppenchat, Anrufe und den vollständigen Bezahlvorgang im Testmodus durchspielen. Die automatisierten Tests decken diese externen Dienste nur über ihre Schnittstellen ab.
+
+## Kontoeinstellungen und Geräteprüfung
+
+Die Kontoseiten laden die gleichen Ressourcen wie die Webanwendung. Das Profil liest die aktuellen Angaben aus `/v1/me`. Beim Speichern werden ausschliesslich geänderte Felder gesendet. Die zurückgegebene Kontoversion aktualisiert Anzeige und Farbschema. Die Sprache betrifft das Konto und verfügbare Creator-Übersetzungen. Bildausschnitte verwenden die prozentuale Position und den Zoom der Webanwendung.
+
+Die Detailansichten für Benachrichtigungen, Sicherheit, Geräte, Zahlungsarten und Datenschutz verwenden die jeweiligen Mitglieder-Endpunkte. Welche Benachrichtigungen für einen Creator verfügbar sind, liefert der Server. Die Push-Erlaubnis des Geräts bleibt unabhängig davon. Zahlungsarten hängen von der gewählten Währung ab. Für Rücksprünge aus dem Zahlungsdialog ist das eigene Schema in `Config/Info.plist` registriert.
+
+Für einen ausdrücklich gewünschten Gerätetest ist das separate Xcode-Schema **OvateoDeviceChecks** vorgesehen. Es benötigt eine laufende Mitgliedssitzung auf dem gewählten iPhone. Es öffnet die Bereiche der App, ändert Vorschauen und verwirft sie. Es speichert keine Profileingaben und startet weder eine Zahlung noch einen Versand. Der Test darf bei fehlender Anmeldung übersprungen werden. Bei der Auswertung auf übersprungene Tests achten. Geräte-Testberichte können sichtbare Kontodaten enthalten und bleiben lokal.
+
+Im normalen Schema **Ovateo** verwenden die Tests isolierte Konten im Speicher. Dazu gehören auch der Fehlerfall beim Speichern und der Fall, dass die Leseliste oder die Liste der Creator einzeln nicht geladen werden kann.

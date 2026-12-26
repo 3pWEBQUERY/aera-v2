@@ -100,6 +100,7 @@ struct RootView: View {
     }
 
     private func receive(_ url: URL) {
+        if StripeFlow.handle(url) { return }
         if let link = Routes.signInLink(url.absoluteString), session.member == nil {
             pendingLink = link
             if session.signInPage != nil { session.signInPage = nil }

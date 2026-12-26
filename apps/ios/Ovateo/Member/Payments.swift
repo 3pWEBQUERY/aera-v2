@@ -13,7 +13,12 @@ enum PaymentIssue: LocalizedError {
 }
 
 @MainActor enum StripeFlow {
-    static func confirm(_ secret: String) async throws -> Bool {
+    static let callback = "com.ovateo.members.payment://stripe-redirect"
+    static func handle(_ url:URL) -> Bool {
+        guard url.scheme == "com.ovateo.members.payment", url.host == "stripe-redirect" else { return false }
+        return StripeAPI.handleURLCallback(with:url)
+    }
+    static func confirm(_ secret: String, delayed: Bool = false) async throws -> Bool {
         let key = MemberInfo.values["stripe"].string
         guard key.hasPrefix("pk_"), !secret.isEmpty,
               let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
@@ -22,6 +27,8 @@ enum PaymentIssue: LocalizedError {
         while let other = presenter.presentedViewController { presenter = other }
         var config = PaymentSheet.Configuration()
         config.merchantDisplayName = "Ovateo"
+        config.returnURL = callback
+        config.allowsDelayedPaymentMethods = delayed
         config.apiClient = STPAPIClient(publishableKey: key)
         let sheet = secret.hasPrefix("seti_") ? PaymentSheet(setupIntentClientSecret: secret, configuration: config)
             : PaymentSheet(paymentIntentClientSecret: secret, configuration: config)
@@ -41,12 +48,23 @@ enum PaymentIssue: LocalizedError {
 struct PaymentMethods: View {
     @Environment(Session.self) private var session
     @State private var currency = "CHF"
+    @State private var method = "card"
+    @State private var pending = false
+    static func choices(_ currency: String) -> [String] {
+        switch currency {
+        case "CHF": ["card","twint"]
+        case "EUR": ["card","sepa_debit"]
+        default: ["card"]
+        }
+    }
     var body: some View {
         MemberList("/me/payment-methods") { _, items, reload in
             Section("Zahlungsarten") {
                 Records(items, empty: "Keine Zahlungsart hinterlegt") { method in
                     let path = "/me/payment-methods/" + method.id.segment
-                    MemberRow(title: method.paymentLabel, subtitle: method["is_default"].bool ? "Standard" : method["currency"].string, icon: "creditcard")
+                    MemberRow(title: method.paymentLabel, subtitle:method["currency"].string + (method["is_default"].bool ? " · Standard" : ""),
+                              detail:method["exp_month"].exists ? "Gültig bis \(method["exp_month"].number)/\(method["exp_year"].number)" : "",
+                              icon:"creditcard")
                     if !method["is_default"].bool {
                         ActionButton("Als Standard verwenden", confirm: "Als Standard für diese Währung festlegen?") {
                             _ = try await session.api.record(path, .patch, ["is_default": true]); await reload()
@@ -57,13 +75,41 @@ struct PaymentMethods: View {
                     }
                 }
             }
-            Section("Karte hinzufügen") {
-                Picker("Währung", selection: $currency) { ForEach(["CHF","EUR","USD"], id: \.self) { Text($0) } }
-                ActionButton("Karte hinzufügen", system: "plus.circle") {
-                    let response = try await session.api.record("/me/payment-methods", .post, ["currency": currency, "type": "card"])
-                    if try await StripeFlow.confirm(response["client_secret"].string) { await reload() }
+            Section("Zahlungsart hinzufügen") {
+                if MemberInfo.values["stripe"].string.hasPrefix("pk_test_") {
+                    Label("Stripe-Testmodus",systemImage:"testtube.2").font(.footnote)
                 }
-            }
+                Picker("Währung", selection: $currency) {
+                    ForEach(["CHF","EUR","USD"], id: \.self) { Text($0).tag($0) }
+                }.pickerStyle(.segmented).onChange(of:currency) { _, new in
+                    if !Self.choices(new).contains(method) { method = "card" }
+                }
+                Picker("Zahlungsart",selection:$method) {
+                    ForEach(Self.choices(currency), id:\.self) { value in
+                        Text(["card":"Karte","twint":"TWINT","sepa_debit":"SEPA-Lastschrift"][value] ?? value).tag(value)
+                    }
+                }
+                let full = items.filter { $0["currency"].string == currency }.count >= 2
+                if full { Text("Für diese Währung sind bereits zwei Zahlungsarten gespeichert.").font(.footnote) }
+                if pending {
+                    Text("Bestätigung ausstehend. Ziehe die Liste zum Aktualisieren nach unten.").font(.footnote)
+                }
+                ActionButton("Zahlungsart hinzufügen", system:"plus.circle") {
+                    let type = method
+                    guard Self.choices(currency).contains(type) else { throw APIError.rejected }
+                    let response = try await session.api.record("/me/payment-methods", .post, ["currency":currency, "type":type])
+                    if try await StripeFlow.confirm(response["client_secret"].string,delayed:type == "sepa_debit") {
+                        let known = Set(items.map(\.id))
+                        pending = true
+                        for _ in 0..<5 {
+                            let updated = try await session.api.record("/me/payment-methods")
+                            if updated.items.contains(where: { !known.contains($0.id) }) { pending = false; break }
+                            try await Task.sleep(for:.seconds(1))
+                        }
+                        await reload()
+                    }
+                }.disabled(full)
+            }.onChange(of:items.map(\.id)) { _,_ in pending = false }
         }
     }
 }

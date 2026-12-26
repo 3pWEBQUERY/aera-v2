@@ -7,6 +7,7 @@ struct NotificationSettings: View {
     @State private var options: NotificationOptions?
     @State private var issue: String?
     @State private var saving = false
+    @State private var saved = false
     private let path = "/me/notification-prefs"
 
     var body: some View {
@@ -40,32 +41,46 @@ struct NotificationSettings: View {
                 Text(device.enabled ? "Du erhältst Mitteilungen auch bei geschlossener App. Private Nachrichten erscheinen ohne Vorschau." : "Aktiviere Push, um neue Beiträge, Nachrichten und Erinnerungen auf diesem Gerät zu erhalten.")
             }
             if let issue { Retry(error: issue) { await load() } }
-            else if let options {
-                if options.creators.allSatisfy({ $0.id == session.member?.creatorId }) {
-                    Section { Text("Sobald du Creatorn folgst, kannst du ihre Mitteilungen hier einzeln einstellen.").foregroundStyle(.secondary) }
+            if let options {
+                if options.prefs.isEmpty {
+                    Section {
+                        Text("Sobald du Creatorn folgst, kannst du ihre Mitteilungen hier einzeln einstellen.").foregroundStyle(.secondary)
+                        NavigationLink("Creator entdecken") { DiscoveryView() }
+                    }
                 }
                 ForEach(options.creators) { creator in
                     let entries = options.prefs.filter { $0.creatorId == creator.id && $0.title != nil }
-                    if !entries.isEmpty && session.member?.creatorId != creator.id {
+                    if !entries.isEmpty {
                         Section {
                             ForEach(entries) { entry in
-                                DisclosureGroup {
-                                    Toggle("Push", isOn: Binding(get: { entry.pushEnabled }, set: { save(.init(entry, push: $0)) }))
-                                    Toggle("E-Mail", isOn: Binding(get: { entry.emailEnabled }, set: { save(.init(entry, email: $0)) }))
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(entry.title ?? "")
-                                        Text([entry.pushEnabled ? "Push" : nil, entry.emailEnabled ? "E-Mail" : nil].compactMap { $0 }.joined(separator: " · ").ifEmpty("Aus"))
-                                            .font(.caption).foregroundStyle(.secondary)
+                                VStack(alignment:.leading,spacing:8) {
+                                    Text(entry.title ?? "").font(.headline)
+                                    if entry.offersEmail {
+                                        Toggle("E-Mail", isOn: Binding(get: { entry.emailEnabled }, set: { save(.init(entry, email: $0)) }))
+                                            .accessibilityLabel("E-Mail · " + (entry.title ?? ""))
+                                            .accessibilityIdentifier("email-" + entry.id)
                                     }
-                                }
+                                    if entry.offersPush {
+                                        Toggle(entry.kind == "post_comment" ? "Glocke und Push" : "Push",
+                                               isOn: Binding(get: { entry.pushEnabled }, set: { save(.init(entry, push: $0)) }))
+                                            .accessibilityLabel("Push · " + (entry.title ?? ""))
+                                            .accessibilityIdentifier("push-" + entry.id)
+                                    }
+                                }.padding(.vertical,6)
                             }
                         } header: {
-                            HStack { Avatar(creator: creator, size: 30); Text(creator.name) }.textCase(nil)
+                            HStack {
+                                Avatar(creator:creator,size:32)
+                                Text(creator.name).font(.subheadline.bold())
+                                Spacer()
+                                if saving { ProgressView() }
+                            }.textCase(nil)
+                        } footer: {
+                            Text(saved ? "Änderungen gespeichert" : "Die Auswahl gilt für dein Konto. Für Push muss dieses Gerät aktiviert sein.")
                         }.disabled(saving)
                     }
                 }
-            } else { ProgressView() }
+            } else if issue == nil { ProgressView() }
         }
         .navigationTitle("Benachrichtigungen")
         .navigationBarTitleDisplayMode(.inline)
@@ -82,6 +97,8 @@ struct NotificationSettings: View {
     private func save(_ change: PreferenceChange) {
         guard !saving else { return }
         saving = true
+        issue = nil
+        saved = false
         Task {
             defer { saving = false }
             do {
@@ -89,11 +106,9 @@ struct NotificationSettings: View {
                 let decoder = JSONDecoder()
                 decoder.keyDecodingStrategy = .convertFromSnakeCase
                 options = try decoder.decode(NotificationOptions.self, from: data)
+                saved = true
                 await community.reload()
             } catch { issue = error.localizedDescription }
         }
     }
-}
-private extension String {
-    func ifEmpty(_ fallback: String) -> String { isEmpty ? fallback : self }
 }

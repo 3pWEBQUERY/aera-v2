@@ -77,7 +77,7 @@ final class LoginAndPushTests: XCTestCase {
             XCTAssertEqual(Set(pref.keys), ["kind", "creator_id", key])
             XCTAssertEqual(pref[key] as? Bool, value)
         }
-        for kind in ["creator_tasks", "post_comment", "unknown"] {
+        for kind in ["unknown"] {
             XCTAssertNil(NotificationOptions.Entry(kind: kind, creatorId: "123", pushEnabled: true, emailEnabled: true).title)
         }
     }

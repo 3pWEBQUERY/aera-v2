@@ -1,5 +1,4 @@
 import SwiftUI
-import PhotosUI
 import AuthenticationServices
 
 struct AccountView: View {
@@ -8,15 +7,14 @@ struct AccountView: View {
     var body: some View {
         switch section {
         case "profil", "darstellung":
-            MemberList("/me") { value, _, _ in ProfileForm(data: value, appearance: section == "darstellung") }
+            PreferenceScreen(appearance: section == "darstellung")
         case "benachrichtigungen": NotificationSettings()
         case "sicherheit": AccountSecurity()
         case "geraete":
             MemberList("/me/sessions") { _, devices, reload in
                 Records(devices) { item in
                     Section {
-                        MemberRow(title: item["current"].bool ? "Dieses Gerät" : item["ip"].string,
-                                  subtitle: item["user_agent"].string, detail: item["last_seen_at"].date, icon: "desktopcomputer")
+                        SessionRow(item:item)
                         if item["current"].bool {
                             ActionButton("Abmelden", confirm: "Auf diesem Gerät abmelden?", destructive: true) { await session.logout() }
                         } else {
@@ -32,92 +30,34 @@ struct AccountView: View {
         case "datenschutz": PrivacyView()
         default:
             List {
-                ForEach(MemberLink.settings) { row in
-                    NavigationLink {
-                        AccountView(section: String(row.path.split(separator: "/").last ?? "")).navigationTitle(row.name)
-                    } label: { Label(row.name, systemImage: row.icon) }
-                }
+                ForEach(MemberLink.settings) { item in AccountLink(item:item) }
             }
         }
     }
 }
 
-struct ProfileForm: View {
-    let data: Record
-    let appearance: Bool
-    @Environment(Session.self) private var session
-    @Environment(\.dismiss) private var dismiss
-    @State private var name: String
-    @State private var locale: String
-    @State private var theme: String
-    @State private var country: String
-    @State private var zone: String
-    @State private var birthday: String
-    @State private var photo: PhotosPickerItem?
-    @State private var clear = false
-    init(data: Record, appearance: Bool) {
-        self.data = data; self.appearance = appearance
-        _name = State(initialValue: data["display_name"].string)
-        _locale = State(initialValue: data["locale"].string)
-        _theme = State(initialValue: data["color_mode"].string)
-        _country = State(initialValue: data["country"].string)
-        _zone = State(initialValue: data["time_zone"].string)
-        _birthday = State(initialValue: String(data["birth_date"].string.prefix(10)))
-    }
+private struct SessionRow: View {
+    let item: Record
     var body: some View {
-        if appearance {
-            Section("Darstellung") {
-                Picker("Farbschema", selection: $theme) {
-                    Text("System").tag("auto"); Text("Hell").tag("light"); Text("Dunkel").tag("dark")
-                }.pickerStyle(.segmented)
-                Picker("Inhaltssprache", selection: $locale) {
-                    ForEach(["de","en","fr","it","es","pt","nl"], id: \.self) { id in
-                        Text(Locale(identifier: "de_CH").localizedString(forLanguageCode: id) ?? id).tag(id)
-                    }
-                }
-            }
-        } else {
-            Section("Profilbild") {
-                PhotosPicker(selection: $photo, matching: .images) {
-                    Label(photo == nil ? "Foto auswählen" : "Neues Foto ausgewählt", systemImage: "photo")
-                }.onChange(of: photo) { _, _ in if photo != nil { clear = false } }
-                if data["avatar"].exists { Button(clear ? "Entfernen rückgängig machen" : "Foto entfernen") { clear.toggle(); photo = nil } }
-            }
-            Section("Persönliche Angaben") {
-                Text(data["email"].string).foregroundStyle(.secondary).privacySensitive()
-                TextField("Anzeigename", text: $name).textContentType(.name)
-                TextField("Geburtsdatum (JJJJ-MM-TT)", text: $birthday).keyboardType(.numbersAndPunctuation)
-                Picker("Land", selection: $country) {
-                    Text("Nicht angegeben").tag("")
-                    ForEach(Locale.Region.isoRegions.map(\.identifier).filter { $0.count == 2 }.sorted(), id: \.self) { id in
-                        Text(Locale(identifier: "de_CH").localizedString(forRegionCode: id) ?? id).tag(id)
-                    }
-                }
-                Picker("Zeitzone", selection: $zone) {
-                    ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { Text($0).tag($0) }
-                }
-            }
-        }
-        ActionButton("Änderungen speichern", system: "checkmark") {
-            var fields: [String: Any] = [:]
-            if appearance { fields = ["color_mode": theme, "locale": locale] }
-            else {
-                if !name.isEmpty { fields["display_name"] = name }
-                if !zone.isEmpty { fields["time_zone"] = zone }
-                if !country.isEmpty { fields["country"] = country }
-                if !birthday.isEmpty && birthday != data["birth_date"].string { fields["birth_date"] = birthday }
-                if let photo { fields["avatar_media_id"] = try await session.api.uploadPhoto(photo) }
-                if clear { fields["avatar_media_id"] = NSNull() }
-            }
-            _ = try await session.api.record("/me", .patch, fields)
-            await session.verify(); dismiss()
+        let ua = item["user_agent"].string
+        let kind = ["Ovateo", "iPhone", "iPad", "Android", "Windows", "Macintosh", "Linux"].first(where:ua.contains)
+        let title = kind == "Ovateo" ? "Ovateo für iOS" : kind == "Macintosh" ? "Mac" : kind ?? "Browser"
+        let symbol = ["Ovateo":"iphone","iPhone":"iphone","iPad":"ipad","Android":"smartphone"][kind ?? ""] ?? "desktopcomputer"
+        VStack(alignment:.leading,spacing:8) {
+            MemberRow(title:item["current"].bool ? "Dieses Gerät" : title, subtitle: item["current"].bool ? title : item["last_seen_at"].date,
+                      icon:symbol)
+            DisclosureGroup("Details") {
+                LabeledContent("Angemeldet",value:item["created_at"].date)
+                LabeledContent("Zuletzt aktiv",value:item["last_seen_at"].date)
+                if let ip = item["ip"].string.nonempty { LabeledContent("IP-Adresse",value:ip).privacySensitive() }
+                if !ua.isEmpty { Text(ua).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
+            }.font(.subheadline)
         }
     }
 }
 
 extension API {
-    func uploadPhoto(_ item: PhotosPickerItem) async throws -> String {
-        guard let bytes = try await item.loadTransferable(type: Data.self), let image = UIImage(data: bytes) else { throw APIError.unexpected }
+    func uploadPhoto(_ image: UIImage) async throws -> String {
         let ratio = min(1, 1200 / max(image.size.width, image.size.height))
         let size = CGSize(width: image.size.width * ratio, height: image.size.height * ratio)
         let format = UIGraphicsImageRendererFormat(); format.scale = 1
@@ -202,13 +142,23 @@ private struct ExportsView: View {
     @Environment(Session.self) private var session
     var body: some View {
         MemberList("/exports?kind=personal_data") { _, rows, reload in
+            let running = rows.contains { ["running","queued"].contains($0["status"].string) }
             ActionButton("Export anfordern", confirm: "Eine Kopie deiner persönlichen Daten erstellen?") {
                 _ = try await session.api.record("/exports", .post, ["kind": "personal_data"])
                 await reload()
+            }.disabled(running)
+            if running {
+                ProgressView("Export wird erstellt").task {
+                    while !Task.isCancelled {
+                        do { try await Task.sleep(for:.seconds(5)) } catch { return }
+                        await reload()
+                    }
+                }
             }
             Records(rows.filter { $0["kind"].string == "personal_data" }) { item in
-                MemberRow(title: item["created_at"].date, subtitle: item.status)
-                if item["status"].string == "ready" {
+                MemberRow(title: item["created_at"].date, subtitle: item.status,
+                          detail: item["expires_at"].exists ? "Verfügbar bis " + item["expires_at"].date : "",icon:"archivebox")
+                if item["status"].string == "ready", (item["expires_at"].string.apiDate ?? .distantFuture) > Date() {
                     FileButton(path: "/exports/" + item.id.segment + "/download", title: "Ovateo.zip", linked: true)
                 }
             }
@@ -223,16 +173,26 @@ struct AccountSecurity: View {
     @State private var registrar = PasskeyRegistrar()
     var body: some View {
         MemberList("/me/passkeys") { _, entries, reload in
+            Section {
+                let methods = session.member?.mfaMethods ?? []
+                let enabled = !methods.isEmpty || !entries.isEmpty
+                Label(enabled ? "Zusätzlicher Schutz aktiv" : "Zusätzlicher Schutz aus",
+                      systemImage:enabled ? "checkmark.shield.fill" : "shield")
+                    .foregroundStyle(enabled ? Color.green : .primary)
+                Text("Ein Passkey nutzt Face ID, Touch ID oder den Gerätecode. Eine Authenticator-App erzeugt Bestätigungscodes.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Section("Passkeys") {
+                if entries.isEmpty { Text("Kein Passkey hinterlegt").foregroundStyle(.secondary) }
                 Records(entries) { key in
-                    MemberRow(title: key.name, subtitle: key["last_used_at"].date)
+                    MemberRow(title: key.name.nonempty ?? "Passkey", subtitle: "Erstellt " + key["created_at"].date, detail: key["last_used_at"].exists ? "Zuletzt verwendet " + key["last_used_at"].date : "",icon:"key.fill")
                     ActionButton("Passkey löschen", confirm: "Diesen Passkey aus dem Konto entfernen?", destructive: true) {
-                        _ = try await session.api.record("/me/passkeys/" + key.id.segment, .delete); await reload()
+                        _ = try await session.api.record("/me/passkeys/" + key.id.segment, .delete); await reload(); await session.verify()
                     }
                 }
                 ActionButton("Passkey hinzufügen", system: "person.badge.key") {
                     try await registrar.create(session.api)
-                    await reload()
+                    await reload(); await session.verify()
                 }
             }
             Section("Authenticator-App") {
@@ -249,7 +209,8 @@ struct AccountSecurity: View {
                     ActionButton("Einrichtung bestätigen") {
                         _ = try await session.api.record("/me/mfa/confirm", .post, ["code": code])
                         self.setup = nil; code = ""; await session.verify()
-                    }
+                    }.disabled(code.count != 6 || !code.allSatisfy(\.isNumber))
+                    Button("Einrichtung abbrechen",role:.cancel) { self.setup = nil; code = "" }
                 } else if session.member?.mfaMethods?.contains("totp") == true {
                     Label("Aktiv", systemImage: "checkmark.seal")
                 } else {

@@ -15,6 +15,8 @@ enum APIError: LocalizedError, Equatable {
         case .service(_, "apple_login_failed"), .service(_, "login_expired"): "Die Bestätigung ist abgelaufen oder ungültig. Starte die Anmeldung bitte erneut."
         case .service(_, "link_invalid"): "Dieser Anmeldelink wurde schon benutzt oder ist abgelaufen. Fordere einen neuen Link an."
         case .service(_, "passkey_unknown"), .service(_, "passkey_invalid"): "Dieser Passkey konnte nicht bestätigt werden."
+        case .service(_, "birth_date_locked"): "Nach der Einrichtung einer Creator-Seite ist das Geburtsdatum gesperrt. Die übrigen Änderungen kannst du separat speichern."
+        case .service(_, "slot_taken"): "Dieser Termin wurde inzwischen gebucht. Bitte wähle eine andere Zeit."
         case .service(422, _): "Prüfe deine Eingabe und versuche es nochmals."
         case .service(_, "reading_list_full"): "Die Leseliste ist voll. Entferne zuerst einen Beitrag."
         case .service(_, "own_page"): "Du kannst deiner eigenen Seite nicht folgen."

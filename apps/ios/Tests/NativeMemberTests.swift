@@ -111,3 +111,91 @@ final class NativeMemberTests: XCTestCase {
         }
     }
 }
+
+@MainActor final class MemberSettingsTests: XCTestCase {
+    func testPersonalDataPreservesUnchangedServerFields() throws {
+        let source = Record(["display_name":"Liv","country":"CH","time_zone":"Europe/Zurich","birth_date":"2000-02-29","locale":"fr","color_mode":"auto"])
+        let initial = ProfileDraft(source)
+        XCTAssertEqual(initial.birthday.map(ProfileDate.string),"2000-02-29")
+        XCTAssertNil(ProfileDate.parse("2001-02-29"))
+        XCTAssertTrue(initial.patch(from:initial,appearance:false).isEmpty)
+        var updated = initial
+        updated.name = "  Liv M.  "
+        updated.theme = "dark"
+        XCTAssertEqual(updated.patch(from:initial,appearance:false) as? [String:String],["display_name":"Liv M."])
+        XCTAssertEqual(updated.patch(from:initial,appearance:true) as? [String:String],["color_mode":"dark"])
+        updated.name = "Liv"
+        updated.country = "DE"
+        updated.zone = "Europe/Berlin"
+        updated.birthday = try XCTUnwrap(ProfileDate.parse("1999-12-31"))
+        XCTAssertEqual(updated.patch(from:initial,appearance:false) as? [String:String],
+                       ["country":"DE","time_zone":"Europe/Berlin","birth_date":"1999-12-31"])
+    }
+
+    func testSavePublishesOnlyTheConfirmedAccount() async throws {
+        let transport = TestTransport()
+        let session = transport.makeSession()
+        await session.verify()
+        let revision = session.revision
+        transport.failures["/v1/me"] = .service(422,nil)
+        do { _ = try await session.savePreferences(["display_name":"Fehler"]); XCTFail() } catch {}
+        XCTAssertEqual(session.member?.name,"Liv Meier")
+        XCTAssertEqual(session.revision,revision)
+        transport.failures.removeAll()
+        transport.responses["/v1/me"] = #"{"id":"alice","email":"ich@example.test","display_name":"Liv M.","mfa_required":false,"locale":"fr","color_mode":"dark"}"#
+        _ = try await session.savePreferences(["display_name":"Liv M."])
+        XCTAssertEqual(transport.calls.last?.method,.patch)
+        XCTAssertEqual(session.member?.name,"Liv M.")
+        XCTAssertEqual(session.member?.locale,"fr")
+        XCTAssertEqual(session.member?.colorMode,"dark")
+        XCTAssertEqual(session.revision,revision+1)
+        transport.responses["/v1/me"] = #"{"id":"else","email":"else@example.test","mfa_required":false}"#
+        do { _ = try await session.savePreferences(["color_mode":"auto"]); XCTFail() } catch {}
+        XCTAssertEqual(session.member?.id,"alice")
+    }
+
+    func testLibraryRequestsFailIndependently() async {
+        let transport = TestTransport()
+        let session = transport.makeSession()
+        let community = Community(api:session.api,shelf:session.shelf)
+        transport.responses["/v1/library/creators"] = "{\"items\":[\(TestTransport.creator)]}"
+        transport.failures["/v1/library/reading-list"] = .unexpected
+        await community.reload()
+        XCTAssertEqual(community.creators.map(\.id),["c"])
+        XCTAssertNotNil(community.loadError)
+        transport.failures = ["/v1/library/creators":.unexpected]
+        transport.responses["/v1/library/reading-list"] = "{\"items\":[{\"id\":\"p\",\"title\":\"Bild\",\"slug\":\"bild\",\"creator\":\(TestTransport.creator)}]}"
+        await community.reload()
+        XCTAssertEqual(community.saved.map(\.id),["p"])
+        XCTAssertEqual(community.creators.map(\.id),["c"])
+        XCTAssertNotNil(community.loadError)
+        transport.failures.removeAll()
+        await community.reload()
+        XCTAssertNil(community.loadError)
+    }
+
+    func testChannelsAndCurrencyOptions() {
+        func entry(_ type:String) -> NotificationOptions.Entry {
+            .init(kind:type,creatorId:"c",pushEnabled:true,emailEnabled:true)
+        }
+        XCTAssertTrue(entry("new_post").offersPush && entry("new_post").offersEmail)
+        XCTAssertFalse(entry("post_comment").offersEmail)
+        XCTAssertFalse(entry("offer").offersPush)
+        XCTAssertNotNil(entry("creator_tasks").title)
+        XCTAssertNil(entry("unsupported").title)
+        XCTAssertEqual(PaymentMethods.choices("CHF"),["card","twint"])
+        XCTAssertEqual(PaymentMethods.choices("EUR"),["card","sepa_debit"])
+        XCTAssertEqual(PaymentMethods.choices("USD"),["card"])
+    }
+
+    func testPublishedProfileSections() throws {
+        let data = Record(["creator":["id":"a","name":"Lina","handle":"lina"],
+                           "page":["sections":[["kind":"about","is_visible":true],["kind":"events","is_visible":false]]],
+                           "theme":["social_links":[["network":"instagram","url":"https://www.instagram.com/"]]],
+                           "channels":[["platform":"youtube"]],"tiers":[["name":"Atelier"]],"courses":[["name":"Siebdruck"]]])
+        let profile = try CreatorProfile.read(data,fallback:nil)
+        XCTAssertEqual(profile.sections.count,1)
+        XCTAssertEqual(profile.networks.count,2)
+        XCTAssertEqual(profile.offers.map(\.rawValue),["tiers","courses"])
+    }
+}

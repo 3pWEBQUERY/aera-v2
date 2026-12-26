@@ -53,7 +53,7 @@ struct CreatorCard: View {
                         }
                     }.padding(.horizontal, 16).padding(.top, 10)
                 }.multilineTextAlignment(.leading)
-            }.buttonStyle(.plain)
+            }.buttonStyle(.plain).accessibilityIdentifier("creator-card")
             HStack {
                 NavigationLink(value: creator) {
                     Text("@\(creator.handle)").font(.subheadline).lineLimit(1)
@@ -87,82 +87,5 @@ struct CreatorBanner: View {
                     .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 12).padding(.bottom, 36)
             }
         }
-    }
-}
-
-struct CreatorView: View {
-    let original: Creator
-    @Environment(Session.self) private var session
-    @Environment(Community.self) private var community
-    @State private var details: CreatorPage?
-    @State private var posts = Paged<Post>()
-    @State private var error: String?
-    private var creator: Creator { details?.creator ?? original }
-    private var path: String { "/creators/" + original.handle + "/posts?limit=10" }
-
-    var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 0) {
-                    CreatorBanner(creator: creator, height: 182)
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(creator.name).font(.title.bold())
-                        if let bio = creator.bio, !bio.isEmpty { Text(bio).font(.subheadline) }
-                        HStack {
-                            FollowButton(creator: creator)
-                            if details?.messagesEnabled == true {
-                                Button("Nachricht", systemImage: "envelope") {
-                                    session.open("/nachricht/" + creator.handle, "Nachricht")
-                                }.buttonStyle(.bordered).buttonBorderShape(.capsule).labelStyle(.iconOnly)
-                            }
-                            Spacer()
-                            if let url = Routes.url(creator.site) { ShareLink(item: url).labelStyle(.iconOnly) }
-                        }
-                        if community.following(creator) {
-                            Toggle("Updates per E-Mail", isOn: Binding(
-                                get: { community.email(creator) },
-                                set: { enabled in
-                                    Task { await community.follow(creator, active: true, email: enabled) }
-                                }
-                            )).font(.subheadline).disabled(community.pending.contains(creator.id))
-                        }
-                        Divider()
-                        Button { session.open(creator.site, creator.name) } label: {
-                            HStack {
-                                Label("Seite & Angebote", systemImage: "rectangle.grid.2x2")
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                            }.frame(minHeight: 36)
-                        }
-                        if details?.forumEnabled == true || details?.chatEnabled == true {
-                            HStack(spacing: 22) {
-                                if details?.forumEnabled == true {
-                                    Button("Forum", systemImage: "bubble.left.and.bubble.right") {
-                                        session.open(creator.site + "/forum", "Forum")
-                                    }
-                                }
-                                if details?.chatEnabled == true {
-                                    Button("Chat", systemImage: "message") { session.open(creator.site + "/chat", "Chat") }
-                                }
-                            }.padding(.vertical, 6)
-                        }
-                    }.padding(16)
-                }.panel()
-                if let error { Retry(error: error) { await load() } }
-                if !posts.items.isEmpty { Text("Beiträge").font(.title2.bold()) }
-                ForEach(posts.items) { post in PostCard(creator: creator, post: post, showCreator: false) }
-                PageEnd(page: posts, path: path)
-            }.padding(16).frame(maxWidth: 710).frame(maxWidth: .infinity)
-        }.canvas()
-        .navigationTitle("@" + creator.handle).navigationBarTitleDisplayMode(.inline)
-        .task(id: "\(session.revision)-\(community.feedRevision)") { await load() }
-        .refreshable { await load() }
-    }
-    private func load() async {
-        error = nil
-        async let result: Void = posts.fetch(session.api, path: path)
-        do { details = try await session.api.get("/creators/" + original.handle) }
-        catch { if !Task.isCancelled { self.error = error.localizedDescription } }
-        await result
     }
 }

@@ -72,13 +72,14 @@ struct MemberDetail: View {
             ActivityView(section: key, id: second == "gruppe" ? third : second, group: second == "gruppe", url: url)
         case "c":
             switch third {
+            case "": CreatorView(original:Creator(id:"",handle:second,name:"@" + second))
             case "links": CreatorLinks(handle: second, slug: slug)
             case "beitrag": ArticleView(handle: second, slug: slug, focusComments: url.fragment == "kommentare")
             case "forum", "chat": ForumView(handle: second, path: Array(route.dropFirst(2)))
             case "vereinsheft": FootballView(handle: second, slug: slug)
             default: StoreView(handle: second, section: third, slug: slug, source: url)
             }
-        case "folgen": StoreView(handle: second, section: "", slug: "", source: url)
+        case "folgen": CreatorView(original:Creator(id:"",handle:second,name:"@" + second))
         case "geschenk", "einladung", "warteliste": InvitationView(kind: key, token: token, source: url)
         case "mein-heft", "fm": FootballView(handle: second, slug: third)
         case "hilfe": HelpView()
@@ -99,6 +100,7 @@ enum MemberInfo {
 }
 
 struct DocumentLinks: ViewModifier {
+    @Environment(Session.self) private var session
     @State private var document: String?
     func body(content: Content) -> some View {
         content
@@ -107,7 +109,11 @@ struct DocumentLinks: ViewModifier {
                     document = key
                     return .handled
                 }
-                if Routes.belongsToOvateo(url) { return .discarded }
+                if Routes.belongsToOvateo(url) {
+                    guard session.phase == .signedIn, let target = Routes.memberLink(url.absoluteString) else { return .discarded }
+                    session.present(target, "Ovateo")
+                    return .handled
+                }
                 return Routes.secure(url) || url.scheme == "mailto" ? .systemAction : .discarded
             })
             .navigationDestination(item: $document) { LegalView(name: $0) }

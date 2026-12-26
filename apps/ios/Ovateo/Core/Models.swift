@@ -20,6 +20,10 @@ struct Page<Item: Decodable>: Decodable {
 }
 
 struct Photo: Codable, Hashable {
+    struct Crop: Codable, Hashable {
+        let x, y, zoom: Double
+    }
+    var crop: Crop? = nil
     let url: String
     let alt: String?
     var path: String? {
@@ -42,6 +46,7 @@ struct Creator: Codable, Identifiable, Hashable {
     var membershipTierId: String?
     var membership: String?
     var online: Bool?
+    var accentColor: String?
 
     var isMember: Bool { membershipTierId != nil || membership != nil }
     var site: String { "/c/\(handle)" }
@@ -106,6 +111,8 @@ struct Post: Decodable, Identifiable {
     let excerpt: String?
     let blocks: [Block]
     let media: [Media]
+    var tags: [String]? = nil
+    var pinned: Bool? = nil
     let commentCount: Int?
     let reactions: [Reaction]?
 

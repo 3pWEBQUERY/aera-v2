@@ -10,7 +10,7 @@ struct Picture: View {
     var body: some View {
         Rectangle().fill(Color.ovateo.opacity(0.09))
             .overlay {
-                if let image { Image(uiImage: image).resizable().scaledToFill() }
+                if let image { FittedPhoto(image: image, crop: URL(string:photo?.url ?? "")?.lastPathComponent == "avatar" ? nil : photo?.crop) }
                 else if let initials {
                     Text(initials.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased())
                         .font(.headline.bold()).foregroundStyle(Color.ovateo)
@@ -21,6 +21,24 @@ struct Picture: View {
                 guard let path = photo?.path else { return }
                 image = try? await session.api.image(path)
             }
+    }
+}
+
+struct FittedPhoto: View {
+    let image: UIImage
+    var crop: Photo.Crop?
+    var body: some View {
+        GeometryReader { proxy in
+            let rect = proxy.size
+            let scale = max(rect.width / max(1, image.size.width), rect.height / max(1, image.size.height))
+                * min(4, max(1, (crop?.zoom ?? 100) / 100))
+            let width = image.size.width * scale
+            let height = image.size.height * scale
+            let x = min(100, max(0, crop?.x ?? 50)) / 100
+            let y = min(100, max(0, crop?.y ?? 50)) / 100
+            Image(uiImage: image).resizable().frame(width: width, height: height)
+                .offset(x: (rect.width - width) * x, y: (rect.height - height) * y)
+        }.clipped()
     }
 }
 

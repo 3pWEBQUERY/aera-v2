@@ -65,6 +65,7 @@ struct PostCard: View {
     let creator: Creator
     let post: Post
     var showCreator = true
+    var onTag: ((String) -> Void)? = nil
     @State private var expanded = false
     @Environment(Community.self) private var community
     @Environment(Session.self) private var session
@@ -89,7 +90,12 @@ struct PostCard: View {
                         Picture(photo: cover).aspectRatio(1.6, contentMode: .fit)
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        if !showCreator { DateLabel(value: post.publishedAt) }
+                        if !showCreator {
+                            HStack {
+                                DateLabel(value: post.publishedAt)
+                                if post.pinned == true { Label("Angeheftet", systemImage: "pin.fill").font(.caption).foregroundStyle(Color.ovateo) }
+                            }
+                        }
                         Text(post.title).font(.title3.bold()).multilineTextAlignment(.leading)
                         if !post.summary.isEmpty {
                             Text(expanded && !post.bodyText.isEmpty ? post.bodyText : post.summary).multilineTextAlignment(.leading).font(.subheadline)
@@ -105,6 +111,15 @@ struct PostCard: View {
                 Button(expanded ? "Weniger anzeigen" : "Weiterlesen") {
                     withAnimation { expanded.toggle() }
                 }.font(.subheadline.weight(.medium)).padding(.horizontal, 16).padding(.top, 6)
+            }
+            if let onTag, let tags = post.tags, !tags.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(tags, id: \.self) { tag in
+                            Button("#" + tag) { onTag(tag) }.font(.footnote.weight(.medium)).frame(minHeight: 36)
+                        }
+                    }.padding(.horizontal, 16)
+                }
             }
             if post.hasAccess, let poll = community.polls[post.id] ?? post.poll {
                 PollCard(post: post, poll: poll).padding(.horizontal, 16).padding(.top, 14)

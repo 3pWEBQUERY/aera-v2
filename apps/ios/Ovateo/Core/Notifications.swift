@@ -201,6 +201,8 @@ struct NotificationOptions: Decodable {
         let pushEnabled: Bool
         let emailEnabled: Bool
         var id: String { creatorId + "." + kind }
+        var offersEmail: Bool { kind != "post_comment" }
+        var offersPush: Bool { kind != "offer" }
         var title: String? {
             switch kind {
             case "new_post": "Neue Beiträge"
@@ -209,6 +211,8 @@ struct NotificationOptions: Decodable {
             case "comment_reply": "Antworten auf Kommentare"
             case "community": "Community"
             case "offer": "Angebote"
+            case "creator_tasks": "Nachrichten von Mitgliedern"
+            case "post_comment": "Kommentare zu eigenen Beiträgen"
             default: nil
             }
         }

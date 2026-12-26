@@ -61,6 +61,17 @@ import SwiftUI
         }
     }
 
+    func savePreferences(_ fields: [String:Any]) async throws -> Record {
+        guard !fields.isEmpty, let owner = member?.id, phase == .signedIn, !signingOut else { throw APIError.rejected }
+        let result = try await api.record("/me", .patch, fields)
+        let updated = try result.decode(Member.self)
+        guard updated.id == owner, member?.id == owner, !signingOut, !updated.mfaRequired else { throw APIError.expired }
+        checkID += 1
+        member = updated
+        revision += 1
+        return result
+    }
+
     func open(_ path: String, _ title: String) {
         guard let url = Routes.url(path) else { issue = APIError.rejected.localizedDescription; return }
         present(url, title)
@@ -106,29 +117,46 @@ import SwiftUI
     private(set) var feedRevision = 0
     var failure: String?
     var loadError: String?
+    private var reloadID = 0
 
     let shelf: OfflineShelf
     init(api: API, shelf: OfflineShelf) { self.api = api; self.shelf = shelf }
 
     func reload() async {
         struct Feature: Decodable { let enabled: Bool }
+        reloadID += 1
+        let id = reloadID
+        let revision = feedRevision
         loadError = nil
         async let known: Page<Creator> = api.get("/library/creators")
         async let list: Page<LibraryItem> = api.get("/library/reading-list")
         async let status: Feature? = try? api.get("/fm/index?status=1")
         do {
-            let (current, reading) = try await (known, list)
-            creators = current.items
-            saved = reading.items
-            shelf.reconcile(saved)
-            reactions.removeAll()
-            polls.removeAll()
-            followingChanges.removeAll()
-            emailChanges.removeAll()
+            let current = try await known
+            guard id == reloadID, !Task.isCancelled else { return }
+            if revision == feedRevision {
+                creators = current.items
+                followingChanges.removeAll()
+                emailChanges.removeAll()
+                reactions.removeAll()
+                polls.removeAll()
+            }
         } catch {
-            if !Task.isCancelled { loadError = error.localizedDescription }
+            guard id == reloadID, !Task.isCancelled else { return }
+            loadError = "Meine Creator · " + error.localizedDescription
         }
-        if let status = await status { football = status.enabled }
+        do {
+            let reading = try await list
+            guard id == reloadID, !Task.isCancelled else { return }
+            if revision == feedRevision {
+                saved = reading.items
+                shelf.reconcile(saved)
+            }
+        } catch {
+            guard id == reloadID, !Task.isCancelled else { return }
+            loadError = [loadError, "Leseliste · " + error.localizedDescription].compactMap { $0 }.joined(separator: "\n")
+        }
+        if let status = await status, id == reloadID { football = status.enabled }
     }
 
     func refreshBadges() async {

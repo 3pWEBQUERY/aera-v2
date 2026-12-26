@@ -60,16 +60,31 @@ struct ProfileView: View {
                     Picture(photo: user.avatar, initials: user.name).frame(width: 62, height: 62).clipShape(Circle())
                     VStack(alignment: .leading, spacing: 4) {
                         Text(user.name).font(.headline)
-                        if user.displayName != nil { Text(user.email).font(.subheadline).foregroundStyle(.secondary) }
+                        if user.displayName != nil { Text(user.email).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled) }
+                        if user.email.lowercased().hasSuffix("@privaterelay.appleid.com") {
+                            Label("Apple · E-Mail-Adresse verborgen",systemImage:"apple.logo").font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                 }.padding(.vertical, 7).privacySensitive()
                 NavigationLink {
-                    List(community.creators) { creator in
-                        NavigationLink(value: creator) {
-                            HStack { Avatar(creator: creator); Text(creator.name) }
+                    List {
+                        if let problem = community.loadError { Retry(error:problem) { await community.reload() } }
+                        ForEach(community.creators) { creator in
+                            NavigationLink(value: creator) {
+                                HStack(spacing: 12) {
+                                    Avatar(creator: creator)
+                                    MemberRow(title:creator.name, subtitle:creator.membership ?? (creator.following == true ? "Gefolgt" : "@" + creator.handle))
+                                }
+                            }
+                        }
+                        if community.creators.isEmpty && community.loadError == nil {
+                            ContentUnavailableView("Noch keine Creator",systemImage:"person.2",
+                                description: Text("Hier erscheinen Creator, denen du folgst oder bei denen du etwas gekauft hast."))
+                            NavigationLink("Creator entdecken") { DiscoveryView() }
                         }
                     }.navigationTitle("Meine Creator")
-                        .overlay { if community.creators.isEmpty { ContentUnavailableView("Noch keine Creator", systemImage: "person.2") } }
+                        .task { await community.reload() }
+                        .refreshable { await community.reload() }
                 } label: { Label("Meine Creator", systemImage: "person.2.circle") }
                 NavigationLink { NoticesView() } label: { Label("Mitteilungen", systemImage: "bell") }
                     .badge(community.noticeCount)
@@ -122,11 +137,7 @@ struct ProfileView: View {
         }
     }
     private var settingsLinks: some View {
-        ForEach(MemberLink.settings) { item in
-            if item.path == "/konto/benachrichtigungen" {
-                NavigationLink { NotificationSettings() } label: { Label(item.name, systemImage: item.icon) }
-            } else { link(item) }
-        }
+        ForEach(MemberLink.settings) { item in AccountLink(item:item) }
     }
     private func link(_ item: MemberLink) -> some View {
         Button { session.open(item.path, item.name) } label: {

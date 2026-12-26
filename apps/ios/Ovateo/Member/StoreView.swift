@@ -64,9 +64,7 @@ struct StoreView: View {
             if !info["recommendations"].array.isEmpty {
                 Section("Empfehlungen") {
                     Records(info["recommendations"].array) { row in
-                        if let creator = try? row["creator"].decode(Creator.self) {
-                            NavigationLink(creator.name, value: creator)
-                        }
+                        CreatorRecommendation(row: row)
                     }
                 }
             }
@@ -75,7 +73,7 @@ struct StoreView: View {
     }
 }
 
-private enum OfferKind: String, CaseIterable {
+enum OfferKind: String, CaseIterable {
     case tiers, products, bundles, courses, passes, requests = "request_offers", calls = "call_offers", groups = "group_offers"
     var payment: String {
         switch self {
