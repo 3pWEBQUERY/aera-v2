@@ -1,0 +1,231 @@
+'use client';
+
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import {
+  newIdentity,
+  pairingCode,
+  receiveIdentity,
+  sendIdentity,
+  type Identity,
+  type InboxPairing,
+  type PublicPart,
+} from '@aera/core/group-seal';
+import { api, ApiError } from '@/lib/api';
+import { loadIdentity, saveIdentity } from '@/lib/group-vault';
+import { useMessages } from '../i18n';
+import { Icon } from '../icons';
+
+type Pending = InboxPairing & { kid: string; mine: boolean; transfer: string | null };
+type Status =
+  | { kind: 'wait' | 'approve'; pending: Pending; code: string }
+  | { kind: 'expired' | 'busy' | 'failed' | 'cancelled'; stale?: string };
+type Response = { pending: Pending | null };
+const path = '/inbox/sync';
+const account = () => api<{ owner: string; key: PublicPart | null }>('GET', '/inbox/key');
+export const InboxSyncContext = createContext(false);
+export const syncEvent = 'ovateo-inbox-synced';
+
+async function close(id: string) {
+  try {
+    await api('DELETE', path + '/' + id);
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 404)) throw error;
+  }
+}
+
+/** Also used for first contact outside the full inbox layout. */
+export function StandaloneSync() {
+  const present = useContext(InboxSyncContext);
+  return present ? null : <InboxSync />;
+}
+
+export function InboxSync() {
+  const {
+    inbox: { sync: t, retry },
+  } = useMessages();
+  const [status, setStatus] = useState<Status | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [attempt, restart] = useState(0);
+  const device = useRef<Identity | null>(null);
+  const request = useRef<string | null>(null);
+  const acting = useRef(false);
+  const paused = status?.kind === 'expired' || status?.kind === 'cancelled' || status?.kind === 'busy';
+
+  useEffect(() => {
+    if (paused) {
+      const resume = () => setStatus(null);
+      window.addEventListener(syncEvent, resume);
+      return () => window.removeEventListener(syncEvent, resume);
+    }
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let trusted = false;
+    let running = false;
+    const poll = async () => {
+      if (running || acting.current || !alive || document.hidden) return;
+      running = true;
+      clearTimeout(timer);
+      try {
+        let { pending } = await api<Response>('GET', path);
+        if (!alive || acting.current) return;
+        if (!trusted || pending) {
+          const { owner, key } = await account();
+          if (!alive || acting.current) return;
+          if (!key) return; // Registration is done by useUnread / useChatIdentity.
+          if (pending && (pending.owner !== owner || pending.kid !== key.kid)) throw Error('account');
+          const local = await loadIdentity(owner, key);
+          if (!alive || acting.current) return;
+          trusted = !!local;
+          if (local) {
+            if (request.current) {
+              const previous = request.current;
+              request.current = null;
+              device.current = null;
+              window.dispatchEvent(new Event(syncEvent));
+              await close(previous);
+            }
+            if (pending && !pending.mine) {
+              const code = await pairingCode(pending.target);
+              if (alive && !acting.current) setStatus({ kind: 'approve', pending, code });
+            } else setStatus(null);
+          } else {
+            if (!pending && request.current) {
+              device.current = null;
+              request.current = null;
+              setStatus({ kind: 'expired' });
+              return;
+            }
+            if (!pending) {
+              const fresh = await newIdentity();
+              if (!alive || acting.current) return;
+              device.current = fresh;
+              ({ pending } = await api<Response>('POST', path, {
+                owner,
+                kid: key.kid,
+                target: fresh.public,
+              }));
+              if (!pending || pending.owner !== owner || pending.kid !== key.kid) throw Error('account');
+            }
+            if (!alive || acting.current) return;
+            const target = device.current;
+            if (!pending.mine || !target || target.public.kid !== pending.target.kid) {
+              setStatus(pending.mine ? { kind: 'expired', stale: pending.id } : { kind: 'busy' });
+              return;
+            }
+            request.current = pending.id;
+            if (pending.transfer) {
+              const keyPair = await receiveIdentity(target, key, owner, pending.id, pending.transfer);
+              const latest = await account();
+              if (!alive || acting.current) return;
+              if (latest.owner !== owner || latest.key?.kid !== key.kid) throw Error('account');
+              await saveIdentity(owner, keyPair);
+              device.current = null;
+              request.current = null;
+              trusted = true;
+              setStatus(null);
+              window.dispatchEvent(new Event(syncEvent));
+              await close(pending.id);
+            } else {
+              const code = await pairingCode(target.public);
+              if (alive && !acting.current) setStatus({ kind: 'wait', code, pending });
+            }
+          }
+        } else setStatus(null);
+      } catch {
+        if (alive && !acting.current) setStatus(trusted ? null : { kind: 'failed' });
+      } finally {
+        running = false;
+        if (alive && !acting.current) timer = setTimeout(poll, trusted ? 8000 : 2500);
+      }
+    };
+    void poll();
+    document.addEventListener('visibilitychange', poll);
+    window.addEventListener(syncEvent, poll);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', poll);
+      window.removeEventListener(syncEvent, poll);
+    };
+  }, [attempt, paused]);
+
+  const act = async (action: 'accept' | 'reject' | 'retry') => {
+    if (!status || acting.current) return;
+    acting.current = true;
+    setBusy(true);
+    try {
+      if (action === 'retry') {
+        if ('stale' in status && status.stale) await close(status.stale);
+        if (status.kind !== 'failed') {
+          request.current = null;
+          device.current = null;
+        }
+      } else if ('pending' in status) {
+        const { pending } = status;
+        if (action === 'accept' && status.kind === 'approve') {
+          const { owner, key } = await account();
+          if (
+            owner !== pending.owner ||
+            key?.kid !== pending.kid ||
+            (await pairingCode(pending.target)) !== status.code
+          )
+            throw Error('account');
+          const local = await loadIdentity(owner, key);
+          if (!local) throw Error('device');
+          const transfer = await sendIdentity(local, pending);
+          await api('PUT', path + '/' + pending.id, { transfer });
+        } else {
+          await close(pending.id);
+          if (pending.mine) {
+            device.current = null;
+            request.current = null;
+            setStatus({ kind: 'cancelled' });
+            return;
+          }
+        }
+      }
+      setStatus(null);
+      restart((n) => n + 1);
+    } catch {
+      setStatus({ kind: 'failed' });
+      restart((n) => n + 1);
+    } finally {
+      acting.current = false;
+      setBusy(false);
+    }
+  };
+
+  if (!status) return null;
+  const approve = status.kind === 'approve';
+  return (
+    <aside className="inbox-sync" aria-label={t.title}>
+      <div>
+        <strong>
+          <Icon name="lock" size={17} /> {approve ? t.question : t.title}
+        </strong>
+        <p>{t[status.kind]}</p>
+      </div>
+      {'pending' in status ? (
+        <>
+          <code translate="no" dir="ltr">
+            {status.code}
+          </code>
+          <div className="row">
+            <button type="button" className="btn quiet" disabled={busy} onClick={() => act('reject')}>
+              {approve ? t.deny : t.cancel}
+            </button>
+            {approve && (
+              <button type="button" className="btn primary" disabled={busy} onClick={() => act('accept')}>
+                {t.allow}
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <button type="button" className="btn" disabled={busy} onClick={() => act('retry')}>
+          {retry}
+        </button>
+      )}
+    </aside>
+  );
+}

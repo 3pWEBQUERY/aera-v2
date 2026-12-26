@@ -1,3 +1,4 @@
+import { inboxSyncRoutes } from './inbox-sync';
 import { kid, publicPart, sealed, verifyRegistration } from '@aera/core/group-seal';
 import { FAN_FILE_MAX_BYTES } from '@aera/core/inbox';
 import { notifyUsers } from '@aera/core/realtime';
@@ -12,6 +13,7 @@ import { requireAuth, requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 export async function groupSecurityRoutes(app: App) {
+  await inboxSyncRoutes(app);
   const { db, redis, storage } = app.ctx;
   const config = { access: 'user', team: ['inbox'] } as const;
   const registrationBody = z.strictObject({

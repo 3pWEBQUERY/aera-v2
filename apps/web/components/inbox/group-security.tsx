@@ -16,6 +16,7 @@ import type { Group, GroupPost } from '@/lib/inbox';
 import { saveIdentity, loadIdentity, loadTrust, saveTrust, type Trust } from '@/lib/group-vault';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
+import { StandaloneSync, syncEvent } from './inbox-sync';
 import { Dialog } from '../dialog';
 
 const fingerprint = (kid: string) => kid.match(/.{1,5}/g)?.join(' ');
@@ -177,10 +178,13 @@ export function useChatIdentity(
       }
       if (alive) setLocal({ slot, key: found, pins });
     }
+    const reload = () => tryAgain((n) => n + 1);
+    window.addEventListener(syncEvent, reload);
     load(owner).catch(() => {
       if (alive) setFailed(true);
     });
     return () => {
+      window.removeEventListener(syncEvent, reload);
       alive = false;
     };
   }, [id, owner, current, selfSign, selfEnc, refresh, slot, attempt, direct, peerList]);
@@ -229,7 +233,7 @@ export function useChatIdentity(
       if (!(file instanceof File) || file.size > 8192) throw Error('file');
       const restored = await importIdentity(await file.text(), password, keyOf(mine));
       await saveIdentity(owner, restored);
-      tryAgain((n) => n + 1);
+      window.dispatchEvent(new Event(syncEvent));
     } else if (task === 'reset') {
       await register(id, owner, mine.kid);
       await refresh();
@@ -238,7 +242,7 @@ export function useChatIdentity(
   const status = failed
     ? g.unavailable
     : missing
-      ? g.restore
+      ? t.sync.title
       : !key
         ? g.preparing
         : security?.waiting
@@ -257,23 +261,28 @@ export function useChatIdentity(
       <Icon name="lock" size={18} />
     </button>
   );
-  const banner = need && (
-    <div className="seal-note">
-      <Icon name="lock" size={16} />
-      <span>{status}</span>
-      {failed ? (
-        <button className="btn small" type="button" onClick={() => tryAgain((n) => n + 1)}>
-          {t.retry}
-        </button>
-      ) : (
-        (missing || review) && (
-          <button className="btn small" type="button" onClick={openSecurity}>
-            {g.security}
-          </button>
-        )
-      )}
-    </div>
-  );
+  const banner =
+    missing && !failed ? (
+      <StandaloneSync />
+    ) : (
+      need && (
+        <div className="seal-note">
+          <Icon name="lock" size={16} />
+          <span>{status}</span>
+          {failed ? (
+            <button className="btn small" type="button" onClick={() => tryAgain((n) => n + 1)}>
+              {t.retry}
+            </button>
+          ) : (
+            (missing || review) && (
+              <button className="btn small" type="button" onClick={openSecurity}>
+                {g.security}
+              </button>
+            )
+          )}
+        </div>
+      )
+    );
   const modal = show && security && (
     <Dialog title={g.security} onClose={close} style={{ width: 'min(525px, calc(100vw - 24px))' }}>
       {task === 'keys' ? (

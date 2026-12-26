@@ -1,12 +1,26 @@
 /** Texte des Postfachs, für Creator und Fans. */
 export const inboxDe = {
   inbox: {
+    sync: {
+      title: 'Postfach verbinden',
+      question: 'Neues Gerät verbinden?',
+      wait: 'Öffne dein Postfach auf dem bisherigen Gerät oder im bisherigen Browser. Bestätige dort innerhalb von drei Minuten diesen Code.',
+      approve:
+        'Das neue Gerät erhält Zugriff auf bisherige und künftige Nachrichten. Bestätige nur, wenn du denselben Code auf deinem eigenen neuen Gerät siehst.',
+      allow: 'Codes stimmen überein',
+      deny: 'Ablehnen',
+      cancel: 'Abbrechen',
+      expired: 'Die Anfrage wurde abgelehnt, unterbrochen oder ist abgelaufen.',
+      busy: 'Ein anderes Gerät wartet auf Freigabe. Schliesse die Verbindung dort zuerst ab.',
+      failed: 'Das Postfach konnte nicht synchronisiert werden.',
+      cancelled: 'Die Verbindung wurde abgebrochen.',
+    },
     direct: {
       waiting: 'Beide Seiten müssen Ovateo einmal angemeldet öffnen, damit der sichere Chat starten kann.',
       explain:
         'Nachrichten, Reaktionen und Dateien werden auf deinem Gerät verschlüsselt. Beim ersten Kontakt wird der Sicherheitscode automatisch gespeichert. Ovateo sieht die Beteiligten, Zeiten und Zahlungsdaten.',
       resetWarn:
-        'Der neue Schlüssel gilt für alle Einzel- und Gruppenchats. Er öffnet keine früheren Nachrichten. Auch andere Geräte brauchen die neue Schlüsseldatei.',
+        'Der neue Schlüssel gilt für alle Einzel- und Gruppenchats. Frühere Nachrichten lassen sich damit nicht mehr lesen. Verbinde deine anderen Geräte danach erneut.',
       plain: 'Ohne Ende-zu-Ende-Verschlüsselung',
       creator: 'Creator',
       member: 'Mitglied',
@@ -24,13 +38,13 @@ export const inboxDe = {
       compare:
         'Vergleiche die Codes mit den Mitgliedern über einen anderen Kanal. Bestätige nur bekannte Empfänger. Auch das berechtigte Creator-Team kann mitlesen.',
       backup: 'Schlüssel sichern',
-      restore: 'Schlüssel importieren',
+      restore: 'Aus Sicherung wiederherstellen',
       backupHint:
-        'Bewahre die Schlüsseldatei und das Passwort getrennt auf. Du brauchst beides nach einem Browserwechsel oder wenn du die Browserdaten löschst. Ovateo kann den Schlüssel nicht wiederherstellen.',
+        'Für ein neues Gerät genügt die Bestätigung im bisherigen Postfach. Bewahre eine freiwillige Sicherung und ihr Passwort getrennt auf, falls du alle verbundenen Geräte verlierst.',
       password: 'Passwort für die Schlüsseldatei (mindestens 14 Zeichen)',
       reset: 'Schlüssel ersetzen',
       resetWarn:
-        'Das betrifft alle deine Gruppen. Mit dem neuen Schlüssel kannst du frühere Nachrichten nicht lesen. Auch andere Geräte brauchen die neue Schlüsseldatei.',
+        'Der neue Schlüssel gilt für alle Einzel- und Gruppenchats. Frühere Nachrichten lassen sich damit nicht mehr lesen. Verbinde deine anderen Geräte danach erneut.',
       resetCheck: 'Ich möchte einen neuen Schlüssel erstellen.',
       keyError: 'Prüfe Schlüsseldatei und Passwort oder versuche es erneut.',
       unavailable: 'Verschlüsselung nicht verfügbar. Erlaube lokalen Speicher und öffne Ovateo über HTTPS.',

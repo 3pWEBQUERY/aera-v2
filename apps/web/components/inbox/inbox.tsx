@@ -12,6 +12,7 @@ import { useRealtime } from '@/lib/realtime';
 import type { Conversation, Page } from '@/lib/types';
 import { initials } from '../creator-page';
 import { useLocale, useMessages } from '../i18n';
+import { InboxSync, InboxSyncContext } from './inbox-sync';
 import { NewGroup } from './group-editor';
 import { Icon } from '../icons';
 
@@ -145,6 +146,7 @@ export function Inbox({
   const query = groupsOnly ? '?filter=groups' : filter === 'all' ? '' : `?filter=${filter}`;
   return (
     <div className={chosen ? 'inbox chosen' : 'inbox'}>
+      <InboxSync />
       <section className="inbox-list" aria-label={t.list}>
         {(side === 'creator' || groups.length > 0 || groupsOnly) && (
           <div className="inbox-top">
@@ -291,7 +293,9 @@ export function Inbox({
           )}
         </div>
       </section>
-      <section className="inbox-talk">{children}</section>
+      <section className="inbox-talk">
+        <InboxSyncContext value={true}>{children}</InboxSyncContext>
+      </section>
     </div>
   );
 }
