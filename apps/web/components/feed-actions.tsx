@@ -242,7 +242,7 @@ export function FeedActions({
         )}
         <button
           type="button"
-          className="post-control"
+          className="post-control post-recommend"
           aria-label={t.recommend}
           aria-haspopup="dialog"
           ref={trigger}
