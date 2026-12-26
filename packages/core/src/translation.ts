@@ -48,7 +48,7 @@ export const otherLocale = (locale: string): PageLocale => (locale === 'en' ? 'd
 export const TRANSLATION_MAX = 6000;
 
 /** Felder eines Abschnitts oder Bausteins, die Besucher lesen. Adressen, Codes und Namen bleiben, wie sie sind. */
-const KEYS = ['title', 'text', 'note', 'question', 'answer', 'place', 'alt', 'items'];
+const KEYS = ['title', 'text', 'note', 'question', 'answer', 'place', 'alt', 'label', 'quote', 'items'];
 
 const sorted = (content: object): [string, unknown][] =>
   Object.entries(content).sort(([a], [b]) => KEYS.indexOf(a) - KEYS.indexOf(b));

@@ -16,7 +16,7 @@ import type { LinkLook, PublicPage } from '@/lib/types';
 import { useArea } from '../area/area';
 import { ColorPicker } from '../color-picker';
 import { useMessages } from '../i18n';
-import { BlockPicture, Choice } from './links-fields';
+import { BlockPicture, Choice, Field } from './links-fields';
 import { Toggle } from './toggle';
 
 type Kind = 'page' | 'color' | 'gradient' | 'image';
@@ -212,6 +212,26 @@ export function LinkLooks({
             value={header}
             hint={pictured[header] ? undefined : t.headMissing}
             onChange={(value) => onChange({ header: value })}
+          />
+          <Field
+            label={t.hub.intro}
+            lines={3}
+            maxLength={200}
+            value={look.intro}
+            hint={t.hub.profile}
+            onChange={(intro) => onChange({ intro: intro || undefined })}
+          />
+          <Choice
+            title={t.hub.layout}
+            options={{ auto: t.hub.auto, list: t.hub.list }}
+            value={look.directory ?? 'auto'}
+            onChange={(value) => onChange({ directory: value === 'list' ? value : undefined })}
+          />
+          <Toggle
+            title={t.hub.tools}
+            text={t.hub.toolsText}
+            checked={!look.hide_tools}
+            onChange={(on) => onChange({ hide_tools: on ? undefined : true })}
           />
           <Toggle
             title={t.home}

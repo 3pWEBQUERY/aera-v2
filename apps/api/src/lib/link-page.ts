@@ -97,9 +97,15 @@ function publicContent(
  * Link-Seite mit Bildern. Ohne `viewer` ist es die Fassung zum Bearbeiten; mit ihm fehlt alles, was gerade nicht auf
  * der Seite steht oder gesperrt ist.
  */
-export async function linkPageView(db: DbLike, env: Env, page: PageRow, viewer?: { following: boolean }) {
+export async function linkPageView(
+  db: DbLike,
+  env: Env,
+  page: PageRow,
+  viewer?: { following: boolean; translate: (text: string) => string },
+) {
   const view = pageView(env, page);
   const settings = linkSettings.parse(page.settings);
+  if (viewer && settings.intro) settings.intro = viewer.translate(settings.intro);
   const sections = view.sections.filter(
     ({ is_visible, content }) => !viewer || (is_visible && planState(content as Content) === 'live'),
   );

@@ -127,3 +127,29 @@ describe('Bausteine und Aussehen', () => {
     expect(deviceOf('Mozilla/5.0 (Macintosh)')).toBe('desktop');
   });
 });
+
+describe('Erweiterte Link-Seite', () => {
+  const id = '31f771cf-76f0-4ef3-aef6-07a481be6568';
+  const item = { id, title: 'Shop', url: 'https://example.org/' };
+  it('prüft Adressen und eindeutige Einträge auch in Sammlungen', () => {
+    const folder = (items: unknown[]) => linkBlockContent.folder.safeParse({ title: 'Mehr', items }).success;
+    expect(folder([item])).toBe(true);
+    expect(folder([item, item])).toBe(false);
+    expect(folder([])).toBe(false);
+    expect(folder([{ ...item, url: 'javascript:alert(1)' }])).toBe(false);
+    expect(linkBlockContent.spotlight.safeParse({ title: 'Shop', url: 'data:text/plain,test' }).success).toBe(
+      false,
+    );
+  });
+  it('verlangt zwei Vergleichsbilder und eine Quelle je Zitat', () => {
+    const picture = { image_media_id: id };
+    expect(linkBlockContent.compare.safeParse({ items: [picture] }).success).toBe(false);
+    expect(linkBlockContent.compare.safeParse({ items: [picture, picture] }).success).toBe(true);
+    expect(linkBlockContent.quotes.safeParse({ items: [{ quote: 'Super', author: ' ' }] }).success).toBe(
+      false,
+    );
+    expect(linkSettings.safeParse({ intro: 'Hallo', hide_tools: true, directory: 'list' }).success).toBe(
+      true,
+    );
+  });
+});

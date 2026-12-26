@@ -227,7 +227,9 @@ export async function publicPageRoutes(app: App) {
       const following = viewer.kind === 'user' ? follow !== null : viewer.kind !== 'visitor';
       const goal = offers && page.kind === 'home' ? await publicOpenGoal(db, creator_id) : null;
       const view =
-        page.kind === 'links' ? await linkPageView(db, env, page, { following }) : pageView(env, page);
+        page.kind === 'links'
+          ? await linkPageView(db, env, page, { following, translate: tr.t })
+          : pageView(env, page);
       return {
         member_count,
         post_count,

@@ -3,7 +3,7 @@ import { PageName } from './page-logo';
 import { CoverImage } from './cover-image';
 import { embedOf, linkPageUrl, networkOf } from '@aera/core/link-page';
 import { linkLook } from '@/lib/link-look';
-import { hostOf, imagePath } from '@/lib/images';
+import { hostOf, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import type { LinkBlock, PostView, PublicLinkPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
@@ -23,7 +23,14 @@ import {
 import { BookingButton } from './link-booking';
 import { ContactForm } from './link-form';
 import { eventDate, sectionId } from './page-parts';
-import { POST_ICONS } from './post-tiles';
+import {
+  Comparison,
+  LinkDirectory,
+  Testimonials,
+  type DirectoryEntry,
+  type DirectoryGroup,
+} from './link-directory';
+import { firstImage, POST_ICONS } from './post-tiles';
 import { Follow, Foot, SiteFrame, type SiteLinks } from './site';
 import { SocialIcon } from './social-icons';
 
@@ -51,16 +58,29 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
   const w = t.linkSite;
   const offersAt = `${links.home}#${sectionId('offers')}`;
 
-  const row = (key: string, icon: React.ReactNode, title: string, href: string, note?: string) => (
-    <a key={key} className="link-row" href={href}>
-      <span className="link-pic">{icon}</span>
-      <span>
-        <strong>{title}</strong>
-        {note && <small>{note}</small>}
-      </span>
-      <Icon name="right" size={16} />
-    </a>
-  );
+  const row = (
+    key: string,
+    icon: React.ReactNode,
+    title: string,
+    href: string,
+    note?: string,
+    external = false,
+  ): DirectoryEntry => ({
+    id: key,
+    label: title,
+    keywords: note,
+    save: true,
+    content: (
+      <a className="link-row" href={href} rel={external ? 'noopener nofollow' : undefined}>
+        <span className="link-pic">{icon}</span>
+        <span>
+          <strong>{title}</strong>
+          {note && <small>{note}</small>}
+        </span>
+        <Icon name="right" size={16} />
+      </a>
+    ),
+  });
   const icon = (name: IconName) => <Icon name={name} />;
   const titled = (title: string, rows: React.ReactNode[]) =>
     rows.length > 0 && (
@@ -125,13 +145,13 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
     );
   }
 
-  function offers({ title }: Of<'offers'>) {
-    return titled(title || t.area.sections.offers, [
+  function offers() {
+    return [
       ...tiers.map((tier) => {
         const price = tier.prices.find((p) => p.billing_interval === 'month');
         return row(
           tier.id,
-          icon('memberships'),
+          tier.image ? <img src={imagePath(tier.image)} alt="" loading="lazy" /> : icon('memberships'),
           tier.name,
           offersAt,
           [
@@ -152,7 +172,7 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
         ),
       ),
       ...(page.tips_enabled ? [row('tip', icon('tips'), t.page.tip, offersAt)] : []),
-    ]);
+    ];
   }
 
   function body(block: LinkBlock) {
@@ -239,17 +259,51 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
           </JoinButton>
         );
       }
-      case 'offers':
-        return offers(block.content);
-      case 'posts':
-        return titled(
-          block.content.title || t.area.sections.posts,
-          posts
-            .slice(0, POSTS)
-            .map((post) => row(post.id, icon(POST_ICONS[post.type]), post.title, links.post(post.slug))),
+      case 'spotlight': {
+        const { title, note, label, url, image } = block.content;
+        return (
+          <a className="link-highlight" href={url} rel="noopener nofollow">
+            {image && <img alt="" src={imagePath(image)} />}
+            <span>
+              <strong>{title}</strong>
+              {note && <small>{note}</small>}
+              <b>
+                {label || t.linkStudio.hub.visit}
+                <Icon name="external" size={16} />
+              </b>
+            </span>
+          </a>
         );
+      }
+      case 'quotes':
+        return (
+          <>
+            {block.content.title && <h2>{block.content.title}</h2>}
+            <Testimonials items={block.content.items ?? []} />
+          </>
+        );
+      case 'compare': {
+        const [before, after] = block.content.items ?? [];
+        if (!before?.image || !after?.image) return null;
+        return (
+          <>
+            {block.content.title && <h2>{block.content.title}</h2>}
+            <Comparison
+              before={
+                <img
+                  src={imagePath(before.image)}
+                  alt={before.alt || t.linkStudio.hub.before}
+                  loading="lazy"
+                />
+              }
+              after={
+                <img src={imagePath(after.image)} alt={after.alt || t.linkStudio.hub.after} loading="lazy" />
+              }
+            />
+          </>
+        );
+      }
       case 'dates': {
-        const today = new Date().toISOString().slice(0, 10);
         const next = (block.content.items ?? [])
           .filter((item) => item.date >= today)
           .sort((a, b) => a.date.localeCompare(b.date));
@@ -312,6 +366,86 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
     }
   }
 
+  const today = new Date().toISOString().slice(0, 10);
+  function searchTerms(block: LinkBlock) {
+    const { kind, content } = block;
+    switch (kind) {
+      case 'socials':
+        return content.items?.map((item) => w.networks[item.network]);
+      case 'quotes':
+        return content.items?.map((item) => item.quote + ' ' + item.author);
+      case 'faq':
+        return content.items?.map((item) => item.question + ' ' + item.answer);
+      case 'dates':
+        return content.items
+          ?.filter((item) => item.date >= today)
+          .map((item) => item.title + ' ' + (item.place ?? ''));
+      case 'pictures':
+      case 'compare':
+        return content.items?.filter((item) => item.image).map((item) => item.alt);
+      case 'text':
+        return [content.text];
+      case 'contact':
+        return [content.name];
+      case 'spotlight':
+        return [content.label, new URL(content.url).hostname];
+      case 'link':
+        return content.url ? [new URL(content.url).hostname] : [];
+      case 'embed':
+        return [embedOf(content.url)?.name];
+      default:
+        return [];
+    }
+  }
+
+  // Der Suchindex enthält nur lesbaren Text. Auch bei gesperrten Links werden keine Zieladressen übertragen.
+  const groups: DirectoryGroup[] = [];
+  for (const block of sections) {
+    const { id, kind, content } = block;
+    let title: string | undefined;
+    let entries: DirectoryEntry[];
+    if (kind === 'offers') {
+      title = content.title || t.area.sections.offers;
+      entries = offers();
+    } else if (kind === 'posts') {
+      title = content.title || t.area.sections.posts;
+      entries = posts.slice(0, POSTS).map((post) => {
+        const photo = firstImage(post.media);
+        return row(
+          post.id,
+          photo ? <img src={mediaPath(photo)} loading="lazy" alt="" /> : icon(POST_ICONS[post.type]),
+          post.title,
+          links.post(post.slug),
+        );
+      });
+    } else if (kind === 'folder') {
+      title = content.title;
+      entries = (content.items ?? []).map((item) =>
+        row(item.id, icon('link'), item.title, item.url, item.note || new URL(item.url).hostname, true),
+      );
+    } else {
+      const rendered = body(block);
+      if (!rendered) continue;
+      const label = ('title' in content && content.title) || t.linkStudio.kinds[kind][0]!;
+      const keywords = [
+        t.linkStudio.kinds[kind][0],
+        'note' in content ? content.note : '',
+        ...(searchTerms(block) ?? []),
+      ].join(' ');
+      entries = [
+        {
+          id: 'block',
+          label,
+          keywords,
+          content: rendered,
+          save: (kind === 'link' && !content.lock) || kind === 'spotlight',
+        },
+      ];
+    }
+    if (entries.length)
+      groups.push({ id, kind, title, entries, half: kind === 'link' && content.layout === 'half' });
+  }
+  const intro = settings.intro?.trim() || creator.bio;
   const path = linkPageUrl(undefined, '', '', slug);
   const photo = header === 'portrait' ? (creator.avatar ?? creator.cover) : null;
   const banner = header === 'banner' ? creator.cover : null;
@@ -346,8 +480,8 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
         <PageName theme={theme}>
           <h1 className="cp-name">{creator.name}</h1>
         </PageName>
-        {creator.bio && <p className="cp-bio">{creator.bio}</p>}
-        <div className="cp-act">
+        {intro && <p className="cp-bio">{intro}</p>}
+        <div className="cp-act" inert={preview}>
           <Follow page={page} t={t} links={links} signedIn={signedIn} preview={preview} />
           {!settings.hide_home && (
             <a className="btn" href={links.home}>
@@ -355,23 +489,19 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
             </a>
           )}
         </div>
-        {sections.map((block) => {
-          const shown = body(block);
-          return (
-            shown && (
-              <section
-                key={block.id}
-                data-block={block.id}
-                className={
-                  block.kind === 'link' && block.content.layout === 'half' ? 'half' : `block-${block.kind}`
-                }
-              >
-                {shown}
-              </section>
-            )
-          );
-        })}
-        {preview && <Foot page={page} t={t} links={links} path={path} />}
+        <LinkDirectory
+          key={page.page.id}
+          pageId={page.page.id}
+          groups={groups}
+          tools={!settings.hide_tools}
+          grid={settings.directory !== 'list'}
+          preview={preview}
+        />
+        {preview && (
+          <div className="link-static" inert>
+            <Foot page={page} t={t} links={links} path={path} />
+          </div>
+        )}
       </div>
       {!preview && <LinkClicks />}
     </SiteFrame>

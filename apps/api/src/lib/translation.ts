@@ -40,6 +40,10 @@ export async function pageTexts(db: DbLike, creator: creators) {
   add('profile', creator.bio);
   for (const page of pages) {
     const group = page.kind === 'home' ? 'home' : 'links';
+    if (group === 'links') {
+      const { intro } = page.settings as { intro?: unknown };
+      if (typeof intro === 'string') add(group, intro);
+    }
     for (const { kind, content } of page.page_sections)
       // Den Ort eines Termins sehen Besucher nicht.
       mapTexts({ ...(content as object), ...(kind === 'booking' && { place: undefined }) }, (text) => {

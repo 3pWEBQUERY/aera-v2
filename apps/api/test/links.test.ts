@@ -56,6 +56,49 @@ const link = (content: object = {}, id = randomUUID()) => ({
 });
 
 describe('Bausteine der Link-Seite (S-5)', () => {
+  it('übersetzt die neuen Bausteine und prüft beide Vergleichsbilder', async () => {
+    const c = await creator();
+    const image = await c.image();
+    const other = await creator();
+    const foreign = await other.image();
+    const compare = (second: string) => ({
+      kind: 'compare',
+      content: { items: [{ image_media_id: image.id }, { image_media_id: second }] },
+    });
+    expect((await c.save([HEADER, compare(foreign.id)])).statusCode).toBe(422);
+    const url = 'https://tour.example/start';
+    const id = randomUUID();
+    const saved = await c.save(
+      [
+        HEADER,
+        { kind: 'spotlight', content: { title: 'Tour', label: 'Ansehen', url } },
+        { kind: 'folder', content: { title: 'Sammlung', items: [{ id, title: 'Karten', url }] } },
+        { kind: 'quotes', content: { items: [{ quote: 'Super', author: 'Mira' }] } },
+        compare((await c.image()).id),
+      ],
+      { intro: 'Unterwegs', directory: 'list', hide_tools: true },
+    );
+    expect(saved.statusCode).toBe(200);
+    const texts = [
+      { source: 'Unterwegs', text: 'On tour' },
+      { source: 'Ansehen', text: 'View' },
+      { source: 'Karten', text: 'Tickets' },
+      { source: 'Super', text: 'Great' },
+    ];
+    const translation = (await c.request('GET', '/v1/creators/me/translation')).json();
+    for (const { source } of texts)
+      expect(translation.texts).toContainEqual({ source, group: 'links', text: null });
+    await c.request('PUT', '/v1/creators/me/translation', { is_published: true, texts });
+    const page = (await h.browser().request('GET', `/v1/creators/${c.handle}?page=links&locale=en`)).json()
+      .page;
+    expect(page.settings).toMatchObject({ intro: 'On tour', directory: 'list', hide_tools: true });
+    expect(page.sections[1].content).toMatchObject({ label: 'View', url });
+    expect(page.sections[2].content.items).toEqual([{ id, title: 'Tickets', url }]);
+    expect(page.sections[3].content.items).toEqual([{ quote: 'Great', author: 'Mira' }]);
+    expect(page.sections[4].content.items[0].image.media_id).toBe(image.id);
+    expect((await c.shown()).settings.intro).toBe('Unterwegs');
+  });
+
   it('legt sie mit der Seite an und zeigt Bausteine samt Bildern öffentlich', async () => {
     const c = await creator();
     const first = (await c.request('GET', '/v1/pages/links')).json();

@@ -28,11 +28,15 @@ import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 import { SocialIcon } from '../social-icons';
-import { BlockForm } from './links-form';
+import { BlockForm, type DraftChange } from './links-form';
 import { ImportLinks } from './links-import';
 
 export const BLOCK_ICONS: Record<LinkBlockKind, IconName> = {
   header: 'person',
+  spotlight: 'picture',
+  folder: 'collections',
+  quotes: 'quote',
+  compare: 'crop',
   link: 'link',
   socials: 'community',
   embed: 'play',
@@ -53,6 +57,9 @@ export const BLOCK_ICONS: Record<LinkBlockKind, IconName> = {
 const TONES = { incomplete: 'warn', locked: 'calm', planned: 'plan', over: 'warn' } as const;
 /** Womit ein neuer Baustein beginnt, damit gleich das erste Feld dasteht. */
 const STARTS: Partial<Record<LinkBlockKind, (t: Messages['linkStudio']) => Draft>> = {
+  folder: () => ({ items: [{ id: crypto.randomUUID() }] }),
+  quotes: () => ({ items: [{}] }),
+  compare: () => ({ items: [{}, {}] }),
   socials: () => ({ items: [{ network: 'instagram', url: '' }] }),
   dates: () => ({ items: [{ title: '', date: '' }] }),
   faq: () => ({ items: [{ question: '', answer: '' }] }),
@@ -67,10 +74,14 @@ const STARTS: Partial<Record<LinkBlockKind, (t: Messages['linkStudio']) => Draft
 /** Bausteine der Link-Seite: ordnen, ein- und ausblenden, bearbeiten, hinzufügen. */
 export function LinkBlocks({
   blocks,
+  historyTools,
+  revision,
   stats,
   onChange,
 }: {
   blocks: DraftBlock[];
+  historyTools: React.ReactNode;
+  revision: number;
   stats: LinkPageStats;
   onChange: (change: (now: DraftBlock[]) => DraftBlock[]) => void;
 }) {
@@ -94,6 +105,10 @@ export function LinkBlocks({
     frame.scrollTo({ top: frame.scrollTop + top - frame.clientHeight / 3, behavior: 'smooth' });
   }, [open, blocks.length]);
 
+  useEffect(() => {
+    if (fresh) document.getElementById('edit-' + fresh)?.scrollIntoView({ block: 'start' });
+  }, [fresh]);
+
   const list = blocks.filter((block) => block.kind !== 'header');
   const full = blocks.length >= LINK_BLOCKS_MAX;
   const nameOf = (block: DraftBlock) =>
@@ -112,11 +127,18 @@ export function LinkBlocks({
   };
   const edit = (id: string, change: Partial<DraftBlock>) =>
     onChange((now) => now.map((block) => (block.id === id ? { ...block, ...change } : block)));
-  const editDraft = (block: DraftBlock, change: Partial<Draft>) => {
-    const draft = { ...block.draft, ...change };
-    // Solange etwas fehlt, bleibt der letzte vollständige Stand auf der Seite.
-    edit(block.id, { draft, content: toContent(block.kind, draft) ?? block.content });
-  };
+  const editDraft = (block: DraftBlock, change: DraftChange) =>
+    onChange((now) =>
+      now.map((current) => {
+        if (current.id !== block.id || current.kind !== block.kind) return current;
+        const draft = {
+          ...current.draft,
+          ...(typeof change === 'function' ? change(current.draft) : change),
+        };
+        // Solange etwas fehlt, bleibt der letzte vollständige Stand auf der Seite.
+        return { ...current, draft, content: toContent(current.kind, draft) ?? current.content };
+      }),
+    );
   const added = (id: string) => {
     setAdding(false);
     setFresh(id);
@@ -142,6 +164,17 @@ export function LinkBlocks({
 
   return (
     <>
+      <div className="link-edit-bar">
+        <button type="button" id="add-block" className="btn primary" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={18} />
+          {t.add}
+        </button>
+        <button type="button" id="import-links" className="btn small quiet" onClick={() => setMoving(true)}>
+          <Icon name="download" size={18} />
+          {t.move.open}
+        </button>
+        <div className="link-history">{historyTools}</div>
+      </div>
       <div className="blocks">
         <section className="block" aria-label={t.kinds.header[0]}>
           <div className="block-head">
@@ -171,6 +204,7 @@ export function LinkBlocks({
               className={over === id && dragged !== id ? 'block over' : 'block'}
               aria-label={name}
               data-kind={kind}
+              id={'edit-' + id}
               onDragOver={(event) => {
                 if (!dragged) return;
                 event.preventDefault();
@@ -238,6 +272,7 @@ export function LinkBlocks({
               {isOpen && (
                 <div className="block-body">
                   <BlockForm
+                    key={revision}
                     block={block}
                     fresh={fresh === id}
                     onChange={(change) => editDraft(block, change)}
@@ -288,14 +323,6 @@ export function LinkBlocks({
           );
         })}
       </div>
-      <button type="button" id="add-block" className="add-section" onClick={() => setAdding(true)}>
-        <Icon name="plus" size={18} />
-        {t.add}
-      </button>
-      <button type="button" id="import-links" className="btn quiet" onClick={() => setMoving(true)}>
-        <Icon name="download" size={18} />
-        {t.move.open}
-      </button>
       {moving && (
         <ImportLinks
           blocks={blocks}
@@ -330,6 +357,29 @@ export function LinkBlocks({
   );
 }
 
+const categories = ['all', 'content', 'media', 'connect', 'sell'] as const;
+const category: Record<Exclude<LinkBlockKind, 'header'>, Exclude<(typeof categories)[number], 'all'>> = {
+  link: 'content',
+  heading: 'content',
+  text: 'content',
+  folder: 'content',
+  spotlight: 'content',
+  posts: 'content',
+  faq: 'content',
+  embed: 'media',
+  pictures: 'media',
+  compare: 'media',
+  follow: 'connect',
+  socials: 'connect',
+  contact: 'connect',
+  form: 'connect',
+  dates: 'connect',
+  quotes: 'connect',
+  offers: 'sell',
+  code: 'sell',
+  countdown: 'sell',
+  booking: 'sell',
+};
 function AddBlock({
   blocks,
   full,
@@ -348,6 +398,14 @@ function AddBlock({
   const t = messages.linkStudio;
   const id = useId();
   const [wrong, setWrong] = useState(false);
+  const [query, setQuery] = useState('');
+  const [tab, setTab] = useState<(typeof categories)[number]>('all');
+  const kinds = LINK_BLOCKS.filter(
+    (kind) =>
+      kind !== 'header' &&
+      (tab === 'all' || category[kind] === tab) &&
+      t.kinds[kind].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+  );
   if (full)
     return (
       <Dialog title={t.add} onClose={onClose}>
@@ -395,8 +453,41 @@ function AddBlock({
         </p>
       </div>
       <h3>{t.or}</h3>
+      <div className="link-library">
+        <label className="link-find">
+          <Icon name="search" size={18} />
+          <input
+            type="search"
+            aria-label={t.hub.find}
+            placeholder={t.hub.find}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                const first = kinds.find(
+                  (kind) => !SINGLE_BLOCKS.includes(kind) || !blocks.some((block) => block.kind === kind),
+                );
+                if (first) onKind(first);
+              }
+            }}
+          />
+        </label>
+        <div className="link-filters">
+          {categories.map((key) => (
+            <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>
+              {t.hub[key]}
+            </button>
+          ))}
+        </div>
+      </div>
+      {!kinds.length && (
+        <p role="status" className="sub">
+          {t.hub.empty}
+        </p>
+      )}
       <div className="tiles add-blocks">
-        {LINK_BLOCKS.filter((kind) => kind !== 'header').map((kind) => {
+        {kinds.map((kind) => {
           const taken = SINGLE_BLOCKS.includes(kind) && blocks.some((block) => block.kind === kind);
           return (
             <button

@@ -20,6 +20,7 @@ export type Draft = Record<string, unknown> & {
   title?: string;
   url?: string;
   note?: string;
+  label?: string;
   text?: string;
   code?: string;
   lock?: string;
@@ -62,7 +63,7 @@ function clean(item: object, kind: LinkBlockKind): Record<string, unknown> {
 export const itemComplete = (kind: LinkBlockKind, item: DraftItem) =>
   !linkBlockContent[kind]
     .safeParse({ items: [clean(item, kind)] })
-    .error?.issues.some(({ path }) => path[0] === 'items');
+    .error?.issues.some(({ path }) => path[0] === 'items' && path.length > 1);
 
 /** Macht aus den Eingaben den Inhalt für die API, oder null, solange etwas Nötiges fehlt oder nicht stimmt. */
 export function toContent(kind: LinkBlockKind, draft: Draft): object | null {
@@ -115,7 +116,9 @@ export type BlockState = 'incomplete' | 'locked' | Exclude<PlanState, 'live'>;
 export function blockStates({ kind, draft }: DraftBlock): BlockState[] {
   const plan = planState(draft);
   return [
-    ...(toContent(kind, draft) ? [] : ['incomplete' as const]),
+    ...(!toContent(kind, draft) || draft.items?.some((item) => !itemComplete(kind, item))
+      ? ['incomplete' as const]
+      : []),
     ...(plan === 'live' ? [] : [plan]),
     ...(draft.lock ? ['locked' as const] : []),
   ];

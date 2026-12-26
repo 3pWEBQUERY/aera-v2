@@ -25199,6 +25199,10 @@ components:
           - pictures
           - follow
           - dates
+          - spotlight
+          - folder
+          - quotes
+          - compare
           - countdown
           - code
           - contact
@@ -25243,6 +25247,10 @@ components:
           - pictures
           - follow
           - dates
+          - spotlight
+          - folder
+          - quotes
+          - compare
           - countdown
           - code
           - contact
@@ -25459,6 +25467,16 @@ components:
           - avatar
           - banner
           - portrait
+        intro:
+          type: string
+          maxLength: 200
+        hide_tools:
+          type: boolean
+        directory:
+          type: string
+          enum:
+          - auto
+          - list
         hide_home:
           type: boolean
         redirect_url:

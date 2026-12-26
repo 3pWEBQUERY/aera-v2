@@ -15,6 +15,8 @@ import type {
   PostView,
   PublicPage,
 } from '@/lib/types';
+import { Dialog } from '../dialog';
+import { Icon } from '../icons';
 import { useArea } from '../area/area';
 import { useLocale, useMessages } from '../i18n';
 import { LinkSite } from '../link-site';
@@ -60,13 +62,19 @@ export function Links({
   const messages = useMessages();
   const t = messages.linkStudio;
   const locale = useLocale();
-  const { data } = useArea();
+  const { data, say } = useArea();
   const [part, setPart] = useState(start);
   const [requests, setRequests] = useState(first);
   const [bookings, setBookings] = useState(booked);
   const [blocks, setBlocks] = useState(() => page.page.sections.map(toDraft));
   /** Für «Rückgängig», das erst später und mit dem dann gültigen Stand läuft. */
   const latest = useRef(blocks);
+  const [past, setPast] = useState<DraftBlock[][]>([]);
+  const [future, setFuture] = useState<DraftBlock[][]>([]);
+  const [revision, setRevision] = useState(0);
+  const typing = useRef<{ field: Element; time: number } | null>(null);
+  const [expanded, setExpanded] = useState<'phone' | 'desktop' | null>(null);
+  const savedLook = useRef(validLook(page.page.settings) ?? {});
   const [look, setLook] = useState<LinkLook>(page.page.settings);
   /** Letztes vollständiges Aussehen. Es bleibt auf der Seite, bis zum Beispiel ein Bild gewählt ist. */
   const [shown, setShown] = useState<LinkLook>(page.page.settings);
@@ -79,17 +87,43 @@ export function Links({
     }),
   );
 
-  const changeBlocks = (change: (now: DraftBlock[]) => DraftBlock[]) => {
-    const next = change(latest.current);
+  const apply = (next: DraftBlock[]) => {
     latest.current = next;
     setBlocks(next);
-    later({ blocks: next, settings: validLook(shown) ?? {} });
+    later({ blocks: next, settings: savedLook.current });
+  };
+  const changeBlocks = (change: (now: DraftBlock[]) => DraftBlock[]) => {
+    const previous = latest.current;
+    const next = change(previous);
+    if (next === previous) return;
+    // Eine zusammenhängende Eingabe im selben Textfeld ist ein Schritt.
+    const field = document.activeElement;
+    const time = Date.now();
+    if (!typing.current || typing.current.field !== field || time - typing.current.time > 1000) {
+      setPast((stack) => [...stack.slice(-49), previous]);
+    }
+    typing.current = field?.matches('textarea,input:is([type="text"],[type="url"],:not([type]))')
+      ? { field, time }
+      : null;
+    setFuture([]);
+    apply(next);
+  };
+  const travel = (undo: boolean) => {
+    const next = (undo ? past : future).at(-1);
+    if (!next) return;
+    const current = latest.current;
+    (undo ? setPast : setFuture)((stack) => stack.slice(0, -1));
+    (undo ? setFuture : setPast)((stack) => [...stack, current]);
+    typing.current = null;
+    setRevision((value) => value + 1);
+    apply(next);
   };
   const changeLook = (change: Partial<LinkLook>) => {
     const next = { ...look, ...change };
     setLook(next);
     const settings = validLook(next);
     if (!settings) return;
+    savedLook.current = settings;
     setShown(next);
     later({ blocks: latest.current, settings });
   };
@@ -113,17 +147,55 @@ export function Links({
       blocks.some((block) => block.kind === 'booking'),
   );
   const own = slug ? `${address}/${slug}` : address;
-  const preview = (
-    <Preview>
-      <LinkSite
-        page={{ ...page, page: { ...page.page, sections: toView(blocks), settings: shown } }}
-        posts={posts}
-        t={messages}
-        locale={locale}
-        links={NOWHERE}
-        preview
-      />
-    </Preview>
+  const site = (
+    <LinkSite
+      page={{ ...page, page: { ...page.page, sections: toView(blocks), settings: shown } }}
+      posts={posts}
+      t={messages}
+      locale={locale}
+      links={NOWHERE}
+      preview
+    />
+  );
+  const preview = expanded ? (
+    <Dialog
+      title={messages.studio.looks.preview}
+      onClose={() => setExpanded(null)}
+      style={{ width: 'min(1120px, 96vw)', maxWidth: '96vw' }}
+    >
+      <div className="between">
+        <div className="segments fit">
+          {(['phone', 'desktop'] as const).map((mode) => (
+            <button
+              type="button"
+              key={mode}
+              aria-pressed={mode === expanded}
+              onClick={() => setExpanded(mode)}
+            >
+              {t.hub[mode]}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => setExpanded(null)}
+          aria-label={messages.area.close}
+        >
+          <Icon name="close" />
+        </button>
+      </div>
+      <div
+        className={'design-page link-preview ' + expanded}
+        tabIndex={0}
+        role="region"
+        aria-label={messages.studio.looks.preview}
+      >
+        <div>{site}</div>
+      </div>
+    </Dialog>
+  ) : (
+    <Preview>{site}</Preview>
   );
   return (
     <Shell view="links" actions={<Saving status={status} />}>
@@ -141,6 +213,51 @@ export function Links({
           </button>
         ))}
       </div>
+      {(part === 'blocks' || part === 'look') && (
+        <div className="link-address">
+          <span>
+            <Icon name="link" size={18} />
+            <b title={own}>{hostOf(own)}</b>
+          </span>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={t.copyAddress}
+            title={t.copyAddress}
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(own);
+                say(messages.linkSite.linkCopied);
+              } catch {
+                say(messages.area.copyFailed(own));
+              }
+            }}
+          >
+            <Icon name="copy" size={18} />
+          </button>
+          {data.creator.status === 'published' && (
+            <a
+              href={own}
+              target="_blank"
+              rel="noopener"
+              className="icon-btn"
+              aria-label={t.openPage}
+              title={t.openPage}
+            >
+              <Icon name="external" size={18} />
+            </a>
+          )}
+          <button
+            type="button"
+            className="btn small"
+            aria-label={t.hub.expand}
+            onClick={() => setExpanded('phone')}
+          >
+            <Icon name="expand" size={16} />
+            {messages.studio.looks.preview}
+          </button>
+        </div>
+      )}
       {shown.redirect_url && (
         <div className="notice link-notice">
           <p>{t.redirecting(new URL(shown.redirect_url).host)}</p>
@@ -152,8 +269,37 @@ export function Links({
       {part === 'blocks' && (
         <div className="design">
           <div className="design-form">
-            <p className="sub">{data.creator.status === 'published' ? t.text : `${t.text} ${t.draft}`}</p>
-            <LinkBlocks blocks={blocks} stats={stats} onChange={changeBlocks} />
+            {data.creator.status !== 'published' && <p className="sub">{t.draft}</p>}
+            <LinkBlocks
+              blocks={blocks}
+              stats={stats}
+              onChange={changeBlocks}
+              revision={revision}
+              historyTools={
+                <>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={t.hub.undo}
+                    title={t.hub.undo}
+                    disabled={!past.length}
+                    onClick={() => travel(true)}
+                  >
+                    <Icon name="undo" size={18} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={t.hub.redo}
+                    title={t.hub.redo}
+                    disabled={!future.length}
+                    onClick={() => travel(false)}
+                  >
+                    <Icon name="redo" size={18} />
+                  </button>
+                </>
+              }
+            />
           </div>
           {preview}
         </div>

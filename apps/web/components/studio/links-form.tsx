@@ -12,6 +12,8 @@ import {
   ATTENTION,
   DATES_MAX,
   embedOf,
+  FOLDER_MAX,
+  QUOTES_MAX,
   LINK_CODE_MAX,
   LINK_LAYOUTS,
   LINK_NOTE_MAX,
@@ -41,11 +43,13 @@ import { useUpload } from '../use-upload';
 import { Toggle } from './toggle';
 import { BlockPicture, Choice, Field, Moment, uploaded } from './links-fields';
 
+export type DraftChange = Partial<Draft> | ((current: Draft) => Partial<Draft>);
+
 interface Props {
   block: DraftBlock;
   /** Eben hinzugefügt: Die Eingabe beginnt im ersten Feld. */
   fresh: boolean;
-  onChange: (change: Partial<Draft>) => void;
+  onChange: (change: DraftChange) => void;
   /** Macht aus einem Player, den wir nicht kennen, einen gewöhnlichen Link. */
   onLink: () => void;
 }
@@ -87,7 +91,7 @@ export function BlockForm({ block, fresh, onChange, onLink }: Props) {
 
   return (
     <>
-      {kind === 'link' && (
+      {(kind === 'link' || kind === 'spotlight') && (
         <>
           {title(t.titleMissing)}
           {url()}
@@ -99,37 +103,148 @@ export function BlockForm({ block, fresh, onChange, onLink }: Props) {
               onChange={(image) => onChange({ image, image_media_id: image?.media_id })}
             />
           </fieldset>
-          <Choice
-            title={t.layout}
-            options={pick(LINK_LAYOUTS, t.layouts)}
-            value={(draft.layout ?? 'row') as (typeof LINK_LAYOUTS)[number]}
-            onChange={(layout) => onChange({ layout: layout === 'row' ? undefined : layout })}
-          />
-          <Choice
-            title={t.attention}
-            options={{ none: t.attentions.none, ...pick(ATTENTION, t.attentions) }}
-            value={(draft.attention ?? 'none') as keyof typeof t.attentions}
-            onChange={(value) => onChange({ attention: value === 'none' ? undefined : value })}
-          />
-          <Choice
-            title={t.lock}
-            options={{ none: t.locks.none, ...pick(LOCKS, t.locks) }}
-            value={(draft.lock ?? 'none') as keyof typeof t.locks}
-            hint={t.lockTexts[(draft.lock ?? 'none') as keyof typeof t.locks]}
-            onChange={(value) => onChange({ lock: value === 'none' ? undefined : value })}
-          />
-          {draft.lock === 'code' && (
+          {kind === 'spotlight' ? (
             <Field
-              label={t.codeField}
-              value={draft.code}
-              maxLength={LINK_CODE_MAX}
-              autoCapitalize="none"
-              autoComplete="off"
-              spellCheck={false}
-              error={!draft.code?.trim() && t.codeMissing}
-              onChange={(code) => onChange({ code })}
+              label={t.hub.label}
+              maxLength={40}
+              value={draft.label}
+              placeholder={t.hub.visit}
+              onChange={(label) => onChange({ label })}
             />
+          ) : (
+            <>
+              <Choice
+                title={t.layout}
+                options={pick(LINK_LAYOUTS, t.layouts)}
+                value={(draft.layout ?? 'row') as (typeof LINK_LAYOUTS)[number]}
+                onChange={(layout) => onChange({ layout: layout === 'row' ? undefined : layout })}
+              />
+              <Choice
+                title={t.attention}
+                options={{ none: t.attentions.none, ...pick(ATTENTION, t.attentions) }}
+                value={(draft.attention ?? 'none') as keyof typeof t.attentions}
+                onChange={(value) => onChange({ attention: value === 'none' ? undefined : value })}
+              />
+              <Choice
+                title={t.lock}
+                options={{ none: t.locks.none, ...pick(LOCKS, t.locks) }}
+                value={(draft.lock ?? 'none') as keyof typeof t.locks}
+                hint={t.lockTexts[(draft.lock ?? 'none') as keyof typeof t.locks]}
+                onChange={(value) => onChange({ lock: value === 'none' ? undefined : value })}
+              />
+              {draft.lock === 'code' && (
+                <Field
+                  label={t.codeField}
+                  value={draft.code}
+                  maxLength={LINK_CODE_MAX}
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  spellCheck={false}
+                  error={!draft.code?.trim() && t.codeMissing}
+                  onChange={(code) => onChange({ code })}
+                />
+              )}
+            </>
           )}
+        </>
+      )}
+      {kind === 'folder' && (
+        <>
+          {title(t.titleMissing)}
+          <Items
+            kind={kind}
+            items={draft.items ?? []}
+            max={FOLDER_MAX}
+            blank={() => ({ id: crypto.randomUUID() })}
+            add={t.hub.addLink}
+            onChange={onChange}
+          >
+            {(item, edit, isNew) => (
+              <>
+                <Field
+                  label={t.hub.linkTitle}
+                  autoFocus={isNew}
+                  maxLength={LINK_TITLE_MAX}
+                  value={item.title as string}
+                  onChange={(title) => edit({ title })}
+                />
+                <AddressField
+                  label={t.url}
+                  optional={false}
+                  value={item.url as string}
+                  onChange={(url) => edit({ url })}
+                />
+                <Field
+                  label={t.note}
+                  maxLength={LINK_NOTE_MAX}
+                  value={item.note as string}
+                  onChange={(note) => edit({ note })}
+                />
+              </>
+            )}
+          </Items>
+        </>
+      )}
+      {kind === 'quotes' && (
+        <>
+          {title()}
+          <Items
+            kind={kind}
+            items={draft.items ?? []}
+            max={QUOTES_MAX}
+            blank={{}}
+            add={t.hub.addQuote}
+            onChange={onChange}
+          >
+            {(item, edit, isNew) => (
+              <>
+                <Field
+                  label={t.hub.quote}
+                  lines={3}
+                  maxLength={500}
+                  autoFocus={isNew}
+                  value={item.quote as string}
+                  onChange={(quote) => edit({ quote })}
+                />
+                <Field
+                  label={t.hub.author}
+                  maxLength={80}
+                  value={item.author as string}
+                  onChange={(author) => edit({ author })}
+                />
+              </>
+            )}
+          </Items>
+        </>
+      )}
+      {kind === 'compare' && (
+        <>
+          {title()}
+          <div className="two">
+            {[t.hub.before, t.hub.after].map((label, index) => {
+              const item = draft.items?.[index] ?? {};
+              // Die beiden Uploads können in beliebiger Reihenfolge fertig werden.
+              const edit = (change: DraftItem) =>
+                onChange(({ items = [] }) => ({
+                  items: [0, 1].map((i) => (i === index ? { ...items[i], ...change } : (items[i] ?? {}))),
+                }));
+              return (
+                <fieldset className="stack" key={label}>
+                  <legend>{label}</legend>
+                  <BlockPicture
+                    image={typeof item.image === 'string' ? null : item.image}
+                    onChange={(image) => edit({ image, image_media_id: image?.media_id })}
+                  />
+                  <Field
+                    label={t.alt}
+                    value={item.alt as string}
+                    maxLength={200}
+                    onChange={(alt) => edit({ alt })}
+                  />
+                </fieldset>
+              );
+            })}
+          </div>
         </>
       )}
       {kind === 'heading' && title(t.titleMissing)}
@@ -504,7 +619,7 @@ function Items({
   items: DraftItem[];
   max: number;
   add: string;
-  blank: DraftItem;
+  blank: DraftItem | (() => DraftItem);
   onChange: (change: Partial<Draft>) => void;
   children: (item: DraftItem, edit: (change: DraftItem) => void, isNew: boolean) => React.ReactNode;
 }) {
@@ -589,7 +704,7 @@ function Items({
           onClick={() => {
             const key = count.current++;
             setAdded(key);
-            set([...items, blank], [...keys, key]);
+            set([...items, typeof blank === 'function' ? blank() : blank], [...keys, key]);
           }}
         >
           <Icon name="plus" size={16} />

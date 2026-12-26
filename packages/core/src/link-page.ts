@@ -11,6 +11,8 @@ export const LINK_NOTE_MAX = 140;
 export const LINK_TEXT_MAX = 1000;
 export const LINK_CODE_MAX = 40;
 export const SOCIALS_MAX = 20;
+export const FOLDER_MAX = 24;
+export const QUOTES_MAX = 12;
 export const PICTURES_MAX = 12;
 export const DATES_MAX = 50;
 export const QUESTIONS_MAX = 5;
@@ -311,6 +313,43 @@ const blocks = {
       ...plan,
     })
     .refine((v) => v.lock !== 'code' || v.code, { path: ['code'], message: 'fehlt' }),
+  spotlight: z.strictObject({
+    title: text(LINK_TITLE_MAX).min(1),
+    note: text(LINK_NOTE_MAX).optional(),
+    image_media_id: image,
+    label: text(40).min(1).optional(),
+    url,
+    ...plan,
+  }),
+  folder: z.strictObject({
+    title: text(LINK_TITLE_MAX).min(1),
+    items: z
+      .array(
+        z.strictObject({
+          id: z.uuid(),
+          title: text(LINK_TITLE_MAX).min(1),
+          url,
+          note: text(LINK_NOTE_MAX).optional(),
+        }),
+      )
+      .min(1)
+      .max(FOLDER_MAX)
+      .refine((items) => new Set(items.map((item) => item.id)).size === items.length),
+    ...plan,
+  }),
+  quotes: z.strictObject({
+    title,
+    items: z
+      .array(z.strictObject({ quote: text(500).min(1), author: text(80).min(1) }))
+      .min(1)
+      .max(QUOTES_MAX),
+    ...plan,
+  }),
+  compare: z.strictObject({
+    title,
+    items: z.array(z.strictObject({ image_media_id: z.uuid(), alt: text(200).optional() })).length(2),
+    ...plan,
+  }),
   heading: z.strictObject({ title: text(LINK_TITLE_MAX).min(1), ...plan }),
   text: z.strictObject({ text: text(LINK_TEXT_MAX).min(1), ...plan }),
   socials: z.strictObject({ items: z.array(social).max(SOCIALS_MAX).default([]), ...plan }),
@@ -501,6 +540,9 @@ export const linkSettings = z.strictObject({
   shape: z.enum(LINK_SHAPES).optional(),
   style: z.enum(LINK_STYLES).optional(),
   header: z.enum(LINK_HEADERS).optional(),
+  intro: text(200).optional(),
+  hide_tools: z.boolean().optional(),
+  directory: z.enum(['auto', 'list']).optional(),
   /** Schaltfläche «Zur ganzen Seite» ausblenden. */
   hide_home: z.boolean().optional(),
   /** Führt alle Besucher vorübergehend direkt dorthin. */
