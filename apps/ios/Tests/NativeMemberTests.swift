@@ -302,8 +302,13 @@ extension NativeMemberTests {
             SecureStorage.remove(name, synchronized: true)
         }
         transport.responses["/v1/inbox/key"] = String(decoding: try Record(["owner": owner, "key": sender.publicPart] as [String:Any]).data(), as: UTF8.self)
-        var pending: [String:Any]?
+        let lost = try InboxIdentity(), previous = UUID().uuidString.lowercased()
+        var pending: [String:Any]? = ["owner": owner, "id": previous, "kid": sender.kid, "mine": true, "target": lost.publicPart]
         transport.respond = { call in
+            if call.path == "/v1/inbox/sync/" + previous && call.method == .delete {
+                pending = nil
+                return Data()
+            }
             guard call.path == "/v1/inbox/sync" else { return nil }
             if call.method == .post {
                 var invitation = try Record(data: XCTUnwrap(call.body)).object
@@ -314,7 +319,10 @@ extension NativeMemberTests {
             return try Record(["pending": pending as Any? ?? NSNull()]).data()
         }
         await session.inboxSync.update(session)
+        XCTAssertNil(pending)
+        await session.inboxSync.update(session)
         guard case let .waiting(code) = session.inboxSync.status else { return XCTFail("Anfrage fehlt") }
+        XCTAssertNotEqual(code, try InboxIdentity.pairingCode(Record(lost.publicPart)))
         let target = Record(pending)["target"]
         XCTAssertEqual(code, try InboxIdentity.pairingCode(target))
         XCTAssertNil(try InboxIdentity.load(owner, expected: sender.kid))

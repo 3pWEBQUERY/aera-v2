@@ -66,9 +66,12 @@ import SwiftUI
                     return
                 }
                 guard let device, device.kid == pending["target"]["kid"].string else {
-                    // A previous app process no longer holds the temporary private key.
+                    // A restart loses the one-time key. Retire only this session's request,
+                    // then let the next foreground check issue a fresh code.
                     try await close(api, pending.id)
-                    stop("Die Verbindung wurde unterbrochen.")
+                    activeID = nil
+                    self.device = nil
+                    status = .checking
                     return
                 }
                 activeID = pending.id
