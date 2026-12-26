@@ -58,7 +58,8 @@ export function Sheet({
       }}
       onClose={(event) => {
         // Beim zweiten Escape oder der Zurück-Geste schliesst der Browser, ohne vorher zu fragen.
-        if (event.target !== event.currentTarget) return;
+        // Beim erneuten Öffnen in Strict Mode kann das vorherige close noch ausstehen.
+        if (event.target !== event.currentTarget || event.currentTarget.open) return;
         if (dirty) event.currentTarget.showModal();
         leave();
       }}

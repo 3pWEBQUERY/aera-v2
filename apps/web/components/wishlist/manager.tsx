@@ -7,6 +7,7 @@ import { imagePath } from '@/lib/images';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
 import type { ManagedWishlist, Wish } from '@/lib/types';
 import { useArea } from '../area/area';
+import { Sheet } from '../area/sheet';
 import { Dialog } from '../dialog';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -127,6 +128,7 @@ function ProductForm({
   const { creator } = useArea().data;
   const currency = creator.default_currency;
   const price = (n: number) => formatPrice(n, currency);
+  const [dirty, setDirty] = useState(false);
   const [link, setLink] = useState(wish?.url ?? proposal?.url ?? '');
   const [title, setTitle] = useState(wish?.title ?? proposal?.title ?? '');
   const [input, setInput] = useState(wish ? priceText(wish.target_minor) : '');
@@ -140,6 +142,7 @@ function ProductForm({
   const valid = amount >= WISH_MIN && amount <= WISH_MAX;
   const pending = loading || busy || upload.busy;
   const image = (src: string, next: File | null) => {
+    setDirty(true);
     setMedia(null);
     setPicture(src);
     setFile(next);
@@ -149,6 +152,7 @@ function ProductForm({
     setHint('');
     try {
       const data = await api<Product>('POST', '/wishlist/import', { url: link.trim() });
+      setDirty(true);
       if (data.title) setTitle(data.title);
       if (data.price && data.currency === currency) setInput(priceText(data.price));
       else setInput('');
@@ -168,39 +172,95 @@ function ProductForm({
     }
   }
   return (
-    <Dialog
+    <Sheet
       title={wish ? goals.edit(wish.title) : t.add}
       onClose={close}
-      style={{ width: 'min(560px,calc(100vw - 32px))' }}
+      dirty={dirty}
+      onSubmit={async (form) => {
+        if (!valid || pending || !title.trim() || !form.reportValidity()) return;
+        const data = new FormData(form);
+        let media_id = media;
+        if (file) {
+          if (!upload.valid(file)) return;
+          const result = await upload.upload(file);
+          if (!result) return;
+          media_id = result.id;
+          setMedia(media_id);
+          setFile(null);
+        }
+        await save('items', {
+          id: wish?.id,
+          suggestion_id: proposal?.id,
+          title,
+          url: link.trim() || null,
+          description: data.get('description'),
+          media_id,
+          target_minor: amount,
+          collective: data.has('collective'),
+          birthday: data.has('birthday'),
+        });
+      }}
+      side={
+        <div className="stack wide" onChange={() => setDirty(true)}>
+          <label className="field">
+            {t.amount} ({currency})
+            <input
+              value={input}
+              inputMode="decimal"
+              placeholder={priceText(WISH_MIN) + ' – ' + priceText(WISH_MAX)}
+              required
+              maxLength={8}
+              onChange={(e) => setInput(e.target.value)}
+            />
+          </label>
+          {valid ? (
+            <div className={s.bill}>
+              <div className="between">
+                <span>{t.fee}</span>
+                <span>+ {price(wishFee(amount))}</span>
+              </div>
+              <div className="between">
+                <b>{t.total}</b>
+                <b>{price(wishTotal(amount))}</b>
+              </div>
+            </div>
+          ) : (
+            <small>
+              {price(WISH_MIN)} – {price(WISH_MAX)}
+            </small>
+          )}
+          <label className={s.check}>
+            <input type="checkbox" name="collective" defaultChecked={wish?.collective} />
+            {t.collective}
+          </label>
+          <label className={s.check}>
+            <input type="checkbox" name="birthday" defaultChecked={wish?.birthday} />
+            {t.birthday}
+          </label>
+        </div>
+      }
+      footer={
+        <>
+          {(error || upload.error) && (
+            <p role="alert" className="err">
+              {error || upload.error}
+            </p>
+          )}
+
+          <button
+            type="button"
+            className="btn"
+            onClick={(e) => e.currentTarget.closest('dialog')?.requestClose()}
+          >
+            {area.cancel}
+          </button>
+          <button className="btn primary" disabled={!valid || pending || !title.trim()}>
+            {pending ? area.saving : area.save}
+          </button>
+        </>
+      }
     >
-      <form
-        className="stack"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!valid || pending) return;
-          const data = new FormData(e.currentTarget);
-          let media_id = media;
-          if (file) {
-            if (!upload.valid(file)) return;
-            const result = await upload.upload(file);
-            if (!result) return;
-            media_id = result.id;
-            setMedia(media_id);
-            setFile(null);
-          }
-          await save('items', {
-            id: wish?.id,
-            suggestion_id: proposal?.id,
-            title,
-            url: link.trim() || null,
-            description: data.get('description'),
-            media_id,
-            target_minor: amount,
-            collective: data.has('collective'),
-            birthday: data.has('birthday'),
-          });
-        }}
-      >
+      <div className="stack wide" onChange={() => setDirty(true)}>
         <div className={s.import}>
           <label className="field">
             {t.url}
@@ -228,12 +288,30 @@ function ProductForm({
           {t.product}
           <input value={title} required maxLength={80} onChange={(e) => setTitle(e.target.value)} />
         </label>
-        <div className={s.row}>
-          {picture && <img className={s.thumb} alt="" src={picture} />}
-          <label className="field">
-            {t.photo}
+        <div className="field">
+          <div className="between">
+            <span>{t.photo}</span>
+            {picture && (
+              <button
+                type="button"
+                className="icon-btn"
+                disabled={pending}
+                aria-label={area.remove(t.photo)}
+                onClick={() => image('', null)}
+              >
+                <Icon name="trash" />
+              </button>
+            )}
+          </div>
+          <label className={s.picker}>
+            {picture && <img alt="" src={picture} />}
+            <span className="btn small">
+              <Icon name="upload" size={17} />
+              {picture ? area.editor.productCoverChange : area.editor.productCoverAdd}
+            </span>
             <input
               type="file"
+              aria-label={t.photo}
               accept="image/jpeg,image/png,image/webp"
               disabled={pending}
               onChange={(e) => {
@@ -249,72 +327,13 @@ function ProductForm({
               }}
             />
           </label>
-          {picture && (
-            <button
-              type="button"
-              className="icon-btn"
-              disabled={pending}
-              aria-label={area.remove(t.photo)}
-              onClick={() => image('', null)}
-            >
-              <Icon name="trash" />
-            </button>
-          )}
         </div>
         <label className="field">
           {t.why}
-          <textarea name="description" defaultValue={wish?.description} rows={2} maxLength={600} />
+          <textarea name="description" defaultValue={wish?.description} rows={4} maxLength={600} />
         </label>
-        <label className="field">
-          {t.amount} ({currency})
-          <input
-            value={input}
-            inputMode="decimal"
-            placeholder={priceText(WISH_MIN) + ' – ' + priceText(WISH_MAX)}
-            required
-            maxLength={8}
-            onChange={(e) => setInput(e.target.value)}
-          />
-        </label>
-        {valid ? (
-          <div className={s.bill}>
-            <div className="between">
-              <span>{t.fee}</span>
-              <span>+ {price(wishFee(amount))}</span>
-            </div>
-            <div className="between">
-              <b>{t.total}</b>
-              <b>{price(wishTotal(amount))}</b>
-            </div>
-          </div>
-        ) : (
-          <small>
-            {price(WISH_MIN)} – {price(WISH_MAX)}
-          </small>
-        )}
-        <label className={s.check}>
-          <input type="checkbox" name="collective" defaultChecked={wish?.collective} />
-          {t.collective}
-        </label>
-        <label className={s.check}>
-          <input type="checkbox" name="birthday" defaultChecked={wish?.birthday} />
-          {t.birthday}
-        </label>
-        {(error || upload.error) && (
-          <p role="alert" className="err">
-            {error || upload.error}
-          </p>
-        )}
-        <div className="actions">
-          <button type="button" className="btn" onClick={close}>
-            {area.cancel}
-          </button>
-          <button className="btn primary" disabled={!valid || pending || !title.trim()}>
-            {pending ? area.saving : area.save}
-          </button>
-        </div>
-      </form>
-    </Dialog>
+      </div>
+    </Sheet>
   );
 }
 

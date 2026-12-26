@@ -81,17 +81,44 @@
 .import {
   align-items: end;
 }
-.import label,
-.row label:has(input[type='file']) {
+.import label {
   min-width: 0;
   flex: 1 1 180px;
 }
-.row input {
-  max-width: 100%;
+.picker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 148px;
+  border: 1px dashed var(--control);
+  border-radius: var(--r-l);
+  background: var(--canvas);
+  overflow: hidden;
 }
-.row input[type='file'] {
+.picker:hover,
+.picker:focus-within {
+  border-color: var(--accent);
+}
+.picker:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.picker img {
   width: 100%;
-  font-size: 13px;
+  height: clamp(160px, 29dvh, 340px);
+  object-fit: contain;
+}
+.picker img + span {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+}
+.picker input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 .note,
 .bill {
@@ -99,6 +126,9 @@
   gap: 3px;
   background: var(--canvas);
   border-radius: 12px;
+}
+.bill {
+  background: var(--surface);
 }
 .note strong,
 .bill b {
@@ -203,15 +233,13 @@
   overflow: hidden;
   aspect-ratio: 4/3;
 }
-.image img,
-.thumb {
+.image img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
-.item .image,
-.thumb {
+.item .image {
   width: 76px;
   height: 76px;
   border-radius: 12px;
