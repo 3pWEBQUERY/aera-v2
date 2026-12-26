@@ -3,6 +3,8 @@ import { PAGE_LOCALES } from '@aera/core/translation';
 import { LEGAL_PAGES } from '../legal/types';
 import { expect, expectAccessible, shot, test } from './helpers';
 
+const centerY = ({ y, height }: { y: number; height: number }) => y + height / 2;
+
 test('zeigt Impressum, Datenschutz, Richtlinie und Bedingungen in beiden Sprachen', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('contentinfo').getByRole('link', { name: 'Impressum' }).click();
@@ -58,6 +60,10 @@ for (const locale of PAGE_LOCALES) {
     for (const path of LEGAL_PAGES) {
       const response = await page.goto('/' + path);
       expect(response?.status()).toBe(200);
+      const header = page.getByRole('banner');
+      const bar = await header.boundingBox();
+      const language = await header.getByRole('button').boundingBox();
+      expect(Math.abs(centerY(language!) - centerY(bar!))).toBeLessThanOrEqual(1);
       await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${locale}(-|$)`));
       await expect(main.locator('time')).toHaveAttribute('datetime', LEGAL_VERSION);
       await expect(main.getByRole('navigation').getByRole('link')).toHaveCount(3);

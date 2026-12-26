@@ -101,7 +101,7 @@ export async function Legal({ page }: { page: LegalPage }) {
     <>
       <header className="mast">
         <Brand />
-        <LanguageSwitch />
+        <LanguageSwitch className="btn quiet" />
       </header>
       <main id="inhalt" className="column legal">
         <h1>{title}</h1>
