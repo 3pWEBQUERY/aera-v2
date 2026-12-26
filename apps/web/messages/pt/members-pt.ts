@@ -134,6 +134,7 @@ export const membersPt: typeof membersDe = {
       subscription: 'Assinatura',
       post: 'Publicação avulsa',
       product: 'Produto',
+      wish: 'Desejo',
       tip: 'Gorjeta',
       paid_message: 'Mensagem paga',
       message_unlock: 'Mensagem desbloqueada',

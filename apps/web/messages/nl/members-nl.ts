@@ -133,6 +133,7 @@ export const membersNl: typeof membersDe = {
       subscription: 'Lidmaatschap',
       post: 'Los bericht',
       product: 'Product',
+      wish: 'Wens',
       tip: 'Fooi',
       paid_message: 'Betaald bericht',
       message_unlock: 'Ontgrendeld bericht',

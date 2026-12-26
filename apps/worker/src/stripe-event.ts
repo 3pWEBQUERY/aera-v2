@@ -127,16 +127,27 @@ async function saveCharge(
     paidAt: charge.paidAt,
   });
   if (charge.costs) await bookPayment(tx, payment.id, charge.costs);
-  const alert = isNew && (await alertFor(tx, target));
+  const wish =
+    isNew && 'orderId' in target
+      ? await tx.wish_contributions.findUnique({
+          where: { order_id: target.orderId },
+          include: { wishes: { include: { creators: { select: { wishlist_settings: true } } } } },
+        })
+      : null;
+  const alert = wish
+    ? wish.wishes.creators.wishlist_settings?.stream
+      ? { event: 'purchase' as const, message: '🎁 ' + wish.title }
+      : null
+    : isNew && (await alertFor(tx, target));
   if (alert) {
     const { creator_id, gross_minor: amount_minor, currency } = payment;
-    const display_name = fan.display_name ?? '';
+    const display_name = wish?.anonymous ? '🎁' : (fan.display_name ?? '');
     const id = await recordAlert(tx, {
       ...alert,
       creator_id,
       payment_id: payment.id,
       display_name,
-      amount_minor,
+      amount_minor: wish ? BigInt(wish.amount_minor) : amount_minor,
       currency,
     });
     if (id) deps.after(() => deps.notifyAlert(creator_id, id));

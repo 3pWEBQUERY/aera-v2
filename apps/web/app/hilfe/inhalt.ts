@@ -76,6 +76,7 @@ export function helpContent(t: Messages['help']) {
       { slug: 'waren', path: '/studio/versand', ...t.articles['waren'] },
       { slug: 'monatspaket', path: '/studio/angebote', ...t.articles['monatspaket'] },
       { slug: 'download', path: '/studio/angebote', ...t.articles['download'] },
+      { slug: 'wunschliste', path: '/studio/wunschliste', ...t.articles.wunschliste },
       { slug: 'finanzierungsziel', path: '/studio/ziel', ...t.articles.finanzierungsziel },
     ]),
     topic('community', t.topics['community'], 'community', 'Creator', [

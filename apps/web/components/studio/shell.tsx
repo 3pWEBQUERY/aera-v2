@@ -37,6 +37,7 @@ export type StudioView =
   | 'shipping'
   | 'offers'
   | 'goal'
+  | 'wishlist'
   | 'promos'
   | 'buttons'
   | 'people'
@@ -87,6 +88,7 @@ const ITEMS: Record<StudioView, Item> = {
   orders: { key: 'orders', href: '/studio/bestellungen', icon: 'shop' },
   shipping: { key: 'shipping', href: '/studio/versand', icon: 'settings' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
+  wishlist: { key: 'wishlist', href: '/studio/wunschliste', icon: 'gift' },
   goal: { key: 'goal', href: '/studio/ziel', icon: 'target' },
   promos: { key: 'promos', href: '/studio/rabatte', icon: 'percent' },
   buttons: { key: 'buttons', href: '/studio/knoepfe', icon: 'card' },
@@ -157,6 +159,7 @@ function menu({ creator, features, user, football }: AreaData): { group?: GroupK
         ITEMS.orders,
         ITEMS.shipping,
         selling && ITEMS.goal,
+        ITEMS.wishlist,
         on('inbox') && ITEMS.requests,
         on('inbox') && ITEMS.calls,
         selling && ITEMS.promos,
@@ -239,6 +242,7 @@ export function Shell({
     fm,
     promos,
     goals,
+    wishes,
     highlights,
     postDisplay,
     avatars,
@@ -285,11 +289,13 @@ export function Shell({
             ? postDisplay.title
             : key === 'avatars'
               ? avatars.title
-              : key === 'goal'
-                ? goals.section
-                : key === 'highlights'
-                  ? highlights.title
-                  : t[key];
+              : key === 'wishlist'
+                ? wishes.title
+                : key === 'goal'
+                  ? goals.section
+                  : key === 'highlights'
+                    ? highlights.title
+                    : t[key];
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   const item = (entry: Item): NavItem => ({

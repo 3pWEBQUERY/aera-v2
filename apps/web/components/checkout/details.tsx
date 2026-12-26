@@ -1,5 +1,6 @@
 'use client';
 import { formatLocale } from '@aera/core/translation';
+import { wishFee } from '@aera/core/goals';
 import { useEffect, useId, useState } from 'react';
 import { GIFT_MESSAGE_MAX, GIFT_MONTHS, GIFT_NAME_MAX, type GiftMonths } from '@aera/core/gifts';
 import { usableCredit } from '@aera/core/growth';
@@ -76,6 +77,8 @@ export function Details({
   const [promoReason, setPromoReason] = useState('');
 
   const { currency } = item;
+  const contribution = item.kind === 'wish' ? item : null;
+  const [anonymous, setAnonymous] = useState(true);
   const tip = item.kind === 'tip';
   const letter = item.kind === 'paid_message' ? item : null;
   const wish = item.kind === 'request' ? item : null;
@@ -93,6 +96,7 @@ export function Details({
     item: {
       kind: item.kind,
       ...(cart && cart.cart),
+      ...(contribution && { amount_minor: contribution.amount_minor }),
       ...('id' in item && { id: item.id }),
       ...('price_id' in item && { price_id: item.price_id }),
       ...(letter && { seal: letter.seal }),
@@ -212,7 +216,8 @@ export function Details({
               ...body.item,
               ...(cart && { expected: quote.total.amount_minor }),
               ...(free && { amount_minor: chosen ?? undefined }),
-              ...((tip || gift) && message.trim() && { message: message.trim() }),
+              ...(contribution && { anonymous }),
+              ...((tip || gift || contribution) && message.trim() && { message: message.trim() }),
               ...(gift && sender.trim() && { sender_name: sender.trim() }),
               ...(gift && recipient.trim() && { recipient_email: recipient.trim() }),
             },
@@ -338,7 +343,25 @@ export function Details({
           )}
         </div>
       )}
-      {tip && (
+      {contribution && (
+        <>
+          <strong>{messages.wishes.test}</strong>
+          <div className="between">
+            {messages.wishes.amount}
+            <b>{formatPrice(contribution.amount_minor, currency)}</b>
+          </div>
+          <div className="between">
+            {messages.wishes.fee}
+            <b>{formatPrice(wishFee(contribution.amount_minor), currency)}</b>
+          </div>
+          <small>{messages.wishes.info}</small>
+          <label className="check">
+            <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
+            {messages.wishes.anonymous}
+          </label>
+        </>
+      )}
+      {(tip || contribution) && (
         <div className="field">
           <label htmlFor={`${id}-message`}>{t.message}</label>
           <textarea
@@ -346,10 +369,10 @@ export function Details({
             rows={2}
             maxLength={300}
             value={message}
-            aria-describedby={`${id}-message-hint`}
+            aria-describedby={tip ? `${id}-message-hint` : undefined}
             onChange={({ target }) => setMessage(target.value)}
           />
-          <small id={`${id}-message-hint`}>{t.messageHint}</small>
+          {tip && <small id={`${id}-message-hint`}>{t.messageHint}</small>}
         </div>
       )}
       {gift && (
@@ -462,7 +485,7 @@ export function Details({
           <span>{t.age}</span>
         </label>
       )}
-      {!tip && !gift && (!cart || cart.cart.lines.some((l) => !l.variant)) && (
+      {!tip && !gift && !contribution && (!cart || cart.cart.lines.some((l) => !l.variant)) && (
         <label className="check">
           <input
             type="checkbox"

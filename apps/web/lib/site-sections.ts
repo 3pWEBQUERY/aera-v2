@@ -7,6 +7,8 @@ import type { PublicPage, Section } from './types';
 export function siteSections(page: PublicPage, hasPosts: boolean, t: Messages) {
   const sections: { kind: SiteSection; title: string; content: Section['content'] }[] = [];
   if (page.funding_goal) sections.push({ kind: 'goal', title: t.goals.section, content: {} });
+  if (page.wishlist?.enabled && (page.wishlist.items.length || page.wishlist.suggestions))
+    sections.push({ kind: 'wishlist', title: t.wishes.title, content: {} });
   const today = new Date().toISOString().slice(0, 10);
   for (const { kind, content } of page.page.sections) {
     const title = content.title || t.area.sections[kind];

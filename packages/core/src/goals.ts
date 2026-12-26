@@ -19,3 +19,18 @@ export const goalState = (
 /** Ganze Prozent, abgerundet: 100 steht erst da, wenn das Ziel wirklich erreicht ist. */
 export const goalPercent = ({ raised_minor, target_minor }: { raised_minor: number; target_minor: number }) =>
   Math.floor((raised_minor * 100) / target_minor);
+
+/** Wunschbetrag in Rappen/Cent. Der Gesamtpreis bleibt unter dem Einzelzahlungslimit. */
+export const WISH_MIN = 1000;
+export const WISH_MAX = 90000;
+export const WISH_BPS = 800;
+export const wishFee = (amount: number) => Math.round((amount * WISH_BPS) / 10000);
+export const wishTotal = (amount: number) => amount + wishFee(amount);
+export function wishFits(amount: number, remaining: number, collective: boolean) {
+  return (
+    Number.isSafeInteger(amount) &&
+    amount >= WISH_MIN &&
+    amount <= WISH_MAX &&
+    (amount === remaining || (collective && remaining - amount >= WISH_MIN))
+  );
+}

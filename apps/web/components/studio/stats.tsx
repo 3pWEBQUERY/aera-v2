@@ -42,7 +42,7 @@ export function Stats({
   before: AnalyticsSummary;
   cohorts: Cohort[];
 }) {
-  const { payments, stats: t } = useMessages();
+  const { payments, wishes, stats: t } = useMessages();
   const numbers = useNumbers();
   const sum = useSum();
   const source = useSource();
@@ -118,6 +118,11 @@ export function Stats({
           <Shares title={t.reasons} rows={counts(now.cancellation_reasons, (key) => reasons[key] ?? key)} />
         )}
       </div>
+      {!data.user.team && (
+        <Link className="btn small" href="/studio/wunschliste">
+          {wishes.support} ↗
+        </Link>
+      )}
       {cohorts.length > 0 && <Cohorts cohorts={cohorts} />}
     </Shell>
   );
