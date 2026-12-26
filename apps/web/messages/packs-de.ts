@@ -77,8 +77,8 @@ export const packsDe = {
     waiting: 'Ruht, bis alle zugesagt haben.',
     invited: 'Gespeichert. Das Bundle geht in den Shop, sobald alle zugesagt haben.',
     offers: 'Gemeinsame Bundles',
-    offersNone:
-      'Lädt dich jemand zu einem gemeinsamen Bundle ein, erscheint es hier. Ein eigenes legst du unter «Angebote» an.',
+    goToOffers: 'Zu den Angeboten',
+    jointIntro: 'Verkaufe deine Produkte und die anderer Creator zusammen in einem Paket.',
     offerShare: (percent: string) => `Du bekommst ${percent} % von jedem Verkauf`,
     offerOthers: (list: string) => `Schon drin: ${list}`,
     offerItem: (product: string, creator: string) => `${product} (${creator})`,

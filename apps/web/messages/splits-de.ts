@@ -5,17 +5,18 @@ const most = SPLIT_MAX_BPS / 100;
 /** Texte zum geteilten Umsatz (P-1, P-3). */
 export const splitsDe = {
   splits: {
-    lead: 'Gib anderen automatisch einen Teil deiner Einnahmen ab, für einen gemeinsamen Beitrag oder als festen Anteil, etwa für Schnitt oder Moderation.',
+    headline: { start: 'Gemeinsam', end: 'verdienen.' },
+    reply: 'Deine Antwort ist gefragt',
+    lead: 'Bestimme, wer welchen Anteil bekommt. Ovateo teilt die Einnahmen bei jeder Zahlung automatisch auf.',
     share: 'Umsatz teilen',
-    given: 'Du gibst ab',
-    givenNone: 'Du teilst deinen Umsatz mit niemandem.',
-    received: 'Du bekommst',
-    receivedNone: 'Sobald dir jemand einen Anteil anbietet, erscheint er hier.',
+    given: 'Vergebene Anteile',
+    received: 'Anteile für dich',
     income: 'Erhaltene Anteile',
     incomeNone: 'Noch keine Zahlung. Hier steht später, wofür du wie viel bekommen hast.',
     incomeFrom: (name: string) => `von ${name}`,
     incomeReturned: (amount: string) => `${amount} erstattet`,
-    secure: 'Um Umsatz zu teilen oder einen Anteil anzunehmen, brauchst du einen zweiten Faktor.',
+    locked: 'Zweiter Faktor erforderlich',
+    secure: 'Für Einladungen und das Teilen von Einnahmen brauchst du einen zweiten Faktor.',
 
     to: 'Mit wem?',
     toHint: `E-Mail-Adresse oder Adresse der Seite. Die Person hat ${SPLIT_INVITE_DAYS} Tage Zeit, um anzunehmen.`,

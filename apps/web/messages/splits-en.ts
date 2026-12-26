@@ -5,17 +5,18 @@ const most = SPLIT_MAX_BPS / 100;
 
 export const splitsEn: typeof splitsDe = {
   splits: {
-    lead: 'Automatically pass on part of your earnings, for a post you made together or as a fixed share, for example for editing or moderation.',
+    headline: { start: 'Earn', end: 'together.' },
+    reply: 'Needs your reply',
+    lead: 'Choose who gets a share and how much. Ovateo splits the revenue automatically with each payment.',
     share: 'Share revenue',
-    given: 'You give',
-    givenNone: 'You’re not sharing revenue with anyone.',
-    received: 'You get',
-    receivedNone: 'When someone offers you a share, it shows up here.',
+    given: 'Shares you give',
+    received: 'Shares for you',
     income: 'Shares received',
     incomeNone: 'No payments yet. This is where you’ll see what you got and for what.',
     incomeFrom: (name) => `from ${name}`,
     incomeReturned: (amount) => `${amount} refunded`,
-    secure: 'To share revenue or accept a share, you need a second factor.',
+    locked: 'Two-factor authentication required',
+    secure: 'You need two-factor authentication to send invitations or share revenue.',
 
     to: 'With whom?',
     toHint: `Email address or page address. They have ${SPLIT_INVITE_DAYS} days to accept.`,

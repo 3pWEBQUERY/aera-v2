@@ -19,6 +19,15 @@ test('teilt den Umsatz eines Beitrags und zeigt beiden Seiten, was ankommt', asy
   const jon = await openShop(other);
 
   await page.goto('/studio/kooperationen');
+  const start = page.getByRole('heading', { name: 'Gemeinsam verdienen.' });
+  await expect(start).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Zu den Angeboten' })).toHaveAttribute(
+    'href',
+    '/studio/angebote',
+  );
+  await expect(page.getByRole('button', { name: 'Gast einladen' })).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '179-kooperationen-start', true);
   const dialog = page.getByRole('dialog');
   await expect(async () => {
     await page.getByRole('button', { name: 'Umsatz teilen' }).click({ timeout: 1000 });
@@ -44,6 +53,10 @@ test('teilt den Umsatz eines Beitrags und zeigt beiden Seiten, was ankommt', asy
   await invite.click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText(/Schnitt · Wartet auf Antwort/)).toBeVisible();
+
+  await expect(start).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Vergebene Anteile' })).toContainText('25 %');
+  await expect(page.getByRole('button', { name: 'Gast einladen' })).toBeVisible();
 
   // Ein fester Anteil an der ganzen Seite, für jemanden ohne eigene Seite.
   const email = newEmail();
@@ -72,11 +85,16 @@ test('teilt den Umsatz eines Beitrags und zeigt beiden Seiten, was ankommt', asy
   }).toPass();
 
   await other.goto('/studio/kooperationen');
+  const reply = other.getByText('Deine Antwort ist gefragt');
+  await expect(reply).toBeVisible();
+  await expectAccessible(other);
+  await shot(other, '182-kooperationen-einladung', true);
   await expect(async () => {
     await other.getByRole('button', { name: /^Annehmen/ }).click({ timeout: 1000 });
     await expect(other.getByText(/Ab jetzt bekommst du deinen Anteil/)).toBeVisible();
   }).toPass();
 
+  await expect(reply).toBeHidden();
   const fan = await visitor(page);
   await fan.page.goto(`/c/${mira.handle}/beitrag/${mira.slug}`);
   const checkout = await openCheckout(fan.page, 'Freischalten');

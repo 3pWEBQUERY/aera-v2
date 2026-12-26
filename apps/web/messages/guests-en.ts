@@ -6,7 +6,7 @@ const most = SPLIT_MAX_BPS / 100;
 export const guestsEn: typeof guestsDe = {
   guests: {
     title: 'Guest posts',
-    none: 'Invite someone to write a post for your page. Invitations to you show up here too.',
+    intro: 'Invite someone to write for your page. Review their draft before you publish it.',
     invite: 'Invite a guest',
     to: 'Who are you inviting?',
     toHint: 'The address of their page or just the name in it, for example lea.',

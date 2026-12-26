@@ -73,8 +73,8 @@ export const packsEn: typeof packsDe = {
     waiting: 'Paused until everyone has agreed.',
     invited: 'Saved. The bundle goes on sale as soon as everyone has agreed.',
     offers: 'Joint bundles',
-    offersNone:
-      'When someone invites you to a joint bundle, it shows up here. You can create your own under “Offers”.',
+    goToOffers: 'Go to offers',
+    jointIntro: 'Offer your products alongside those of other creators for a single price.',
     offerShare: (percent) => `You get ${percent}% of every sale`,
     offerOthers: (list) => `Already in it: ${list}`,
     offerItem: (product, creator) => `${product} (${creator})`,

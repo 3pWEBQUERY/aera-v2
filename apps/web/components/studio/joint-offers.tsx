@@ -115,70 +115,61 @@ export function JointOffers({ offers, ready }: { offers: BundleOffer[]; ready: b
       }
     });
   return (
-    <section className="panel" aria-labelledby="joint-bundles">
-      <header>
-        <h2 id="joint-bundles">{t.offers}</h2>
-      </header>
-      {offers.length ? (
-        <ul>
-          {offers.map((offer) => (
-            <li className="post-row refer-row" key={offer.id}>
-              <PartnerFace partner={offer.seller} />
-              <span className="post-info">
-                <strong>{offer.name}</strong>
-                <small>
-                  {t.from(offer.seller.name)} · {t.offerShare(percentOf(offer))}
-                </small>
-                <small>
-                  {offer.status === 'active'
-                    ? offer.on_sale
-                      ? t.offerOnSale
-                      : t.offerPaused
-                    : offer.changed
-                      ? t.offerChanged
-                      : t.offerNew}
-                </small>
-              </span>
-              <span className="refer-actions">
-                {offer.status === 'active' || offer.changed ? (
-                  <button
-                    type="button"
-                    className="btn small"
-                    aria-label={`${t.offerLeave}: ${offer.name}`}
-                    onClick={() => setLeaving(offer)}
-                  >
-                    {t.offerLeave}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn small"
-                    aria-label={`${splits.decline}: ${offer.name}`}
-                    aria-disabled={pending !== null}
-                    onClick={() => void drop(offer, t.offerDeclined)}
-                  >
-                    {splits.decline}
-                  </button>
-                )}
-                {offer.status === 'invited' && ready && (
-                  <button
-                    type="button"
-                    className="btn small primary"
-                    aria-label={`${t.offerOpen}: ${offer.name}`}
-                    onClick={() => setJoining(offer)}
-                  >
-                    {t.offerOpen}
-                  </button>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="nothing">
-          <p>{t.offersNone}</p>
-        </div>
-      )}
+    <>
+      <ul>
+        {offers.map((offer) => (
+          <li className="post-row refer-row" key={offer.id}>
+            <PartnerFace partner={offer.seller} />
+            <span className="post-info">
+              <strong>{offer.name}</strong>
+              <small>
+                {t.from(offer.seller.name)} · {t.offerShare(percentOf(offer))}
+              </small>
+              <small>
+                {offer.status === 'active'
+                  ? offer.on_sale
+                    ? t.offerOnSale
+                    : t.offerPaused
+                  : offer.changed
+                    ? t.offerChanged
+                    : t.offerNew}
+              </small>
+            </span>
+            <span className="refer-actions">
+              {offer.status === 'active' || offer.changed ? (
+                <button
+                  type="button"
+                  className="btn small"
+                  aria-label={`${t.offerLeave}: ${offer.name}`}
+                  onClick={() => setLeaving(offer)}
+                >
+                  {t.offerLeave}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn small"
+                  aria-label={`${splits.decline}: ${offer.name}`}
+                  aria-disabled={pending !== null}
+                  onClick={() => void drop(offer, t.offerDeclined)}
+                >
+                  {splits.decline}
+                </button>
+              )}
+              {offer.status === 'invited' && ready && (
+                <button
+                  type="button"
+                  className="btn small primary"
+                  aria-label={`${t.offerOpen}: ${offer.name}`}
+                  onClick={() => setJoining(offer)}
+                >
+                  {t.offerOpen}
+                </button>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
       <p className="err" role="alert">
         {error}
       </p>
@@ -203,6 +194,6 @@ export function JointOffers({ offers, ready }: { offers: BundleOffer[]; ready: b
           onConfirm={() => void drop(leaving, t.offerLeft)}
         />
       )}
-    </section>
+    </>
   );
 }

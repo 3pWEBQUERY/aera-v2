@@ -12,7 +12,7 @@ import { useAction } from '../use-action';
 
 type Sheet = { onDone: (text: string) => void; onClose: () => void };
 
-function InviteSheet({ onDone, onClose }: Sheet) {
+export function GuestInviteSheet({ onDone, onClose }: Sheet) {
   const { guests: t } = useMessages();
   const id = useId();
   const [wrong, setWrong] = useState<{ field: string; text: string } | null>(null);
@@ -201,20 +201,16 @@ function SubmitSheet({ item, onDone, onClose }: Sheet & { item: GuestPost }) {
 
 /** Gast-Beiträge: wer für diese Seite schreibt und für wen sie selbst schreibt (P-4). */
 export function GuestPosts({
-  hosting,
-  writing,
+  posts,
   payoutReady,
 }: {
-  hosting: GuestPost[];
-  writing: GuestPost[];
+  posts: { item: GuestPost; side: 'host' | 'guest' }[];
   payoutReady: boolean;
 }) {
   const { guests: t } = useMessages();
   const { data, say, open, refresh } = useArea();
   const secured = data.user.mfa_verified;
-  const [sheet, setSheet] = useState<
-    { kind: 'invite' } | { kind: 'return' | 'submit' | 'back'; item: GuestPost }
-  >();
+  const [sheet, setSheet] = useState<{ kind: 'return' | 'submit' | 'back'; item: GuestPost }>();
   const { run, pending, error } = useAction();
   const done = (text: string) => {
     setSheet(undefined);
@@ -275,21 +271,13 @@ export function GuestPosts({
       </a>
     );
   return (
-    <section className="panel" aria-labelledby="guest-posts">
-      <header className="between">
-        <h2 id="guest-posts">{t.title}</h2>
-        {secured && (
-          <button type="button" className="btn small" onClick={() => setSheet({ kind: 'invite' })}>
-            {t.invite}
-          </button>
-        )}
-      </header>
-      {hosting.length + writing.length ? (
-        <ul>
-          {writing.map((item) =>
-            row(
-              item,
-              'guest',
+    <>
+      <ul>
+        {posts.map(({ item, side }) =>
+          row(
+            item,
+            side,
+            side === 'guest' ? (
               <>
                 {item.status === 'invited' &&
                   button(item, t.decline, () => void drop(`/me/guest-posts/${item.id}`, t.declined))}
@@ -300,13 +288,8 @@ export function GuestPosts({
                 {item.status === 'submitted' &&
                   button(item, t.takeBack, () => setSheet({ kind: 'back', item }))}
                 {view(item)}
-              </>,
-            ),
-          )}
-          {hosting.map((item) =>
-            row(
-              item,
-              'host',
+              </>
+            ) : (
               <>
                 {item.status === 'invited' &&
                   button(item, t.withdraw, () => void drop(`/guest-posts/${item.id}`, t.inviteWithdrawn))}
@@ -317,19 +300,14 @@ export function GuestPosts({
                   </>
                 )}
                 {view(item)}
-              </>,
+              </>
             ),
-          )}
-        </ul>
-      ) : (
-        <div className="nothing">
-          <p>{t.none}</p>
-        </div>
-      )}
+          ),
+        )}
+      </ul>
       <p className="err" role="alert">
         {error}
       </p>
-      {sheet?.kind === 'invite' && <InviteSheet onDone={done} onClose={() => setSheet(undefined)} />}
       {sheet?.kind === 'return' && (
         <ReturnSheet item={sheet.item} onDone={done} onClose={() => setSheet(undefined)} />
       )}
@@ -346,6 +324,6 @@ export function GuestPosts({
           onConfirm={() => void drop(`/me/guest-posts/${sheet.item.id}`, t.takenBack)}
         />
       )}
-    </section>
+    </>
   );
 }

@@ -8,9 +8,11 @@ import type { BundleOffer, GuestPost, MySplits, Split, SplitShare } from '@/lib/
 import { useArea } from '../area/area';
 import { Confirm, FormSheet } from '../area/sheet';
 import { useMessages } from '../i18n';
-import { Icon } from '../icons';
-import { percentOf, ReceivedSplits, SecondFactorLink, SplitFace, SplitHint, useAbout } from '../splits';
+import { Icon, type IconName } from '../icons';
+import { percentOf, ReceivedSplits, SplitFace, SplitHint, useAbout } from '../splits';
 import { useAction } from '../use-action';
+import { CollabStart } from './collab-start';
+import styles from './collab.module.css';
 import { GuestPosts } from './guest-posts';
 import { JointOffers } from './joint-offers';
 import { useDay } from './member-parts';
@@ -196,6 +198,39 @@ function ShareDialog({ onDone, onClose }: { onDone: (split: Split) => void; onCl
   );
 }
 
+function Activity({
+  title,
+  icon,
+  reply = false,
+  children,
+}: {
+  title: string;
+  icon: IconName;
+  reply?: boolean;
+  children: React.ReactNode;
+}) {
+  const { splits } = useMessages();
+  const id = useId();
+  return (
+    <section className={`panel ${styles.activity}`} aria-labelledby={id}>
+      <header>
+        <Icon name={icon} />
+        <h2 id={id}>{title}</h2>
+        {reply && <span className={styles.reply}>{splits.reply}</span>}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function invited(item: Split | BundleOffer) {
+  return item.status === 'invited';
+}
+
+function invitesFirst(a: Split | BundleOffer, b: Split | BundleOffer) {
+  return Number(invited(b)) - Number(invited(a));
+}
+
 /** Kooperationen: Umsatz teilen, gemeinsame Bundles, Gast-Beiträge (P-1 bis P-4). */
 export function Collab({
   first,
@@ -213,7 +248,7 @@ export function Collab({
   /** Null ohne zweiten Faktor. */
   income: SplitShare[] | null;
 }) {
-  const { splits: t, payments } = useMessages();
+  const { splits: t, payments, guests, packs } = useMessages();
   const { data, say, open } = useArea();
   const { user } = data;
   const about = useAbout();
@@ -237,24 +272,42 @@ export function Collab({
   const needsPayout =
     mine.items.length + offers.length > 0 ||
     writing.some(({ status, share_bps }) => status === 'invited' && share_bps > 0);
+  const posts = [
+    ...writing.map((item) => ({ item, side: 'guest' as const, reply: item.status === 'invited' })),
+    ...hosting.map((item) => ({ item, side: 'host' as const, reply: item.status === 'submitted' })),
+  ].sort((a, b) => Number(b.reply) - Number(a.reply));
+  // Die Reihenfolge im Dokument gilt auch für die Tastatur und den Screenreader.
+  const incoming = [
+    {
+      title: t.received,
+      icon: 'percent',
+      count: mine.items.length,
+      reply: mine.items.some(invited),
+      content: (
+        <ReceivedSplits mine={{ ...mine, items: [...mine.items].sort(invitesFirst) }} user={user} say={say} />
+      ),
+    },
+    {
+      title: guests.title,
+      icon: 'edit',
+      count: posts.length,
+      reply: posts.some((post) => post.reply),
+      content: <GuestPosts posts={posts} payoutReady={mine.payout_ready} />,
+    },
+    {
+      title: packs.offers,
+      icon: 'collections',
+      count: offers.length,
+      reply: offers.some(invited),
+      content: <JointOffers offers={[...offers].sort(invitesFirst)} ready={secured && mine.payout_ready} />,
+    },
+  ] as const;
+  const groups = incoming.filter(({ count }) => count > 0).sort((a, b) => Number(b.reply) - Number(a.reply));
+  const compact = groups.length > 0 || items.length > 0 || Boolean(income?.length);
+
   return (
-    <Shell
-      view="collab"
-      actions={
-        secured && (
-          <button type="button" className="btn" onClick={() => setAdding(true)}>
-            <Icon name="plus" size={18} />
-            {t.share}
-          </button>
-        )
-      }
-    >
-      <p className="sub">{t.lead}</p>
-      {!secured && (
-        <SplitHint text={[t.secure]}>
-          <SecondFactorLink user={user} path="/studio/kooperationen" />
-        </SplitHint>
-      )}
+    <Shell view="collab">
+      <CollabStart compact={compact} onShare={() => setAdding(true)} />
       {secured && !mine.payout_ready && needsPayout && (
         <SplitHint text={t.needsPayout}>
           <button type="button" className="btn primary" onClick={() => open({ kind: 'payout' })}>
@@ -262,11 +315,13 @@ export function Collab({
           </button>
         </SplitHint>
       )}
-      <section className="panel" aria-labelledby="splits-given">
-        <header>
-          <h2 id="splits-given">{t.given}</h2>
-        </header>
-        {items.length ? (
+      {groups.map(({ title, icon, reply, content }) => (
+        <Activity key={icon} title={title} icon={icon} reply={reply}>
+          {content}
+        </Activity>
+      ))}
+      {items.length > 0 && (
+        <Activity title={t.given} icon="share">
           <ul>
             {items.map((split) => (
               <li className="post-row refer-row" key={split.id}>
@@ -304,35 +359,14 @@ export function Collab({
               </li>
             ))}
           </ul>
-        ) : (
-          <div className="nothing">
-            <p>{t.givenNone}</p>
-          </div>
-        )}
-      </section>
+        </Activity>
+      )}
       <p className="err" role="alert">
         {error}
       </p>
-      <section className="panel" aria-labelledby="splits-received">
-        <header>
-          <h2 id="splits-received">{t.received}</h2>
-        </header>
-        {mine.items.length ? (
-          <ReceivedSplits mine={mine} user={user} say={say} />
-        ) : (
-          <div className="nothing">
-            <p>{t.receivedNone}</p>
-          </div>
-        )}
-      </section>
-      <JointOffers offers={offers} ready={secured && mine.payout_ready} />
-      <GuestPosts hosting={hosting} writing={writing} payoutReady={mine.payout_ready} />
       {income &&
         (income.length > 0 || [...mine.items, ...offers].some(({ status }) => status === 'active')) && (
-          <section className="panel" aria-labelledby="splits-income">
-            <header>
-              <h2 id="splits-income">{t.income}</h2>
-            </header>
+          <Activity title={t.income} icon="receipt">
             {income.length ? (
               <ul className="rows inner-rows">
                 {income.map((share) => (
@@ -359,9 +393,9 @@ export function Collab({
                 ))}
               </ul>
             ) : (
-              <p className="nothing">{t.incomeNone}</p>
+              <p className={styles.noIncome}>{t.incomeNone}</p>
             )}
-          </section>
+          </Activity>
         )}
       {adding && (
         <ShareDialog

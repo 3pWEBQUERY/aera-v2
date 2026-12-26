@@ -6,7 +6,7 @@ const most = SPLIT_MAX_BPS / 100;
 export const guestsDe = {
   guests: {
     title: 'Gast-Beiträge',
-    none: 'Lade jemanden ein, einen Beitrag für deine Seite zu schreiben. Einladungen an dich erscheinen auch hier.',
+    intro: 'Lade jemanden ein, für deine Seite zu schreiben. Du prüfst den Entwurf vor der Veröffentlichung.',
     invite: 'Gast einladen',
     to: 'Wen lädst du ein?',
     toHint: 'Adresse der Seite oder nur der Name darin, zum Beispiel lea.',
