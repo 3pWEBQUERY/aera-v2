@@ -14,7 +14,8 @@ Mit ⌘U laufen die Tests. Sie verwenden isolierte Testdaten und erzeugen keine 
 - Die E-Mail-Anmeldung unterstützt Universal Links und das Einfügen eines selbst angeforderten Links. Den Spam-Schutz implementiert `Core/SignIn.swift` mit CryptoKit nach dem Protokoll aus `packages/core/src/proof.ts`.
 - Die App lädt das eigene Konto über `/v1/me`. Bei aktiviertem zweiten Faktor folgt die Bestätigung vor der Freigabe. Sitzung und CSRF-Wert liegen gerätegebunden im Schlüsselbund. Anfragen mit Sitzungsdaten bleiben auf der Hauptdomain und folgen keinen Weiterleitungen.
 - Nach dem Wechsel von einer älteren Version ist eine erneute Anmeldung nötig. Bereits gemerkte Beiträge bleiben im Konto. Für den Offlinezugriff müssen sie erneut gespeichert werden. Der Offline-Speicher verwendet strukturierte Beitragsdaten und Bilder mit iOS-Dateischutz.
-- Für verschlüsselte Nachrichten muss ein bereits registrierter Schlüssel über eine passwortgeschützte `.ovkey`-Sicherung vom bisherigen Gerät importiert werden. Die App speichert private Schlüssel im Schlüsselbund. Sie ersetzt bestehende Schlüssel nicht automatisch. Bei einer Änderung der Empfänger ist eine Bestätigung erforderlich.
+- Beim Öffnen des Postfachs oder eines Chats registriert die App bei Bedarf den ersten Nachrichtenschlüssel. Ein vorhandener Schlüssel bleibt gültig. Die App übernimmt ihn automatisch aus dem lokalen oder synchronisierten iCloud-Schlüsselbund. Sitzung und bestätigte Empfänger bleiben gerätegebunden.
+- Fehlt der Schlüssel, erscheint auf dem neuen Gerät ein Prüfcode. Öffne das Postfach auf dem bisherigen Gerät oder im bisherigen Browser und bestätige nur übereinstimmende Codes. Die API vermittelt die signierte, verschlüsselte Übertragung für höchstens drei Minuten. Eine vorhandene passwortgeschützte `.ovkey`-Sicherung bleibt nach abgebrochener Kopplung als Wiederherstellungsoption verfügbar.
 
 ## Integration und Betrieb
 

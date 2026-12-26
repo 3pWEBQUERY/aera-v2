@@ -7,7 +7,7 @@ enum ChatError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalid: "Die Nachricht konnte nicht sicher geprüft werden."
-        case .identity: "Importiere deine Ovateo-Schlüsselsicherung von deinem bisherigen Gerät."
+        case .identity: "Öffne dein bisheriges Postfach und bestätige die Verbindung."
         case .changed: "Die Empfängerschlüssel haben sich geändert. Prüfe sie vor dem Senden."
         case .unavailable: "Ein Schlüssel fehlt noch. Versuche es später erneut."
         case .password: "Prüfe die Sicherung und das Passwort. Zum Sichern sind mindestens 14 Zeichen nötig."
@@ -50,14 +50,25 @@ struct InboxIdentity {
     }
     private static func slot(_ owner: String, _ kid: String) -> String { "inbox." + owner + "." + kid }
     static func load(_ owner: String, expected: String) throws -> Self? {
-        guard !expected.isEmpty, let data = try SecureStorage.read(slot(owner, expected)), data.count == 64 else { return nil }
-        let identity = try Self(encryption: .init(rawRepresentation: data.prefix(32)), signing: .init(rawRepresentation: data.suffix(32)))
-        guard identity.kid == expected else { throw ChatError.identity }
-        return identity
+        guard !owner.isEmpty, !expected.isEmpty else { return nil }
+        let name = slot(owner, expected)
+        let local = try SecureStorage.read(name)
+        let synced = try? SecureStorage.read(name, synchronized: true)
+        guard let data = local ?? synced else { return nil }
+        guard data.count == 64 else { throw ChatError.identity }
+        let pair = try Self(encryption: .init(rawRepresentation: data.prefix(32)), signing: .init(rawRepresentation: data.suffix(32)))
+        guard pair.kid == expected else { throw ChatError.identity }
+        // A device-only copy keeps the inbox usable when iCloud Keychain is disabled later.
+        if local == nil { try SecureStorage.save(data, as: name) }
+        if synced == nil { try? SecureStorage.save(data, as: name, synchronized: true) }
+        return pair
     }
     func persist(owner: String) throws {
         guard !owner.isEmpty else { throw ChatError.identity }
-        try SecureStorage.save(encryption.rawRepresentation + signing.rawRepresentation, as: Self.slot(owner, kid))
+        let name = Self.slot(owner, kid)
+        let data = encryption.rawRepresentation + signing.rawRepresentation
+        try SecureStorage.save(data, as: name)
+        try? SecureStorage.save(data, as: name, synchronized: true)
     }
 
     private func signed(_ payload: Any, type: String) throws -> String {
@@ -214,11 +225,7 @@ struct InboxIdentity {
                             "p2s": salt.base64URL, "enc": "A256GCM"]).data().base64URL
         let cek = SymmetricKey(size: .bits256)
         let wrapped = try AES.KeyWrap.wrap(cek, using: Self.backupKey(password, salt: salt))
-        var enc = Self.jwk(encryption.publicKey.x963Representation)
-        enc["d"] = encryption.rawRepresentation.base64URL
-        var sign = Self.jwk(signing.publicKey.x963Representation)
-        sign["d"] = signing.rawRepresentation.base64URL
-        let clear = try Record(["public": publicPart, "enc": enc, "sign": sign]).data()
+        let clear = try serialized()
         let box = try AES.GCM.seal(clear, using: cek, authenticating: Data(h.utf8))
         return Data([h, wrapped.base64URL, Data(box.nonce).base64URL, box.ciphertext.base64URL, box.tag.base64URL].joined(separator: ".").utf8)
     }
@@ -231,9 +238,83 @@ struct InboxIdentity {
               h["p2c"].number == 220000 else { throw ChatError.password }
         let key = try AES.KeyWrap.unwrap(Record(parts[1]).bytes, using: backupKey(password, salt: h["p2s"].bytes))
         let box = try AES.GCM.SealedBox(nonce: .init(data: Record(parts[2]).bytes), ciphertext: Record(parts[3]).bytes, tag: Record(parts[4]).bytes)
-        let identity = try Record(data: AES.GCM.open(box, using: key, authenticating: Data(parts[0].utf8)))
+        return try fromSerialized(AES.GCM.open(box, using: key, authenticating: Data(parts[0].utf8)), expected: expected)
+    }
+
+    private func serialized() throws -> Data {
+        var enc = Self.jwk(encryption.publicKey.x963Representation)
+        enc["d"] = encryption.rawRepresentation.base64URL
+        var sign = Self.jwk(signing.publicKey.x963Representation)
+        sign["d"] = signing.rawRepresentation.base64URL
+        return try Record(["public": publicPart, "enc": enc, "sign": sign]).data()
+    }
+
+    private static func fromSerialized(_ data: Data, expected: String) throws -> Self {
+        let identity = try Record(data: data)
         let recovered = try Self(encryption: .init(rawRepresentation: identity["enc"]["d"].bytes), signing: .init(rawRepresentation: identity["sign"]["d"].bytes))
         guard recovered.kid == expected, identity["public"]["kid"].string == expected else { throw ChatError.identity }
         return recovered
+    }
+}
+
+extension InboxIdentity {
+    private static let syncType = "ovateo.inbox.sync.v1"
+
+    private static func validate(_ part: Record) throws -> String {
+        let enc = try part["enc"].bytes, sign = try part["sign"].bytes
+        let id = try identifier(enc, sign)
+        guard part["kid"].string == id else { throw ChatError.invalid }
+        _ = try P256.KeyAgreement.PublicKey(x963Representation: enc)
+        _ = try P256.Signing.PublicKey(x963Representation: sign)
+        return id
+    }
+
+    static func pairingCode(_ target: Record) throws -> String {
+        let id = try validate(target)
+        let bytes = try Record(id).bytes
+        return stride(from: 0, to: 8, by: 2).map {
+            String(format: "%02X%02X", bytes[$0], bytes[$0 + 1])
+        }.joined(separator: " ")
+    }
+
+    /// Only after the user has compared the two locally derived codes.
+    func transfer(owner: String, request: String, target: Record) throws -> String {
+        let id = try Self.validate(target)
+        guard id != kid else { throw ChatError.invalid }
+        let ephemeral = P256.KeyAgreement.PrivateKey()
+        let shared = try ephemeral.sharedSecretFromKeyAgreement(with: .init(x963Representation: target["enc"].bytes))
+        let h = try Record(["typ": Self.syncType, "alg": Self.wrapping, "enc": "A256GCM", "kid": id,
+                            "epk": Self.jwk(ephemeral.publicKey.x963Representation)] as [String: Any]).data().base64URL
+        let key = SymmetricKey(size: .bits256)
+        let wrapped = try AES.KeyWrap.wrap(key, using: Self.wrappingKey(shared))
+        let box = try AES.GCM.seal(serialized(), using: key, authenticating: Data(h.utf8))
+        let wire = [h, wrapped.base64URL, Data(box.nonce).base64URL, box.ciphertext.base64URL, box.tag.base64URL].joined(separator: ".")
+        return try signed(["owner": owner, "request": request, "target": id, "box": wire], type: Self.syncType)
+    }
+
+    func receive(_ wire: String, owner: String, request: String, sender: Record) throws -> Self {
+        let expected = try Self.validate(sender)
+        let parts = wire.components(separatedBy: ".")
+        guard wire.utf8.count <= 6400, parts.count == 3 else { throw ChatError.invalid }
+        let signer = try P256.Signing.PublicKey(x963Representation: sender["sign"].bytes)
+        let signature = try P256.Signing.ECDSASignature(rawRepresentation: Record(parts[2]).bytes)
+        guard signer.isValidSignature(signature, for: Data((parts[0] + "." + parts[1]).utf8)) else { throw ChatError.invalid }
+        let header = try Record(data: Record(parts[0]).bytes)
+        let claim = try Record(data: Record(parts[1]).bytes)
+        guard header["typ"].string == Self.syncType, header["kid"].string == expected, header["alg"].string == "ES256",
+              claim["owner"].string == owner, claim["request"].string == request, claim["target"].string == kid else {
+            throw ChatError.invalid
+        }
+        let fields = claim["box"].string.components(separatedBy: ".")
+        guard fields.count == 5 else { throw ChatError.invalid }
+        let h = try Record(data: Record(fields[0]).bytes)
+        let epk = h["epk"]
+        guard h["alg"].string == Self.wrapping, h["enc"].string == "A256GCM", h["typ"].string == Self.syncType,
+              h["kid"].string == kid, epk["kty"].string == "EC", epk["crv"].string == "P-256" else { throw ChatError.invalid }
+        let point = try Data([4]) + epk["x"].bytes + epk["y"].bytes
+        let secret = try encryption.sharedSecretFromKeyAgreement(with: .init(x963Representation: point))
+        let key = try AES.KeyWrap.unwrap(Record(fields[1]).bytes, using: Self.wrappingKey(secret))
+        let box = try AES.GCM.SealedBox(nonce: .init(data: Record(fields[2]).bytes), ciphertext: Record(fields[3]).bytes, tag: Record(fields[4]).bytes)
+        return try Self.fromSerialized(AES.GCM.open(box, using: key, authenticating: Data(fields[0].utf8)), expected: expected)
     }
 }

@@ -14,6 +14,7 @@ struct InboxView: View {
 
     var body: some View {
         List {
+            InboxSyncPanel()
             Section {
                 Picker("Nachrichten anzeigen", selection: $onlyUnread) {
                     Text("Alle").tag(false)
@@ -59,6 +60,7 @@ struct InboxView: View {
             }
             if cursor != nil && error == nil { Button("Mehr laden") { Task { await load(more: true) } }.disabled(busy) }
         }
+        .syncInbox()
         .navigationTitle("Postfach")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

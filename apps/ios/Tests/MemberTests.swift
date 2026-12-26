@@ -4,6 +4,7 @@ import XCTest
 @MainActor final class TestTransport: Transport {
     struct Call { let method: HTTPMethod; let path: String; let body: Data? }
     var calls: [Call] = []
+    var respond: ((Call) throws -> Data?)?
     var imageData: [String: Data] = [:]
     var marker: String? = "first"
     var erased = false
@@ -43,7 +44,9 @@ import XCTest
     func sessionMarker() async -> String? { marker }
     func erase() async { erased = true; marker = nil }
     func request(_ path: String, method: HTTPMethod, body: Data?, key: String?) async throws -> Data {
-        calls.append(Call(method: method, path: path, body: body))
+        let call = Call(method: method, path: path, body: body)
+        calls.append(call)
+        if let data = try respond?(call) { return data }
         if let error = failures[path] { throw error }
         if method != .get { return Data((responses[path] ?? "").utf8) }
         if let image = imageData[path] { return image }

@@ -1,8 +1,31 @@
 import XCTest
 
-/// Explicit, read-only run on an already signed-in development device.
+/// Explicit navigation checks on an already signed-in development device.
 /// Keep this scheme separate from the ordinary simulator suite.
 @MainActor final class MemberNavigationTests: XCTestCase {
+  /// The signed-in member may receive a pairing request. Never approve it in a device test.
+  func testInboxConnection() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launch()
+    let tab = app.tabBars.buttons["Postfach"].firstMatch
+    guard tab.waitForExistence(timeout: 20) else { throw XCTSkip("Keine aktive Mitgliedersitzung.") }
+    tab.tap()
+    let code = app.descendants(matching: .any)["inbox-pairing-code"].firstMatch
+    let pending = code.waitForExistence(timeout: 10)
+    XCTAssertFalse(app.buttons["Schlüssel importieren"].exists)
+    XCTAssertFalse(app.secureTextFields["Passwort der Sicherung"].exists)
+    XCTAssertFalse(app.buttons["Erneut verbinden"].exists)
+    XCTAssertFalse(app.staticTexts["Postfach wird synchronisiert …"].exists)
+    if pending {
+      XCTAssertTrue(code.isHittable)
+      print("OVCHECK Geräteanfrage sichtbar, keine Freigabe erteilt")
+    } else {
+      XCTAssertTrue(app.navigationBars["Postfach"].exists)
+      print("OVCHECK Postfach ohne manuelle Wiederherstellung geöffnet")
+    }
+  }
+
   func testCreatorOffersAndComments() throws {
     continueAfterFailure = false
     let app = XCUIApplication()

@@ -1,12 +1,26 @@
 /** Texts of the inbox, for creators and fans. */
 export const inboxIt = {
   inbox: {
+    sync: {
+      title: 'Collega la posta',
+      question: 'Collegare un nuovo dispositivo?',
+      wait: 'Apri la posta sul dispositivo o nel browser precedente e conferma questo codice entro tre minuti.',
+      approve:
+        'Il dispositivo avrà accesso ai messaggi passati e futuri. Conferma solo se vedi lo stesso codice sul tuo nuovo dispositivo.',
+      allow: 'I codici coincidono',
+      deny: 'Rifiuta',
+      cancel: 'Annulla',
+      expired: 'La richiesta è stata rifiutata, interrotta o è scaduta.',
+      busy: 'Un altro dispositivo attende la conferma. Completa prima il collegamento.',
+      failed: 'Impossibile sincronizzare la posta.',
+      cancelled: 'Collegamento annullato.',
+    },
     direct: {
       waiting: 'Per avviare la chat sicura, entrambi dovete aprire Ovateo dopo aver effettuato l’accesso.',
       explain:
         'Messaggi, reazioni e file vengono cifrati sul dispositivo. Il codice di sicurezza viene salvato automaticamente al primo contatto. Ovateo vede i partecipanti, gli orari e i dati di pagamento.',
       resetWarn:
-        'La nuova chiave vale per tutte le chat singole e di gruppo. Non apre i messaggi precedenti. Anche gli altri dispositivi richiedono il nuovo file.',
+        'La nuova chiave vale per tutte le chat private e di gruppo. Non consente di leggere i messaggi precedenti. Ricollega gli altri dispositivi.',
       plain: 'Senza crittografia end-to-end',
       creator: 'Creator',
       member: 'Membro',
@@ -24,13 +38,13 @@ export const inboxIt = {
       compare:
         'Confronta i codici con i membri su un altro canale. Conferma solo i destinatari conosciuti. Anche il team autorizzato del creator può leggere i messaggi.',
       backup: 'Salva chiave',
-      restore: 'Importa chiave',
+      restore: 'Ripristina da un backup',
       backupHint:
-        'Conserva il file e la password separatamente. Servono entrambi se cambi browser o cancelli i dati. Ovateo non può recuperare la chiave.',
+        'Conferma il collegamento nella posta attuale per aggiungere un dispositivo. Puoi conservare un backup e la relativa password separatamente in caso di perdita di tutti i dispositivi collegati.',
       password: 'Password del file (almeno 14 caratteri)',
       reset: 'Sostituisci chiave',
       resetWarn:
-        'Vale per tutti i gruppi. Con la nuova chiave non puoi leggere i messaggi precedenti. Anche sugli altri dispositivi serve il nuovo file.',
+        'La nuova chiave vale per tutte le chat private e di gruppo. Non consente di leggere i messaggi precedenti. Ricollega gli altri dispositivi.',
       resetCheck: 'Voglio creare una nuova chiave.',
       keyError: 'Verifica il file e la password o riprova.',
       unavailable: 'Crittografia non disponibile. Consenti la memoria locale e apri Ovateo tramite HTTPS.',

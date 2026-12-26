@@ -54,6 +54,7 @@
 		CFAE1A965D32C911C6E5D85E /* CreatorChannels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A5DC22589EF896FE2EBFCB /* CreatorChannels.swift */; };
 		D440CD52CA3E5543CC60BAD8 /* DiscussionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B319C9AF1EE3D1FFA43C40C7 /* DiscussionTests.swift */; };
 		DC2D53C6E46543A8A3FDB7FA /* InboxIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0935976445ED6CCFC789173 /* InboxIdentity.swift */; };
+		E3B6BC2F236E24F0126F498A /* InboxSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99331838F2AA362B9DC69E8C /* InboxSync.swift */; };
 		F1F13F37D9925ED92290FE96 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CA3CADC81E34D795118E3811 /* Assets.xcassets */; };
 		FB1437B36DE025F9A913AB30 /* CreatorLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031D8DD60C1542ED1A0D23C7 /* CreatorLinks.swift */; };
 /* End PBXBuildFile section */
@@ -102,6 +103,7 @@
 		8578D9241DE5023C3E80DC9F /* MemberInfo.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = MemberInfo.json; sourceTree = "<group>"; };
 		960594F58946F3F4E0AAF0A7 /* InboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxView.swift; sourceTree = "<group>"; };
 		96E11332CD429A626CB64E0F /* Payments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Payments.swift; sourceTree = "<group>"; };
+		99331838F2AA362B9DC69E8C /* InboxSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxSync.swift; sourceTree = "<group>"; };
 		99CF0CA8DA87A7A83705368C /* DiscoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoveryView.swift; sourceTree = "<group>"; };
 		9A75CBDF18F565EF4EC1D956 /* Ovateo.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Ovateo.entitlements; sourceTree = "<group>"; };
 		9DCD16767E8919B345308777 /* MemberTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberTabs.swift; sourceTree = "<group>"; };
@@ -173,6 +175,7 @@
 				21B5283E57EDBB576573227A /* Conversation.swift */,
 				031D8DD60C1542ED1A0D23C7 /* CreatorLinks.swift */,
 				7E2ADEC75077E903575D2F6E /* Discussion.swift */,
+				99331838F2AA362B9DC69E8C /* InboxSync.swift */,
 				3FEF20C2C730D31485B2E4D6 /* Learning.swift */,
 				3AEA3697DA3FD3EDD0E1C20B /* MemberSheet.swift */,
 				96E11332CD429A626CB64E0F /* Payments.swift */,
@@ -424,6 +427,7 @@
 				878C0CB520D152A2F6E08807 /* Discussion.swift in Sources */,
 				833D67D9E3115B0819C85B8B /* HomeView.swift in Sources */,
 				DC2D53C6E46543A8A3FDB7FA /* InboxIdentity.swift in Sources */,
+				E3B6BC2F236E24F0126F498A /* InboxSync.swift in Sources */,
 				8C82BD1251EB626271E9FE72 /* InboxView.swift in Sources */,
 				199B1A0A6D38C4B7C5B58957 /* Keychain.swift in Sources */,
 				3071DC03718D4E8D3BCDCF33 /* Learning.swift in Sources */,

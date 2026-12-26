@@ -4,6 +4,7 @@ import SwiftUI
     enum Phase: Equatable { case checking, signedOut, confirmation, signedIn, unavailable(String) }
     private(set) var phase = Phase.checking
     private(set) var member: Member?
+    private(set) var inboxSync = InboxSync()
     private(set) var revision = 0
     private(set) var signingOut = false
     var destination: Destination?
@@ -30,6 +31,7 @@ import SwiftUI
         api.clear()
         push.endSession()
         shelf.clear()
+        inboxSync = InboxSync()
         member = nil
         showNotices = false
         destination = nil
@@ -49,7 +51,7 @@ import SwiftUI
             let account: Member = try await api.get("/me")
             guard id == checkID else { return }
             if account.mfaRequired { lock(.confirmation); return }
-            if account.id != member?.id { api.clear() }
+            if account.id != member?.id { api.clear(); inboxSync = InboxSync() }
             member = account
             signInPage = nil
             phase = .signedIn

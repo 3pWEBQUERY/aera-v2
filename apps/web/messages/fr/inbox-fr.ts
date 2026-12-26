@@ -1,12 +1,26 @@
 /** Texts of the inbox, for creators and fans. */
 export const inboxFr = {
   inbox: {
+    sync: {
+      title: 'Connecter la messagerie',
+      question: 'Connecter un nouvel appareil ?',
+      wait: 'Ouvre ta messagerie sur ton ancien appareil ou navigateur. Confirmes-y ce code dans les trois minutes.',
+      approve:
+        'Cet appareil aura accès à tes messages passés et futurs. Ne confirme que si le même code apparaît sur ton propre nouvel appareil.',
+      allow: 'Les codes correspondent',
+      deny: 'Refuser',
+      cancel: 'Annuler',
+      expired: 'La demande a été refusée, interrompue ou a expiré.',
+      busy: 'Un autre appareil attend ton accord. Termine d’abord sa connexion.',
+      failed: 'Impossible de synchroniser ta messagerie.',
+      cancelled: 'Connexion annulée.',
+    },
     direct: {
       waiting: 'Pour démarrer le chat sécurisé, chacun doit ouvrir Ovateo en étant connecté.',
       explain:
         'Les messages, réactions et fichiers sont chiffrés sur votre appareil. Le code de sécurité est enregistré automatiquement au premier contact. Ovateo voit les participants, les horaires et les données de paiement.',
       resetWarn:
-        'La nouvelle clé concerne toutes vos conversations privées et de groupe. Elle ne déchiffre pas les anciens messages. Les autres appareils ont aussi besoin du nouveau fichier.',
+        'La nouvelle clé concerne toutes les discussions privées et de groupe. Elle ne permet pas de lire les anciens messages. Reconnecte ensuite tes autres appareils.',
       plain: 'Sans chiffrement de bout en bout',
       creator: 'Créateur',
       member: 'Membre',
@@ -24,13 +38,13 @@ export const inboxFr = {
       compare:
         'Compare les codes avec les membres par un autre canal. Confirme seulement les destinataires connus. L’équipe autorisée du créateur peut aussi lire les messages.',
       backup: 'Sauvegarder la clé',
-      restore: 'Importer la clé',
+      restore: 'Restaurer une sauvegarde',
       backupHint:
-        'Conserve le fichier de clé et le mot de passe séparément. Il faut les deux après un changement de navigateur ou un effacement des données. Ovateo ne peut pas récupérer ta clé.',
+        'Confirme la connexion dans ta messagerie actuelle pour ajouter un appareil. Conserve une sauvegarde facultative et son mot de passe séparément en cas de perte de tous tes appareils connectés.',
       password: 'Mot de passe du fichier (14 caractères minimum)',
       reset: 'Remplacer la clé',
       resetWarn:
-        'Cela touche tous tes groupes. La nouvelle clé ne permet pas de lire les anciens messages. Il faut aussi le nouveau fichier sur tes autres appareils.',
+        'La nouvelle clé concerne toutes les discussions privées et de groupe. Elle ne permet pas de lire les anciens messages. Reconnecte ensuite tes autres appareils.',
       resetCheck: 'Je souhaite créer une nouvelle clé.',
       keyError: 'Vérifie le fichier et le mot de passe ou réessaie.',
       unavailable: 'Chiffrement indisponible. Autorise le stockage local et ouvre Ovateo en HTTPS.',

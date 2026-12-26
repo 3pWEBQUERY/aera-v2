@@ -2,12 +2,12 @@ import Foundation
 import Security
 
 enum SecureStorage {
-    static func query(_ account: String) -> [String: Any] {
+    static func query(_ account: String, synchronized: Bool = false) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.ovateo.members",
-         kSecAttrAccount as String: account, kSecAttrSynchronizable as String: false]
+         kSecAttrAccount as String: account, kSecAttrSynchronizable as String: synchronized]
     }
-    static func read(_ account: String) throws -> Data? {
-        var query = query(account)
+    static func read(_ account: String, synchronized: Bool = false) throws -> Data? {
+        var query = query(account, synchronized: synchronized)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
@@ -16,16 +16,16 @@ enum SecureStorage {
         guard code == errSecSuccess, let data = result as? Data else { throw APIError.unexpected }
         return data
     }
-    static func save(_ data: Data, as account: String) throws {
-        let query = query(account)
-        let attrs = [kSecValueData as String: data as Any, kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
+    static func save(_ data: Data, as account: String, synchronized: Bool = false) throws {
+        let query = query(account, synchronized: synchronized)
+        let attrs = [kSecValueData as String: data as Any, kSecAttrAccessible as String: synchronized ? kSecAttrAccessibleWhenUnlocked : kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
         let status = SecItemUpdate(query as CFDictionary, attrs as CFDictionary)
         if status == errSecSuccess { return }
         guard status == errSecItemNotFound,
               SecItemAdd(query.merging(attrs) { _, v in v } as CFDictionary, nil) == errSecSuccess else { throw APIError.unexpected }
     }
-    static func remove(_ account: String) {
-        SecItemDelete(query(account) as CFDictionary)
+    static func remove(_ account: String, synchronized: Bool = false) {
+        SecItemDelete(query(account, synchronized: synchronized) as CFDictionary)
     }
 }
 

@@ -243,3 +243,107 @@ final class NativeMemberTests: XCTestCase {
         XCTAssertEqual(profile.offers.map(\.rawValue),["tiers","courses"])
     }
 }
+
+extension NativeMemberTests {
+    func testInboxPairingIsBoundToBothDevicesAccountAndRequest() throws {
+        let sender = try InboxIdentity(), target = try InboxIdentity(), other = try InboxIdentity()
+        let owner = UUID().uuidString.lowercased(), id = UUID().uuidString.lowercased()
+        let wire = try sender.transfer(owner: owner, request: id, target: Record(target.publicPart))
+        let key = Record(sender.publicPart)
+        XCTAssertEqual(try target.receive(wire, owner: owner, request: id, sender: key).publicPart, sender.publicPart)
+        XCTAssertThrowsError(try target.receive(wire, owner: "other", request: id, sender: key))
+        XCTAssertThrowsError(try target.receive(wire, owner: owner, request: "other", sender: key))
+        XCTAssertThrowsError(try other.receive(wire, owner: owner, request: id, sender: key))
+        XCTAssertThrowsError(try target.receive(wire, owner: owner, request: id, sender: Record(other.publicPart)))
+        var invalid = target.publicPart
+        invalid["enc"] = other.publicPart["enc"]
+        XCTAssertThrowsError(try InboxIdentity.pairingCode(Record(invalid)))
+        XCTAssertThrowsError(try sender.transfer(owner: owner, request: id, target: Record(invalid)))
+    }
+
+    @MainActor func testInboxSyncUsesTrustedDeviceWithoutApprovalOrReplacement() async throws {
+        let transport = TestTransport()
+        let session = transport.makeSession()
+        await session.verify()
+        let owner = try XCTUnwrap(session.member?.id)
+        let identity = try InboxIdentity()
+        let name = "inbox." + owner + "." + identity.kid
+        defer {
+            SecureStorage.remove(name)
+            SecureStorage.remove(name, synchronized: true)
+        }
+        try identity.persist(owner: owner)
+        let keychainCopy = try SecureStorage.read(name, synchronized: true)
+        XCTAssertNotNil(keychainCopy)
+        SecureStorage.remove(name)
+        transport.responses["/v1/inbox/key"] = String(decoding: try Record(["owner": owner, "key": identity.publicPart] as [String:Any]).data(), as: UTF8.self)
+        transport.responses["/v1/inbox/sync"] = #"{"pending":null}"#
+        await session.inboxSync.update(session)
+        guard case .ready = session.inboxSync.status else { return XCTFail("Kein automatischer Zugriff") }
+        XCTAssertEqual(try SecureStorage.read(name), keychainCopy)
+        XCTAssertTrue(transport.calls.allSatisfy { $0.method == .get })
+        XCTAssertNil(try InboxIdentity.load("different-owner", expected: identity.kid))
+        SecureStorage.remove(name, synchronized: true)
+        XCTAssertEqual(try InboxIdentity.load(owner, expected: identity.kid)?.publicPart, identity.publicPart)
+        XCTAssertEqual(try SecureStorage.read(name, synchronized: true), keychainCopy)
+    }
+}
+
+extension NativeMemberTests {
+    @MainActor func testInboxSyncWaitsForApprovalThenUnlocksAndAcknowledges() async throws {
+        let transport = TestTransport()
+        let session = transport.makeSession()
+        await session.verify()
+        let owner = try XCTUnwrap(session.member?.id)
+        let sender = try InboxIdentity(), request = UUID().uuidString.lowercased()
+        let name = "inbox." + owner + "." + sender.kid
+        defer {
+            SecureStorage.remove(name)
+            SecureStorage.remove(name, synchronized: true)
+        }
+        transport.responses["/v1/inbox/key"] = String(decoding: try Record(["owner": owner, "key": sender.publicPart] as [String:Any]).data(), as: UTF8.self)
+        var pending: [String:Any]?
+        transport.respond = { call in
+            guard call.path == "/v1/inbox/sync" else { return nil }
+            if call.method == .post {
+                var invitation = try Record(data: XCTUnwrap(call.body)).object
+                invitation["id"] = request
+                invitation["mine"] = true
+                pending = invitation
+            }
+            return try Record(["pending": pending as Any? ?? NSNull()]).data()
+        }
+        await session.inboxSync.update(session)
+        guard case let .waiting(code) = session.inboxSync.status else { return XCTFail("Anfrage fehlt") }
+        let target = Record(pending)["target"]
+        XCTAssertEqual(code, try InboxIdentity.pairingCode(target))
+        XCTAssertNil(try InboxIdentity.load(owner, expected: sender.kid))
+        pending?["transfer"] = try sender.transfer(owner: owner, request: request, target: target)
+        await session.inboxSync.update(session)
+        guard case .ready = session.inboxSync.status else { return XCTFail("Verbindung fehlt") }
+        XCTAssertEqual(try InboxIdentity.load(owner, expected: sender.kid)?.publicPart, sender.publicPart)
+        XCTAssertEqual(transport.calls.last?.method, .delete)
+        XCTAssertEqual(transport.calls.last?.path, "/v1/inbox/sync/" + request)
+        XCTAssertFalse(transport.calls.contains { $0.method == .put })
+    }
+
+    @MainActor func testInboxSyncFirstRegistrationNeverOverwrites() async throws {
+        let transport = TestTransport()
+        let session = transport.makeSession()
+        await session.verify()
+        let owner = try XCTUnwrap(session.member?.id)
+        transport.responses["/v1/inbox/key"] = #"{"owner":"alice","key":null}"#
+        await session.inboxSync.update(session)
+        let call = try XCTUnwrap(transport.calls.last)
+        let registration = try Record(data: XCTUnwrap(call.body))
+        let kid = registration["key"]["kid"].string
+        defer {
+            SecureStorage.remove("inbox." + owner + "." + kid)
+            SecureStorage.remove("inbox." + owner + "." + kid, synchronized: true)
+        }
+        XCTAssertEqual(call.method, .put)
+        XCTAssertEqual(call.path, "/v1/inbox/key")
+        XCTAssertTrue(registration.object["previous"] is NSNull)
+        XCTAssertEqual(try InboxIdentity.load(owner, expected: kid)?.kid, kid)
+    }
+}

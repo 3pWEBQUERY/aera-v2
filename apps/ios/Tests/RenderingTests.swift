@@ -51,8 +51,17 @@ import XCTest
         transport.imageData[portrait] = try XCTUnwrap(headshot.jpegData(compressionQuality: 0.9))
         let author = TestTransport.creator.replacingOccurrences(of: #""id":"c""#, with: #""id":"c","avatar":{"url":"\#(portrait)"}"#)
         transport.responses["/v1/creators/lina/contact"] = #"{"can_write_free":true}"#
-        transport.responses["/v1/inbox/directory?creator_id=c"] = #"{"owner":"test-compose","peers":[]}"#
-        transport.responses["/v1/inbox/key"] = #"{"owner":"test-compose","key":{"kid":"unavailable-on-this-device"}}"#
+        transport.responses["/v1/inbox/directory?creator_id=c"] = #"{"owner":"alice","peers":[]}"#
+        let existing = try InboxIdentity()
+        transport.responses["/v1/inbox/key"] = String(decoding: try Record(["owner":"alice", "key":existing.publicPart] as [String:Any]).data(), as: UTF8.self)
+        transport.responses["/v1/inbox/sync"] = #"{"pending":null}"#
+        transport.respond = { call in
+            guard call.path == "/v1/inbox/sync", call.method == .post, let body = call.body else { return nil }
+            var pending = try Record(data: body).object
+            pending["id"] = TestTransport.id
+            pending["mine"] = true
+            return try Record(["pending":pending]).data()
+        }
         transport.responses["/v1/creators/lina"] = """
         {"creator":\(author),"member_count":843,"post_count":24,"messages_enabled":true,"chat_enabled":true,"forum_enabled":true,
         "channels":[{"platform":"twitch","channel":"Atelier","url":"https://www.twitch.tv/atelier"},
@@ -156,13 +165,19 @@ import XCTest
             ("Profil", AnyView(NavigationStack { ProfileView(user: member) }), "/v1/me")
         ]
         for (index, page) in cases.enumerated() {
-            let controller = UIHostingController(rootView: page.1.memberSurface().environment(session).environment(community).tint(.ovateo))
+            let controller = UIHostingController(rootView: page.1.memberSurface().environment(session).environment(community).environment(\.scenePhase, .active).tint(.ovateo))
             window.rootViewController = controller
             window.overrideUserInterfaceStyle = index.isMultiple(of: 2) ? .light : .dark
             window.makeKeyAndVisible()
             controller.view.layoutIfNeeded()
             try await Task.sleep(for: .milliseconds(450))
             XCTAssertTrue(transport.calls.contains { $0.path == page.2 }, page.0)
+            if page.0 == "Nachricht" {
+                guard case .waiting = session.inboxSync.status else {
+                    XCTFail("Die Verbindungsanfrage ist im Nachrichtenfenster nicht sichtbar.")
+                    continue
+                }
+            }
             let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
                 window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
             }

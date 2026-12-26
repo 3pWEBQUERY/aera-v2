@@ -1095,3 +1095,49 @@ label.group-person:has(:checked) {
 .private-file .icon {
   flex: none;
 }
+
+.inbox:has(> .inbox-sync) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.inbox-sync {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.inbox-sync > div:first-child {
+  flex: 1 1 300px;
+}
+.inbox-sync strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.inbox-sync p {
+  font-size: 0.875rem;
+  margin: 5px 0 0;
+}
+.inbox-sync code {
+  font-size: clamp(0.95rem, 4.2vw, 1.2rem);
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.inbox-sync .row {
+  flex-wrap: wrap;
+}
+@media (max-width: 860px) {
+  .inbox.chosen:has(> .inbox-sync) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    height: 100dvh;
+  }
+  .inbox.chosen:has(> .inbox-sync) .inbox-talk {
+    height: auto;
+    min-height: 0;
+  }
+}

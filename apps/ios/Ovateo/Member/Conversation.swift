@@ -33,12 +33,6 @@ import UniformTypeIdentifiers
         try SecureStorage.save(JSONEncoder().encode(fingerprints), as: trust)
         change = false
     }
-    func create(_ api: API) async throws {
-        guard !owner.isEmpty, expected.isEmpty else { throw ChatError.identity }
-        let pair = try InboxIdentity()
-        try pair.persist(owner: owner)
-        _ = try await api.record("/inbox/key", .put, pair.registration(owner: owner))
-    }
 }
 
 struct IdentityControls: View {
@@ -51,33 +45,33 @@ struct IdentityControls: View {
     @State private var restoring = false
     var body: some View {
         if !chat.owner.isEmpty {
-            if chat.expected.isEmpty {
-                ActionButton("Verschlüsselung aktivieren", system: "lock.shield", confirm: "Einen persönlichen Nachrichtenschlüssel auf diesem Gerät anlegen?") {
-                    try await chat.create(session.api); await refresh()
-                }
-            } else if chat.identity == nil {
-                Text("Dein Schlüssel liegt auf einem anderen Gerät. Erstelle dort im Postfach eine verschlüsselte Sicherung und importiere sie hier.")
-                    .font(.footnote)
-                SecureField("Passwort der Sicherung", text: $password)
-                Button("Schlüssel importieren", systemImage: "key") { importer = true }.disabled(password.isEmpty || restoring)
-                    .fileImporter(isPresented: $importer, allowedContentTypes: [.data]) { result in
-                        Task {
-                            restoring = true
-                            defer { restoring = false; password = "" }
-                            do {
-                                let url = try result.get()
-                                let scoped = url.startAccessingSecurityScopedResource()
-                                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                                guard url.pathExtension.lowercased() == "ovkey", (try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max) < 32000 else { throw ChatError.password }
-                                let data = try Data(contentsOf: url)
-                                let expected = chat.expected
-                                let phrase = password
-                                let pair = try await Task.detached { try InboxIdentity.restore(data, password: phrase, expected: expected) }.value
-                                try pair.persist(owner: chat.owner)
-                                await refresh()
-                            } catch { chat.problem = ChatError.password.localizedDescription }
-                        }
+            InboxSyncPanel()
+            if chat.identity == nil {
+                if case .stopped = session.inboxSync.status, !chat.expected.isEmpty {
+                    DisclosureGroup("Mit einer vorhandenen Sicherung wiederherstellen") {
+                        SecureField("Passwort der Sicherung", text: $password)
+                        Button("Sicherung wiederherstellen", systemImage: "key") { importer = true }.disabled(password.isEmpty || restoring)
+                            .fileImporter(isPresented: $importer, allowedContentTypes: [.data]) { result in
+                                Task {
+                                    restoring = true
+                                    defer { restoring = false; password = "" }
+                                    do {
+                                        let url = try result.get()
+                                        let scoped = url.startAccessingSecurityScopedResource()
+                                        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                                        guard url.pathExtension.lowercased() == "ovkey", (try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max) < 32000 else { throw ChatError.password }
+                                        let data = try Data(contentsOf: url)
+                                        let expected = chat.expected
+                                        let phrase = password
+                                        let pair = try await Task.detached { try InboxIdentity.restore(data, password: phrase, expected: expected) }.value
+                                        try pair.persist(owner: chat.owner)
+                                        session.inboxSync.retry()
+                                        await refresh()
+                                    } catch { chat.problem = ChatError.password.localizedDescription }
+                                }
+                            }
                     }
+                }
             } else if chat.change {
                 Text("Die Schlüssel der Teilnehmenden haben sich geändert. Vergleiche die Kennungen auf einem zweiten Weg.")
                 ForEach(chat.fingerprints, id: \.self) { Text($0).font(.caption.monospaced()).textSelection(.enabled) }
@@ -157,6 +151,10 @@ struct ComposeView: View {
                         }
                     }
                 }.task { await load() }.refreshable { await load() }
+                    .syncInbox()
+                    .onChange(of: session.inboxSync.revision) { _, _ in
+                        if chat.identity == nil { Task { await load() } }
+                    }
             }
         }.problem($chat.problem)
     }
@@ -278,6 +276,10 @@ struct ConversationView: View {
             }
         }
         .problem($chat.problem)
+        .syncInbox()
+        .onChange(of: session.inboxSync.revision) { _, _ in
+            if chat.identity == nil { Task { await load() } }
+        }
         .task(id: phase) {
             guard phase == .active else { return }
             await load()
