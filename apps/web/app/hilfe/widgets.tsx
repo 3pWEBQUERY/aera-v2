@@ -21,6 +21,7 @@ export function HelpHeader({ home, origin }: { home: boolean; origin: string }) 
       <nav aria-label={t.label}>
         <a href="/">{t.label}</a>
         <a href="/#themen">{t.topicsLabel}</a>
+        <a href="/anleitungen">{t.guides.nav}</a>
         <a href="/#beliebt">{t.top}</a>
         <a href="#kontakt">{t.contact}</a>
       </nav>
@@ -86,7 +87,7 @@ export function HelpSearch({ initial = '' }: { initial?: string }) {
           </span>
           {matches.map((a) => (
             <a key={a.slug} href={'/artikel/' + a.slug}>
-              <Icon name="file" size={18} />
+              <Icon name={a.video ? 'play' : 'file'} size={18} />
               {a.title}
             </a>
           ))}

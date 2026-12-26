@@ -1,7 +1,22 @@
-import type { Messages } from '@/messages';
+import type { Locale, Messages } from '@/messages';
 import type { IconName } from '@/components/icons';
 
 type Audience = 'Creator' | 'Mitglieder' | 'Konto';
+
+// Die Zeitmarken folgen den eingeblendeten Schritten beider Sprachfassungen.
+const videos = [
+  { slug: 'seite-veroeffentlichen', id: 'tutorial', duration: 136, times: [0, 17, 34, 51, 68, 85, 102, 119] },
+  { slug: 'umfrage', id: 'poll', duration: 36, times: [3, 7, 11, 17, 20, 26, 29] },
+  { slug: 'download', id: 'shop', duration: 36, times: [3, 7, 11, 15, 19, 23, 28, 32] },
+  { slug: 'willkommensnachricht', id: 'auto', duration: 33, times: [3, 7, 10, 15, 19, 24, 28] },
+  { slug: 'finanzierungsziel', id: 'goal', duration: 36, times: [3, 7, 11, 15, 18, 22, 26, 31] },
+  { slug: 'linkseite', id: 'links', duration: 36, times: [3, 7, 10, 14, 18, 22, 27, 30] },
+] as const;
+export type HelpVideo = (typeof videos)[number];
+export const videoLocale = (locale: Locale) => (locale === 'de' ? 'de' : 'en');
+export const videoTime = (seconds: number) =>
+  Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+
 export interface Article {
   slug: string;
   title: string;
@@ -10,10 +25,17 @@ export interface Article {
   path: string;
   action: string;
   hint?: string;
+  video?: HelpVideo;
 }
 
 function topic(slug: string, title: string, icon: IconName, audience: Audience, articles: Article[]) {
-  return { slug, title, icon, audience, articles };
+  return {
+    slug,
+    title,
+    icon,
+    audience,
+    articles: articles.map((a) => ({ ...a, video: videos.find((v) => v.slug === a.slug) })),
+  };
 }
 
 export function helpContent(t: Messages['help']) {
@@ -30,6 +52,7 @@ export function helpContent(t: Messages['help']) {
     ]),
     topic('beitraege', t.topics['beitraege'], 'writing', 'Creator', [
       { slug: 'erster-beitrag', path: '/studio/beitraege', ...t.articles['erster-beitrag'] },
+      { slug: 'umfrage', path: '/studio/beitraege', ...t.articles.umfrage },
       { slug: 'zugang', path: '/studio/beitraege', ...t.articles['zugang'] },
       { slug: 'sammlung', path: '/studio/sammlungen', ...t.articles['sammlung'] },
     ]),
@@ -53,10 +76,12 @@ export function helpContent(t: Messages['help']) {
       { slug: 'waren', path: '/studio/versand', ...t.articles['waren'] },
       { slug: 'monatspaket', path: '/studio/angebote', ...t.articles['monatspaket'] },
       { slug: 'download', path: '/studio/angebote', ...t.articles['download'] },
+      { slug: 'finanzierungsziel', path: '/studio/ziel', ...t.articles.finanzierungsziel },
     ]),
     topic('community', t.topics['community'], 'community', 'Creator', [
       { slug: 'mitglieder', path: '/studio/mitglieder', ...t.articles['mitglieder'] },
       { slug: 'postfach', path: '/studio/postfach', ...t.articles['postfach'] },
+      { slug: 'willkommensnachricht', path: '/studio/automationen', ...t.articles.willkommensnachricht },
     ]),
     topic('mitglied-sein', t.topics['mitglied-sein'], 'heart', 'Mitglieder', [
       { slug: 'folgen', path: '/mitgliedschaften', ...t.articles['folgen'] },
@@ -74,6 +99,7 @@ export function helpContent(t: Messages['help']) {
   const articles = topics.flatMap((t) =>
     t.articles.map((article) => ({ ...article, topic: t.slug, category: t.title })),
   );
+  const guides = videos.map((video) => ({ ...articles.find((a) => a.slug === video.slug)!, video }));
   const popular = [
     'seite-veroeffentlichen',
     'mitgliedschaft',
@@ -107,6 +133,7 @@ export function helpContent(t: Messages['help']) {
             article.intro,
             ...article.steps,
             article.hint,
+            article.video ? [t.guides.title, t.guides.nav, t.guides.keywords].join(' ') : '',
             article.slug === 'zweiter-faktor' ? '2FA MFA' : '',
           ].join(' '),
         );
@@ -125,5 +152,5 @@ export function helpContent(t: Messages['help']) {
       .map((row) => row.article);
   }
 
-  return { topics, articles, popular, search };
+  return { topics, articles, guides, popular, search };
 }
