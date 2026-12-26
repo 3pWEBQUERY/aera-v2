@@ -1716,3 +1716,56 @@ it('bindet nur eigene freigegebene Bilder an gültige Spieler und schützt Stati
     expect(response.body).not.toContain('Nico Blum');
   }
 });
+
+it('zeigt das FM27-Stadionpaket nur für freigegebene Bereiche und respektiert die Bildauswahl', async () => {
+  const c = await creator(h),
+    guest = h.browser();
+  const edit = (body: object) => c.request('POST', '/v1/fm/studio', body);
+  await edit({ op: 'enable', enabled: true });
+  const { id: book } = (await edit({ op: 'book', input: { title: 'Arena', slug: 'arena' } })).json();
+  const packet = season();
+  packet.game = 'FM27';
+  packet.build = '27.2.1+2536568';
+  Object.assign(packet.clubs[0]!, {
+    identity: '899',
+    name: '1. FC Nürnberg',
+    stadium: '#1287',
+    stadiumId: '1287',
+  });
+  Object.assign(packet.matches[0]!, {
+    homeId: '12',
+    home: 'Wrexham',
+    awayId: packet.team,
+    stadiumId: '741',
+    stadium: '#741',
+  });
+  const { id: stand } = (await edit({ op: 'import', book, packet, episode: 8, confirm: true })).json();
+  const read = async (preview = false) =>
+    await (preview ? c : guest).request(
+      'GET',
+      '/v1/fm/read?handle=' +
+        c.handle +
+        '&slug=arena' +
+        (preview ? '&preview=guest&draft=' + stand + '&stand=' + stand : ''),
+    );
+  const save = (hideStadiumPack: boolean) =>
+    edit({ op: 'edit', stand, book, episode: 8, input: { ground: { hideStadiumPack } } });
+  expect((await save(true)).statusCode).toBe(200);
+  const draft = await read(true);
+  expect(draft.statusCode).toBe(200);
+  expect(draft.body).not.toMatch(/max-morlock-stadion|racecourse-ground/);
+  expect((await save(false)).statusCode).toBe(200);
+  expect((await edit({ op: 'release', book, stand })).statusCode).toBe(200);
+  const visible = await read();
+  expect(visible.json().frames[0].stadiumPhotos).toEqual({
+    home: 'max-morlock-stadion',
+    games: { m8: 'racecourse-ground' },
+  });
+  expect(visible.body).not.toMatch(/"stadiumId"|"identity"|#1287|#741/);
+  await edit({ op: 'rule', book, input: { section: 'matches', audience: 'follow' } });
+  const limited = await read();
+  expect(limited.body).not.toContain('racecourse-ground');
+  expect(limited.body).toContain('max-morlock-stadion');
+  await edit({ op: 'rule', book, input: { section: 'club', audience: 'follow' } });
+  expect((await read()).body).not.toContain('stadiumPhotos');
+});

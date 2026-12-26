@@ -9,6 +9,7 @@ import {
   type Book,
   type Offer,
 } from '@aera/core/fm';
+import { illustrateStadiums } from '@aera/core/fm-stadiums';
 import type { DbLike, fm_books, fm_snapshots } from '@aera/db';
 import { notFound, Problem } from '../problem';
 import { paidOffersVisible } from '../creators';
@@ -230,13 +231,20 @@ export function filterFrame(s: fm_snapshots, rules: Rule[], a: Rights) {
   };
   for (const k of Object.keys(d.coverage) as (keyof Snapshot['coverage'])[])
     if (data[k].length) data.coverage[k] = d.coverage[k];
+  const pictures = has('club') && !a.retained;
+  const venues = pictures && has('matches') ? e.venues : undefined;
+  const illustrated =
+    pictures && d.game === 'FM27' && !e.ground?.hideStadiumPack
+      ? illustrateStadiums(d, data, venues)
+      : { venues };
   return {
     ...f,
     data,
+    stadiumPhotos: illustrated.stadiumPhotos,
     editorial: {
       ...e,
-      ground: has('club') && !a.retained ? e.ground : undefined,
-      venues: has('club') && has('matches') && !a.retained ? e.venues : undefined,
+      ground: pictures ? e.ground : undefined,
+      venues: illustrated.venues,
       afterword: has('journey') ? e.afterword : undefined,
       portraits: players && !a.retained ? e.portraits : undefined,
       favourites: players && has('journey') ? e.favourites : undefined,

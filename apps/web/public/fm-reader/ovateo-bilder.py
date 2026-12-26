@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import sys
 from tempfile import NamedTemporaryFile
+from urllib.parse import quote
 from xml.parsers import expat
 
 ROOT = Path.home() / "Library/Application Support"
@@ -177,12 +178,15 @@ def read_squads(reader, path):
             home = {str(g.uid): (g.name or "", g.total_capacity) for g in grounds
                     if club.uid in (g.home_club_uids or ())}
             venues = dict.fromkeys(home)
+            hosts = defaultdict(set)
             for m in matches:
                 if first in (m.home_team_id, m.away_team_id) and m.stadium_uid is not None:
                     venues.setdefault(str(m.stadium_uid), m.stadium_name or m.home_club_name or "")
+                    if m.home_club_name:
+                        hosts[str(m.stadium_uid)].add(m.home_club_name)
             result.append(dict(club=str(club.unique_id), world=str(info.career_id), name=club.name,
                                game=info.game, build=info.build, day=info.game_date.isoformat(),
-                               players=people, home=home, venues=venues))
+                               players=people, home=home, venues=venues, hosts=hosts))
     after = path.stat()
     if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
         raise ValueError("Spielstand wurde während des Lesens geändert")
@@ -219,10 +223,51 @@ section{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(148p
 article{display:grid;gap:6px;padding:9px;background:#fff;border:1px solid #dbd6cb;overflow-wrap:anywhere}
 article img,article span{background:#ecebe6;aspect-ratio:1;width:100%;object-fit:contain}
 article span{display:grid;place-items:center;font-size:13px}.ground img{width:min(100%,580px)}
+.ground{min-width:0;overflow-wrap:anywhere;margin-bottom:18px}.ground p{margin:6px 0;font-weight:bold}
+.ground a{color:inherit}summary{padding:16px 0;cursor:pointer;font-weight:bold}
+.away{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
+.away img{aspect-ratio:1.85;object-fit:cover}
 """
 
 
-def export(squad, output, index, conflicts):
+def catalogue(base):
+    try:
+        rows = json.loads((base / "runtime/fm-stadiums.json").read_text("utf-8"))
+        return {row["id"]: row for row in rows if re.fullmatch(r"[a-z0-9-]+", row["slug"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def ground_preview(squad, uid, entry, base):
+    """The library is already in Ovateo. Keep its attribution and never re-upload it as a personal image."""
+    if not entry or squad["game"] != "FM27":
+        return None
+    teams = entry["teams"]
+    if uid in squad["home"]:
+        if squad["club"] not in teams:
+            return None
+    elif not squad.get("hosts", {}).get(uid, set()).intersection(teams.values()):
+        return None
+    path = base / "stadia" / (entry["slug"] + ".jpg")
+    if path.is_symlink() or not path.is_file():
+        return None
+    try:
+        kind, data = photo(path)
+    except (OSError, ValueError):
+        return None
+    if not entry["link"].startswith(("https://creativecommons.org/", "https://commons.wikimedia.org/")):
+        return None
+    source = "https://commons.wikimedia.org/wiki/File:" + quote(entry["file"].replace(" ", "_"), safe="")
+    name = entry["stadium"]
+    credit = (f'<small><a rel="noreferrer" href="{source}">{escape(entry["file"])}</a>'
+              f' · {escape(entry["credit"])} · <a rel="license noreferrer" href="{escape(entry["link"])}">'
+              f'{escape(entry["license"])}</a> · Wikimedia Commons · verkleinert</small>')
+    content = (f'<img loading="lazy" alt="{escape(name)}" src="data:image/{kind};base64,'
+               + base64.b64encode(data).decode() + '">')
+    return name, content, credit
+
+
+def export(squad, output, index, conflicts, library=None):
     club, home = squad["club"], squad["home"]
     records, blocks = [], []
     sizes = Counter()
@@ -257,14 +302,24 @@ def export(squad, output, index, conflicts):
     title = escape(squad["name"])
     crest = picture("crest", club, squad["name"])
     grounds = []
+    library_count = 0
     for uid, place in squad["venues"].items():
         label = home[uid][0] if uid in home else place
         image = picture("stadium", uid, label or uid)
+        credit = ""
+        if not image and library:
+            match = ground_preview(squad, uid, library.get(uid), Path(__file__).resolve().parent)
+            if match:
+                label, image, credit = match
+                library_count += 1
         if image or uid in home:
             capacity = f' · {home[uid][1]:,} Plätze'.replace(",", " ") if uid in home and home[uid][1] else ""
             grounds.append('<div class="ground">' + image + "<p>" + escape(label or "Heimstadion")
                            + " · #" + escape(uid) + capacity + ("" if image else " · Kein Foto im Paket")
-                           + "</p></div>")
+                           + "</p>" + credit + "</div>")
+        elif uid not in home:
+            grounds.append('<div class="ground"><p>' + escape(label or "Spielort") + ' · #' + escape(uid)
+                           + " · Kein Foto im Paket</p></div>")
     cards = {True: [], False: []}
     first = 0
     for uid, name, is_first in squad["players"]:
@@ -289,7 +344,7 @@ def export(squad, output, index, conflicts):
     atomic(folder / "Bilder.ovateobilder", [prefix, *blocks])
     report = (f'{sizes["player"]} von {len(squad["players"])} Spielerbildern · '
               f'{first} von {len(cards[True])} in der ersten Mannschaft · '
-              f'{sizes["crest"]} Wappen · {sizes["stadium"]} Stadionfotos')
+              f'{sizes["crest"]} Wappen · {sizes["stadium"] + library_count} von {len(squad["venues"])} Stadionfotos')
     html = f"""<!doctype html><html lang="de"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -298,7 +353,10 @@ def export(squad, output, index, conflicts):
 <header>{crest}<div><h1>{title}</h1><small>FM27 · {escape(squad['day'])} · Vereins-ID {escape(club)}</small></div></header>
 <p>{report}</p><small>Zuordnung nach FM-Kennung. {missing} Spieler ohne Treffer. {ambiguous} mehrdeutige Zuordnungen ausgelassen.
 Nur für deine private Vorschau. Vor einer Veröffentlichung die Bildrechte prüfen.</small>
-<h2>Stadion</h2>{''.join(grounds) or '<p>Kein eindeutiger Spielort verfügbar.</p>'}
+<h2>Stadion</h2>{''.join(grounds[:len(home)]) or '<p>Kein eindeutiger Heimspielort verfügbar.</p>'}
+<details><summary>Weitere Spielorte · {len(grounds) - len(home)}</summary>
+<div class="away">{''.join(grounds[len(home):])}</div></details>
+<small>{library_count} Fotos stammen aus dem Ovateo-Stadionpaket. Sie erscheinen automatisch im Vereinsheft und benötigen keinen Upload.</small>
 <h2>Erste Mannschaft</h2><section>{''.join(cards[True])}</section>
 <h2>Weitere Spieler und Leihen</h2><section>{''.join(cards[False])}</section></html>"""
     atomic(folder / "Vorschau.html", [html.encode()])
@@ -336,8 +394,9 @@ def main():
     index, conflicts, errors = find_pictures(base / "graphics", wanted, output)
     if errors:
         print(errors, "Konfigurationsdateien übersprungen.")
+    library = catalogue(Path(__file__).resolve().parent)
     for squad in squads.values():
-        export(squad, output, index, conflicts)
+        export(squad, output, index, conflicts, library)
     print("Lokal gespeichert in", output)
 
 

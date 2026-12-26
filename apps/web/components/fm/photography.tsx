@@ -1,5 +1,7 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
 import type { Frame, Magazine, Player, Snapshot, Ground } from '@aera/core/fm';
+import { photoBySlug, stadiumSrc, type StadiumPhoto } from '@aera/core/fm-stadiums';
+import { StadiumCredit } from './stadium-credit';
 import { mediaPath } from '@/lib/images';
 import { useMessages } from '../i18n';
 
@@ -22,7 +24,14 @@ const demoTeam = [
   'Silvan Widmerli',
 ];
 const path = '/fm-reader/flussstadt/';
-type Photo = { src: string; name: string; half?: number; illustration?: boolean; caption?: string };
+type Photo = {
+  src: string;
+  name: string;
+  half?: number;
+  illustration?: boolean;
+  caption?: string;
+  credit?: StadiumPhoto;
+};
 const Pictures = createContext<{ demo: boolean; current?: Frame; display?: (photo: Photo) => void }>({
   demo: false,
 });
@@ -69,6 +78,7 @@ export function Photography({ v, children }: { v: Magazine; children: ReactNode 
               <span>{photo.caption}</span>
               {photo.illustration && <span>{t.syntheticFM}</span>}
             </div>
+            {photo.credit && <StadiumCredit photo={photo.credit} />}
           </>
         )}
       </dialog>
@@ -81,6 +91,7 @@ export function PhotoFrame({ photo, children }: { photo: Photo; children: ReactN
   return (
     <div className="fm-photo-frame">
       {children}
+      {photo.credit && <StadiumCredit photo={photo.credit} />}
       <button
         type="button"
         className="fm-enlarge"
@@ -120,11 +131,20 @@ export function useGround(f: Frame) {
           }
         : undefined))
     : undefined;
-  const image = g?.stadiumPhoto ? mediaPath(g.stadiumPhoto) : sample ? path + 'auenpark.webp' : undefined;
+  const credit =
+    visible && !g?.stadiumPhoto && !g?.hideStadiumPack ? photoBySlug(f.stadiumPhotos?.home) : undefined;
+  const image = g?.stadiumPhoto
+    ? mediaPath(g.stadiumPhoto)
+    : credit
+      ? stadiumSrc(credit)
+      : sample
+        ? path + 'auenpark.webp'
+        : undefined;
   return {
     c,
     g,
     image,
+    credit,
     sample: sample && !g?.stadiumPhoto,
     capacity: g?.capacity ?? (visible ? c?.stadiumCapacity : undefined) ?? (sample ? 6400 : undefined),
   };
@@ -174,7 +194,7 @@ export function Face({ player, frame }: { player: Pick<Player, 'name' | 'id' | '
 }
 export function GroundPhoto({ f, link }: { f: Frame; link?: string }) {
   const { fm: t } = useMessages();
-  const { image, c, g, capacity, sample } = useGround(f);
+  const { image, c, g, capacity, sample, credit } = useGround(f);
   if (!image) return null;
   const name = c?.stadium || c?.name || t.stadium;
   const caption = [g?.city, c?.country, capacity?.toLocaleString(t.intl)].filter(Boolean).join(' · ');
@@ -191,7 +211,7 @@ export function GroundPhoto({ f, link }: { f: Frame; link?: string }) {
     </figure>
   );
   return (
-    <PhotoFrame photo={{ src: image, name, caption, illustration: sample }}>
+    <PhotoFrame photo={{ src: image, name, caption, illustration: sample, credit }}>
       {link ? (
         <a className="fm-ground-link" href={link}>
           {shot}
@@ -216,17 +236,21 @@ export function MatchPhoto({
 }) {
   const { demo } = useContext(Pictures);
   const { fm: t } = useMessages();
-  const { c, image, sample } = useGround(f);
+  const { c, image, sample, credit: homeCredit } = useGround(f);
   if (!match.stadium || !f.editorial.sections.includes('matches') || !f.editorial.sections.includes('club'))
     return null;
   const venue = f.editorial.venues?.find((v) => v.stadium === match.stadium && v.home === match.home);
-  const home = c?.stadium === match.stadium && image;
+  const game = photoBySlug(f.stadiumPhotos?.games?.[match.id]);
+  const home = c?.stadium === match.stadium && (!homeCredit || game === homeCredit) && image;
+  const credit = !venue && !f.editorial.ground?.hideStadiumPack ? (home ? homeCredit : game) : undefined;
   const index =
     demo && c?.name === 'FC Flussstadt'
       ? ['Lindenwiese · SV Linde', 'Weidenplatz · SC Weiden'].indexOf(match.stadium + ' · ' + match.home)
       : -1;
   const diptych = !venue && !home && index >= 0;
-  const src = venue ? mediaPath(venue.image) : home || (diptych ? path + 'auswaerts.webp' : undefined);
+  const src = venue
+    ? mediaPath(venue.image)
+    : home || (credit ? stadiumSrc(credit) : diptych ? path + 'auswaerts.webp' : undefined);
   if (!src) return null;
   const illustration = !venue && (diptych || sample);
   const img = (
@@ -237,7 +261,15 @@ export function MatchPhoto({
       style={diptych ? { objectPosition: index === 0 ? 'center top' : 'center bottom' } : undefined}
     />
   );
-  if (thumb) return <span className="fm-location-thumb">{img}</span>;
+  if (thumb)
+    return (
+      <span
+        className="fm-location-thumb"
+        title={credit && [credit.file, credit.credit, credit.license].join(' · ')}
+      >
+        {img}
+      </span>
+    );
   if (home && !venue) return <GroundPhoto f={f} link={link} />;
   return (
     <PhotoFrame
@@ -247,6 +279,7 @@ export function MatchPhoto({
         half: diptych ? index : undefined,
         illustration,
         caption: match.home,
+        credit,
       }}
     >
       <figure className="fm-ground fm-away-ground">

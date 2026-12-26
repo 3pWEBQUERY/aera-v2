@@ -127,6 +127,7 @@ export function historySlice(
   }
   return {
     ...frame,
+    stadiumPhotos: journey || area === 'club' ? frame.stadiumPhotos : undefined,
     editorial: {
       ...e,
       portraits: e.portraits?.filter((row) => players.some((p) => p.id === row.player)),

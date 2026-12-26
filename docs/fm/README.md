@@ -37,6 +37,19 @@ Unter **Mitmachen → Managerspiel** kannst du beim Anlegen einer neuen Runde **
 
 Die [Illustrationen der Demo](BILDER.md) sind für die fiktive Karriere von GameX erstellt. Das Einlesen eines Spielstands überträgt keine Bilddateien.
 
+### Bilder im Studio
+
+Öffne [Studio → Football Manager → Bilder](https://ovateo.com/studio/football-manager?view=photos). Wähle oben das Heft und die Ausgabe. Ohne Spielstand kannst du bereits die Galerie durchsuchen. Für eigene Bilder brauchst du einen Entwurf oder eine bearbeitbare Ausgabe und die Berechtigung für die Redaktion.
+
+- **Verein / Stadion** zeigt das Wappen, das Heimstadion und das Trainingsgelände. Unter **Spielorte** kannst du jedem Eintrag ein Foto zuweisen. Eigene Bilder haben Vorrang. Nach dem Entfernen erscheint wieder das passende Foto aus dem Stadionpaket, wenn es eingeschaltet ist.
+- **Spielerbilder** bietet eine Suche nach Namen, Position, Spielstand- und FM-Kennung. Mit **Ohne Bild** findest du Lücken. Du kannst einzeln hochladen oder mehrere Dateien mit der FM-Kennung als Namen auswählen. PNG, JPEG und WebP bis 15 MB je Datei sind möglich.
+- **FM27 · Spielstände** öffnet das auf dem Mac vorbereitete Bildpaket. Kontrolliere die Vorschau und gib nur Bilder frei, für die du die Rechte zur Veröffentlichung hast.
+- **Speichern** übernimmt die Zuordnungen für die Ausgabe. Für eine bereits veröffentlichte Ausgabe entsteht ein neuer Entwurf. Der Upload eigener Dateien erstellt öffentliche Bildadressen. Ein Entwurf bleibt bis zur gesonderten Veröffentlichung privat. Das Entfernen einer Zuordnung löscht keine Datei aus anderen Ausgaben.
+
+Ovateo liefert 106 Stadionfotos von Wikimedia Commons selbst aus. Das [Verzeichnis](../../packages/core/src/fm-stadiums.json) enthält pro Standort den Originaldateinamen, die Fotografen, die Lizenz und die Zuordnung. Die Fotoansicht verweist auf die Quelle und die Lizenz. Die verkleinerten Fassungen stehen jeweils unter derselben Lizenz wie die dort angegebene Quelle. Im Heft werden die Bilder je nach Platz im Ausschnitt gezeigt. Die Aufnahme kann aus einer anderen Saison stammen.
+
+Das Paket gleicht das Heimstadion mit der Stadion- und der Vereinskennung ab. Für Auswärtsspiele müssen Stadionkennung und Heimverein zusammenpassen. Unter **Verein / Stadion** lässt sich die automatische Ergänzung je Ausgabe abschalten. Die Freigaben für Verein und Spiele gelten auch für das Paket. Es erfordert keine Änderungen am Spiel.
+
 ### FM27 auf dem Mac · Bilder automatisch zuordnen
 
 1. Speichere deine Karriere und warte, bis FM den Schreibvorgang abgeschlossen hat. Starte **Bilder aktualisieren.command** im Ordner `~/Library/Application Support/Ovateo/Vereinsheft`. Den Pfad kannst du im Finder mit **⇧⌘G** öffnen.
@@ -48,6 +61,8 @@ Die [Illustrationen der Demo](BILDER.md) sind für die fiktive Karriere von Game
 Die Zuordnung nutzt die Einträge aus `config.xml` für Personen einschliesslich `r-`, Vereinswappen und Stadien. Ein grosses Porträt hat Vorrang vor einem Icon. Mehrdeutige Treffer derselben Priorität werden ausgelassen. 3D-Stadionmodelle, Spielarchive und verschlüsselte Inhalte werden nicht als Bilder behandelt. Wenn FM keinen Namen liefert, steht beim Spielort seine Nummer.
 
 **Einrichtung aus dem Projekt** · Der [Finder-Starter](../../apps/web/scripts/fm-bilder.command) benötigt Python 3.14 und das durch `node apps/web/scripts/fm-runtime.mjs` bereitgestellte, geprüfte Reader-Archiv. Für eine eigenständige Kopie lege den Starter als `Bilder aktualisieren.command`, [ovateo-bilder.py](../../apps/web/public/fm-reader/ovateo-bilder.py) unter `Programm/` und `fmsave.zip` unter `Programm/runtime/` ab. Über die Argumente des Starters sind auch einzelne Spielstände sowie abweichende Verzeichnisse mit `--fm-home` und `--output` möglich. Das Programm läuft nur beim Aufruf.
+
+Kopiere für die Offline-Vorschau zusätzlich den Ordner [stadia](../../apps/web/public/fm-reader/stadia) nach `Programm/stadia` und die beim Bau bereitgestellte Datei `fm-stadiums.json` nach `Programm/runtime/`. Die mitgelieferten Fotos sind bereits im Heft verfügbar und werden deshalb nicht als eigene Uploads ins Bildpaket geschrieben.
 
 ### Ausgaben und Freigaben
 

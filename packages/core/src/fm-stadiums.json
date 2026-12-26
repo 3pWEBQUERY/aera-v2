@@ -1,0 +1,1293 @@
+[
+  {
+    "id": "603",
+    "slug": "villa-park",
+    "stadium": "Villa Park",
+    "teams": {
+      "603": "Aston Villa",
+      "2000104563": "Aston Villa"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Birmingham aston villa park stadium.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "609",
+    "slug": "st-andrews",
+    "stadium": "St Andrew’s",
+    "teams": {
+      "609": "Birmingham City",
+      "2000104564": "Birmingham City"
+    },
+    "credit": "Bruker:TuborgLight",
+    "file": "TiltonRoadEnd01.JPG",
+    "license": "CC BY-SA 3.0",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+    "id": "612",
+    "slug": "ewood-park",
+    "stadium": "Ewood Park",
+    "teams": {
+      "612": "Blackburn Rovers"
+    },
+    "credit": "Ronnie Macdonald",
+    "file": "Ewood Park 2011.jpg",
+    "license": "CC BY 2.0",
+    "link": "https://creativecommons.org/licenses/by/2.0"
+  },
+  {
+    "id": "614",
+    "slug": "bolton-wanderers-stadium",
+    "stadium": "Bolton Wanderers Stadium",
+    "teams": {
+      "614": "Bolton Wanderers"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Bolton macron wanderers stadium.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "619",
+    "slug": "ashton-gate-stadium",
+    "stadium": "Ashton Gate Stadium",
+    "teams": {
+      "619": "Bristol City",
+      "2000107810": "Bristol City"
+    },
+    "credit": "Bailey8891",
+    "file": "Ashton Gate - Lansdown Stand.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "622",
+    "slug": "turf-moor",
+    "stadium": "Turf Moor",
+    "teams": {
+      "622": "Burnley",
+      "2000167369": "Burnley"
+    },
+    "credit": "Trappedinburnley",
+    "file": "Turf Moor - Harry Potts Way (east).jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "628",
+    "slug": "the-valley",
+    "stadium": "The Valley",
+    "teams": {
+      "628": "Charlton Athletic",
+      "2000158835": "Charlton Athletic"
+    },
+    "credit": "Mark Fosh",
+    "file": "Charlton Athletic football ground.jpg",
+    "license": "CC BY 2.0",
+    "link": "https://creativecommons.org/licenses/by/2.0"
+  },
+  {
+    "id": "630",
+    "slug": "stamford-bridge",
+    "stadium": "Stamford Bridge",
+    "teams": {
+      "630": "Chelsea",
+      "2000099871": "Chelsea"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "London Stamford Bridge.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "642",
+    "slug": "selhurst-park",
+    "stadium": "Selhurst Park",
+    "teams": {
+      "642": "Crystal Palace"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "2023 09 09 arne mueseler 17 18 07 00743-Verbessert-RR (53283239217).jpg",
+    "license": "CC BY-SA 2.0",
+    "link": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "id": "654",
+    "slug": "craven-cottage",
+    "stadium": "Craven Cottage",
+    "teams": {
+      "654": "Fulham"
+    },
+    "credit": "Quintin Soloviev",
+    "file": "Craven Cottage (Fulham).jpg",
+    "license": "CC BY 4.0",
+    "link": "https://creativecommons.org/licenses/by/4.0"
+  },
+  {
+    "id": "667",
+    "slug": "portman-road",
+    "stadium": "Portman Road",
+    "teams": {
+      "667": "Ipswich Town"
+    },
+    "credit": "John Fielding",
+    "file": "Portman Road aerial (cropped).jpg",
+    "license": "CC BY 2.0",
+    "link": "https://creativecommons.org/licenses/by/2.0"
+  },
+  {
+    "id": "671",
+    "slug": "elland-road",
+    "stadium": "Elland Road",
+    "teams": {
+      "671": "Leeds United"
+    },
+    "credit": "chillilogic.com",
+    "file": "Leeds United - 31559864360.jpg",
+    "license": "CC BY 2.0",
+    "link": "https://creativecommons.org/licenses/by/2.0"
+  },
+  {
+    "id": "675",
+    "slug": "sincil-bank",
+    "stadium": "Sincil Bank",
+    "teams": {
+      "675": "Lincoln City"
+    },
+    "credit": "Differentgravy at the English-language Wikipedia",
+    "file": "Lincoln v Boston 002.jpg",
+    "license": "CC BY-SA 3.0",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+    "id": "676",
+    "slug": "anfield",
+    "stadium": "Anfield",
+    "teams": {
+      "676": "Liverpool"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Liverpool anfield road stadium.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "680",
+    "slug": "old-trafford",
+    "stadium": "Old Trafford",
+    "teams": {
+      "680": "Manchester United"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "2023 07 31 arne mueseler 00060-Verbessert-RR (53106651455).jpg",
+    "license": "CC BY-SA 2.0",
+    "link": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "id": "685",
+    "slug": "riverside-stadium",
+    "stadium": "Riverside Stadium",
+    "teams": {
+      "685": "Middlesbrough"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Middlesbrough riverside stadium.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "686",
+    "slug": "the-den",
+    "stadium": "The Den",
+    "teams": {
+      "686": "Millwall"
+    },
+    "credit": "Richard Croft",
+    "file": "The New Den - geograph.org.uk - 1143517.jpg",
+    "license": "CC BY-SA 2.0",
+    "link": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "id": "688",
+    "slug": "st-james-park",
+    "stadium": "St James' Park",
+    "teams": {
+      "688": "Newcastle United"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Newcastle st-james-park stadium.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "691",
+    "slug": "carrow-road",
+    "stadium": "Carrow Road",
+    "teams": {
+      "691": "Norwich City"
+    },
+    "credit": "ZakNelson1995",
+    "file": "2015-05-16 -11 - Carrow Road, Norwich.JPG",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "692",
+    "slug": "city-ground",
+    "stadium": "City Ground",
+    "teams": {
+      "692": "Nottingham Forest",
+      "2000167368": "Nottingham Forest"
+    },
+    "credit": "Stadisimo",
+    "file": "CityGroundFromAboveTrentBridgeCricketGround.jpg",
+    "license": "CC BY 4.0",
+    "link": "https://creativecommons.org/licenses/by/4.0"
+  },
+  {
+    "id": "699",
+    "slug": "fratton-park",
+    "stadium": "Fratton Park",
+    "teams": {
+      "699": "Portsmouth"
+    },
+    "credit": "TimSC",
+    "file": "Fratton Park.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "700",
+    "slug": "deepdale",
+    "stadium": "Deepdale",
+    "teams": {
+      "700": "Preston North End"
+    },
+    "credit": "English Wikipedia user Hudson6dogs",
+    "file": "Deepdalecomplete.jpg",
+    "license": "CC BY-SA 3.0",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+    "id": "701",
+    "slug": "loftus-road",
+    "stadium": "Loftus Road",
+    "teams": {
+      "701": "Queens Park Rangers"
+    },
+    "credit": "Ecco4k",
+    "file": "Loftus Road Stadium 25 April 2025.jpg",
+    "license": "CC0",
+    "link": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "id": "708",
+    "slug": "bramall-lane",
+    "stadium": "Bramall Lane",
+    "teams": {
+      "708": "Sheffield United",
+      "2000108253": "Sheffield United"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "2023 08 02 arne mueseler 00138-Verbessert-RR (53106208941).jpg",
+    "license": "CC BY-SA 2.0",
+    "link": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "id": "709",
+    "slug": "hillsborough-stadium",
+    "stadium": "Hillsborough Stadium",
+    "teams": {
+      "709": "Sheffield Wednesday"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Sheffield wednesday hillsborough stadium.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "722",
+    "slug": "stadium-of-light",
+    "stadium": "Stadium of Light",
+    "teams": {
+      "722": "Sunderland"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Sunderland stadium of light.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "732",
+    "slug": "vicarage-road",
+    "stadium": "Vicarage Road",
+    "teams": {
+      "732": "Watford",
+      "2000149360": "Watford"
+    },
+    "credit": "Jbb503",
+    "file": "Vicarage Road 2015.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "734",
+    "slug": "the-hawthorns",
+    "stadium": "The Hawthorns",
+    "teams": {
+      "734": "West Bromwich Albion"
+    },
+    "credit": "dom fellowes",
+    "file": "The Hawthorns 2013-12-21.jpg",
+    "license": "CC BY 2.0",
+    "link": "https://creativecommons.org/licenses/by/2.0"
+  },
+  {
+    "id": "740",
+    "slug": "molineux-stadium",
+    "stadium": "Molineux Stadium",
+    "teams": {
+      "740": "Wolverhampton Wanderers"
+    },
+    "credit": "Bex Walton",
+    "file": "MolineuxStadium2022.jpg",
+    "license": "CC BY 2.0",
+    "link": "https://creativecommons.org/licenses/by/2.0"
+  },
+  {
+    "id": "741",
+    "slug": "racecourse-ground",
+    "stadium": "Racecourse Ground",
+    "teams": {
+      "741": "Wrexham"
+    },
+    "credit": "John Lord",
+    "file": "Racecourse Ground, Wrexham (49329447362).jpg",
+    "license": "CC BY 2.0",
+    "link": "https://creativecommons.org/licenses/by/2.0"
+  },
+  {
+    "id": "742",
+    "slug": "adams-park",
+    "stadium": "Adams Park",
+    "teams": {
+      "742": "Wycombe Wanderers"
+    },
+    "credit": "DipsyDave",
+    "file": "Adams Park from a northerly direction.JPG",
+    "license": "CC BY-SA 3.0",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "id": "861",
+    "slug": "horsens-stadion",
+    "stadium": "Horsens Stadion",
+    "teams": {
+      "481": "Alliance Club Horsens"
+    },
+    "credit": "Thomas Dahlstrøm Nielsen",
+    "file": "AC Horsens - FC København, 12. March 2023.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "1282",
+    "slug": "mdcc-arena",
+    "stadium": "MDCC-Arena",
+    "teams": {
+      "2233": "1. FC Magdeburg"
+    },
+    "credit": "Greifen",
+    "file": "MDCC-Arena.jpg",
+    "license": "CC BY-SA 3.0",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "id": "1284",
+    "slug": "rudolf-harbig-stadion",
+    "stadium": "Rudolf-Harbig-Stadion",
+    "teams": {
+      "911": "SG Dynamo Dresden"
+    },
+    "credit": "Toniklemm",
+    "file": "Rudolf-Harbig-Stadion Dresden 2024 Luftbild Toni Klemm 2500px.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "1285",
+    "slug": "fritz-walter-stadion",
+    "stadium": "Fritz-Walter-Stadion",
+    "teams": {
+      "945": "1. FC Kaiserslautern"
+    },
+    "credit": "Vincenzo.togni",
+    "file": "The Fritz Walter Stadium in 2023 during a league match.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "1286",
+    "slug": "rheinenergiestadion",
+    "stadium": "RheinEnergieSTADION",
+    "teams": {
+      "916": "1. FC Köln"
+    },
+    "credit": "© Raimond Spekking (via Wikimedia Commons)",
+    "file": "Drohnenaufnahme RheinEnergieStadion im Sportpark Müngersdorf-0551.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "1287",
+    "slug": "max-morlock-stadion",
+    "stadium": "Max-Morlock-Stadion",
+    "teams": {
+      "899": "1. FC Nürnberg",
+      "2000214696": "1. FC Nürnberg"
+    },
+    "credit": "Vincenzo.togni",
+    "file": "Das Max-Morlock-Stadion im Sommer 2025.jpg",
+    "license": "CC BY 4.0",
+    "link": "https://creativecommons.org/licenses/by/4.0"
+  },
+  {
+    "id": "1288",
+    "slug": "ludwigsparkstadion",
+    "stadium": "Ludwigsparkstadion",
+    "teams": {
+      "949": "1. FC Saarbrücken"
+    },
+    "credit": "Saar-Seb",
+    "file": "Ludwigsparkstadion, Blick von der Osttribüne (Juli 2021).JPG",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "1291",
+    "slug": "bayarena",
+    "stadium": "BayArena",
+    "teams": {
+      "901": "Bayer 04 Leverkusen"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Bayarena Leverkusen 2020.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "1293",
+    "slug": "westfalenstadion",
+    "stadium": "Westfalenstadion",
+    "teams": {
+      "907": "Borussia Dortmund"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Signal iduna park stadium dortmund 4.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "1297",
+    "slug": "bielefelder-alm",
+    "stadium": "Bielefelder Alm",
+    "teams": {
+      "904": "DSC Arminia Bielefeld"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Germany bielefeld schüco arena stadium.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "1299",
+    "slug": "waldstadion",
+    "stadium": "Waldstadion",
+    "teams": {
+      "912": "Eintracht Frankfurt"
+    },
+    "credit": "Patrik Meyer",
+    "file": "Deutsche bank park.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "1302",
+    "slug": "eintracht-stadion",
+    "stadium": "Eintracht-Stadion",
+    "teams": {
+      "2237": "Eintracht Braunschweig"
+    },
+    "credit": "Kassandro",
+    "file": "Eintracht-Stadion-Pano2014.jpg",
+    "license": "CC BY-SA 3.0",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "id": "1303",
+    "slug": "stadion-der-freundschaft",
+    "stadium": "Stadion der Freundschaft",
+    "teams": {
+      "2240": "FC Energie Cottbus"
+    },
+    "credit": "Sane",
+    "file": "Cottbus Stadion der Freundschaft.jpg",
+    "license": "CC BY-SA 3.0",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "id": "1306",
+    "slug": "ostseestadion",
+    "stadium": "Ostseestadion",
+    "teams": {
+      "928": "F.C. Hansa Rostock"
+    },
+    "credit": "Thomas Kohler",
+    "file": "Ostsee Stadion.jpg",
+    "license": "CC BY 2.0",
+    "link": "https://creativecommons.org/licenses/by/2.0"
+  },
+  {
+    "id": "1310",
+    "slug": "holstein-stadion",
+    "stadium": "Holstein-Stadion",
+    "teams": {
+      "2245": "Holstein Kiel"
+    },
+    "credit": "Ichwarsnur",
+    "file": "Holstein-Stadion Luftbild 2019.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "1311",
+    "slug": "veltins-arena",
+    "stadium": "Veltins-Arena",
+    "teams": {
+      "920": "FC Schalke 04"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Veltins Arena by Arne Mueseler.jpg",
+    "license": "CC BY-SA 2.0",
+    "link": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "id": "1312",
+    "slug": "millerntor-stadion",
+    "stadium": "Millerntor-Stadion",
+    "teams": {
+      "946": "FC St. Pauli"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Germany Hamburg millerntorstadion.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "1315",
+    "slug": "volksparkstadion",
+    "stadium": "Volksparkstadion",
+    "teams": {
+      "947": "Hamburger Sport-Verein",
+      "2000210103": "Hamburger SV"
+    },
+    "credit": "Reinhard Kraasch",
+    "file": "RK 1009 9831 Volksparkstadion.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "1316",
+    "slug": "niedersachsenstadion",
+    "stadium": "Niedersachsenstadion",
+    "teams": {
+      "927": "Hannover 96"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Hanover stadium.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "1317",
+    "slug": "olympiastadion-berlin",
+    "stadium": "Olympiastadion Berlin",
+    "teams": {
+      "2247": "Hertha BSC"
+    },
+    "credit": "Matthias Süßen",
+    "file": "Olympiastadion Berlin-Marathontor-msu-2020-3139.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "1318",
+    "slug": "wildparkstadion",
+    "stadium": "Wildparkstadion",
+    "teams": {
+      "931": "Karlsruher SC"
+    },
+    "credit": "Juanzorro",
+    "file": "KSC HSV 06082023.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "1322",
+    "slug": "msv-arena",
+    "stadium": "MSV-Arena",
+    "teams": {
+      "933": "MSV Duisburg"
+    },
+    "credit": "Vargasz92",
+    "file": "Wedau MSV-Arena.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "1325",
+    "slug": "preussenstadion",
+    "stadium": "Preußenstadion",
+    "teams": {
+      "935": "SC Preußen Münster"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Germany münster stadium preussenstadion.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "1330",
+    "slug": "sportpark-ronhof",
+    "stadium": "Sportpark Ronhof",
+    "teams": {
+      "2253": "SpVgg Greuther Fürth"
+    },
+    "credit": "Ludvic33",
+    "file": "Sportpark Ronhof Thomas Sommer.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "1335",
+    "slug": "stadion-am-bollenfalltor",
+    "stadium": "Stadion am Böllenfalltor",
+    "teams": {
+      "108997": "SV Darmstadt 98"
+    },
+    "credit": "ThorBjörn64",
+    "file": "Gegengerade des Stadions am Böllenfalltor in Darmstadt gegen Dortmund am 13. Januar 2024.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "1339",
+    "slug": "weserstadion",
+    "stadium": "Weserstadion",
+    "teams": {
+      "948": "SV Werder Bremen"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Germany bremen stadium.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "1347",
+    "slug": "stuttgart-arena",
+    "stadium": "Stuttgart Arena",
+    "teams": {
+      "960": "VfB Stuttgart"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Stuttgart stadium.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "1348",
+    "slug": "ruhrstadion",
+    "stadium": "Ruhrstadion",
+    "teams": {
+      "905": "VfL Bochum 1848"
+    },
+    "credit": "© Simon Bierwald / Vonovia",
+    "file": "Vonovia Ruhrstadion 04.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "1350",
+    "slug": "bremer-brucke",
+    "stadium": "Bremer Brücke",
+    "teams": {
+      "937": "VfL Osnabrück"
+    },
+    "credit": "Owski97",
+    "file": "Bremer Brücke 12 2023.jpg",
+    "license": "CC0",
+    "link": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "id": "1351",
+    "slug": "volkswagen-arena",
+    "stadium": "Volkswagen Arena",
+    "teams": {
+      "961": "VfL Wolfsburg"
+    },
+    "credit": "VfLWolfsburgFußball",
+    "file": "Volkswagen Arena Spielfeld 2.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "100076",
+    "slug": "bet365-stadium",
+    "stadium": "Bet365 Stadium",
+    "teams": {
+      "721": "Stoke City"
+    },
+    "credit": "Gkbediako",
+    "file": "Aerial view of Bet 365 Stadium.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "107145",
+    "slug": "pride-park-stadium",
+    "stadium": "Pride Park Stadium",
+    "teams": {
+      "645": "Derby County"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "2023 08 02 arne mueseler 00196-Verbessert-RR (53106400184).jpg",
+    "license": "CC BY-SA 2.0",
+    "link": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "id": "126070",
+    "slug": "falmer-stadium",
+    "stadium": "Falmer Stadium",
+    "teams": {
+      "618": "Brighton & Hove Albion"
+    },
+    "credit": "Barbara van Cleve",
+    "file": "Amex Community Stadium.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "129503",
+    "slug": "rheinpark-stadion",
+    "stadium": "Rheinpark Stadion",
+    "teams": {
+      "5720002": "FC Vaduz"
+    },
+    "credit": "Vincenzo.togni",
+    "file": "The Rheinpark Stadium before a UEFA Nations League match (2022).jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "879644",
+    "slug": "sportpark-hohenberg",
+    "stadium": "Sportpark Höhenberg",
+    "teams": {
+      "879643": "FC Viktoria Köln 1904"
+    },
+    "credit": "HOWI",
+    "file": "Köln-Merheimer-Heide-07-SCB-Viktoria-Köln-Stadion.JPG",
+    "license": "CC BY 3.0",
+    "link": "https://creativecommons.org/licenses/by/3.0"
+  },
+  {
+    "id": "880296",
+    "slug": "voith-arena",
+    "stadium": "Voith-Arena",
+    "teams": {
+      "880295": "1. FC Heidenheim 1846"
+    },
+    "credit": "Pedemann",
+    "file": "Voith Arena Panorama.jpg",
+    "license": "CC0",
+    "link": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "id": "1301218",
+    "slug": "stade-de-geneve",
+    "stadium": "Stade de Genève",
+    "teams": {
+      "1858": "Servette FC"
+    },
+    "credit": "Alexey M.",
+    "file": "Stade-de-Genève-aerial.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "1301220",
+    "slug": "stadion-wankdorf",
+    "stadium": "Stadion Wankdorf",
+    "teams": {
+      "1847": "BSC Young Boys"
+    },
+    "credit": "M.A.",
+    "file": "Stadedesuiss2.jpg",
+    "license": "Public domain",
+    "link": "https://commons.wikimedia.org/wiki/Commons:Public_domain"
+  },
+  {
+    "id": "4000723",
+    "slug": "swansea-com-stadium",
+    "stadium": "Swansea.com Stadium",
+    "teams": {
+      "724": "Swansea City"
+    },
+    "credit": "Nigel Davies",
+    "file": "New Morfa Stadium - geograph.org.uk - 32243.jpg",
+    "license": "CC BY-SA 2.0",
+    "link": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "id": "5005130",
+    "slug": "cardiff-city-stadium",
+    "stadium": "Cardiff City Stadium",
+    "teams": {
+      "625": "Cardiff City"
+    },
+    "credit": "Jon Candy",
+    "file": "Cardiff City Stadium Pitch.jpg",
+    "license": "CC BY-SA 2.0",
+    "link": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "id": "5009114",
+    "slug": "coventry-building-society-arena",
+    "stadium": "Coventry Building Society Arena",
+    "teams": {
+      "639": "Coventry City"
+    },
+    "credit": "Amakuru",
+    "file": "Coventry Derby October 2021 - 2.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "5102453",
+    "slug": "st-marys-stadium",
+    "stadium": "St Mary’s Stadium",
+    "teams": {
+      "713": "Southampton"
+    },
+    "credit": "Dan Kerins",
+    "file": "St Mary's Stadium interior 2022.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "5105217",
+    "slug": "mkm-stadium",
+    "stadium": "MKM Stadium",
+    "teams": {
+      "665": "Hull City"
+    },
+    "credit": "David Brown",
+    "file": "Match day at the KC Stadium - geograph.org.uk - 1497910.jpg",
+    "license": "CC BY-SA 2.0",
+    "link": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "id": "5110660",
+    "slug": "king-power-stadium",
+    "stadium": "King Power Stadium",
+    "teams": {
+      "673": "Leicester City",
+      "2000104567": "Leicester City"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Leicester city king power stadium.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "5114325",
+    "slug": "city-of-manchester-stadium",
+    "stadium": "City of Manchester Stadium",
+    "teams": {
+      "679": "Manchester City"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com · Blackcat (crop)",
+    "file": "City of Manchester Stadium 2023 cropped.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "5114336",
+    "slug": "emirates-stadium",
+    "stadium": "Emirates Stadium",
+    "teams": {
+      "602": "Arsenal",
+      "2000104296": "Arsenal"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "London Emirates Stadium arsenal.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "5114356",
+    "slug": "stadium-mk",
+    "stadium": "Stadium MK",
+    "teams": {
+      "151027": "Milton Keynes Dons"
+    },
+    "credit": "Beechey604",
+    "file": "Stadium MK.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "5722520",
+    "slug": "st-jakob-park",
+    "stadium": "St. Jakob-Park",
+    "teams": {
+      "1849": "FC Basel 1893"
+    },
+    "credit": "Sven Scharr",
+    "file": "StJakobParkB.JPG",
+    "license": "CC BY 3.0",
+    "link": "https://creativecommons.org/licenses/by/3.0"
+  },
+  {
+    "id": "5722523",
+    "slug": "letzigrund",
+    "stadium": "Letzigrund",
+    "teams": {
+      "1854": "FC Zürich",
+      "1855": "Grasshopper Club Zürich"
+    },
+    "credit": "Seasider53",
+    "file": "Letzigrund 2024 2.jpg",
+    "license": "CC BY 4.0",
+    "link": "https://creativecommons.org/licenses/by/4.0"
+  },
+  {
+    "id": "5722525",
+    "slug": "stade-tourbillon",
+    "stadium": "Stade Tourbillon",
+    "teams": {
+      "1852": "FC Sion"
+    },
+    "credit": "Jamcib",
+    "file": "Stade de Tourbillon.JPG",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "5722529",
+    "slug": "stadion-schutzenwiese",
+    "stadium": "Stadion Schützenwiese",
+    "teams": {
+      "1200101": "FC Winterthur"
+    },
+    "credit": "Töröl",
+    "file": "Schuetzenwiese.jpg",
+    "license": "Public domain",
+    "link": "https://commons.wikimedia.org/wiki/Commons:Public_domain"
+  },
+  {
+    "id": "5722532",
+    "slug": "stade-municipal-yverdon",
+    "stadium": "Stade Municipal Yverdon",
+    "teams": {
+      "105898": "Yverdon Sport FC"
+    },
+    "credit": "Vincenzo.togni",
+    "file": "The Stade Municipal of Yverdon in 2022.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "6000016",
+    "slug": "stadion-rote-erde",
+    "stadium": "Stadion Rote Erde",
+    "teams": {
+      "121201": "Borussia Dortmund II",
+      "2000372724": "Borussia Dortmund"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Rote erde stadium dortmund 2.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "6000017",
+    "slug": "waldstadion-kaiserlinde",
+    "stadium": "Waldstadion Kaiserlinde",
+    "teams": {
+      "121200": "SV Elversberg"
+    },
+    "credit": "MüllerFrankElversberg",
+    "file": "Ursapharm-Arena.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "6000018",
+    "slug": "stadion-an-der-alten-forsterei",
+    "stadium": "Stadion An der Alten Försterei",
+    "teams": {
+      "121182": "1. FC Union Berlin",
+      "2000359007": "1. FC Union Berlin"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Berlin alte försterei.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "6000062",
+    "slug": "grunwalder-stadion",
+    "stadium": "Grünwalder Stadion",
+    "teams": {
+      "955": "TSV 1860 München",
+      "103287": "FC Bayern München II",
+      "91149098": "Türkgücü München"
+    },
+    "credit": "ObschtTea",
+    "file": "Innenansicht des Grünwalder Stadion.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "8700726",
+    "slug": "allianz-arena",
+    "stadium": "Allianz Arena",
+    "teams": {
+      "915": "FC Bayern München"
+    },
+    "credit": "2015 Michael 2015",
+    "file": "Allianz Arena 2008-02-09.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "8701013",
+    "slug": "red-bull-arena-leipzig",
+    "stadium": "Red Bull Arena Leipzig",
+    "teams": {
+      "91013388": "RB Leipzig"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Leipzig stadium.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "8701015",
+    "slug": "borussia-park",
+    "stadium": "Borussia-Park",
+    "teams": {
+      "908": "Borussia Mönchengladbach"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Mönchengladbach stadion.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "8718293",
+    "slug": "merkur-spiel-arena",
+    "stadium": "Merkur Spiel-Arena",
+    "teams": {
+      "921": "Fortuna Düsseldorf 1895"
+    },
+    "credit": "Peter Weihs",
+    "file": "Merkur-Spiel-Arena.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "28096287",
+    "slug": "tottenham-hotspur-stadium",
+    "stadium": "Tottenham Hotspur Stadium",
+    "teams": {
+      "728": "Tottenham Hotspur"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "London Tottenham Hotspur Stadium.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "29074561",
+    "slug": "mewa-arena",
+    "stadium": "MEWA Arena",
+    "teams": {
+      "918": "1. FSV Mainz 05"
+    },
+    "credit": "Atirador",
+    "file": "Mewa Arena1.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "29074562",
+    "slug": "audi-sportpark",
+    "stadium": "Audi Sportpark",
+    "teams": {
+      "8714658": "FC Ingolstadt 04"
+    },
+    "credit": "Sandro Halank, Wikimedia Commons",
+    "file": "2020-11-21 Audi Sportpark Ingolstadt by Sandro Halank–7.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "29076584",
+    "slug": "london-stadium",
+    "stadium": "London Stadium",
+    "teams": {
+      "735": "West Ham United"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "London Olympic Stadium West Ham.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  {
+    "id": "29128182",
+    "slug": "brentford-community-stadium",
+    "stadium": "Brentford Community Stadium",
+    "teams": {
+      "617": "Brentford"
+    },
+    "credit": "AndyScott",
+    "file": "Brentford Community Stadium 2020.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "35014241",
+    "slug": "home-deluxe-arena",
+    "stadium": "Home Deluxe Arena",
+    "teams": {
+      "121198": "SC Paderborn 07",
+      "893051": "SC Paderborn 07 II"
+    },
+    "credit": "Zefram",
+    "file": "Paderborn paragon arena 2.jpg",
+    "license": "CC BY 2.0 de",
+    "link": "https://creativecommons.org/licenses/by/2.0/de/"
+  },
+  {
+    "id": "35015249",
+    "slug": "rhein-neckar-arena",
+    "stadium": "Rhein-Neckar-Arena",
+    "teams": {
+      "879226": "TSG 1899 Hoffenheim"
+    },
+    "credit": "PreZero",
+    "file": "PreZero Arena wiki.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "84151491",
+    "slug": "stade-de-la-tuiliere",
+    "stadium": "Stade de la Tuilière",
+    "teams": {
+      "1856": "FC Lausanne-Sport"
+    },
+    "credit": "Christophe95",
+    "file": "Stade de la Tuilière 1.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "91000175",
+    "slug": "wwk-arena",
+    "stadium": "WWK Arena",
+    "teams": {
+      "2238": "FC Augsburg"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "Germany augsburg stadium wwk arena.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "91004216",
+    "slug": "brita-arena",
+    "stadium": "Brita-Arena",
+    "teams": {
+      "121208": "SV Wehen Wiesbaden"
+    },
+    "credit": "Arne Müseler / www.arne-mueseler.com",
+    "file": "2023 07 28 arne mueseler 00005-Verbessert-RR (53106777068).jpg",
+    "license": "CC BY-SA 2.0",
+    "link": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "id": "91183670",
+    "slug": "europa-park-stadion",
+    "stadium": "Europa-Park Stadion",
+    "teams": {
+      "944": "Sport-Club Freiburg"
+    },
+    "credit": "Andreas Schwarzkopf",
+    "file": "Europa Park Stadion in Freiburg mit Achim-Stocker-Straße im Vordergrund 2.jpg",
+    "license": "CC BY-SA 4.0",
+    "link": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "id": "98004802",
+    "slug": "kybunpark",
+    "stadium": "Kybunpark",
+    "teams": {
+      "1853": "FC St. Gallen 1879"
+    },
+    "credit": "Martin Kobelt",
+    "file": "AFG ARENA St. Gallen - Erstes Spiel CH - LIE 03.jpg",
+    "license": "CC BY-SA 3.0",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "id": "98005981",
+    "slug": "swissporarena",
+    "stadium": "Swissporarena",
+    "teams": {
+      "1851": "FC Luzern"
+    },
+    "credit": "Bebu · Hic et nunc (crop)",
+    "file": "Swissporarena luftaufnahme cropped.jpg",
+    "license": "CC0",
+    "link": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "id": "98009286",
+    "slug": "stockhorn-arena",
+    "stadium": "Stockhorn Arena",
+    "teams": {
+      "514173": "FC Thun Berner Oberland"
+    },
+    "credit": "Rectilinium",
+    "file": "Stockhorn Arena (FC Thun) 2.JPG",
+    "license": "CC BY-SA 3.0",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "id": "2000002647",
+    "slug": "hill-dickinson-stadium",
+    "stadium": "Hill Dickinson Stadium",
+    "teams": {
+      "650": "Everton"
+    },
+    "credit": "David Dixon",
+    "file": "Hill Dickinson Stadium, Liverpool Waterfront - geograph.org.uk - 8170881.jpg",
+    "license": "CC BY-SA 2.0",
+    "link": "https://creativecommons.org/licenses/by-sa/2.0"
+  }
+]

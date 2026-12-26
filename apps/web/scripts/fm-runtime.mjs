@@ -6,6 +6,10 @@ import { fileURLToPath } from 'node:url';
 // Self-host all code. No external requests while a reader has a file open.
 const dir = fileURLToPath(new URL('../public/fm-reader/runtime/', import.meta.url));
 await mkdir(dir, { recursive: true });
+await copyFile(
+  new URL('../../../packages/core/src/fm-stadiums.json', import.meta.url),
+  join(dir, 'fm-stadiums.json'),
+);
 for (const name of [
   'pyodide.mjs',
   'pyodide.asm.mjs',

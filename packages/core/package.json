@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./fm": "./src/fm.ts",
+    "./fm-stadiums": "./src/fm-stadiums.ts",
     "./demo": "./src/demo.ts",
     "./shop": "./src/shop.ts",
     "./tokens": "./src/tokens.ts",

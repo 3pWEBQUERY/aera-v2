@@ -50,7 +50,11 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 - [x] Zwei echte FM27-Karrieren lokal gelesen und die Spieler-, Vereins- und Stadionkennungen mit dem Browser-Reader abgeglichen. Keine Übertragung der Originalstände oder der privaten Bilder.
 - [x] Lokale Vorschau und Bildpakete für zwei Vereine, Zuordnung über FM-Datenbankkennungen und Konfigurationsdateien. Mehrdeutige Bilder, Wechsel des Spielorts, doppelte IDs und falsche Spielwelten geprüft.
 - [x] Auswahl und ausdrückliche Freigabe der öffentlichen Bildadressen mit Testbildern auf Desktop und Handy geprüft. [Anleitung](README.md#fm27-auf-dem-mac--bilder-automatisch-zuordnen)
-- [ ] Stadionfotos aus einem echten Grafikpaket mit der Spielansicht abgleichen. Kein entsprechendes Fotopaket vorhanden.
+- [x] Stadionpaket mit 106 Fotos, lokalen Dateien, Bildnachweisen und Links zur jeweiligen Lizenz. Verzeichnis und Bilddateien geprüft.
+- [x] Heim- und Auswärtsplätze aus zwei echten FM27-Karrieren zugeordnet. Fehlende oder zweifelhafte Treffer offen lassen.
+- [x] Eigener Bilder-Reiter im Studio mit Galerie, Porträtsuche, Einzelfotos, Sammelupload und Vorrang eigener Fotos. Vereinsstation und Texte beim Speichern erhalten.
+- [x] Ausblenden des Stadionpakets, Rechte für Verein und Spiele und eigene Wappen sowie Trainingsfotos auf Desktop und Mobilgeräten getestet.
+- [ ] Gegenprüfung mit der Darstellung im laufenden Spiel und einem zusätzlichen, extern installierten Stadionpaket steht aus.
 
 ## Nacharbeit ohne Originalspielstände
 

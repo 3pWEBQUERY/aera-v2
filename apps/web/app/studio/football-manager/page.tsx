@@ -9,9 +9,9 @@ export const metadata = { title: 'Football Manager' };
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ book?: string; at?: string }>;
+  searchParams: Promise<{ book?: string; at?: string; view?: string }>;
 }) {
-  const { book, at } = await searchParams;
+  const { book, at, view } = await searchParams;
   const data = await loadArea('/studio/football-manager');
   if (!data.football) notFound();
   const studio = await serverApi<Studio>(
@@ -24,7 +24,13 @@ export default async function Page({
   url.hostname = url.hostname === '127.0.0.1' ? 'fm.localhost' : 'fm.' + url.hostname;
   return (
     <AreaProvider data={data}>
-      <FootballStudio key={(book ?? '') + (at ?? '')} selected={book} studio={studio} origin={url.origin} />
+      <FootballStudio
+        key={(book ?? '') + (at ?? '') + (view ?? '')}
+        selected={book}
+        studio={studio}
+        origin={url.origin}
+        images={view === 'photos'}
+      />
     </AreaProvider>
   );
 }

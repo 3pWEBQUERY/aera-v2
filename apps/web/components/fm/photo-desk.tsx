@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { carryPictures, facilityFields } from '@aera/core/fm';
+import { homePhoto, gamePhoto, stadiumPack, stadiumSrc } from '@aera/core/fm-stadiums';
+import { uploadProblem } from '@aera/core/uploads';
 import type { Edition, Frame, Ground } from '@aera/core/fm';
 import { useMessages } from '../i18n';
+import { Icon } from '../icons';
 import { uploadMedia } from '@/lib/upload';
 import { mediaPath } from '@/lib/images';
-import { Field } from './common';
+import { Field, form, options, type Send } from './common';
+import { StadiumCredit } from './stadium-credit';
 import { foldName } from '@/lib/fm-analysis';
 import { portraitNames, venueId } from '@/lib/fm-pictures';
 import { PicturePack } from './picture-pack';
@@ -16,14 +20,47 @@ const accept = 'image/png,image/jpeg,image/webp';
 const strings = ['city', 'surface', 'training', 'stationStory', 'residence', 'coachAwards'] as const;
 type Portraits = NonNullable<Edition['portraits']>;
 type Venues = NonNullable<Edition['venues']>;
-export function readDesk(data: FormData) {
+function ImagePicker({
+  label,
+  filled,
+  pick,
+  disabled,
+}: {
+  label: string;
+  filled?: boolean;
+  pick: (field: HTMLInputElement) => void;
+  disabled?: boolean;
+}) {
+  const { fm: t } = useMessages();
+  return (
+    <label className="fm-image-picker">
+      <Icon name="upload" size={17} />
+      {filled ? t.imageReplace : t.imageUpload}
+      <input
+        type="file"
+        aria-label={label}
+        disabled={disabled}
+        accept={accept}
+        onChange={(event) => pick(event.currentTarget)}
+      />
+    </label>
+  );
+}
+export function readDesk(data: FormData, original?: Edition) {
   const files = JSON.parse(String(data.get('desk') || '{}')) as {
     pictures: Pictures;
     venues: Venues;
     portraits: Portraits;
     favourites: string[];
+    hidden?: boolean;
   };
-  const ground: Ground = { ...files.pictures };
+  const ground: Ground = { ...original?.ground };
+  for (const k of pictures) {
+    if (files.pictures[k]) ground[k] = files.pictures[k];
+    else delete ground[k];
+  }
+  if (files.hidden) ground.hideStadiumPack = true;
+  else delete ground.hideStadiumPack;
   for (const field of strings) {
     const v = String(data.get('ground.' + field) ?? '').trim();
     if (v) ground[field] = v;
@@ -32,29 +69,164 @@ export function readDesk(data: FormData) {
     if (data.get('ground.' + k)) ground[k] = Number(data.get('ground.' + k));
   return {
     ground: Object.keys(ground).length ? ground : undefined,
-    afterword: String(data.get('afterword') ?? '').trim() || undefined,
+    afterword: original ? original.afterword : String(data.get('afterword') ?? '').trim() || undefined,
     venues: files.venues?.length ? files.venues : undefined,
     portraits: files.portraits?.length ? files.portraits : undefined,
     favourites: files.favourites?.length ? files.favourites : undefined,
   };
 }
 
-export function PhotoDesk({ f, frames }: { f: Frame; frames: Frame[] }) {
+function StadiumLibrary({ f }: { f?: Frame }) {
+  const { fm: t } = useMessages();
+  const [term, search] = useState('');
+  const [open, expand] = useState(false);
+  const matched = new Set(f?.data.matches.map((m) => gamePhoto(f.data, m)?.slug));
+  if (f) matched.add(homePhoto(f.data)?.slug);
+  matched.delete(undefined);
+  const items = stadiumPack
+    .filter((p) => foldName([p.stadium, ...Object.values(p.teams)].join(' ')).includes(foldName(term)))
+    .sort(
+      (a, b) =>
+        Number(matched.has(b.slug)) - Number(matched.has(a.slug)) ||
+        a.stadium.localeCompare(b.stadium, t.intl),
+    );
+  return (
+    <details className="fm-card fm-stadium-library" onToggle={(e) => expand(e.currentTarget.open)}>
+      <summary>
+        FM27 · {t.stadiumLibrary} · {stadiumPack.length}
+        {matched.size > 0 && ' · ' + t.photoAuto + ' ' + matched.size}
+      </summary>
+      {open && (
+        <div className="fm-stack">
+          <label className="fm-field">
+            {t.club} / {t.stadium}
+            <input type="search" value={term} onChange={(e) => search(e.target.value)} />
+          </label>
+          {!items.length && <p>{t.noResults}</p>}
+          <div className="fm-library-list">
+            {items.map((p) => (
+              <article key={p.slug}>
+                <img loading="lazy" width={320} height={164} src={stadiumSrc(p)} alt={p.stadium} />
+                <strong>
+                  {matched.has(p.slug) && '✓ '}
+                  {p.stadium}
+                </strong>
+                <span>{[...new Set(Object.values(p.teams))].join(' · ')}</span>
+                <StadiumCredit photo={p} />
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+    </details>
+  );
+}
+
+export function ImageStudio({
+  frames,
+  book,
+  send,
+  busy,
+  uploading,
+  start,
+}: {
+  frames: Frame[];
+  book: string;
+  send: Send;
+  busy: boolean;
+  uploading: (active: boolean) => void;
+  start: () => void;
+}) {
+  const { fm: t } = useMessages();
+  const [selected, choose] = useState('');
+  const available = frames.filter((row) => !row.withdrawn_at && !row.scheduled_at);
+  const f = available.find((row) => row.id === selected) ?? available.at(-1);
+  if (!f)
+    return (
+      <div className="fm-stack">
+        <div className="fm-card fm-stack">
+          <h2>{t.photosFM}</h2>
+          <p>{t.imagesDraft}</p>
+          <div>
+            <button type="button" className="btn primary" onClick={start}>
+              {t.import} →
+            </button>
+          </div>
+        </div>
+        <StadiumLibrary />
+      </div>
+    );
+  const save = async (data: FormData) => {
+    if (busy) return;
+    const input = { ...f.editorial, ...readDesk(data, f.editorial) };
+    const result = await send({ op: 'edit', book, stand: f.id, episode: f.episode, input });
+    if (result?.id) choose(result.id);
+  };
+  return (
+    <div className="fm-stack">
+      <div className="fm-line">
+        <h2>
+          {t.photosFM} · {f.data.clubs.find((c) => c.id === f.data.club)?.name} ·{' '}
+          {f.release_at ? '#' + f.episode : t.draft}
+        </h2>
+        <select disabled={busy} aria-label={t.episode} value={f.id} onChange={(e) => choose(e.target.value)}>
+          {options(available).map(([v, k]) => (
+            <option key={v} value={v}>
+              {k}
+            </option>
+          ))}
+        </select>
+      </div>
+      <StadiumLibrary f={f} />
+      <form className="fm-card fm-stack fm-image-studio" key={f.id} onSubmit={form(save)}>
+        <PhotoDesk f={f} frames={frames} uploading={uploading} />
+        <div className="fm-line fm-desk-save">
+          <small>{t.uploadGuide}</small>
+          <button className="btn primary" disabled={busy}>
+            {f.release_at ? t.issueSaveAsNewVersion : t.save}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export function PhotoDesk({
+  f,
+  frames,
+  uploading,
+}: {
+  f: Frame;
+  frames: Frame[];
+  uploading?: (active: boolean) => void;
+}) {
   const { fm: t } = useMessages();
   const g = f.editorial.ground;
   const [photos, change] = useState<Pictures>(() => Object.fromEntries(pictures.map((k) => [k, g?.[k]])));
+  const [hidden, hide] = useState(g?.hideStadiumPack ?? false);
+  const [section, switchTo] = useState<'club' | 'portraits' | 'pack'>('club');
+  const separate = !!uploading;
+  const builtIn = hidden || photos.stadiumPhoto ? undefined : homePhoto(f.data);
   const [portraits, save] = useState<Portraits>(f.editorial.portraits ?? []);
   const [favourites, pick] = useState(f.editorial.favourites ?? []);
   const venues = new Map(
     f.data.matches.filter((m) => m.stadium).map((m) => [venueId(m), { home: m.home, stadium: m.stadium! }]),
   );
+  const names = new Map(f.data.matches.map((m) => [venueId(m), gamePhoto(f.data, m)?.stadium ?? m.stadium]));
   const [stadiums, saveVenues] = useState<Venues>(f.editorial.venues ?? []);
   const [selected, visit] = useState('');
   const site = selected || venues.keys().next().value;
   const shot = stadiums.find((v) => venueId(v) === site);
-  const [busy, pending] = useState(false);
+  const match = f.data.matches.find((m) => m.stadium && venueId(m) === site);
+  const fallback = !hidden && !shot && match ? gamePhoto(f.data, match) : undefined;
+  const [busy, setBusy] = useState(false);
+  function pending(active: boolean) {
+    setBusy(active);
+    uploading?.(active);
+  }
   const [notice, say] = useState('');
   const [search, find] = useState('');
+  const [missing, filterMissing] = useState(false);
   const [limit, more] = useState(48);
   const prev = frames.findLast(
     (a) => a.day < f.day && a.data.club === f.data.club && a.release_at && !a.withdrawn_at,
@@ -90,6 +262,7 @@ export function PhotoDesk({ f, frames }: { f: Frame; frames: Frame[] }) {
         const id = player ?? (field ? '' : (byFilename(file.name) ?? ''));
         if (
           !accept.split(',').includes(file.type) ||
+          uploadProblem('image', file) ||
           (!field && (!team.has(id) || seen.has(id) || (!bank.has(id) && bank.size >= 120)))
         ) {
           skipped++;
@@ -98,7 +271,8 @@ export function PhotoDesk({ f, frames }: { f: Frame; frames: Frame[] }) {
         say(index + 1 + ' / ' + files.length + ' …');
         seen.add(id);
         try {
-          const image = await uploadMedia(file, { kind: 'image', purpose: 'public_image' });
+          const safe = new File([file], 'bild.' + file.type.slice(6), { type: file.type });
+          const image = await uploadMedia(safe, { kind: 'image', purpose: 'public_image' });
           if (field === 'venue') {
             if (site && venues.has(site))
               saveVenues([
@@ -132,67 +306,144 @@ export function PhotoDesk({ f, frames }: { f: Frame; frames: Frame[] }) {
     coachAwards: t.coachAwards,
   };
   const max = { city: 80, surface: 80, training: 420, stationStory: 1500, residence: 120, coachAwards: 300 };
-  const list = [...team.values()].filter((p) =>
-    foldName([p.id, p.name, p.position].join(' ')).includes(foldName(search)),
+  const list = [...team.values()].filter(
+    (p) =>
+      (!missing || !portraits.some((row) => row.player === p.id)) &&
+      foldName([p.id, p.identity, p.name, p.position].join(' ')).includes(foldName(search)),
   );
   return (
-    <details className="fm-inset fm-desk">
+    <details className="fm-inset fm-desk" open={separate ? true : undefined}>
       <summary>
         {t.photoDesk} · {portraits.length} / {team.size}
       </summary>
       <input
         type="hidden"
         name="desk"
-        value={JSON.stringify({ pictures: photos, portraits, favourites, venues: stadiums })}
+        value={JSON.stringify({ pictures: photos, portraits, favourites, venues: stadiums, hidden })}
       />
       <div className="fm-stack">
-        <p>{t.rightsFM}</p>
+        {separate && (
+          <div className="fm-row fm-asset-modes">
+            <button
+              type="button"
+              className="btn small"
+              disabled={busy}
+              aria-pressed={section === 'club'}
+              onClick={() => switchTo('club')}
+            >
+              <Icon name="shield" size={17} />
+              {t.club} / {t.stadium}
+            </button>
+            {!!team.size && (
+              <button
+                type="button"
+                className="btn small"
+                disabled={busy}
+                aria-pressed={section === 'portraits'}
+                onClick={() => switchTo('portraits')}
+              >
+                <Icon name="camera" size={17} />
+                {t.portraits} · {portraits.length}/{team.size}
+              </button>
+            )}
+            {f.data.game === 'FM27' && (
+              <button
+                type="button"
+                className="btn small"
+                disabled={busy}
+                aria-pressed={section === 'pack'}
+                onClick={() => switchTo('pack')}
+              >
+                <Icon name="upload" size={17} />
+                FM27 · {t.import}
+              </button>
+            )}
+          </div>
+        )}
+        <small>{t.rightsFM} PNG · JPEG · WebP · 15 MB</small>
         {f.data.game === 'FM27' && (
-          <PicturePack
-            data={f.data}
-            busy={busy}
-            pending={pending}
-            room={{ players: 120 - portraits.length, venues: 64 - stadiums.length }}
-            exists={(target) => {
-              if (target.kind === 'player') return portraits.some((p) => p.player === target.player);
-              if (target.kind === 'venue') return stadiums.some((v) => venueId(v) === venueId(target));
-              return !!photos[target.kind];
-            }}
-            apply={(target, image) => {
-              if (target.kind === 'player') save((rows) => [...rows, { player: target.player, image }]);
-              else if (target.kind === 'venue')
-                saveVenues((rows) => [...rows, { home: target.home, stadium: target.stadium, image }]);
-              else change((current) => ({ ...current, [target.kind]: image }));
-            }}
-          />
+          <div hidden={separate && section !== 'pack'}>
+            <PicturePack
+              data={f.data}
+              busy={busy}
+              pending={pending}
+              room={{ players: 120 - portraits.length, venues: 64 - stadiums.length }}
+              exists={(target) => {
+                if (target.kind === 'player') return portraits.some((p) => p.player === target.player);
+                if (target.kind === 'venue') return stadiums.some((v) => venueId(v) === venueId(target));
+                return !!photos[target.kind];
+              }}
+              apply={(target, image) => {
+                if (target.kind === 'player') save((rows) => [...rows, { player: target.player, image }]);
+                else if (target.kind === 'venue')
+                  saveVenues((rows) => [...rows, { home: target.home, stadium: target.stadium, image }]);
+                else change((current) => ({ ...current, [target.kind]: image }));
+              }}
+            />
+          </div>
         )}
         {prev && (
           <button className="btn small" type="button" disabled={busy} onClick={reuse}>
             {t.copyPhoto} · #{prev.episode}
           </button>
         )}
-        <fieldset disabled={busy} className="fm-stack">
+        <fieldset hidden={separate && section !== 'club'} disabled={busy} className="fm-stack">
           <legend>{t.groundGuide}</legend>
-          {pictures.map((k) => (
-            <div key={k} className="fm-stack">
-              <label className="fm-field">
-                {labels[k]}
-                <input type="file" accept={accept} onChange={(ev) => void upload(ev.currentTarget, k)} />
-              </label>
-              {photos[k] && (
-                <div className="fm-row">
-                  <img src={mediaPath(photos[k])} width={106} alt={labels[k]} />
-                  <button
-                    className="btn small"
-                    type="button"
-                    onClick={() => change({ ...photos, [k]: undefined })}
-                  >
-                    {t.remove} · {labels[k]}
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
+          {f.data.game === 'FM27' && (
+            <label className="fm-check">
+              <input type="checkbox" checked={!hidden} onChange={(event) => hide(!event.target.checked)} />
+              {t.useStadiumPack}
+            </label>
+          )}
+          <div className="fm-asset-grid">
+            {pictures.map((k) => (
+              <div key={k} className="fm-stack fm-asset">
+                <strong>{labels[k]}</strong>
+                {!photos[k] && !(k === 'stadiumPhoto' && builtIn) && (
+                  <div className="fm-asset-empty">
+                    <Icon name={k === 'crest' ? 'shield' : 'picture'} size={38} />
+                  </div>
+                )}
+                {k === 'stadiumPhoto' && builtIn && (
+                  <div className="fm-asset-preview">
+                    <img
+                      loading="lazy"
+                      width={320}
+                      height={158}
+                      src={stadiumSrc(builtIn)}
+                      alt={builtIn.stadium}
+                    />
+                    <strong>
+                      {builtIn.stadium} · {t.photoAuto}
+                    </strong>
+                    <StadiumCredit photo={builtIn} />
+                  </div>
+                )}
+                {photos[k] && (
+                  <div className="fm-asset-preview">
+                    <img
+                      src={mediaPath(photos[k])}
+                      width={240}
+                      alt={labels[k]}
+                      className={k === 'crest' ? 'fm-asset-badge' : undefined}
+                    />
+                    <button
+                      className="btn small"
+                      type="button"
+                      onClick={() => change({ ...photos, [k]: undefined })}
+                    >
+                      {t.remove} · {labels[k]}
+                    </button>
+                  </div>
+                )}
+                <ImagePicker
+                  label={labels[k]}
+                  filled={!!photos[k] || (k === 'stadiumPhoto' && !!builtIn)}
+                  pick={(input) => void upload(input, k)}
+                />
+              </div>
+            ))}
+          </div>
           {site && (
             <div className="fm-stack">
               <label className="fm-field">
@@ -201,20 +452,32 @@ export function PhotoDesk({ f, frames }: { f: Frame; frames: Frame[] }) {
                   {[...venues].map(([key, v]) => (
                     <option key={key} value={key}>
                       {stadiums.some((s) => venueId(s) === key) ? '✓ ' : ''}
-                      {v.stadium} · {v.home}
+                      {names.get(key)} · {v.home}
                     </option>
                   ))}
                 </select>
               </label>
-              <label className="fm-field">
-                {t.groundGuide} · {venues.get(site)?.stadium}
-                <input
-                  type="file"
-                  disabled={stadiums.length >= 64 && !shot}
-                  accept={accept}
-                  onChange={(ev) => void upload(ev.currentTarget, 'venue')}
-                />
-              </label>
+              {fallback && (fallback !== homePhoto(f.data) || !photos.stadiumPhoto) && (
+                <div className="fm-asset-preview">
+                  <img
+                    loading="lazy"
+                    width={320}
+                    height={158}
+                    src={stadiumSrc(fallback)}
+                    alt={fallback.stadium}
+                  />
+                  <strong>
+                    {fallback.stadium} · {t.photoAuto}
+                  </strong>
+                  <StadiumCredit photo={fallback} />
+                </div>
+              )}
+              <ImagePicker
+                label={t.groundGuide + ' · ' + names.get(site)}
+                filled={!!shot || !!fallback}
+                disabled={stadiums.length >= 64 && !shot}
+                pick={(input) => void upload(input, 'venue')}
+              />
               {shot && (
                 <div className="fm-row">
                   <img width={106} alt={shot.stadium} src={mediaPath(shot.image)} />
@@ -229,58 +492,64 @@ export function PhotoDesk({ f, frames }: { f: Frame; frames: Frame[] }) {
               )}
             </div>
           )}
-          <div className="fm-grid">
-            <Field
-              type="number"
-              label={t.capacity}
-              name="ground.capacity"
-              initial={g?.capacity ?? club?.stadiumCapacity}
-              min={1}
-              max={500000}
-            />
-            <Field
-              type="number"
-              label={t.opened}
-              name="ground.opened"
-              initial={g?.opened}
-              min={1800}
-              max={9999}
-            />
-          </div>
-          <div className="fm-grid">
-            {facilityFields.map((k) => (
-              <Field
-                key={k}
-                type="number"
-                name={'ground.' + k}
-                label={t[k] + ' · 1–10'}
-                initial={g?.[k]}
-                min={1}
-                max={10}
-              />
-            ))}
-          </div>
-          {strings.map((k) => (
-            <Field
-              key={k}
-              label={fields[k]}
-              name={'ground.' + k}
-              initial={g?.[k]}
-              type={max[k] > 300 ? 'area' : 'text'}
-              max={max[k]}
-            />
-          ))}
+          {!uploading && (
+            <>
+              <div className="fm-grid">
+                <Field
+                  type="number"
+                  label={t.capacity}
+                  name="ground.capacity"
+                  initial={g?.capacity ?? club?.stadiumCapacity}
+                  min={1}
+                  max={500000}
+                />
+                <Field
+                  type="number"
+                  label={t.opened}
+                  name="ground.opened"
+                  initial={g?.opened}
+                  min={1800}
+                  max={9999}
+                />
+              </div>
+              <div className="fm-grid">
+                {facilityFields.map((k) => (
+                  <Field
+                    key={k}
+                    type="number"
+                    name={'ground.' + k}
+                    label={t[k] + ' · 1–10'}
+                    initial={g?.[k]}
+                    min={1}
+                    max={10}
+                  />
+                ))}
+              </div>
+              {strings.map((k) => (
+                <Field
+                  key={k}
+                  label={fields[k]}
+                  name={'ground.' + k}
+                  initial={g?.[k]}
+                  type={max[k] > 300 ? 'area' : 'text'}
+                  max={max[k]}
+                />
+              ))}
+            </>
+          )}
         </fieldset>
-        <Field
-          label={t.finalWord}
-          hint={t.player + ' · @[p1]'}
-          name="afterword"
-          type="area"
-          initial={f.editorial.afterword}
-          max={3000}
-        />
+        {!uploading && (
+          <Field
+            label={t.finalWord}
+            hint={t.player + ' · @[p1]'}
+            name="afterword"
+            type="area"
+            initial={f.editorial.afterword}
+            max={3000}
+          />
+        )}
         {!!team.size && (
-          <fieldset className="fm-stack" disabled={busy}>
+          <fieldset className="fm-stack" disabled={busy} hidden={separate && section !== 'portraits'}>
             <legend>
               {t.portraits} · {portraits.length} / 120
             </legend>
@@ -289,7 +558,7 @@ export function PhotoDesk({ f, frames }: { f: Frame; frames: Frame[] }) {
               <input multiple type="file" accept={accept} onChange={(ev) => void upload(ev.currentTarget)} />
             </label>
             <label className="fm-field">
-              {t.search}
+              {t.player} · {t.labelPosition} · FM-ID
               <input
                 type="search"
                 value={search}
@@ -302,6 +571,10 @@ export function PhotoDesk({ f, frames }: { f: Frame; frames: Frame[] }) {
             <small>
               {t.picks} · {favourites.length} / 8
             </small>
+            <label className="fm-check">
+              <input type="checkbox" checked={missing} onChange={(ev) => filterMissing(ev.target.checked)} />
+              {t.imageMissing} · {team.size - portraits.length}
+            </label>
             <div className="fm-desk-scroll">
               {list.slice(0, limit).map((p) => {
                 const row = portraits.find((r) => r.player === p.id);
@@ -319,6 +592,7 @@ export function PhotoDesk({ f, frames }: { f: Frame; frames: Frame[] }) {
                         }
                       />
                       ★ {p.name} · {p.position} #{p.id}
+                      {p.identity && p.id !== p.identity && ' · FM ' + p.identity}
                     </label>
                     {row && (
                       <div className="fm-row">
@@ -332,11 +606,11 @@ export function PhotoDesk({ f, frames }: { f: Frame; frames: Frame[] }) {
                         </button>
                       </div>
                     )}
-                    <input
-                      type="file"
-                      aria-label={t.portraits + ' · ' + p.name + ' #' + p.id}
-                      accept={accept}
-                      onChange={(ev) => void upload(ev.currentTarget, undefined, p.id)}
+                    <ImagePicker
+                      label={t.portraits + ' · ' + p.name + ' #' + p.id}
+                      filled={!!row}
+                      disabled={!row && portraits.length >= 120}
+                      pick={(input) => void upload(input, undefined, p.id)}
                     />
                   </div>
                 );

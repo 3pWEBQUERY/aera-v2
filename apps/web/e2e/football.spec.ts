@@ -1239,3 +1239,138 @@ test('FM27 ordnet Bilder lokal zu und überträgt erst die bestätigte Auswahl',
   await expect(pack.locator('img')).toHaveCount(1);
   await expect(pack).toContainText('Vereinswappen');
 });
+
+test('Bilder im Studio, Stadionpaket und eigene Uploads bleiben bei der richtigen Ausgabe', async ({
+  page,
+}, info) => {
+  test.setTimeout(100_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const edit = (body: object) => send(page, 'POST', '/fm/studio', body);
+  await edit({ op: 'enable', enabled: true });
+  const { id: book } = await edit({ op: 'book', input: { title: 'Tribüne', slug: 'tribuene' } });
+  const href = '/studio/football-manager?view=photos&book=' + book;
+  const ui = page.locator('.fm');
+  await page.goto(href);
+  await expect(ui.getByRole('button', { name: 'Bilder', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(ui.getByText(/Importiere zuerst/)).toBeVisible();
+  const packet = season();
+  packet.game = 'FM27';
+  packet.build = '27.2.1+2536568';
+  Object.assign(packet.clubs[0]!, {
+    identity: '899',
+    name: '1. FC Nürnberg',
+    stadiumId: '1287',
+    stadium: '#1287',
+  });
+  Object.assign(packet.matches[0]!, {
+    home: 'Wrexham',
+    homeId: '101',
+    awayId: packet.team,
+    away: '1. FC Nürnberg',
+    stadium: '#741',
+    stadiumId: '741',
+  });
+  packet.players[2]!.identity = '9381';
+  const { id: stand } = await edit({ op: 'import', book, episode: 8, packet, confirm: true });
+  await edit({
+    op: 'edit',
+    book,
+    stand,
+    episode: 8,
+    input: {
+      headline: 'Unser Anpfiff',
+      ground: { city: 'Nürnberg', capacity: 50000 },
+      afterword: 'Unverändert',
+    },
+  });
+  await page.reload();
+  const library = ui.locator('.fm-stadium-library');
+  await expect(library.locator('summary')).toContainText('Automatisch zugeordnet 2');
+  await library.locator('summary').click();
+  await library.getByRole('searchbox').fill('Wrexham');
+  await expect(library.locator('article')).toHaveCount(1);
+  await expect(library.locator('article')).toContainText('John Lord');
+  await library.locator('summary').click();
+  const desk = ui.locator('.fm-desk');
+  const home = desk.getByRole('img', { name: 'Max-Morlock-Stadion' });
+  await expect(home).toBeVisible();
+  const toggle = desk.getByLabel('Stadionfotos in dieser Ausgabe automatisch ergänzen');
+  await toggle.uncheck();
+  await expect(home).toHaveCount(0);
+  await toggle.check();
+  await expect(home).toBeVisible();
+  const dir = process.env.FM_SCREENSHOTS;
+  if (dir) {
+    await mkdir(dir, { recursive: true });
+    await page.screenshot({
+      path: join(dir, info.project.name + '-photos.png'),
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
+  const image = {
+    name: 'privat.jpg',
+    mimeType: 'image/jpeg',
+    buffer: await readFile(join(process.cwd(), 'public/fm-reader/stadia/racecourse-ground.jpg')),
+  };
+  const saved = () =>
+    page.waitForResponse((r) => r.url().endsWith('/v1/fm/studio') && r.request().method() === 'POST');
+  const media = async (label: RegExp) => {
+    const preview = desk.locator('img[src^="/v1/images/"]');
+    const count = await preview.count();
+    await desk.getByLabel(label).setInputFiles(image);
+    await expect(preview).toHaveCount(count + 1, { timeout: 20_000 });
+  };
+  await media(/^Vereinswappen$/);
+  await media(/^Trainingsgelände$/);
+  await desk.getByRole('button', { name: /Spielerbilder ·/ }).click();
+  await desk.getByRole('searchbox').fill('9381');
+  await media(/^Spielerbilder · Emil Wild #p2$/);
+  await desk.getByLabel(/Ohne Bild/).check();
+  await expect(desk.getByText(/★ Emil Wild/)).toHaveCount(0);
+  const pending = saved();
+  await ui.locator('.fm-desk-save button').click();
+  const response = await pending;
+  expect(response.status(), await response.text()).toBe(200);
+  const body = response.request().postDataJSON().input;
+  expect(body.ground).toMatchObject({
+    city: 'Nürnberg',
+    capacity: 50000,
+    crest: expect.any(String),
+    trainingPhoto: expect.any(String),
+  });
+  expect(body.ground.stadiumPhoto).toBeUndefined();
+  expect(body.portraits).toMatchObject([{ player: 'p2' }]);
+  expect(body.afterword).toBe('Unverändert');
+  expect(body.headline).toBe('Unser Anpfiff');
+  await edit({ op: 'release', book, stand });
+  await page.goto('/c/' + handle + '/vereinsheft/tribuene?section=club');
+  await expect(ui.locator('.fm-ground:not(.fm-away-ground) img')).toHaveAttribute(
+    'src',
+    '/fm-reader/stadia/max-morlock-stadion.jpg',
+  );
+  await expect(ui.getByRole('img', { name: 'Vereinswappen' })).toHaveCount(2);
+  await expect(ui.getByRole('img', { name: 'Trainingsgelände' })).toBeVisible();
+  await expect(ui.locator('.fm-stadium-credit').first()).toContainText('Vincenzo.togni');
+  await expect(
+    ui.locator('.fm-stadium-credit').first().getByRole('link', { name: 'CC BY 4.0' }),
+  ).toHaveAttribute('href', /creativecommons.org/);
+  await ui.getByRole('button', { name: /Vergrössern · Max-Morlock-Stadion/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Max-Morlock-Stadion' })).toContainText('Vincenzo.togni');
+  await page.keyboard.press('Escape');
+  await expect(ui.locator('.fm-venue .fm-location-thumb img').first()).toHaveAttribute(
+    'src',
+    '/fm-reader/stadia/racecourse-ground.jpg',
+  );
+  if (dir)
+    await page.screenshot({
+      path: join(dir, info.project.name + '-grounds.png'),
+      fullPage: true,
+      animations: 'disabled',
+    });
+  await expectAccessible(page);
+});

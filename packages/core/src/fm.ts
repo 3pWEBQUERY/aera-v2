@@ -375,6 +375,7 @@ const ground = z.strictObject({
   youthCoaching: level,
   recruitment: level,
   stadiumPhoto: z.uuid().optional(),
+  hideStadiumPack: z.boolean().optional(),
   trainingPhoto: z.uuid().optional(),
   crest: z.uuid().optional(),
   city: text(80).optional(),
@@ -577,6 +578,8 @@ export type Frame = {
   withdrawn_at: string | null;
   editorial: Edition;
   data: Snapshot;
+  /** Public photo slugs only. The database keys stay in the Studio. */
+  stadiumPhotos?: { home?: string; games?: Record<string, string> };
 };
 export const entityTypes = ['player', 'team', 'club', 'competition', 'matches'] as const;
 export type EntityType = (typeof entityTypes)[number];

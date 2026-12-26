@@ -1,4 +1,22 @@
 export const programmeLabels = {
+  photosFM: 'Bilder|Images|Imágenes|Images|Immagini|Afbeeldingen|Imagens',
+  stadiumCredit:
+    'Wikimedia Commons · verkleinert|Wikimedia Commons · resized|Wikimedia Commons · tamaño reducido|Wikimedia Commons · redimensionnée|Wikimedia Commons · ridimensionata|Wikimedia Commons · verkleind|Wikimedia Commons · redimensionada',
+  stadiumLibrary:
+    'Stadionfotos|Stadium photos|Fotos de estadios|Photos des stades|Foto degli stadi|Stadionfoto’s|Fotografias dos estádios',
+  useStadiumPack:
+    'Stadionfotos in dieser Ausgabe automatisch ergänzen|Automatically fill missing stadium photos in this issue|Completar fotos de estadios en esta edición|Compléter les photos des stades de ce numéro|Aggiungi automaticamente le foto degli stadi in questo numero|Stadionfoto’s automatisch aanvullen in deze uitgave|Completar fotos dos estádios nesta edição',
+  uploadGuide:
+    'Eigene Bilder haben Vorrang. Speichere die Ausgabe, um die Zuordnung zu übernehmen.|Your images take priority. Save the issue to apply them.|Tus imágenes tienen prioridad. Guarda la edición para aplicarlas.|Vos photos sont prioritaires. Enregistrez le numéro pour les appliquer.|Le tue immagini hanno la precedenza. Salva il numero per applicarle.|Je eigen beelden hebben voorrang. Sla de uitgave op om ze toe te passen.|As tuas imagens têm prioridade. Guarda a edição para as aplicar.',
+  imagesDraft:
+    'Importiere zuerst einen Spielstand als Entwurf. Danach kannst du Bilder für diese Ausgabe hochladen.|Import a save as a draft first, then upload images for that issue.|Primero importa una partida como borrador. Después podrás subir imágenes.|Importez une partie en brouillon avant d’ajouter des images.|Importa prima una partita come bozza, poi carica le immagini.|Importeer eerst een spel als concept. Daarna kun je afbeeldingen uploaden.|Importa um jogo como rascunho antes de carregar imagens.',
+  imageMissing: 'Ohne Bild|No photo|Sin foto|Sans photo|Senza foto|Zonder foto|Sem foto',
+  photoAuto:
+    'Automatisch zugeordnet|Matched automatically|Asignación automática|Attribution automatique|Abbinamento automatico|Automatisch gekoppeld|Associação automática',
+  imageUpload:
+    'Bild hochladen|Upload image|Subir imagen|Ajouter une image|Carica immagine|Afbeelding uploaden|Carregar imagem',
+  imageReplace:
+    'Bild ersetzen|Replace image|Cambiar imagen|Remplacer l’image|Sostituisci immagine|Afbeelding vervangen|Substituir imagem',
   packTitle:
     'FM27 · Automatische Bildzuordnung|FM27 · Automatic image matching|FM27 · Asociación automática de imágenes|FM27 · Association automatique des images|FM27 · Abbinamento automatico immagini|FM27 · Automatische beeldkoppeling|FM27 · Associação automática de imagens',
   packHint:

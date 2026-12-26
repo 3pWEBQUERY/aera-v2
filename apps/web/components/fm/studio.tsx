@@ -14,7 +14,7 @@ import {
   type Section,
   type Snapshot,
 } from '@aera/core/fm';
-import { PhotoDesk, readDesk } from './photo-desk';
+import { PhotoDesk, readDesk, ImageStudio } from './photo-desk';
 import { LocalTime } from './common';
 import { useArea } from '../area/area';
 import { Shell } from '../studio/shell';
@@ -40,7 +40,7 @@ import { Importer } from './importer';
 import { Rounds, Moderation, StudioStream } from './studio-community';
 import { PreviewCard } from './lineup';
 
-type Tab = 'setup' | 'import' | 'edit' | 'community' | 'moderation' | 'sales' | 'stream';
+type Tab = 'setup' | 'import' | 'edit' | 'photosFM' | 'community' | 'moderation' | 'sales' | 'stream';
 const previewPath = (b: Book, stand: string, role: string) =>
   path(b) + '?preview=' + role + '&draft=' + stand + '&stand=' + stand;
 
@@ -48,10 +48,12 @@ export function FootballStudio({
   studio: s,
   selected,
   origin,
+  images = false,
 }: {
   studio: Studio;
   selected?: string;
   origin: string;
+  images?: boolean;
 }) {
   const { fm: t } = useMessages(),
     {
@@ -64,10 +66,13 @@ export function FootballStudio({
   // The index covers the entire selected book, even when the editor shows an older window.
   const live = creator.status === 'published' && s.index.some((issue) => issue.published);
   const preview = !live && editor ? s.frames.findLast((frame) => !frame.withdrawn_at) : undefined;
-  const [tab, setTab] = useState<Tab>(editor ? 'setup' : may(user, 'moderation') ? 'moderation' : 'sales');
+  const [tab, setTab] = useState<Tab>(
+    editor ? (images ? 'photosFM' : 'setup') : may(user, 'moderation') ? 'moderation' : 'sales',
+  );
+  const [uploading, setUploading] = useState(false);
   const [fresh, setFresh] = useState(false);
   const tabs: Tab[] = [
-    ...(editor ? (['setup', 'import', 'edit'] as const) : []),
+    ...(editor ? (['setup', 'import', 'edit', 'photosFM'] as const) : []),
     ...(owner ? (['community'] as const) : []),
     ...(may(user, 'moderation') ? (['moderation'] as const) : []),
     ...(may(user, 'finance') ? (['sales'] as const) : []),
@@ -76,7 +81,7 @@ export function FootballStudio({
   const router = useRouter();
   const go = (id: string) => {
     setFresh(false);
-    router.push('/studio/football-manager?book=' + id);
+    router.push('/studio/football-manager?book=' + id + (tab === 'photosFM' ? '&view=photos' : ''));
   };
   return (
     <Shell view="football">
@@ -99,7 +104,12 @@ export function FootballStudio({
           <>
             <div className="fm-bar">
               {b && (
-                <select aria-label={t.title} value={fresh ? '' : b.id} onChange={(e) => go(e.target.value)}>
+                <select
+                  disabled={uploading}
+                  aria-label={t.title}
+                  value={fresh ? '' : b.id}
+                  onChange={(e) => go(e.target.value)}
+                >
                   {fresh && <option value="">{t.new}</option>}
                   {s.books.map((o) => (
                     <option value={o.id} key={o.id}>
@@ -112,6 +122,7 @@ export function FootballStudio({
               {editor && b && (
                 <button
                   className="btn"
+                  disabled={uploading}
                   onClick={() => {
                     setFresh(true);
                     setTab('setup');
@@ -142,8 +153,15 @@ export function FootballStudio({
                 {t.labelThrough}{' '}
                 <select
                   value={s.frames.at(-1)?.id}
+                  disabled={uploading}
                   onChange={(e) =>
-                    router.push('/studio/football-manager?book=' + b.id + '&at=' + e.target.value)
+                    router.push(
+                      '/studio/football-manager?book=' +
+                        b.id +
+                        '&at=' +
+                        e.target.value +
+                        (tab === 'photosFM' ? '&view=photos' : ''),
+                    )
                   }
                 >
                   {s.index.map((i) => (
@@ -157,7 +175,12 @@ export function FootballStudio({
             {b && !fresh && (
               <nav className="fm-tabs" aria-label="Football Manager">
                 {tabs.map((k) => (
-                  <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>
+                  <button
+                    disabled={uploading}
+                    key={k}
+                    aria-current={tab === k ? 'page' : undefined}
+                    onClick={() => setTab(k)}
+                  >
                     {t[k]}
                   </button>
                 ))}
@@ -179,6 +202,16 @@ export function FootballStudio({
                     <Importer book={b.id} frames={s.frames} rounds={s.rounds} send={send} />
                   )}
                   {tab === 'edit' && <Editor b={b} s={s} send={send} />}
+                  {tab === 'photosFM' && editor && (
+                    <ImageStudio
+                      frames={s.frames}
+                      book={b.id}
+                      send={send}
+                      busy={busy || uploading}
+                      uploading={setUploading}
+                      start={() => setTab('import')}
+                    />
+                  )}
                   {tab === 'community' && <Rounds b={b} s={s} send={send} />}
                   {tab === 'moderation' && <Moderation b={b} s={s} send={send} />}
                   {tab === 'sales' && <Sales b={b} s={s} send={send} />}
