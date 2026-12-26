@@ -164,7 +164,7 @@ const ELSEWHERE: Record<string, string> = {
   '/fm': 'football.spec.ts',
   '/mein-heft': 'football.spec.ts',
   '/c/[handle]/vereinsheft/[slug]': 'football.spec.ts',
-  '/studio/football-manager': 'football.spec.ts',
+  '/studio/vereinsheft': 'football.spec.ts',
   '/fm-obs': 'football.spec.ts',
   '/hilfe/[[...path]]': 'help.spec.ts',
   '/nachricht/[handle]': 'inbox.spec.ts',

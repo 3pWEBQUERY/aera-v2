@@ -417,6 +417,11 @@
     flex: 1 1 auto;
     padding: 0 8px;
   }
+  .owned a:has(> .beta-badge) {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+  }
   .fan .side {
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: 12px;

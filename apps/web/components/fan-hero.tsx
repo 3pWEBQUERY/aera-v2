@@ -12,7 +12,7 @@ export function FanHero({
   children,
 }: {
   view: FanView;
-  title: string;
+  title: ReactNode;
   intro: string;
   bell?: ReactNode;
   children?: ReactNode;

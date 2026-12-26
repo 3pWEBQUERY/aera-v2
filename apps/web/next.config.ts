@@ -8,6 +8,9 @@ const config: NextConfig = {
   poweredByHeader: false,
   // Seiten der Creator in der Entwicklung: name.localhost:3000.
   allowedDevOrigins: ['*.localhost'],
+  redirects: async () => [
+    { source: '/studio/football-manager', destination: '/studio/vereinsheft', permanent: true },
+  ],
   headers: async () => [
     {
       source: '/:path*',

@@ -81,7 +81,7 @@ export function FootballStudio({
   const router = useRouter();
   const go = (id: string) => {
     setFresh(false);
-    router.push('/studio/football-manager?book=' + id + (tab === 'photosFM' ? '&view=photos' : ''));
+    router.push('/studio/vereinsheft?book=' + id + (tab === 'photosFM' ? '&view=photos' : ''));
   };
   return (
     <Shell view="football">
@@ -156,7 +156,7 @@ export function FootballStudio({
                   disabled={uploading}
                   onChange={(e) =>
                     router.push(
-                      '/studio/football-manager?book=' +
+                      '/studio/vereinsheft?book=' +
                         b.id +
                         '&at=' +
                         e.target.value +
@@ -173,7 +173,7 @@ export function FootballStudio({
               </label>
             )}
             {b && !fresh && (
-              <nav className="fm-tabs" aria-label="Football Manager">
+              <nav className="fm-tabs" aria-label={t.title}>
                 {tabs.map((k) => (
                   <button
                     disabled={uploading}
