@@ -178,6 +178,23 @@ test('richtet das Profil am linken Rand der zentrierten Link-Seite aus', async (
 }) => {
   const handle = await openArea(page);
   await publishPage(page);
+  await send(page, 'PATCH', '/pages/links', {
+    settings: { background: { kind: 'color', color: '#101b31' } },
+    sections: [
+      { kind: 'header', is_visible: true, content: {} },
+      {
+        kind: 'socials',
+        is_visible: true,
+        content: {
+          items: [
+            { network: 'twitch', url: 'https://www.twitch.tv/miravale' },
+            { network: 'youtube', url: 'https://www.youtube.com/@miravale' },
+          ],
+        },
+      },
+      { kind: 'posts', is_visible: true, content: {} },
+    ],
+  });
   const visitor = await openVisitor(browser, baseURL);
   for (const layout of ['split', 'banner']) {
     await send(page, 'PATCH', '/creators/me/theme', { layout });
@@ -186,6 +203,11 @@ test('richtet das Profil am linken Rand der zentrierten Link-Seite aus', async (
       await visitor.goto(`http://kurz.test:${new URL(baseURL!).port}/${handle}`);
       await expect(visitor.locator(`.layout-${layout}`)).toBeVisible();
       await expect(visitor.getByRole('banner')).toHaveCount(0);
+      // Auch ein transparentes Link-Element kann eine weisse Fläche im SVG enthalten.
+      const profiles = visitor.locator('.link-socials');
+      await expect(profiles.locator('.logo-twitch')).toBeVisible();
+      await expect(profiles.locator('.logo-youtube')).toBeVisible();
+      await expect(profiles.locator('svg rect')).toHaveCount(0);
       await expectPageFooter(visitor);
       const cards = (await visitor.locator('.block-posts').boundingBox())!;
       const foot = (await visitor.locator('.cp-foot').boundingBox())!;
