@@ -3,7 +3,16 @@ import { z } from 'zod';
 /** Regeln für «Mein Bereich», die API und Web gemeinsam nutzen. */
 
 /** Abschnitte der Startseite. Die Link-Seite (S-5) hat eigene Bausteine: link-page.ts. */
-export const HOME_SECTIONS = ['header', 'about', 'offers', 'courses', 'posts', 'events', 'faq'] as const;
+export const HOME_SECTIONS = [
+  'header',
+  'about',
+  'offers',
+  'shop',
+  'courses',
+  'posts',
+  'events',
+  'faq',
+] as const;
 export type SectionKind = (typeof HOME_SECTIONS)[number];
 
 /** Ansichten der Creator-Seite: Bild neben dem Inhalt, oder breites Titelbild mit Reitern darunter. */
@@ -52,6 +61,7 @@ export const sectionContent = {
   header: z.strictObject({}),
   about: z.strictObject({ title, text: z.string().trim().max(ABOUT_MAX).default('') }),
   offers: z.strictObject({ title }),
+  shop: z.strictObject({ title }),
   courses: z.strictObject({ title }),
   posts: z.strictObject({ title }),
   events: z.strictObject({ title, items: z.array(event).max(EVENTS_MAX).default([]) }),

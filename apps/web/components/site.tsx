@@ -1299,9 +1299,8 @@ export function SiteProduct({
   const price = priceIn(product.prices, currency);
   const { goods } = t.site;
   const path = `/produkt/${product.slug}`;
-  const hasShop =
-    page.page.sections.some(({ kind }) => kind === 'offers') &&
-    (page.products.length > 0 || page.bundles.length > 0);
+  const shopSection = page.page.sections.find(({ kind }) => kind === 'shop');
+  const hasShop = shopSection && (page.products.length > 0 || page.bundles.length > 0);
   const shop = hasShop ? `${links.home}#${sectionId('shop')}` : links.home;
   // Einen kurzen ersten Absatz direkt beim Preis zeigen. Lange Texte folgen unter dem Kaufbereich.
   const paragraphs = product.description?.trim().split(/\r?\n\s*\r?\n/) ?? [];
@@ -1341,7 +1340,7 @@ export function SiteProduct({
             <div className="product-bar">
               <a href={shop}>
                 <Icon name="back" size={18} />
-                {hasShop ? t.site.shop : page.creator.name}
+                {hasShop ? shopSection.content.title || t.area.sections.shop : page.creator.name}
               </a>
               {product.goods?.collection && (
                 <>

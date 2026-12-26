@@ -376,8 +376,14 @@ describe('Seite bearbeiten', () => {
     expect((await c.send('PATCH', '/v1/creators/me/theme', { layout: 'x' })).statusCode).toBe(422);
 
     const page = await c.get('/pages/home');
-    const [header, about, offers, posts] = page.sections;
-    expect(page.sections).toHaveLength(4);
+    expect(page.sections.map((s: { kind: string }) => s.kind)).toEqual([
+      'header',
+      'about',
+      'offers',
+      'shop',
+      'posts',
+    ]);
+    const [header, about, offers, shop, posts] = page.sections;
     const input = ({ id, kind, is_visible, content }: typeof about) => ({ id, kind, is_visible, content });
     const saved = await c.send('PATCH', '/v1/pages/home', {
       updated_at: page.updated_at,
@@ -408,8 +414,26 @@ describe('Seite bearbeiten', () => {
       422,
       'invalid_input',
     ]);
+    expect(code(await patch({ sections: [input(header), input(shop), input(shop)] }))).toEqual([
+      422,
+      'invalid_input',
+    ]);
     const wrong = { ...input(about), content: { html: '<b>' } };
     expect(code(await patch({ sections: [input(header), wrong] }))).toEqual([422, 'invalid_input']);
+  });
+
+  it('legt den Shop beim ersten Produkt auch ohne Angebotsabschnitt genau einmal an', async () => {
+    const c = await creator({ types: ['writing'] });
+    const header = { kind: 'header', is_visible: true, content: {} };
+    await c.send('PATCH', '/v1/pages/home', { sections: [header] });
+    const product = { kind: 'file', name: 'Anleitung' };
+    expect((await c.send('POST', '/v1/products', product)).statusCode).toBe(201);
+    const shop = { kind: 'shop', is_visible: false, content: { title: 'Meine Anleitungen' } };
+    const saved = await c.send('PATCH', '/v1/pages/home', { sections: [header, shop] });
+    expect(saved.statusCode).toBe(200);
+    await c.send('POST', '/v1/products', product);
+    await c.send('PATCH', '/v1/creators/me/features/shop', { enabled: true });
+    expect((await c.get('/pages/home')).sections).toMatchObject([header, shop]);
   });
 
   it('schaltet Bereiche ein und aus, ohne Inhalte zu löschen', async () => {

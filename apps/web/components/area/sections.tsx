@@ -56,6 +56,8 @@ export function SectionBody(props: Props) {
       return <About {...props} />;
     case 'offers':
       return <Offers />;
+    case 'shop':
+      return <Shop />;
     case 'posts':
       return <Posts />;
     case 'events':
@@ -117,7 +119,6 @@ function About({ section, onChange, onDone }: Props) {
 
 /** Angebote auf der eigenen Seite. */
 function Offers() {
-  const locale = useLocale();
   const messages = useMessages();
   const t = messages.area;
   const { data, open, say, refresh } = useArea();
@@ -125,13 +126,10 @@ function Offers() {
   const currency = data.creator.default_currency;
   const on = (key: string) => data.features.some((f) => f.key === key && f.enabled);
   const tiers = on('memberships') ? [...data.tiers].sort(byPrice(currency)) : [];
-  const products = on('shop') ? data.products : [];
   const tips = on('tips');
-  if (!tiers.length && !products.length && !tips) {
+  if (!tiers.length && !tips) {
     return on('memberships') ? (
       <Blank text={t.empty.tier} onClick={() => open({ kind: 'tier' })} />
-    ) : on('shop') ? (
-      <Blank text={t.empty.product} onClick={() => open({ kind: 'product' })} />
     ) : (
       <Blank text={t.empty.offers} onClick={() => open({ kind: 'offer' })} />
     );
@@ -170,6 +168,96 @@ function Offers() {
             );
           })}
         </MembershipTiers>
+        {tips && (
+          <div className="offer">
+            <TipHead t={messages.page} />
+            <TipAmounts />
+            <button
+              type="button"
+              className="btn small"
+              onClick={() =>
+                run('tips', async () => {
+                  const set = (enabled: boolean) => api('PATCH', '/creators/me/features/tips', { enabled });
+                  await set(false);
+                  refresh();
+                  say(t.tipsOffDone, () => void set(true).then(refresh, () => {}));
+                })
+              }
+            >
+              {t.tipsOff}
+            </button>
+          </div>
+        )}
+      </div>
+      {error && (
+        <p className="err" role="alert">
+          {error}
+        </p>
+      )}
+      <More label={t.moreOffer} onClick={() => open({ kind: 'offer' })} />
+    </>
+  );
+}
+
+function Shop() {
+  const locale = useLocale();
+  const messages = useMessages();
+  const t = messages.area;
+  const { data, open, refresh } = useArea();
+  const { run, error } = useAction();
+  const { products, bundles } = data;
+  const currency = data.creator.default_currency;
+  const add = () => open({ kind: 'product' });
+  if (!data.features.some((f) => f.key === 'shop' && f.enabled)) {
+    return (
+      <>
+        <Blank
+          text={t.empty.shopOff}
+          onClick={() =>
+            run('shop', async () => {
+              await api('PATCH', '/creators/me/features/shop', { enabled: true });
+              refresh();
+            })
+          }
+        />
+        {error && (
+          <p className="err" role="alert">
+            {error}
+          </p>
+        )}
+      </>
+    );
+  }
+  if (!products.length && !bundles.length) return <Blank text={t.empty.product} onClick={add} />;
+  return (
+    <>
+      <div className="offers">
+        {bundles.map((bundle) => (
+          <div className="offer" key={bundle.id}>
+            {bundle.cover && <img className="pic" src={imagePath(bundle.cover)} alt="" />}
+            {bundle.status === 'draft' && <span className="tag warn">{t.isDraft}</span>}
+            <h3>{bundle.name}</h3>
+            <PriceLine prices={bundle.prices} currency={currency} t={messages} locale={locale} />
+            <p className="sub">
+              {messages.packs.count(
+                bundle.partners.reduce(
+                  (n, partner) => n + partner.products.length,
+                  bundle.product_ids.length,
+                ),
+                bundle.course_ids.length,
+              )}
+            </p>
+            <button
+              type="button"
+              className="btn small"
+              aria-label={`${bundle.name}: ${messages.packs.editBundle}`}
+              onClick={() => open({ kind: 'bundle', id: bundle.id })}
+            >
+              <Icon name="edit" size={16} />
+              {messages.packs.editBundle}
+            </button>
+          </div>
+        ))}
         {products.map((product) => (
           <div className="offer" key={product.id}>
             {product.cover && <img className="pic" src={imagePath(product.cover)} alt="" />}
@@ -199,33 +287,8 @@ function Offers() {
             </button>
           </div>
         ))}
-        {tips && (
-          <div className="offer">
-            <TipHead t={messages.page} />
-            <TipAmounts />
-            <button
-              type="button"
-              className="btn small"
-              onClick={() =>
-                run('tips', async () => {
-                  const set = (enabled: boolean) => api('PATCH', '/creators/me/features/tips', { enabled });
-                  await set(false);
-                  refresh();
-                  say(t.tipsOffDone, () => void set(true).then(refresh, () => {}));
-                })
-              }
-            >
-              {t.tipsOff}
-            </button>
-          </div>
-        )}
       </div>
-      {error && (
-        <p className="err" role="alert">
-          {error}
-        </p>
-      )}
-      <More label={t.moreOffer} onClick={() => open({ kind: 'offer' })} />
+      <More label={t.empty.product[2]!} onClick={add} />
     </>
   );
 }

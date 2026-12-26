@@ -7,8 +7,7 @@ import type { Locale, Messages } from '@/messages';
 import { Icon } from './icons';
 
 /** Sprungziel eines Abschnitts für die Reiter. */
-/** Der Shop steht als eigener Abschnitt nach den übrigen Angeboten, gehört im Baukasten aber zu ihnen. */
-export type SiteSection = SectionKind | 'shop' | 'recommendations' | 'goal' | 'wishlist';
+export type SiteSection = SectionKind | 'recommendations' | 'goal' | 'wishlist';
 export const sectionId = (kind: SiteSection) => `abschnitt-${kind}`;
 
 /** Teile, die Bearbeitung und öffentliche Seite gleich zeigen. */

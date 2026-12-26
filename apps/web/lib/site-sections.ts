@@ -33,11 +33,11 @@ export function siteSections(page: PublicPage, hasPosts: boolean, t: Messages) {
           page.call_offers.length ||
           page.group_offers.length;
         if (offers) sections.push({ kind, title, content });
-        // Steht der Shop allein, übernimmt er den eigenen Titel der Angebote.
-        if (page.products.length || page.bundles.length)
-          sections.push({ kind: 'shop', title: (!offers && content.title) || t.site.shop, content });
         break;
       }
+      case 'shop':
+        if (page.products.length || page.bundles.length) sections.push({ kind, title, content });
+        break;
       case 'events':
       case 'faq': {
         const items =
