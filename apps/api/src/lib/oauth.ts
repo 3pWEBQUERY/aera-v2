@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createApple, type Apple } from '@aera/core/apple';
+import { APPLE_IOS_CLIENT_ID, APPLE_IOS_TOKEN_PREFIX, createApple, type Apple } from '@aera/core/apple';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
 import type { Env } from '../env';
@@ -38,6 +38,7 @@ export interface OAuthProvider {
   exchange(input: { code: string; nonce: string; verifier: string }): Promise<OAuthIdentity>;
 }
 export type OAuthProviders = Partial<Record<ProviderName, OAuthProvider>> & {
+  appleNative?: Pick<OAuthProvider, 'exchange'>;
   appleAccess?: Apple & { readNotice(payload: string): Promise<AppleNotice> };
 };
 
@@ -94,7 +95,7 @@ const noticeSchema = z.object({
 function createProvider(options: {
   endpoints: Endpoints;
   clientId: string;
-  redirectUri: string;
+  redirectUri: string | null;
   scope: string;
   formPost: boolean;
   pkce: boolean;
@@ -108,6 +109,7 @@ function createProvider(options: {
   return {
     formPost: options.formPost,
     authorizeUrl({ state, nonce, verifier }) {
+      if (!redirectUri) throw new Error('Native Anmeldung ohne Weiterleitung');
       const url = new URL(endpoints.authorize);
       url.search = new URLSearchParams({
         client_id: clientId,
@@ -131,7 +133,7 @@ function createProvider(options: {
         body: new URLSearchParams({
           grant_type: 'authorization_code',
           code,
-          redirect_uri: redirectUri,
+          ...(redirectUri && { redirect_uri: redirectUri }),
           client_id: clientId,
           client_secret: options.clientSecret(),
           ...(options.pkce && { code_verifier: verifier }),
@@ -191,12 +193,30 @@ export function createOAuthProviders(
       keepsToken: true,
       ownsMailbox: (email) => APPLE_MAIL.some((domain) => email.endsWith(domain)),
     });
+    const native = createProvider({
+      endpoints: appleEndpoints,
+      clientId: APPLE_IOS_CLIENT_ID,
+      redirectUri: null,
+      scope: 'email',
+      formPost: false,
+      pkce: false,
+      clientSecret: () => apple.clientSecret(APPLE_IOS_CLIENT_ID),
+      keepsToken: true,
+      ownsMailbox: (email) => APPLE_MAIL.some((domain) => email.endsWith(domain)),
+    });
+    providers.appleNative = {
+      async exchange(input) {
+        const identity = await native.exchange(input);
+        if (identity.refreshToken) identity.refreshToken = APPLE_IOS_TOKEN_PREFIX + identity.refreshToken;
+        return identity;
+      },
+    };
     providers.appleAccess = {
       ...apple,
       async readNotice(token) {
         const { payload } = await jwtVerify(token, jwks, {
           issuer: appleEndpoints.issuer,
-          audience: apple.clientId,
+          audience: [apple.clientId, APPLE_IOS_CLIENT_ID],
         });
         const { type, sub } = noticeSchema.parse(payload).events;
         return { type, subject: sub };

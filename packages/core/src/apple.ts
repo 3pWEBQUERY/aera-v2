@@ -18,6 +18,9 @@ export const appleEnv = {
 };
 type AppleEnv = Partial<Record<keyof typeof appleEnv, string>>;
 
+export const APPLE_IOS_CLIENT_ID = 'com.ovateo.members';
+// Das Präfix liegt mit dem Token im verschlüsselten Feld. Bestehende Web-Tokens bleiben lesbar.
+export const APPLE_IOS_TOKEN_PREFIX = 'ios:';
 const ISSUER = 'https://appleid.apple.com';
 const json = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
@@ -36,9 +39,9 @@ export function createApple(env: AppleEnv, revokeUrl = `${ISSUER}/auth/revoke`) 
   // Das Token nützt nur zusammen mit dem Schlüssel von Apple. Mit ihm verschlüsselt, braucht der Cron kein weiteres Geheimnis.
   const sealing = createSeal(deriveKey(key.export({ type: 'pkcs8', format: 'der' }), 'apple-token'));
 
-  function clientSecret() {
+  function clientSecret(audience = clientId) {
     const iat = Math.floor(Date.now() / 1000);
-    const text = `${json({ alg: 'ES256', kid })}.${json({ iss: team, sub: clientId, aud: ISSUER, iat, exp: iat + 300 })}`;
+    const text = `${json({ alg: 'ES256', kid })}.${json({ iss: team, sub: audience, aud: ISSUER, iat, exp: iat + 300 })}`;
     return `${text}.${sign('sha256', Buffer.from(text), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
   }
 
@@ -49,13 +52,16 @@ export function createApple(env: AppleEnv, revokeUrl = `${ISSUER}/auth/revoke`) 
     ...sealing,
 
     /** Hebt die Verbindung bei Apple auf. Ein schon widerrufenes Token gilt auch als Erfolg. */
-    async revoke(token: string) {
+    async revoke(stored: string) {
+      const native = stored.startsWith(APPLE_IOS_TOKEN_PREFIX);
+      const token = native ? stored.slice(APPLE_IOS_TOKEN_PREFIX.length) : stored;
+      const audience = native ? APPLE_IOS_CLIENT_ID : clientId;
       const response = await fetch(revokeUrl, {
         method: 'POST',
         signal: AbortSignal.timeout(10_000),
         body: new URLSearchParams({
-          client_id: clientId,
-          client_secret: clientSecret(),
+          client_id: audience,
+          client_secret: clientSecret(audience),
           token,
           token_type_hint: 'refresh_token',
         }),

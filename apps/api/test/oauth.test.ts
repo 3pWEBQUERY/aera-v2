@@ -303,3 +303,49 @@ it.each(['apple', 'google'] as const)(
     expect((await exchange(verifier)).statusCode).toBe(401);
   },
 );
+
+async function nativeAppleChallenge(client = h.browser()) {
+  const response = await client.request('POST', '/v1/auth/ios/apple/challenge', {});
+  expect(response.statusCode).toBe(200);
+  expect(response.headers['cache-control']).toBe('no-store');
+  return { client, nonce: response.json().nonce as string };
+}
+
+it('nutzt beim nativen Apple-Login dieselbe Identität ohne Weiterleitung oder Browser-Cookie', async () => {
+  const email = 'native-member@icloud.com';
+  const sub = 'native-member';
+  const web = await apple({ sub, email });
+  const webUser = (await web.client.request('GET', '/v1/me')).json();
+  const { client, nonce } = await nativeAppleChallenge();
+  claims = { nonce, sub };
+  const body = { code: 'native-code', nonce };
+  const res = await client.request('POST', '/v1/auth/ios/apple', body);
+  expect(res.statusCode).toBe(204);
+  expect(res.headers.location).toBeUndefined();
+  expect(tokenRequest.has('redirect_uri')).toBe(false);
+  expect(tokenRequest.get('client_id')).toBe('com.ovateo.members');
+  expect(decodeJwt(tokenRequest.get('client_secret')!).sub).toBe('com.ovateo.members');
+  expect(client.cookies.csrf).toBeTruthy();
+  expect((await client.request('GET', '/v1/me')).json()).toMatchObject({ email, id: webUser.id });
+  expect((await h.browser().request('POST', '/v1/auth/ios/apple', body)).statusCode).toBe(401);
+});
+
+it('weist beim nativen Apple-Login eine falsche App-ID, eine fremde Nonce und ungültige Codes ab', async () => {
+  for (const extra of [{ aud: 'apple-client' }, { nonce: 'falsch' }]) {
+    const { client, nonce } = await nativeAppleChallenge();
+    claims = { nonce, sub: 'native-wrong', email: 'wrong@icloud.com', email_verified: true, ...extra };
+    const res = await client.request('POST', '/v1/auth/ios/apple', { code: 'test', nonce });
+    expect(res.statusCode).toBe(401);
+    expect(client.cookies.session).toBeUndefined();
+  }
+  const { client, nonce } = await nativeAppleChallenge();
+  expect((await client.request('POST', '/v1/auth/ios/apple', { code: '', nonce })).statusCode).toBe(422);
+});
+
+it('fordert für eine unbekannte externe Apple-Mailadresse erst die Bestätigung per E-Mail an', async () => {
+  const { client, nonce } = await nativeAppleChallenge();
+  claims = { nonce, sub: 'native-link', email: 'native@firma.example', email_verified: true };
+  expect((await client.request('POST', '/v1/auth/ios/apple', { code: 'test', nonce })).statusCode).toBe(202);
+  expect(client.cookies.session).toBeUndefined();
+  expect(revoked.at(-1)).toBe('token-native-link');
+});

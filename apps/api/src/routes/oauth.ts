@@ -109,6 +109,87 @@ export async function oauthRoutes(app: App) {
       .catch((err) => request.log.warn({ err }, 'Der Zugang bei Apple liess sich nicht widerrufen'));
   }
 
+  async function resolveIdentity(
+    request: FastifyRequest,
+    name: ProviderName,
+    identity: OAuthIdentity,
+    redirectPath: string | null,
+  ): Promise<{ userId: string } | { error: 'email_fehlt' | 'gesendet' }> {
+    const known = await db.oauth_accounts.findUnique({
+      where: { provider_subject: { provider: name, subject: identity.subject } },
+      include: { users: { select: { status: true } } },
+    });
+    if (known && known.users.status !== 'active') throw accountUnavailable();
+    let userId = known?.user_id;
+    if (!userId) {
+      if (!identity.email) {
+        await letGo(request, identity);
+        return { error: 'email_fehlt' } as const;
+      }
+      const locale = requestPageLocale(request);
+      const { email } = identity;
+      if (!identity.ownsMailbox) {
+        await letGo(request, identity);
+        await app.ctx.sendSignInEmail({ email, redirect_path: redirectPath, locale });
+        return { error: 'gesendet' } as const;
+      }
+      userId = await db.$transaction(async (tx) => {
+        const id = await resolveVerifiedUser(tx, email, locale);
+        await tx.oauth_accounts.createMany({
+          data: { user_id: id, provider: name, subject: identity.subject },
+          skipDuplicates: true,
+        });
+        return id;
+      });
+    }
+    if (identity.refreshToken && oauth.appleAccess) {
+      // Das neuste Token genügt; es hebt die Verbindung als Ganzes auf.
+      await db.oauth_accounts.updateMany({
+        where: { provider: name, subject: identity.subject },
+        data: {
+          refresh_token_encrypted: oauth.appleAccess.seal(identity.subject, identity.refreshToken),
+        },
+      });
+    }
+    return { userId };
+  }
+
+  const nativeKey = (nonce: string) => 'ios:apple:' + nonce;
+  app.post('/auth/ios/apple/challenge', { config: { perMinute: 20 } }, async (_request, reply) => {
+    if (!oauth.appleNative) throw notFound();
+    const nonce = createToken();
+    await redis.set(nativeKey(nonce), '1', 'EX', 300);
+    return reply.header('cache-control', 'no-store').send({ nonce });
+  });
+
+  app.post(
+    '/auth/ios/apple',
+    {
+      config: { perMinute: 20 },
+      schema: { body: z.strictObject({ code: z.string().min(1).max(4000), nonce: iosField }) },
+    },
+    async (request, reply) => {
+      if (!oauth.appleNative) throw notFound();
+      reply.header('cache-control', 'no-store');
+      const { nonce, code } = request.body;
+      if (!(await redis.getdel(nativeKey(nonce))))
+        throw new Problem(401, 'login_expired', 'Die Anmeldung ist abgelaufen');
+      let identity: OAuthIdentity;
+      try {
+        identity = await oauth.appleNative.exchange({ nonce, code, verifier: '' });
+      } catch {
+        throw new Problem(401, 'apple_login_failed', 'Apple konnte die Anmeldung nicht bestätigen');
+      }
+      const account = await resolveIdentity(request, 'apple', identity, '/uebersicht');
+      if ('error' in account) {
+        if (account.error === 'gesendet') return reply.code(202).send();
+        throw new Problem(422, 'email_missing', 'Für die Anmeldung fehlt eine bestätigte E-Mail-Adresse');
+      }
+      await startSession(request, reply, account.userId, { secondFactor: false });
+      return reply.code(204).send();
+    },
+  );
+
   async function finish(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -149,42 +230,10 @@ export async function oauthRoutes(app: App) {
     }
 
     try {
-      const known = await db.oauth_accounts.findUnique({
-        where: { provider_subject: { provider: name, subject: identity.subject } },
-        include: { users: { select: { status: true } } },
-      });
-      if (known && known.users.status !== 'active') throw accountUnavailable();
-      let userId = known?.user_id;
-      if (!userId) {
-        if (!identity.email) {
-          await letGo(request, identity);
-          return fail('email_fehlt');
-        }
-        const locale = requestPageLocale(request);
-        const { email } = identity;
-        if (!identity.ownsMailbox) {
-          await letGo(request, identity);
-          await app.ctx.sendSignInEmail({ email, redirect_path: pending.redirect_path, locale });
-          return ios ? fail('gesendet') : back('/anmelden?gesendet=1');
-        }
-        userId = await db.$transaction(async (tx) => {
-          const id = await resolveVerifiedUser(tx, email, locale);
-          await tx.oauth_accounts.createMany({
-            data: { user_id: id, provider: name, subject: identity.subject },
-            skipDuplicates: true,
-          });
-          return id;
-        });
-      }
-      if (identity.refreshToken && oauth.appleAccess) {
-        // Das neuste Token genügt; es hebt die Verbindung als Ganzes auf.
-        await db.oauth_accounts.updateMany({
-          where: { provider: name, subject: identity.subject },
-          data: {
-            refresh_token_encrypted: oauth.appleAccess.seal(identity.subject, identity.refreshToken),
-          },
-        });
-      }
+      const account = await resolveIdentity(request, name, identity, pending.redirect_path);
+      if ('error' in account)
+        return account.error === 'gesendet' && !ios ? back('/anmelden?gesendet=1') : fail(account.error);
+      const { userId } = account;
       if (ios) {
         const code = createToken();
         await redis.set(iosHandoff(code, ios.challenge), userId, 'EX', 90);

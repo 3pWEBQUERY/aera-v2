@@ -150,6 +150,80 @@ paths:
                     type: boolean
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/auth/ios/apple/challenge:
+    post:
+      operationId: startNativeAppleLogin
+      tags: [Anmeldung]
+      summary: Einmalige Nonce für den Apple-Systemdialog erzeugen
+      x-requirements: [F-1]
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Fünf Minuten gültige Nonce
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nonce]
+                properties:
+                  nonce: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/auth/ios/apple:
+    post:
+      operationId: completeNativeAppleLogin
+      tags: [Anmeldung]
+      summary: Native Apple-Anmeldung mit einmaligem Code und Nonce abschliessen
+      x-requirements: [F-1]
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, nonce]
+              properties:
+                code: { type: string, minLength: 1, maxLength: 4000 }
+                nonce: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+      responses:
+        '202':
+          description: Bestätigung über einen E-Mail-Link erforderlich
+        '204':
+          description: Erfolg ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/auth/ios/exchange:
     post:
       operationId: exchangeIosLogin
