@@ -35,7 +35,19 @@ Unter **Kader & Taktik** kannst du nach Leistung, Vertrag, Wert und verfügbaren
 
 Unter **Mitmachen → Managerspiel** kannst du beim Anlegen einer neuen Runde **Punkte nach Startposition** aktivieren. GK, D, M und F stehen für Tor, Abwehr, Mittelfeld und Angriff. Die Position zum Rundenstart entscheidet. Bei unbekannter Position gelten die allgemeinen Punkte. Der Kapitänsbonus wird nach der Einzelwertung angewendet. Bereits laufende Runden behalten ihre vereinbarten Regeln.
 
-Die [Illustrationen der Demo](BILDER.md) sind für die fiktive Karriere von GameX erstellt. Der Import überträgt keine Bilder aus einem Spielstand oder einem lokalen Grafikpaket.
+Die [Illustrationen der Demo](BILDER.md) sind für die fiktive Karriere von GameX erstellt. Das Einlesen eines Spielstands überträgt keine Bilddateien.
+
+### FM27 auf dem Mac · Bilder automatisch zuordnen
+
+1. Speichere deine Karriere und warte, bis FM den Schreibvorgang abgeschlossen hat. Starte **Bilder aktualisieren.command** im Ordner `~/Library/Application Support/Ovateo/Vereinsheft`. Den Pfad kannst du im Finder mit **⇧⌘G** öffnen.
+2. Das Programm liest die Hauptspielstände in `~/Library/Application Support/Sports Interactive/Football Manager 27/games` und die Zuordnungen in `graphics`. Versionen mit dem Zusatz `(v02)` und automatische Sicherungen werden standardmässig ausgelassen. Bei mehreren Hauptständen derselben Karriere und desselben Vereins zählt die zuletzt geänderte Datei. Die Originaldateien bleiben unverändert.
+3. Pro Karriere und betreutem Verein entstehen eine private **Vorschau.html** und **Bilder.ovateobilder**. Beide enthalten lokale Bilder. Die Vorschau zeigt auch fehlende Treffer. Für eigene Ergänzungen legst du in den Unterordnern **Spieler**, **Wappen** oder **Stadien** je eine PNG-, JPEG- oder WebP-Datei mit der passenden FM-Kennung ab und startest den Abgleich erneut. Für ein Stadion verwendest du die Nummer des Spielorts. Spieler- und Vereinsbilder verwenden die Datenbank-ID, die sich von der Nummer im Spielstand unterscheiden kann.
+4. Wähle im Studio unter **Spielstände** denselben Spielstand und speichere die gewünschte Ausgabe als Entwurf. Unter **Redaktion → Bilder und Vereinsstation → FM27 · Automatische Bildzuordnung** öffnest du die zugehörige Datei **Bilder.ovateobilder**. Die lokale Vorschau gleicht Spielwelt, Verein und Spieltag ab. Bereits zugeordnete Bilder werden übersprungen. Alte Ausgaben ohne FM-Kennungen benötigen einen erneuten Import des zugehörigen Stands.
+5. Wähle nur Bilder, die du öffentlich verwenden darfst. Eine rein private Nutzungserlaubnis für das Spiel reicht für das Veröffentlichen auf Ovateo nicht aus. Erst mit der Bestätigung und **Auswahl hochladen** werden die ausgewählten Bilddateien übertragen. Sie erhalten dabei öffentliche Adressen. Speichere danach die Ausgabe. Im Fall des Uploadlimits speichere den Zwischenstand und öffne das Paket später erneut.
+
+Die Zuordnung nutzt die Einträge aus `config.xml` für Personen einschliesslich `r-`, Vereinswappen und Stadien. Ein grosses Porträt hat Vorrang vor einem Icon. Mehrdeutige Treffer derselben Priorität werden ausgelassen. 3D-Stadionmodelle, Spielarchive und verschlüsselte Inhalte werden nicht als Bilder behandelt. Wenn FM keinen Namen liefert, steht beim Spielort seine Nummer.
+
+**Einrichtung aus dem Projekt** · Der [Finder-Starter](../../apps/web/scripts/fm-bilder.command) benötigt Python 3.14 und das durch `node apps/web/scripts/fm-runtime.mjs` bereitgestellte, geprüfte Reader-Archiv. Für eine eigenständige Kopie lege den Starter als `Bilder aktualisieren.command`, [ovateo-bilder.py](../../apps/web/public/fm-reader/ovateo-bilder.py) unter `Programm/` und `fmsave.zip` unter `Programm/runtime/` ab. Über die Argumente des Starters sind auch einzelne Spielstände sowie abweichende Verzeichnisse mit `--fm-home` und `--output` möglich. Das Programm läuft nur beim Aufruf.
 
 ### Ausgaben und Freigaben
 

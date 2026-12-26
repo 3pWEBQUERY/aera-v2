@@ -1,4 +1,24 @@
 export const programmeLabels = {
+  packTitle:
+    'FM27 · Automatische Bildzuordnung|FM27 · Automatic image matching|FM27 · Asociación automática de imágenes|FM27 · Association automatique des images|FM27 · Abbinamento automatico immagini|FM27 · Automatische beeldkoppeling|FM27 · Associação automática de imagens',
+  packHint:
+    'Öffne Bilder.ovateobilder aus dem lokalen Mac-Import. Die Vorschau bleibt auf deinem Gerät. Vorhandene Bilder bleiben erhalten.|Open Bilder.ovateobilder from the local Mac import. The preview stays on your device. Existing images are kept.|Abre Bilder.ovateobilder de la importación local del Mac. La vista previa es local. Se conservan las imágenes existentes.|Ouvre Bilder.ovateobilder créé sur le Mac. L’aperçu reste sur ton appareil. Les images existantes sont conservées.|Apri Bilder.ovateobilder creato sul Mac. L’anteprima resta sul dispositivo. Le immagini esistenti vengono conservate.|Open Bilder.ovateobilder uit de lokale Mac-import. De voorvertoning blijft op je apparaat. Bestaande beelden blijven behouden.|Abre Bilder.ovateobilder da importação local do Mac. A pré-visualização fica no dispositivo. As imagens existentes são mantidas.',
+  packChoose:
+    'Lokales Bildpaket auswählen|Choose local image pack|Elegir paquete local|Choisir le fichier local|Scegli pacchetto locale|Lokaal bestand kiezen|Escolher pacote local',
+  packCareer:
+    'Prüfe Karriere, Verein und Ausgabe. Falls die FM-Kennung fehlt, lies den Spielstand erneut ein.|Check career, club and issue. If the FM ID is missing, read the save again.|Comprueba carrera, club y edición. Si falta el ID de FM, vuelve a leer la partida.|Vérifie la carrière, le club et le numéro. Si l’identifiant FM manque, relis la sauvegarde.|Controlla carriera, club e numero. Se manca l’ID FM, rileggi il salvataggio.|Controleer carrière, club en editie. Lees bij een ontbrekend FM-ID de opslag opnieuw in.|Verifica carreira, clube e edição. Se faltar o ID FM, volta a ler o jogo.',
+  packInvalid:
+    'Das Bildpaket ist ungültig oder zu gross. Erstelle es erneut.|Invalid or oversized image pack. Create it again.|Paquete no válido o demasiado grande. Créalo de nuevo.|Fichier incorrect ou trop volumineux. Crée-le à nouveau.|Pacchetto non valido o troppo grande. Crealo di nuovo.|Ongeldig of te groot bestand. Maak het opnieuw.|Pacote inválido ou demasiado grande. Cria-o de novo.',
+  packRights:
+    'Ich darf die gewählten Bilder öffentlich zeigen. Der Upload erstellt öffentliche Bildadressen.|I have permission to publish the selected images. Uploading creates public image URLs.|Tengo permiso para publicar las imágenes seleccionadas. La subida genera URL públicas.|Je peux publier les images sélectionnées. L’envoi crée des adresses publiques.|Posso pubblicare le immagini selezionate. Il caricamento crea URL pubblici.|Ik mag de gekozen beelden publiceren. Uploaden maakt openbare adressen aan.|Tenho autorização para publicar as imagens selecionadas. O envio cria endereços públicos.',
+  packUpload:
+    'Auswahl hochladen|Upload selection|Subir selección|Envoyer la sélection|Carica selezione|Selectie uploaden|Enviar seleção',
+  packSave:
+    'Speichere die Ausgabe, um die Bilder zu übernehmen.|Save the issue to keep the images.|Guarda la edición para conservar las imágenes.|Enregistre le numéro pour conserver les images.|Salva il numero per mantenere le immagini.|Bewaar de editie om de beelden te behouden.|Guarda a edição para manter as imagens.',
+  packWait:
+    'Uploadlimit erreicht. Speichere die Ausgabe und ergänze die übrigen Bilder später.|Upload limit reached. Save the issue and add the remaining pictures later.|Límite alcanzado. Guarda la edición y añade el resto más tarde.|Limite atteinte. Enregistre le numéro et ajoute les autres images plus tard.|Limite raggiunto. Salva il numero e aggiungi le altre immagini più tardi.|Limiet bereikt. Bewaar de editie en voeg de rest later toe.|Limite atingido. Guarda a edição e adiciona as restantes imagens mais tarde.',
+  packLimit:
+    'Pro Ausgabe sind 120 Porträts und 64 Spielorte möglich.|Up to 120 portraits and 64 venues per issue.|Hasta 120 retratos y 64 estadios por edición.|120 portraits et 64 stades par numéro au maximum.|Massimo 120 ritratti e 64 stadi per numero.|Maximaal 120 portretten en 64 stadions per editie.|Até 120 retratos e 64 estádios por edição.',
   positionWeights:
     'Punkte nach Startposition|Points by starting position|Puntos por posición inicial|Points par poste de départ|Punti per posizione iniziale|Punten per startpositie|Pontos por posição inicial',
   reputationFM: 'Vereinsruf|Reputation|Reputación|Réputation|Reputazione|Reputatie|Reputação',

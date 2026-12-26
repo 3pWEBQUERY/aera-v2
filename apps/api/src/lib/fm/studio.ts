@@ -6,6 +6,7 @@ import {
   edition,
   accessRule,
   changes,
+  carryPictures,
   roundInput,
   film,
   ballot,
@@ -786,23 +787,7 @@ export async function runCommand(db: DbLike, request: FastifyRequest, c: creator
         revision,
         editorial: {
           ...edition.parse(old?.editorial ?? {}),
-          ...(old
-            ? {
-                ground:
-                  (old.content as Snapshot).club === data.club
-                    ? (old.editorial as Edition).ground
-                    : undefined,
-                venues: (old.editorial as Edition).venues?.filter((v) =>
-                  data.matches.some((m) => m.stadium === v.stadium && m.home === v.home),
-                ),
-                portraits: (old.editorial as Edition).portraits?.filter((row) =>
-                  data.players.some((p) => p.id === row.player),
-                ),
-                favourites: (old.editorial as Edition).favourites?.filter((id) =>
-                  data.players.some((p) => p.id === id),
-                ),
-              }
-            : {}),
+          ...(old ? carryPictures(old.content as Snapshot, data, old.editorial as Edition) : {}),
           correction: x.reason,
         },
       },

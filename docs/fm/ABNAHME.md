@@ -2,7 +2,7 @@
 
 Entwicklungsstand vom 26. Dezember 2026. [Bedienung, Rechte und Rückweg](README.md) · [Funktionscheckliste](CHECKLISTE.md)
 
-**Für lokale Erprobung bereit. Die Gesamtabnahme ist offen.** Es lagen keine rechtmässig bereitgestellten FM26- oder FM27-Spielstände samt zugehörigen Spielansichten vor. Die synthetischen Pakete enthalten erfundene Daten. Sie belegen weder die Lesbarkeit eines bestimmten echten Builds noch die Übereinstimmung mit dem Spiel.
+**Die Gesamtabnahme ist offen.** Für FM27 mit Build 27.2.1+2536568 wurden zwei echte Spielstände lokal mit dem Mac-Programm und dem Browser-Reader eingelesen. Die Kennungen von Kader, Vereinen und Spielorten stimmten zwischen beiden Lesern überein. Spielerbilder und Vereinswappen wurden mit lokalen Grafikpaketen geprüft. Für Stadionfotos kamen Testdaten zum Einsatz. Beide Leser nutzen dieselbe Bibliothek. Der Abgleich sämtlicher Werte mit den Spielansichten und die Prüfung weiterer Builds bleiben offen. Die echten Spielstände und Bilder sind keine Bestandteile des Projekts.
 
 ## Vor Ort ausprobieren
 
@@ -34,7 +34,7 @@ Die Entscheidung für die lokale Python-Laufzeit basiert auf der [fmsave-Quelle]
 | FM27 27.1.0+2505117 | S | S | S | S | S | N | S | S |
 | FM27 27.1.1+2511875 | S | S | S | S | S | N | S | S |
 | FM27 27.2.0+2531741 | S | S | S | S | S | N | S | S |
-| FM27 27.2.1+2536568 | S | S | S | S | S | N | S | S |
+| FM27 27.2.1+2536568 | T | T | S | S | S | N | S | S |
 | Übrige oder unbekannte Builds | N | N | N | N | N | N | N | N |
 
 In der verwendeten Paketversion sind 26.3.1, 26.3.2 und 27.0.0 mit vollständiger Layoutregistrierung hinterlegt. Die Erkennung anderer Kennungen ist feldabhängig. Insbesondere FM27 wird vorsichtig als teilweise erfasst ausgewiesen. Siehe [fmsave zur Abdeckung](https://rhiever.github.io/fmsave/guides/trust.html#fm27-coverage).

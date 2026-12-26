@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { facilityFields } from '@aera/core/fm';
+import { carryPictures, facilityFields } from '@aera/core/fm';
 import type { Edition, Frame, Ground } from '@aera/core/fm';
 import { useMessages } from '../i18n';
 import { uploadMedia } from '@/lib/upload';
 import { mediaPath } from '@/lib/images';
 import { Field } from './common';
 import { foldName } from '@/lib/fm-analysis';
+import { portraitNames, venueId } from '@/lib/fm-pictures';
+import { PicturePack } from './picture-pack';
 
 const pictures = ['stadiumPhoto', 'trainingPhoto', 'crest'] as const;
 type Asset = (typeof pictures)[number];
@@ -14,7 +16,6 @@ const accept = 'image/png,image/jpeg,image/webp';
 const strings = ['city', 'surface', 'training', 'stationStory', 'residence', 'coachAwards'] as const;
 type Portraits = NonNullable<Edition['portraits']>;
 type Venues = NonNullable<Edition['venues']>;
-const venueId = ({ home, stadium }: { home: string; stadium?: string }) => JSON.stringify([home, stadium]);
 export function readDesk(data: FormData) {
   const files = JSON.parse(String(data.get('desk') || '{}')) as {
     pictures: Pictures;
@@ -59,10 +60,11 @@ export function PhotoDesk({ f, frames }: { f: Frame; frames: Frame[] }) {
     (a) => a.day < f.day && a.data.club === f.data.club && a.release_at && !a.withdrawn_at,
   );
   const team = new Map(f.data.players.map((p) => [p.id, p]));
+  const club = f.data.clubs.find((c) => c.id === f.data.club);
   const labels = { stadiumPhoto: t.stadium, trainingPhoto: t.trainingFM, crest: t.crestFM };
   function reuse() {
     if (!prev) return;
-    const old = prev.editorial;
+    const old = carryPictures(prev.data, f.data, prev.editorial);
     change(Object.fromEntries(pictures.map((k) => [k, photos[k] || old.ground?.[k]])));
     const existing = new Set(stadiums.map(venueId));
     saveVenues(
@@ -72,12 +74,7 @@ export function PhotoDesk({ f, frames }: { f: Frame; frames: Frame[] }) {
       ].slice(0, 64),
     );
     const used = new Set(portraits.map((p) => p.player));
-    save(
-      [
-        ...portraits,
-        ...(old.portraits ?? []).filter((row) => !used.has(row.player) && team.has(row.player)),
-      ].slice(0, 120),
-    );
+    save([...portraits, ...(old.portraits ?? []).filter((row) => !used.has(row.player))].slice(0, 120));
   }
   async function upload(input: HTMLInputElement, field?: Asset | 'venue', player?: string) {
     const files = Array.from(input.files ?? []);
@@ -86,10 +83,11 @@ export function PhotoDesk({ f, frames }: { f: Frame; frames: Frame[] }) {
     pending(true);
     const seen = new Set<string>(),
       bank = new Map(portraits.map((p) => [p.player, p.image]));
+    const byFilename = portraitNames(f.data);
     let skipped = 0;
     try {
       for (const [index, file] of files.entries()) {
-        const id = player ?? file.name.replace(/\.[^.]+$/, '');
+        const id = player ?? (field ? '' : (byFilename(file.name) ?? ''));
         if (
           !accept.split(',').includes(file.type) ||
           (!field && (!team.has(id) || seen.has(id) || (!bank.has(id) && bank.size >= 120)))
@@ -149,6 +147,25 @@ export function PhotoDesk({ f, frames }: { f: Frame; frames: Frame[] }) {
       />
       <div className="fm-stack">
         <p>{t.rightsFM}</p>
+        {f.data.game === 'FM27' && (
+          <PicturePack
+            data={f.data}
+            busy={busy}
+            pending={pending}
+            room={{ players: 120 - portraits.length, venues: 64 - stadiums.length }}
+            exists={(target) => {
+              if (target.kind === 'player') return portraits.some((p) => p.player === target.player);
+              if (target.kind === 'venue') return stadiums.some((v) => venueId(v) === venueId(target));
+              return !!photos[target.kind];
+            }}
+            apply={(target, image) => {
+              if (target.kind === 'player') save((rows) => [...rows, { player: target.player, image }]);
+              else if (target.kind === 'venue')
+                saveVenues((rows) => [...rows, { home: target.home, stadium: target.stadium, image }]);
+              else change((current) => ({ ...current, [target.kind]: image }));
+            }}
+          />
+        )}
         {prev && (
           <button className="btn small" type="button" disabled={busy} onClick={reuse}>
             {t.copyPhoto} · #{prev.episode}
@@ -217,7 +234,7 @@ export function PhotoDesk({ f, frames }: { f: Frame; frames: Frame[] }) {
               type="number"
               label={t.capacity}
               name="ground.capacity"
-              initial={g?.capacity}
+              initial={g?.capacity ?? club?.stadiumCapacity}
               min={1}
               max={500000}
             />

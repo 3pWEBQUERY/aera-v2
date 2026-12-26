@@ -1161,3 +1161,81 @@ test('Vereinsheft · Karriere, Spielersuche, Datencenter und Entwicklungscenter'
   await expect(ui.getByRole('link', { name: 'Nächste Ausgabe' })).toHaveCount(0);
   await expect(ui.getByRole('slider')).toHaveCount(0);
 });
+
+test('FM27 ordnet Bilder lokal zu und überträgt erst die bestätigte Auswahl', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openArea(page);
+  const edit = (body: object) => send(page, 'POST', '/fm/studio', body);
+  await edit({ op: 'enable', enabled: true });
+  const { id: book } = await edit({ op: 'book', input: { title: 'Bildprobe', slug: 'bildprobe' } });
+  const packet = season();
+  packet.game = 'FM27';
+  packet.build = '27.2.1+2536568';
+  packet.clubs[0]!.identity = '84';
+  packet.clubs[0]!.stadiumId = '73';
+  packet.players[2]!.identity = '92';
+  await edit({ op: 'import', book, episode: 8, packet, confirm: true });
+  await page.goto('/studio/football-manager?book=' + book);
+  const ui = page.locator('.fm');
+  await ui.getByRole('button', { name: 'Redaktion' }).click();
+  const desk = ui.locator('.fm-desk');
+  await desk.locator('summary').click();
+  const pack = desk.locator('.fm-pack');
+  const png = Buffer.from(
+    await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const g = canvas.getContext('2d')!;
+      g.fillStyle = '#314659';
+      g.fillRect(0, 0, 256, 256);
+      return canvas.toDataURL().split(',')[1]!;
+    }),
+    'base64',
+  );
+  const select = (world: string) => {
+    const header = {
+      format: 'ovateo.fm-pictures/1',
+      game: 'FM27',
+      world,
+      club: '84',
+      day: packet.day,
+      pictures: [
+        ['crest', '84'],
+        ['stadium', '73'],
+        ['player', '92'],
+      ].map(([kind, id]) => ({ kind, id, size: png.length })),
+    };
+    return pack.locator('input[type=file]').setInputFiles({
+      name: 'lokal.ovateobilder',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.concat([Buffer.from(JSON.stringify(header) + '\n'), png, png, png]),
+    });
+  };
+  const uploads: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/v1/media')) uploads.push(r.postData() ?? '');
+  });
+  await select('andere');
+  await expect(pack.getByRole('status')).toContainText('Prüfe Karriere');
+  await select(packet.world);
+  await expect(pack.locator('img')).toHaveCount(3);
+  await expect(pack).toContainText('Emil Wild');
+  await pack.getByRole('checkbox', { name: 'Alle', exact: true }).check();
+  await pack.getByRole('checkbox', { name: /Vereinswappen/ }).uncheck();
+  const upload = pack.getByRole('button', { name: /Auswahl hochladen/ });
+  await expect(upload).toBeDisabled();
+  expect(uploads).toHaveLength(0);
+  await pack.getByRole('checkbox', { name: /Ich darf/ }).check();
+  await upload.click();
+  await expect(pack.getByRole('status')).toContainText('2 / 2', { timeout: 30_000 });
+  const data = JSON.parse(await desk.locator('[name=desk]').inputValue());
+  expect(data.portraits).toMatchObject([{ player: 'p2' }]);
+  expect(data.pictures.stadiumPhoto).toBeTruthy();
+  expect(data.pictures.crest).toBeUndefined();
+  expect(uploads).toHaveLength(2);
+  expect(uploads.join('')).not.toMatch(/lokal|ovateobilder|Emil Wild/);
+  await select(packet.world);
+  await expect(pack.locator('img')).toHaveCount(1);
+  await expect(pack).toContainText('Vereinswappen');
+});

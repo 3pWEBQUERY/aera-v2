@@ -151,6 +151,7 @@ const match = z.strictObject({
   stage: text().optional(),
   advancesTo: key.optional(),
   stadium: text().optional(),
+  stadiumId: key.optional(),
   report: text(3000).optional(),
   formation: text().optional(),
   video: film.optional(),
@@ -164,9 +165,12 @@ const match = z.strictObject({
 });
 const club = z.strictObject({
   id: key,
+  identity: key.optional(),
   name: label,
   country: text().optional(),
   stadium: text().optional(),
+  stadiumId: key.optional(),
+  stadiumCapacity: z.int().min(1).max(500000).optional(),
   staff: text(1000).optional(),
   facilities: text(800).optional(),
   youth: text(700).optional(),
@@ -416,6 +420,41 @@ export const edition = z.strictObject({
   correction: text(500).default(''),
 });
 export type Edition = z.infer<typeof edition>;
+
+/** A save-local row may be reused for a different player or ground. */
+export function carryPictures(before: Snapshot, after: Snapshot, old: Edition) {
+  const original = before.clubs.find((c) => c.id === before.club);
+  const club = after.clubs.find((c) => c.id === after.club);
+  const sameClub = before.club === after.club && original?.identity === club?.identity;
+  const sameGround =
+    original?.stadiumId || club?.stadiumId
+      ? original?.stadiumId === club?.stadiumId
+      : original?.stadium === club?.stadium;
+  const roster = new Map(after.players.map((p) => [p.id, p]));
+  const retained = new Set<string>();
+  for (const p of before.players) {
+    const next = roster.get(p.id);
+    if (next && next.identity === p.identity && next.born === p.born && (p.identity || p.name === next.name))
+      retained.add(p.id);
+  }
+  return {
+    ground:
+      sameClub && old.ground
+        ? {
+            ...old.ground,
+            stadiumPhoto: sameGround ? old.ground.stadiumPhoto : undefined,
+          }
+        : undefined,
+    portraits: old.portraits?.filter((p) => retained.has(p.player)),
+    favourites: old.favourites?.filter((id) => retained.has(id)),
+    venues: old.venues?.filter((v) => {
+      const belongs = (m: Match) => m.stadium === v.stadium && m.home === v.home;
+      const from = before.matches.filter(belongs);
+      const to = after.matches.filter(belongs);
+      return from.length && to.length && new Set([...from, ...to].map((m) => m.stadiumId)).size === 1;
+    }),
+  };
+}
 // Presentation controls only. The normal per-section rules still decide which data may be read.
 export function viewEnabled(edition: Edition, view: (typeof readerViews)[number]) {
   if (edition.views && !edition.views.includes(view)) return false;

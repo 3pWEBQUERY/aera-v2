@@ -12,6 +12,10 @@ def uid(n):
     return str(n) if n is not None else None
 
 
+def ground_name(name, number):
+    return name or (f"#{number}" if number is not None else None)
+
+
 def date(d):
     return d.isoformat() if d else None
 
@@ -112,7 +116,9 @@ def extract(save):
         matches[key] = fields(id=key, day=date(m.date), competition=m.competition_name or f"#{m.competition_id}",
                         home=m.home_club_name or f"#{m.home_team_id}", away=m.away_club_name or f"#{m.away_team_id}",
                         stage=m.round.label.name.replace("_"," ").title() if m.round and m.round.label.value!=-1 else None,
-                        competitionId=uid(m.competition_id), homeId=uid(m.home_team_id), awayId=uid(m.away_team_id), stadium=m.stadium_name,
+                        competitionId=uid(m.competition_id), homeId=uid(m.home_team_id), awayId=uid(m.away_team_id),
+                        stadium=ground_name(m.stadium_name, getattr(m, "stadium_uid", None)),
+                        stadiumId=uid(getattr(m, "stadium_uid", None)),
                         homeGoals=m.home_goals if done else None, awayGoals=m.away_goals if done else None, performances=[],events=[])
         for side in (m.home_team_id,m.away_team_id):
             lookup[m.date,m.competition_id,side].append(key)
@@ -150,8 +156,16 @@ def extract(save):
     stadiums=defaultdict(list)
     for stadium in optional(save.stadiums):
         for club_uid in stadium.home_club_uids or ():
-            if club_uid in selected and stadium.name:
-                stadiums[club_uid].append(stadium.name)
+            if club_uid in selected:
+                stadiums[club_uid].append(stadium)
+    def ground_fields(c):
+        grounds = stadiums[c.uid]
+        if len(grounds) != 1:
+            return fields(stadium=", ".join(g.name for g in grounds if g.name)[:140] or None)
+        g = grounds[0]
+        capacity = g.total_capacity or 0
+        return fields(stadium=ground_name(g.name, g.uid), stadiumId=uid(g.uid),
+                      stadiumCapacity=capacity if 1 <= capacity <= 500000 else None)
     staff=defaultdict(list)
     for member in optional(save.staff):
         if member.club_uid in selected and member.name and member.job and member.job.label.value!=-1:
@@ -173,7 +187,7 @@ def extract(save):
             manager=managed.get(main.uid),club=uid(main.uid),team=uid(first.team_id),
             league=next((r["competition"] for r in tables if r["team"]==uid(first.team_id)),None),
             players=players,stats=stats,history=past,tables=tables,matches=list(matches.values()),finances=finance,
-            clubs=[fields(id=uid(c.uid),name=c.name,stadium=", ".join(stadiums[c.uid])[:140] or None,
+            clubs=[fields(id=uid(c.uid),identity=uid(getattr(c,"unique_id",None)),name=c.name,**ground_fields(c),
                          staff=", ".join(staff[c.uid])[:1000] or None) for c in tracked],coverage=coverage),
             "managers":[[str(c.uid),c.name,managed.get(c.uid)] for c in tracked],
             "catalogue":[[str(c.uid),c.name] for c in clubs if c.teams]}

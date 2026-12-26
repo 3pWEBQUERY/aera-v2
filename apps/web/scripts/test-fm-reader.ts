@@ -22,13 +22,13 @@ day=date(2027,12,24)
 wanted=''
 update=lambda progress:None
 info=Model(game_date=day,career_id=42,known_build=False,sections=[],section_schemas={"game_db":4000,"game_info":1})
-club=Model(uid=4,name="Testclub",teams=[Model(team_id=8,slot=0)])
+club=Model(uid=4,unique_id=904,name="Testclub",teams=[Model(team_id=8,slot=0)])
 player=Model(uid=17,unique_id=311,ability=Model(ca=141,pa=189),name="Testperson",birth_date=date(2000,1,1),team_club_uid=4,loan_parent_club_uid=None,
              club_uid=4,team_id=8,team_slot=0,natural_positions=["ST"],height_cm=180,on_loan=False,
              transfer_value=None,contract=None,attributes=Model(pace=16,ambition=17),suspensions=[])
 stat=Model(player_uid=17,team_id=8,kind=SeasonStatsKind.LEAGUE,minutes=270,goals=1,assists=1,starts=3,substitute_appearances=0,average_rating=7.3)
 match=Model(date=day,competition_id=3,competition_name="Nord",home_team_id=8,away_team_id=9,home_club_name="Testclub",away_club_name="Gäste",
-            played=True,home_goals=1,away_goals=0,stadium_name="Testplatz",season_start_year=2027,kick_off_time=None,round=None)
+           played=True,home_goals=1,away_goals=0,stadium_name=None,stadium_uid=720,season_start_year=2027,kick_off_time=None,round=None)
 team=lambda side: Model(date=day,competition_id=3,home_team_id=8,away_team_id=9,is_home=side,shots=3,expected_goals=0.75)
 performance=Model(player_uid=17,has_stats=True,stats_in_range=True,date=day,opponent_team_id=9,competition_id=3,minutes=90,
                   goals=1,assists=0,rating=8.0,entered_at_minute=None,left_at_minute=None)
@@ -40,6 +40,7 @@ money=Model(club_uid=4,month=date(2027,11,1),transfer_budget_remaining=85000,bal
 save=Model(info=info,managed_clubs=lambda:[Model(club_uid=4,manager_name="Testtrainer")],clubs=lambda:[club],players=lambda:[player],
            player_season_stats=lambda:[stat],player_season_history=lambda:[history],league_tables=lambda:[table],fixtures=lambda:[match,match],
            team_match_stats=lambda:[team(True),team(False)],player_match_stats=lambda:[performance],injuries=lambda:[injury],finances=lambda:[money],staff=lambda:[],stadiums=lambda:[])
+save.stadiums=lambda:[Model(uid=720,name=None,home_club_uids=(4,),total_capacity=8150)]
 fmsave.open=lambda file,strict: nullcontext(save)
 `);
 for (const build of builds) {
@@ -50,6 +51,11 @@ for (const build of builds) {
   assert.equal(data.build, build);
   assert.equal(data.stats[0]?.kind, 'league');
   assert.equal(data.players[0]?.identity, '311');
+  assert.equal(data.clubs[0]?.identity, '904');
+  assert.equal(data.clubs[0]?.stadiumId, '720');
+  assert.equal(data.clubs[0]?.stadiumCapacity, 8150);
+  assert.equal(data.matches[0]?.stadium, '#720');
+  assert.equal(data.matches[0]?.stadiumId, '720');
   assert.equal(data.players[0]?.status, 'Voraussichtliche Rückkehr · 2028-01-10');
   assert.equal(data.history[0]?.year, 2026);
   assert.equal(data.tables[0]?.points, 6);
@@ -93,3 +99,37 @@ assert.equal(JSON.parse(py.runPython(source)).error, 'schema');
 console.log(
   'Synthetische Adapterprüfung erfolgreich · ' + builds.length + ' Buildkennungen · keine echten Spielstände',
 );
+
+py.globals.set('collectorSource', await readFile(new URL('ovateo-bilder.py', reader), 'utf8'));
+py.runPython(`
+collector={"__name__":"fm_pictures"}
+exec(collectorSource,collector)
+from pathlib import Path
+base=Path('/testgraphics')
+personal=Path('/manual')
+base.mkdir()
+(base/'config.xml').write_text('''<record><list id="maps">
+<record from="TCM1_904" to="graphics/pictures/club/904/logo"/>
+<record from="wrong" to="graphics/pictures/comp/904/logo"/>
+<record from="face_311" to="graphics/pictures/person/311/portrait"/>
+<record from="tiny" to="graphics/pictures/person/311/icon"/>
+<record from="render" to="graphics/pictures/person/r-560/portrait"/>
+<record from="away" to="graphics/pictures/stadium/992/background"/>
+<record from="../outside" to="graphics/pictures/person/312/portrait"/>
+<record from="a" to="graphics/pictures/person/313/portrait"/>
+<record from="b" to="graphics/pictures/person/313/portrait"/>
+</list></record>''')
+for name in ['TCM1_904','wrong','face_311','tiny','render','away','a','b']:
+    (base/(name+'.png')).touch()
+Path('/outside.png').touch()
+(personal/'Stadien').mkdir(parents=True)
+(personal/'Stadien/720.jpg').touch()
+wanted={('player',str(n)) for n in [311,312,313,560]}|{('stadium','720'),('stadium','992'),('crest','904')}
+found,conflicts,issues=collector['find_pictures'](base,wanted,personal)
+assert issues==0 and conflicts=={('player','313')}
+assert {k:v.name for k,v in found.items()}=={
+    ('player','311'):'face_311.png',('player','560'):'render.png',('crest','904'):'TCM1_904.png',
+    ('stadium','720'):'720.jpg',('stadium','992'):'away.png'}
+(base/'config.xml').write_text('<!DOCTYPE record [<!ENTITY x "a">]><record/>')
+assert collector['find_pictures'](base,wanted,personal)[2]==1
+`);

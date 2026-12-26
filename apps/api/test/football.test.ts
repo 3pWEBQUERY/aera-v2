@@ -1646,6 +1646,10 @@ it('bindet nur eigene freigegebene Bilder an gültige Spieler und schützt Stati
   await edit({ op: 'enable', enabled: true });
   const book = (await edit({ op: 'book', input: { title: 'Im Stadion', slug: 'im-stadion' } })).json().id;
   const packet = season();
+  packet.clubs[0]!.identity = 'club-private-id';
+  packet.clubs[0]!.stadiumId = 'ground-private-id';
+  packet.matches[0]!.stadiumId = 'ground-private-id';
+  packet.players[1]!.identity = 'person-private-id';
   packet.matches[0]!.stadium = 'Auenpark';
   const stand = (await edit({ op: 'import', book, episode: 8, packet, confirm: true })).json().id;
   const photo = async (who: typeof c) =>
@@ -1691,6 +1695,7 @@ it('bindet nur eigene freigegebene Bilder an gültige Spieler und schützt Stati
     favourites: ['p1'],
   });
   const club = await get('club');
+  expect(club.body).not.toContain('private-id');
   expect(club.json().frames[0].editorial.ground).toEqual(ground);
   expect(club.json().frames[0].editorial.venues).toEqual([venue]);
   expect(

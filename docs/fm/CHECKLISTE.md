@@ -45,6 +45,13 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 - [x] [Rechentests](../../apps/web/lib/fm-programme.test.ts) für Stationswechsel, kumulierte Werte, Heim- und Auswärtspunkte sowie Videofilter.
 - [ ] Reale Spielstände je Build und Datenvollständigkeit bleiben offen. Bei der Referenz wurden die Seitenarten und ausgewählte historische Beispiele geprüft. Weitere Werte wie nicht gelieferte Passdaten, nicht erfasste Ereignisse oder GPS-Daten der Auswärtsplätze lassen sich daraus nicht belegen.
 
+### FM27 · Lokaler Bildimport auf dem Mac
+
+- [x] Zwei echte FM27-Karrieren lokal gelesen und die Spieler-, Vereins- und Stadionkennungen mit dem Browser-Reader abgeglichen. Keine Übertragung der Originalstände oder der privaten Bilder.
+- [x] Lokale Vorschau und Bildpakete für zwei Vereine, Zuordnung über FM-Datenbankkennungen und Konfigurationsdateien. Mehrdeutige Bilder, Wechsel des Spielorts, doppelte IDs und falsche Spielwelten geprüft.
+- [x] Auswahl und ausdrückliche Freigabe der öffentlichen Bildadressen mit Testbildern auf Desktop und Handy geprüft. [Anleitung](README.md#fm27-auf-dem-mac--bilder-automatisch-zuordnen)
+- [ ] Stadionfotos aus einem echten Grafikpaket mit der Spielansicht abgleichen. Kein entsprechendes Fotopaket vorhanden.
+
 ## Nacharbeit ohne Originalspielstände
 
 - [x] A14 und K prüfen geplante Korrektur, Abbruch bei Rechtewechsel und doppelte oder fehlende Ortszeit.
@@ -75,7 +82,7 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 
 | Funktion | Code | Test | Stand |
 |---|---|---|---|
-| Lokaler Reader, versionsgebundener Build, Lizenzbeilage, Schema pro Datei, FM26 und FM27 | public/fm-reader, scripts/fm-runtime, Core/snapshot | P, B | Teilweise, echte Stände und übernommene Karrieren fehlen |
+| Lokaler Reader, versionsgebundener Build, Lizenzbeilage, Schema pro Datei, FM26 und FM27 | public/fm-reader, scripts/fm-runtime, Core/snapshot | P, B | Teilweise. Zwei Originalstände aus FM27 für die Bildzuordnung lokal geprüft. Weitere Builds und übernommene Karrieren offen |
 | Dateiauswahl, Abbruch, Fortschritt, fehlerhafte Datei, unbekannter Build, Wiederaufnahme | importer, import.js | B, P | Geprüft für Abbruch und Fehler. Gültiges strukturiertes Paket geprüft |
 | Mehrfachauswahl, Drag-and-drop, autorisierter Ordner, Stabilitätsprüfung, Stoppen | importer | B | Echte Dateien im lokalen Browserspeicher, zwei Messpunkte, Mindestalter, veränderter Inhalt, einmalige Verarbeitung und Stopp geprüft. Die Ordnerauswahl wird im Test ersetzt. |
 | Speicher- und Paketgrenzen, fehlende Abschnitte, Zeiträume und Quellen | read.py, importer, Core/snapshot | P, K, L | Teilweise, reale Worker-Speicherspitzen offen |
@@ -178,6 +185,6 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 |---|---|---|---|
 | Getrennte Creator, Fans, Mitgliedschaften, gleichnamige Spieler, Leihe, Trainerwechsel und zwei Saisons | [Testfixture](../../packages/core/test/fm-fixture.ts), [Paketgenerator](../../packages/core/test/fm-demo.ts) | A1–A28, K, B | Geprüft. Keine automatischen Demoergebnisse in echten Heften |
 | Alle zehn Abnahmegruppen aus Kapitel 12 | Tabellen oben und [Bericht](ABNAHME.md) | K, P, A, B, D, I, L, S | Teilweise. Ergebnisse und fehlende Einzelprüfungen sind pro Funktion vermerkt |
-| Tatsächliche FM26- und FM27-Stände, Abschnitte je Build gegen Spielansicht | [Buildmatrix](ABNAHME.md#buildmatrix) und [Prüfblatt](ABNAHME.md#prüfblatt-für-originalstände) | P nur Modelltest | Offen, Originalstände mit Vergleichsansichten fehlen |
+| Tatsächliche FM26- und FM27-Stände, Abschnitte je Build gegen Spielansicht | [Buildmatrix](ABNAHME.md#buildmatrix) und [Prüfblatt](ABNAHME.md#prüfblatt-für-originalstände) | P und lokaler Bildabgleich für FM27 | Vollständiger Ingame-Vergleich weiterhin offen |
 | Bedienung für Creator und Fans, Datenfluss, Zahlungen, Lizenz, Fehler und Rückabwicklung | [Anleitung](README.md), [Abnahme](ABNAHME.md) | Sichtung | Dokumentiert |
 | Lokale Befehle, Messung, Bilder und Restarbeiten | [Abnahme](ABNAHME.md), [Ansichten](ansichten/) | B, L | Dokumentiert |

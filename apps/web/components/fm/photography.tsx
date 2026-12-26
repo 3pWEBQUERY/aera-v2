@@ -126,7 +126,7 @@ export function useGround(f: Frame) {
     g,
     image,
     sample: sample && !g?.stadiumPhoto,
-    capacity: g?.capacity ?? (sample ? 6400 : undefined),
+    capacity: g?.capacity ?? (visible ? c?.stadiumCapacity : undefined) ?? (sample ? 6400 : undefined),
   };
 }
 export function Face({ player, frame }: { player: Pick<Player, 'name' | 'id' | 'position'>; frame?: Frame }) {

@@ -137,7 +137,7 @@ export function Importer({
       return;
     }
     const { file, clubs } = next;
-    const w = new Worker('/fm-reader/import.js');
+    const w = new Worker('/fm-reader/import.js', { type: 'module' });
     worker.current = w;
     setProgress(1);
     const finish = () => {

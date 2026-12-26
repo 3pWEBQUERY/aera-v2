@@ -188,7 +188,7 @@ export function filterFrame(s: fm_snapshots, rules: Rule[], a: Rights) {
             .filter((c) => has('world') || c.id === d.club)
             .map((c) =>
               has('club')
-                ? c
+                ? { ...c, identity: undefined, stadiumId: undefined }
                 : {
                     id: c.id,
                     name: c.name,
@@ -221,7 +221,7 @@ export function filterFrame(s: fm_snapshots, rules: Rule[], a: Rights) {
     stats: players ? d.stats : [],
     history: has('profiles') ? (d.history ?? []) : [],
     tables: has('season') ? d.tables : [],
-    matches: has('matches') ? d.matches : [],
+    matches: has('matches') ? d.matches.map((m) => ({ ...m, stadiumId: undefined })) : [],
     honours: has('honours') ? d.honours : [],
     transfers: has('transfers')
       ? d.transfers.map((t) => ({ ...t, fee: has('fees') ? t.fee : undefined }))
