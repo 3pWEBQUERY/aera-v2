@@ -17453,7 +17453,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [creator_id, title, url], properties: {creator_id: {type: string, format: uuid}, title: {type: string}, url: {type: [string, "null"]}}}
+            schema: {type: object, required: [creator_id, title, url], properties: {creator_id: {type: string, format: uuid}, title: {type: string}, url: {type: [string, "null"], format: uri, maxLength: 1600}}}
       responses:
         '201':
           description: Erfolg
@@ -36863,6 +36863,7 @@ components:
           - gift
           - bundle
           - pass
+          - wish
           - purchase
           - message
           - comment
