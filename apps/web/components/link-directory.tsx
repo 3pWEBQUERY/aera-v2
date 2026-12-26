@@ -4,6 +4,7 @@ import type { LinkBlockKind } from '@aera/core/link-page';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMessages } from './i18n';
 import { Icon } from './icons';
+import { TierSlider } from './membership-tiers';
 
 export interface DirectoryEntry {
   id: string;
@@ -13,14 +14,14 @@ export interface DirectoryEntry {
   save?: boolean;
 }
 export interface DirectoryGroup {
-  kind: LinkBlockKind;
+  kind: LinkBlockKind | 'shop';
   id: string;
   title?: string;
   half?: boolean;
   entries: DirectoryEntry[];
 }
 
-type Filter = 'all' | 'offers' | 'posts' | 'saved';
+type Filter = 'all' | 'offers' | 'shop' | 'posts' | 'saved';
 const normal = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const identity = (group: DirectoryGroup, entry: DirectoryEntry) => group.id + '/' + entry.id;
 
@@ -41,6 +42,7 @@ export function LinkDirectory({
   const {
     linkStudio: { hub: t },
     area,
+    site,
   } = useMessages();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -88,6 +90,7 @@ export function LinkDirectory({
   );
   const tabs: Filter[] = ['all'];
   if (groups.length > 1 && groups.some((group) => group.kind === 'offers')) tabs.push('offers');
+  if (groups.length > 1 && groups.some((group) => group.kind === 'shop')) tabs.push('shop');
   if (groups.length > 1 && groups.some((group) => group.kind === 'posts')) tabs.push('posts');
   if (canSave) tabs.push('saved');
   const words = normal(query.trim()).split(/\s+/).filter(Boolean);
@@ -129,7 +132,11 @@ export function LinkDirectory({
               {tabs.map((key) => (
                 <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>
                   {key === 'saved' && <Icon name="bookmark" size={16} />}
-                  {key === 'saved' || key === 'all' ? t[key] : area.sections[key]}
+                  {key === 'saved' || key === 'all'
+                    ? t[key]
+                    : key === 'shop'
+                      ? site.shop
+                      : area.sections[key]}
                   {key === 'saved' && count > 0 && <span>{count}</span>}
                 </button>
               ))}
@@ -149,8 +156,8 @@ export function LinkDirectory({
       )}
       {matches.map(({ group, entries }) => {
         const { kind, id, title } = group;
-        const cards = grid && (kind === 'offers' || kind === 'posts') && entries.length > 1;
-        const rows = group.entries.map((entry) => {
+        const cards = grid && (kind === 'shop' || kind === 'posts') && entries.length > 1;
+        const rows = (kind === 'offers' ? entries : group.entries).map((entry) => {
           const key = identity(group, entry);
           const active = pinned.has(key);
           const visible = entries.includes(entry);
@@ -188,7 +195,7 @@ export function LinkDirectory({
         });
         return (
           <section
-            key={id}
+            key={kind + id}
             data-block={id}
             hidden={!entries.length}
             className={group.half && !filtered ? 'half' : 'block-' + kind}
@@ -210,7 +217,17 @@ export function LinkDirectory({
                     {title} <span>{entries.length}</span>
                   </h2>
                 )}
-                <div className={cards ? 'link-entries adaptive' : 'link-entries'}>{rows}</div>
+                {kind === 'offers' ? (
+                  rows.length > 2 ? (
+                    <TierSlider label={title} key={entries.map((entry) => entry.id).join('/')}>
+                      {rows}
+                    </TierSlider>
+                  ) : (
+                    <div className="tier-track">{rows}</div>
+                  )
+                ) : (
+                  <div className={cards ? 'link-entries adaptive' : 'link-entries'}>{rows}</div>
+                )}
               </>
             )}
           </section>

@@ -54,12 +54,31 @@
 .link-page .cp-name {
   font-size: 40px;
 }
-.link-page .cp-bio {
-  text-wrap: balance;
+.link-in > :is(.cp-ava, .cp-identity, .cp-name, .cp-bio) {
+  justify-self: start;
+  text-align: left;
 }
-.link-page .cp-act {
-  justify-content: center;
+.link-actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
   margin-block: 4px 12px;
+}
+.link-actions .cp-act {
+  align-items: center;
+  min-height: 44px;
+  min-width: 0;
+}
+.link-actions .cp-act > * {
+  min-height: 44px;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .link-page :is(.bbtn, .cp-act .btn) {
   border-radius: min(var(--tile-r), 22px);
@@ -360,18 +379,24 @@ a.link-tile:hover {
 .link-socials {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px;
+  justify-content: flex-end;
+  list-style: none;
+  padding: 0;
+  margin: 0 -8px 0 0;
+  min-width: 44px;
+  max-width: 50%;
+  flex-shrink: 0;
 }
 .link-socials a {
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: min(var(--tile-r), 23px);
+  width: 44px;
+  height: 44px;
+  background: none;
+  color: inherit;
 }
-.link-socials a:hover {
-  background: color-mix(in srgb, currentColor 10%, transparent);
+.link-socials a:is(:hover, :focus-visible) {
+  color: var(--brand);
 }
 .link-pictures {
   display: grid;
@@ -1241,6 +1266,144 @@ input[type='range'] {
 .link-unit:has(.as-half, .as-card, .link-highlight) .link-save[aria-pressed='true'] {
   background: var(--brand);
   color: var(--on-brand);
+}
+
+/* Die Link-Seite zeigt je zwei Angebote. Die normalen Shopkarten behalten ihren eigenen Abschnitt. */
+.block-offers .tier-track {
+  --visible: 2;
+  --gap: clamp(10px, 2cqi, 16px);
+  text-align: left;
+}
+.block-offers .tier-track > :only-child {
+  grid-column: 1 / -1;
+}
+.block-offers .link-unit {
+  scroll-snap-align: start;
+}
+.block-offers .offer {
+  --tier-pad: clamp(12px, 3cqi, 20px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: var(--tier-pad);
+  background-color: var(--surface);
+}
+.block-offers .offer > .bbtn {
+  width: 100%;
+  margin-top: auto;
+  white-space: normal;
+}
+.block-offers .with-save .offer:not([data-tier-image='top']) > :is(h3, .tip-head) {
+  padding-right: 32px;
+}
+.link-in :is(.block-offers, .block-shop) .link-save {
+  top: 6px;
+  right: 6px;
+  transform: none;
+  color: var(--text);
+}
+.block-shop .link-save,
+.block-offers .link-unit:has([data-tier-image]) .link-save {
+  background: var(--surface);
+  box-shadow: var(--shadow-s);
+}
+.link-in :is(.block-offers, .block-shop) .link-save[aria-pressed='true'] {
+  color: var(--on-brand);
+  background: var(--brand);
+}
+.block-shop .link-entries.adaptive {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 2cqi, 16px);
+}
+.block-shop .post {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.block-shop .price-line {
+  font-size: 17px;
+}
+/* Einzelne Treffer und die Listenansicht nutzen die ganze Breite. */
+.block-shop .link-entries:not(.adaptive) .post {
+  --thumb: clamp(92px, 28cqi, 208px);
+  position: relative;
+  align-content: center;
+  min-height: max(110px, calc(var(--thumb) * 0.75));
+  padding: 16px 46px 16px calc(var(--thumb) + clamp(12px, 3cqi, 24px));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  overflow: hidden;
+}
+.block-shop .link-entries:not(.adaptive) .art {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--thumb);
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.block-shop .link-entries:not(.adaptive) .post > :not(.art) {
+  padding-inline: 0;
+  margin-top: 0;
+}
+.block-shop .link-entries:not(.adaptive) .post > strong {
+  font-size: clamp(16px, 3cqi, 21px);
+}
+.block-shop .link-entries:not(.adaptive) .link-save {
+  box-shadow: none;
+}
+@container linkpage (min-width: 720px) {
+  .block-shop .link-entries.adaptive {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container linkpage (max-width: 560px) {
+  .block-offers .offer {
+    gap: 8px;
+    font-size: 14px;
+  }
+  .block-offers .offer h3,
+  .block-offers .offer .price-line {
+    font-size: 17px;
+    line-height: 1.25;
+  }
+  .block-offers .offer-acts {
+    gap: 5px;
+  }
+  .block-offers .offer-acts .gift-btn {
+    width: 38px;
+  }
+  .block-offers .offer .amounts {
+    grid-template-columns: 1fr;
+  }
+  .block-offers .offer .tip-icon {
+    display: none;
+  }
+  .block-offers .offer .benefits li {
+    gap: 4px;
+  }
+  .block-offers .offer .bbtn {
+    padding-inline: 6px;
+  }
+  .link-filters {
+    max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: safe center;
+    scrollbar-width: thin;
+  }
+  .link-filters button {
+    flex: none;
+  }
+}
+@container linkpage (width < 330px) {
+  .block-offers .offer-acts {
+    flex-wrap: wrap;
+  }
+  .block-offers .offer-acts > .bbtn {
+    flex-basis: 100%;
+  }
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .link-unit:has(> a),

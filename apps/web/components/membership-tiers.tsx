@@ -24,12 +24,15 @@ function startIndex(list: HTMLElement, last: number) {
   return Math.max(0, Math.min(last, Math.round(fraction * last)));
 }
 
-function TierSlider({ children }: { children: ReactNode[] }) {
-  const t = useMessages().page;
+export function TierSlider({ children, label }: { children: ReactNode[]; label?: string }) {
+  const {
+    page: t,
+    linkStudio: { hub },
+  } = useMessages();
   const id = useId();
   const track = useRef<HTMLDivElement>(null);
   const count = children.length;
-  const [visible, setVisible] = useState(3);
+  const [visible, setVisible] = useState(label ? 2 : 3);
   const [first, setFirst] = useState(0);
   const last = count - visible;
 
@@ -60,7 +63,7 @@ function TierSlider({ children }: { children: ReactNode[] }) {
         ref={track}
         className="tier-track sliding"
         role="group"
-        aria-label={t.memberships}
+        aria-label={label ?? t.memberships}
         tabIndex={0}
         onScroll={(event) => setFirst(startIndex(event.currentTarget, last))}
         onKeyDown={(event) => {
@@ -84,7 +87,7 @@ function TierSlider({ children }: { children: ReactNode[] }) {
           type="button"
           className="icon-btn"
           aria-controls={id}
-          aria-label={t.previousTier}
+          aria-label={label ? hub.previousOffer : t.previousTier}
           aria-disabled={first === 0}
           onClick={() => move(first - 1)}
         >
@@ -97,7 +100,7 @@ function TierSlider({ children }: { children: ReactNode[] }) {
           type="button"
           className="icon-btn"
           aria-controls={id}
-          aria-label={t.nextTier}
+          aria-label={label ? hub.nextOffer : t.nextTier}
           aria-disabled={first === last}
           onClick={() => move(first + 1)}
         >

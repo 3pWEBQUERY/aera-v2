@@ -15,7 +15,7 @@ export function LinkClicks() {
     const count = (event: MouseEvent) => {
       const { target } = event;
       if (!(target instanceof Element) || (event.type === 'auxclick' && event.button !== 1)) return;
-      const hit = target.closest<HTMLElement>('.link-page :is(a[href], button[data-counts])');
+      const hit = target.closest<HTMLElement>('.link-page :is(a[href], button[data-counts], .offer button)');
       const block = hit?.closest<HTMLElement>('[data-block]')?.dataset.block;
       if (!hit || !block) return;
       const { network } = hit.dataset;

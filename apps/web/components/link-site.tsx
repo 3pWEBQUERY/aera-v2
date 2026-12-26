@@ -4,10 +4,8 @@ import { CoverImage } from './cover-image';
 import { embedOf, linkPageUrl, networkOf } from '@aera/core/link-page';
 import { linkLook } from '@/lib/link-look';
 import { hostOf, imagePath, mediaPath } from '@/lib/images';
-import { formatPrice } from '@/lib/money';
 import type { LinkBlock, PostView, PublicLinkPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
-import { trialLabel } from './tier-card';
 import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
 import { JoinButton } from './join';
@@ -22,7 +20,7 @@ import {
 } from './link-parts';
 import { BookingButton } from './link-booking';
 import { ContactForm } from './link-form';
-import { eventDate, sectionId } from './page-parts';
+import { eventDate } from './page-parts';
 import {
   Comparison,
   LinkDirectory,
@@ -31,7 +29,7 @@ import {
   type DirectoryGroup,
 } from './link-directory';
 import { firstImage, POST_ICONS } from './post-tiles';
-import { Follow, Foot, SiteFrame, type SiteLinks } from './site';
+import { Follow, Foot, SiteFrame, offerCards, shelfCards, type SiteLinks } from './site';
 import { SocialIcon } from './social-icons';
 
 const POSTS = 3;
@@ -51,12 +49,11 @@ type Of<K extends LinkBlock['kind']> = Extract<LinkBlock, { kind: K }>['content'
 
 /** Seite für das Profil in sozialen Netzwerken, aus Bausteinen zusammengestellt (S-5). */
 export function LinkSite({ page, slug, posts, t, locale, links, signedIn, preview }: Props) {
-  const { creator, theme, tiers, products } = page;
+  const { creator, theme, products, bundles } = page;
   const { settings, sections } = page.page;
   const look = linkLook(theme, settings);
   const header = settings.header ?? 'avatar';
   const w = t.linkSite;
-  const offersAt = `${links.home}#${sectionId('offers')}`;
 
   const row = (
     key: string,
@@ -145,36 +142,6 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
     );
   }
 
-  function offers() {
-    return [
-      ...tiers.map((tier) => {
-        const price = tier.prices.find((p) => p.billing_interval === 'month');
-        return row(
-          tier.id,
-          tier.image ? <img src={imagePath(tier.image)} alt="" loading="lazy" /> : icon('memberships'),
-          tier.name,
-          offersAt,
-          [
-            price && `${formatPrice(price.amount_minor, price.currency)} ${t.page.month}`,
-            !creator.membership_tier_id && trialLabel(tier, t.trial),
-          ]
-            .filter(Boolean)
-            .join(' · '),
-        );
-      }),
-      ...products.map(({ id, name, slug, cover, prices: [price] }) =>
-        row(
-          id,
-          cover ? <img src={imagePath(cover)} alt="" /> : icon('shop'),
-          name,
-          links.product(slug),
-          price && formatPrice(price.amount_minor, price.currency),
-        ),
-      ),
-      ...(page.tips_enabled ? [row('tip', icon('tips'), t.page.tip, offersAt)] : []),
-    ];
-  }
-
   function body(block: LinkBlock) {
     switch (block.kind) {
       case 'header':
@@ -185,25 +152,6 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
         return <h2>{block.content.title}</h2>;
       case 'text':
         return <p className="link-text">{block.content.text}</p>;
-      case 'socials':
-        return (
-          (block.content.items ?? []).length > 0 && (
-            <ul className="link-socials">
-              {block.content.items!.map(({ network, url }, i) => (
-                <li key={i}>
-                  <a
-                    href={url}
-                    rel="noopener nofollow me"
-                    aria-label={w.networks[network]}
-                    data-network={network}
-                  >
-                    <SocialIcon network={network} size={24} />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )
-        );
       case 'embed': {
         const { url, title } = block.content;
         const embed = embedOf(url);
@@ -370,8 +318,6 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
   function searchTerms(block: LinkBlock) {
     const { kind, content } = block;
     switch (kind) {
-      case 'socials':
-        return content.items?.map((item) => w.networks[item.network]);
       case 'quotes':
         return content.items?.map((item) => item.quote + ' ' + item.author);
       case 'faq':
@@ -400,14 +346,60 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
 
   // Der Suchindex enthält nur lesbaren Text. Auch bei gesperrten Links werden keine Zieladressen übertragen.
   const groups: DirectoryGroup[] = [];
+  const profiles: React.ReactNode[] = [];
   for (const block of sections) {
     const { id, kind, content } = block;
     let title: string | undefined;
     let entries: DirectoryEntry[];
+    if (kind === 'socials') {
+      for (const { network, url } of content.items ?? []) {
+        if (!url) continue;
+        profiles.push(
+          <li key={id + '/' + profiles.length} data-block={id}>
+            <a
+              href={url}
+              rel="noopener nofollow me"
+              aria-label={w.networks[network]}
+              title={w.networks[network]}
+              data-network={network}
+            >
+              <SocialIcon network={network} size={24} />
+            </a>
+          </li>,
+        );
+      }
+      continue;
+    }
     if (kind === 'offers') {
-      title = content.title || t.area.sections.offers;
-      entries = offers();
-    } else if (kind === 'posts') {
+      const { memberships, other } = offerCards(page, { t, locale, links, preview });
+      const offers = [...memberships, ...other];
+      if (offers.length)
+        groups.push({
+          id,
+          kind,
+          title: content.title || t.area.sections.offers,
+          entries: offers.map((item) => ({ ...item, save: true })),
+        });
+      // Ein Baustein mit zwei Abschnitten. Die Kennungen für Klicks und gespeicherte Produkte bleiben gleich.
+      const shop = shelfCards({
+        handle: creator.handle,
+        products,
+        bundles,
+        currency: creator.default_currency,
+        t,
+        locale,
+        links,
+      });
+      if (shop.length)
+        groups.push({
+          id,
+          kind: 'shop',
+          title: t.site.shop,
+          entries: shop.map((item) => ({ ...item, save: true })),
+        });
+      continue;
+    }
+    if (kind === 'posts') {
       title = content.title || t.area.sections.posts;
       entries = posts.slice(0, POSTS).map((post) => {
         const photo = firstImage(post.media);
@@ -481,12 +473,19 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
           <h1 className="cp-name">{creator.name}</h1>
         </PageName>
         {intro && <p className="cp-bio">{intro}</p>}
-        <div className="cp-act" inert={preview}>
-          <Follow page={page} t={t} links={links} signedIn={signedIn} preview={preview} />
-          {!settings.hide_home && (
-            <a className="btn" href={links.home}>
-              {t.site.wholePage}
-            </a>
+        <div className="link-actions" inert={preview}>
+          <div className="cp-act">
+            <Follow page={page} t={t} links={links} signedIn={signedIn} preview={preview} />
+            {!settings.hide_home && (
+              <a className="btn" href={links.home}>
+                {t.site.wholePage}
+              </a>
+            )}
+          </div>
+          {profiles.length > 0 && (
+            <ul className="link-socials" aria-label={t.linkStudio.kinds.socials[0]}>
+              {profiles}
+            </ul>
           )}
         </div>
         <LinkDirectory
