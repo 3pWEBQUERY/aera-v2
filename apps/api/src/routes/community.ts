@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { editing, findPublicCreator, isOwner } from '../lib/creators';
 import { authorViews, canOpenThread, excerptOf, moderatorsAmong, requireModerator } from '../lib/forum';
 import { announce, chatChanged, deliverNotices, forumBlocks, joinForum, recount } from '../lib/forum-write';
+import { avatarView, loadedPackAvatars, memberImage, packImages, userImage } from '../lib/images';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
@@ -530,8 +531,20 @@ export async function communityRoutes(app: App) {
         db.community_notices.findMany({
           where: { ...where, ...shown },
           include: {
-            creators: true,
-            users_community_notices_actor_user_idTousers: { select: { display_name: true } },
+            creators: {
+              select: {
+                id: true,
+                name: true,
+                handle: true,
+                owner_user_id: true,
+                avatar_pack: true,
+                media_assets_creators_id_avatar_media_idTomedia_assets: true,
+                avatar_packs_creators_own_avatar_pack_idToavatar_packs: { select: packImages },
+              },
+            },
+            users_community_notices_actor_user_idTousers: {
+              select: { id: true, display_name: true, ...userImage },
+            },
             forum_threads: { include: { forums: { select: { slug: true, name: true, kind: true } } } },
             forum_comments: true,
             comments: { include: { posts: { select: { id: true, title: true, slug: true } } } },
@@ -542,14 +555,24 @@ export async function communityRoutes(app: App) {
       ]);
       return {
         ...page(rows, request.query.limit, (row) => {
-          const byCreator = row.actor_user_id === row.creators.owner_user_id;
+          const creator = row.creators;
+          const actor = row.users_community_notices_actor_user_idTousers;
+          const byCreator = row.actor_user_id === creator.owner_user_id;
+          const avatarOf = loadedPackAvatars(
+            env,
+            creator.avatar_pack,
+            creator.avatar_packs_creators_own_avatar_pack_idToavatar_packs,
+          );
           const head = {
             id: row.id,
             kind: row.kind,
-            creator: { id: row.creators.id, name: row.creators.name, handle: row.creators.handle },
-            actor: byCreator
-              ? row.creators.name
-              : (row.users_community_notices_actor_user_idTousers?.display_name ?? null),
+            creator: { id: creator.id, name: creator.name, handle: creator.handle },
+            actor: byCreator ? creator.name : actor ? (actor.display_name ?? '') : null,
+            actor_avatar: byCreator
+              ? avatarView(env, creator.media_assets_creators_id_avatar_media_idTomedia_assets)
+              : actor
+                ? memberImage(env, avatarOf, actor)
+                : null,
             read: row.read_at !== null,
             created_at: row.created_at,
           };

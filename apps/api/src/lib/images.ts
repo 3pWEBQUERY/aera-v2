@@ -57,9 +57,18 @@ export async function packAvatars(
   env: Env,
   { avatar_pack: pack, own_avatar_pack_id: ownId }: PackChoice,
 ) {
-  if (ownId) {
-    const own = await db.avatar_packs.findUnique({ where: { id: ownId }, include: packImages });
-    const images = own?.avatar_pack_images.map((row) => row.media_assets) ?? [];
+  const own = ownId ? await db.avatar_packs.findUnique({ where: { id: ownId }, select: packImages }) : null;
+  return loadedPackAvatars(env, pack, own);
+}
+
+/** Für Listen mit mehreren Creatorn kann Prisma alle gewählten Pakete direkt mitladen. */
+export function loadedPackAvatars(
+  env: Env,
+  pack: string | null,
+  own: Prisma.avatar_packsGetPayload<{ select: typeof packImages }> | null,
+) {
+  if (own) {
+    const images = own.avatar_pack_images.map((row) => row.media_assets);
     return (userId: string) => {
       const view = imageView(env, pickAvatar(userId, images));
       return view && { ...view, media_id: null };

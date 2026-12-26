@@ -117,11 +117,24 @@ test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, ba
   // Die erste Mitteilung ersetzt die leere Ansicht auch ohne Neuladen.
   await expect(fan.getByRole('link', { name: /Jonas Keller hat dich in/ })).toBeVisible({ timeout: 15_000 });
   await expect(empty).toBeHidden();
+  const avatar = fan.locator('.notices .notice-avatar .face');
+  await expect(avatar).toHaveText('JK');
+  await send(page, 'PATCH', '/creators/me', { avatar_pack: 'glow' });
   await fan.goto('/uebersicht');
   await fan.getByRole('link', { name: '1 neue Mitteilung' }).click();
   await expect(fan.getByRole('heading', { level: 1, name: 'Mitteilungen' })).toBeVisible();
   await expectAccessible(fan);
+  const picture = avatar.locator('img');
+  await expect(picture).toHaveAttribute('src', /^\/avatare\/glow\/\d+\.webp$/);
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(fan.locator('.notice-kind svg')).toBeVisible();
   await shot(fan, 'mitteilungen');
+  // Ein Fehler kann schon vor der Hydrierung eintreten. Der Link bleibt auch dann bedienbar.
+  const pack = '**/avatare/glow/*.webp';
+  await fan.route(pack, (route) => route.fulfill({ contentType: 'image/webp', body: 'unlesbar' }));
+  await fan.reload();
+  await expect(avatar).toHaveText('JK');
+  await fan.unroute(pack);
   const notice = await fan.getByRole('link', { name: /Jonas Keller hat dich in/ }).getAttribute('href');
   await fan.goto(`/c/${handle}${new URL(notice!).pathname}${new URL(notice!).search}`);
   await expect(fan.getByText('Du siehst nur einen Teil der Unterhaltung.')).toBeVisible();
