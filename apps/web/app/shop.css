@@ -348,7 +348,7 @@ body:has(.shop-dialog[open]) {
   .layout-split .cp-product .cp-logo {
     height: 30px;
   }
-  .layout-split .cp-product :is(.cp-act, .cp-channels, .cp-bio) {
+  .layout-split .cp-product :is(.cp-act, .cp-channels, .cp-bio, .cp-stats) {
     grid-column: 1 / -1;
   }
   .cp-product .cp-main {

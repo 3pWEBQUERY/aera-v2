@@ -615,6 +615,8 @@ export const areaPt: typeof areaDe = {
     },
   },
   site: {
+    members: 'Membros',
+    posts: 'Publicações',
     wholePage: 'Veja a página inteira',
     once: 'uma vez',
     empty: 'Algo está a caminho.',

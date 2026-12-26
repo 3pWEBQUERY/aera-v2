@@ -181,6 +181,55 @@ describe('Checkliste und Veröffentlichen', () => {
     ]);
   });
 
+  it('zählt im Profil aktuelle Mitglieder einmal und nur öffentlich gelistete Posts', async () => {
+    const c = await online();
+    const visitor = h.browser();
+    const profile = async () => (await visitor.request('GET', `/v1/creators/${c.handle}`)).json();
+    expect(await profile()).toMatchObject({ member_count: 0, post_count: 1 });
+    const grant = { creator_id: c.id, resource_type: 'tier', resource_id: c.tier.id, source_type: 'manual' };
+    const person = async () =>
+      (await h.db.users.create({ data: { email: randomUUID() + '@example.test' } })).id;
+    const user_id = await person();
+    const now = Date.now();
+    await h.db.entitlements.createMany({
+      data: [
+        { ...grant, user_id },
+        { ...grant, user_id, source_type: 'gift', source_id: randomUUID() },
+        { ...grant, user_id: await person(), starts_at: new Date(now + 60000) },
+        {
+          ...grant,
+          user_id: await person(),
+          starts_at: new Date(now - 60000),
+          ends_at: new Date(now - 1000),
+        },
+        { ...grant, user_id: await person(), revoked_at: new Date(), revoke_reason: 'manual' },
+      ],
+    });
+    const entry = {
+      creator_id: c.id,
+      type: 'text',
+      title: 'Beispiel',
+      status: 'published',
+      published_at: new Date(),
+    };
+    await h.db.posts.createMany({
+      data: [
+        { ...entry, slug: 'vorschau' },
+        { ...entry, slug: 'verborgen', locked_visibility: 'hidden' },
+        { ...entry, slug: 'entwurf', status: 'draft', published_at: null },
+        { ...entry, slug: 'entfernt', deleted_at: new Date() },
+      ],
+    });
+    expect(await profile()).toMatchObject({ member_count: 1, post_count: 1 });
+    await paid(c);
+    expect(await profile()).toMatchObject({ member_count: 1, post_count: 2 });
+    await h.db.creator_features.updateMany({
+      where: { creator_id: c.id, feature: 'posts' },
+      data: { enabled: false },
+    });
+    expect(await profile()).toMatchObject({ member_count: 1, post_count: 0 });
+  });
+
   it('hält den Wunsch nach E-Mails fest und meldet auch ohne Anmeldung ab', async () => {
     const c = await online();
     const fan = await h.signIn(`brief-${c.handle}@example.com`);

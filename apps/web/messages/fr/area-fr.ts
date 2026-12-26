@@ -622,6 +622,8 @@ export const areaFr: typeof areaDe = {
     },
   },
   site: {
+    members: 'Membres',
+    posts: 'Publications',
     wholePage: 'Voir la page complète',
     once: 'une seule fois',
     empty: 'Quelque chose est en route',

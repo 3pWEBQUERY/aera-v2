@@ -60,6 +60,37 @@ const postCursor = z
 /** Stelle in der Reihenfolge nach Beliebtheit. */
 const POPULAR_CURSOR = /^p:(\d{1,6})$/;
 
+function activeMembership(creator_id: string, now = new Date()): Prisma.entitlementsWhereInput {
+  return {
+    creator_id,
+    resource_type: 'tier',
+    revoked_at: null,
+    starts_at: { lte: now },
+    OR: [{ ends_at: null }, { ends_at: { gt: now } }],
+  };
+}
+
+function openTo(...kinds: string[]): Prisma.postsWhereInput {
+  return {
+    post_access_rules: {
+      some: {
+        kind: { in: kinds },
+        OR: [{ available_from: null }, { available_from: { lte: new Date() } }],
+      },
+    },
+  };
+}
+
+/** Dieselbe Auswahl für den Beitragszähler und die Liste vor Suche oder Seitennavigation. */
+function publishedPosts(creator_id: string, all: boolean, owned: string[] = []): Prisma.postsWhereInput {
+  return {
+    creator_id,
+    status: 'published',
+    deleted_at: null,
+    ...(!all && { OR: [openTo('public', 'follower'), { id: { in: owned } }] }),
+  };
+}
+
 export async function publicPageRoutes(app: App) {
   const { db, env } = app.ctx;
 
@@ -96,14 +127,7 @@ export async function publicPageRoutes(app: App) {
   const membership = (creator: creators, viewer: Viewer) =>
     viewer.kind === 'user' && viewer.userId
       ? db.entitlements.findFirst({
-          where: {
-            creator_id: creator.id,
-            user_id: viewer.userId,
-            resource_type: 'tier',
-            revoked_at: null,
-            starts_at: { lte: new Date() },
-            OR: [{ ends_at: null }, { ends_at: { gt: new Date() } }],
-          },
+          where: { ...activeMembership(creator.id), user_id: viewer.userId },
           orderBy: { created_at: 'desc' },
         })
       : null;
@@ -148,7 +172,7 @@ export async function publicPageRoutes(app: App) {
       if (!page) throw notFound();
       // In der Vorschau sieht der Creator seine Angebote schon, bevor Stripe die Auszahlung bestätigt hat.
       const offers = paid || viewer.kind !== 'user';
-      const [tiers, products, courses, sales, passes] = await Promise.all([
+      const [tiers, products, courses, sales, passes, member_count, post_count] = await Promise.all([
         offers && on.has('memberships')
           ? db.tiers.findMany({ where: { creator_id, status: 'published' }, include: tierInclude })
           : [],
@@ -174,6 +198,18 @@ export async function publicPageRoutes(app: App) {
               orderBy: { hours: 'asc' },
             })
           : [],
+        db.users.count({
+          where: { status: { not: 'deleted' }, entitlements: { some: activeMembership(creator_id) } },
+        }),
+        // Für alle dieselbe Zahl. Ein verborgener Post zählt erst, wenn er öffentlich lesbar ist.
+        on.has('posts')
+          ? db.posts.count({
+              where: {
+                ...publishedPosts(creator_id, paid),
+                AND: { OR: [{ locked_visibility: { not: 'hidden' } }, openTo('public')] },
+              },
+            })
+          : 0,
       ]);
       const userId = viewer.kind === 'user' ? viewer.userId : null;
       /** «Nachricht» erscheint nur, wenn dahinter jemand schreiben kann: frei, als Mitglied oder gegen Bezahlung. */
@@ -193,6 +229,8 @@ export async function publicPageRoutes(app: App) {
       const view =
         page.kind === 'links' ? await linkPageView(db, env, page, { following }) : pageView(env, page);
       return {
+        member_count,
+        post_count,
         creator: {
           id: creator.id,
           handle: creator.handle,
@@ -377,26 +415,11 @@ export async function publicPageRoutes(app: App) {
             select: { resource_id: true },
           })
         : [];
-    return {
-      creator_id: creator.id,
-      status: 'published',
-      deleted_at: null,
-      ...(!paid &&
-        !member &&
-        viewer.kind === 'user' && {
-          OR: [
-            {
-              post_access_rules: {
-                some: {
-                  kind: { in: ['public', 'follower'] },
-                  OR: [{ available_from: null }, { available_from: { lte: new Date() } }],
-                },
-              },
-            },
-            { id: { in: owned.map((e) => e.resource_id) } },
-          ],
-        }),
-    };
+    return publishedPosts(
+      creator.id,
+      paid || !!member || viewer.kind !== 'user',
+      owned.map((e) => e.resource_id),
+    );
   }
 
   app.get(

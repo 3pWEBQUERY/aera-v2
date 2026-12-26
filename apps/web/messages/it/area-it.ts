@@ -612,6 +612,8 @@ export const areaIt: typeof areaDe = {
     },
   },
   site: {
+    members: 'Membri',
+    posts: 'Post',
     wholePage: 'Vedi la pagina completa',
     once: 'Uno sconto',
     empty: 'Qualcosa sta arrivando.',

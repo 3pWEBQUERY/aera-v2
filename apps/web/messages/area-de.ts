@@ -601,6 +601,8 @@ export const areaDe = {
     },
   },
   site: {
+    members: 'Mitglieder',
+    posts: 'Posts',
     wholePage: 'Zur ganzen Seite',
     once: 'einmalig',
     empty: 'Hier entsteht etwas',

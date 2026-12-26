@@ -1217,6 +1217,26 @@ dialog .phone {
   border-radius: 50%;
   object-fit: cover;
 }
+.cp-profile > .cp-bio {
+  width: 100%;
+  max-width: none;
+}
+.cp-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin: 0;
+  line-height: 1.2;
+}
+.cp-stats dt {
+  font-size: 14px;
+}
+.cp-stats dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .cp-act {
   display: flex;
   flex-wrap: wrap;

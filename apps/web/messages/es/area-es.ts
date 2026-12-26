@@ -600,6 +600,8 @@ export const areaEs: typeof areaDe = {
     },
   },
   site: {
+    members: 'Miembros',
+    posts: 'Publicaciones',
     wholePage: 'Ver la página completa',
     once: 'pago único',
     empty: 'Algo está en camino',

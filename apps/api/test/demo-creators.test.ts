@@ -86,6 +86,8 @@ it('veröffentlicht zehn Demo-Seiten mit nutzbaren Angeboten und schützt die Mi
   for (const { handle } of found.items) {
     const site = await get('/creators/' + handle);
     expect(site).toMatchObject({
+      member_count: 1,
+      post_count: 6,
       tips_enabled: true,
       forum_enabled: true,
       chat_enabled: true,

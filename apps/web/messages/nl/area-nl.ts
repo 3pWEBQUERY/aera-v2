@@ -596,6 +596,8 @@ export const areaNl: typeof areaDe = {
     },
   },
   site: {
+    members: 'Leden',
+    posts: 'Berichten',
     wholePage: 'Zie de volledige pagina',
     once: 'eenmalig',
     empty: 'Er is iets onderweg.',

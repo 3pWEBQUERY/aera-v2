@@ -583,6 +583,8 @@ export const areaEn: typeof areaDe = {
     },
   },
   site: {
+    members: 'Members',
+    posts: 'Posts',
     wholePage: 'See the full page',
     once: 'one-off',
     empty: 'Something is on its way',

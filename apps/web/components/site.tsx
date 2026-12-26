@@ -452,7 +452,7 @@ export function SiteFrame({
 
 function SiteProfile({ page, path, ...shared }: Shared & { page: PublicPage; path?: string }) {
   const { creator } = page;
-  const { t, links } = shared;
+  const { t, links, locale } = shared;
   return (
     <div className={creator.cover ? 'cp-hero' : 'cp-hero plain'}>
       {creator.cover && (
@@ -460,7 +460,7 @@ function SiteProfile({ page, path, ...shared }: Shared & { page: PublicPage; pat
           <CoverImage image={creator.cover} />
         </span>
       )}
-      <div className="cp-intro">
+      <div className="cp-intro cp-profile">
         <div className="cp-ava">
           {creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
         </div>
@@ -476,6 +476,16 @@ function SiteProfile({ page, path, ...shared }: Shared & { page: PublicPage; pat
           </PageName>
         )}
         {creator.bio && <p className="cp-bio">{creator.bio}</p>}
+        <dl className="cp-stats">
+          <div>
+            <dt>{t.site.members}</dt>
+            <dd>{page.member_count.toLocaleString(locale)}</dd>
+          </div>
+          <div>
+            <dt>{t.site.posts}</dt>
+            <dd>{page.post_count.toLocaleString(locale)}</dd>
+          </div>
+        </dl>
         <div className="cp-act">
           <Follow page={page} {...shared} />
           {page.messages_enabled &&

@@ -920,6 +920,8 @@ export interface RecommendedCreator {
   url: string;
 }
 export interface PublicPage {
+  member_count: number;
+  post_count: number;
   creator: Pick<Creator, 'id' | 'handle' | 'name' | 'bio' | 'avatar' | 'cover'> & {
     following: boolean;
     email_opt_in: boolean;

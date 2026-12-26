@@ -24664,6 +24664,14 @@ components:
       properties:
         creator:
           $ref: '#/components/schemas/PublicCreator'
+        member_count:
+          type: integer
+          minimum: 0
+          description: Personen mit mindestens einem aktuell gültigen Zugang zu einer Mitgliedsstufe.
+        post_count:
+          type: integer
+          minimum: 0
+          description: Veröffentlichte Beiträge, die Gäste auf der Seite sehen, einschliesslich Vorschauen.
         theme:
           $ref: '#/components/schemas/Theme'
         page:
@@ -24771,6 +24779,8 @@ components:
       additionalProperties: false
       required:
       - creator
+      - member_count
+      - post_count
       - theme
       - page
       - tiers
