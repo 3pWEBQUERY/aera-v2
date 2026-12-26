@@ -9,6 +9,7 @@ import { headers } from 'next/headers';
 import { OWN_DOMAIN_HEADER, webOrigin } from './config';
 import { getLocale, getMessages, serverApi } from './server';
 import { siteSections } from './site-sections';
+import { menuTabs, savedMenu } from './page-menu';
 import { MEMBER_HOME, type SearchParams } from './paths';
 import type {
   CampaignView,
@@ -102,12 +103,14 @@ async function hasHomePosts(page: PublicPage) {
 export const detailLinks = cache(
   async (handle: string, older: string | null = null, filter: SiteFilter = null): Promise<SiteLinks> => {
     const [links, page] = await Promise.all([siteLinks(handle, older, filter), loadSite(handle)]);
-    if (page.theme.layout !== 'banner') return links;
-    const sections = siteSections(page, await hasHomePosts(page), await getMessages()).map(
-      ({ kind, title }) => ({
-        kind,
-        title,
-      }),
+    const menu = savedMenu(page.page.sections);
+    if (!menu && page.theme.layout !== 'banner') return links;
+    const t = await getMessages();
+    const sections = menuTabs(
+      menu,
+      siteSections(page, await hasHomePosts(page), t),
+      t.area.tabStart,
+      page.theme.layout === 'banner',
     );
     return { ...links, sections };
   },
