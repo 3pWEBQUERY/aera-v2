@@ -8,7 +8,6 @@ import { formatPrice, parsePrice, priceText } from '@/lib/money';
 import type { ManagedWishlist, Wish } from '@/lib/types';
 import { useArea } from '../area/area';
 import { Sheet } from '../area/sheet';
-import { Dialog } from '../dialog';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useUpload } from '../use-upload';
@@ -27,6 +26,37 @@ const preferences = ({ enabled, suggestions, stream, thanks, birthday }: Managed
   birthday,
 });
 
+function EditorActions({
+  error,
+  pending,
+  disabled = false,
+}: {
+  error: string;
+  pending: boolean;
+  disabled?: boolean;
+}) {
+  const { area } = useMessages();
+  return (
+    <>
+      {error && (
+        <p role="alert" className="err">
+          {error}
+        </p>
+      )}
+      <button
+        type="button"
+        className="btn"
+        onClick={(e) => e.currentTarget.closest('dialog')?.requestClose()}
+      >
+        {area.cancel}
+      </button>
+      <button className="btn primary" disabled={pending || disabled}>
+        {pending ? area.saving : area.save}
+      </button>
+    </>
+  );
+}
+
 function Settings({
   list,
   save,
@@ -40,38 +70,53 @@ function Settings({
   error: string;
   busy: boolean;
 }) {
-  const { area, wishes: t, goals } = useMessages();
+  const { wishes: t, goals } = useMessages();
+  const [dirty, setDirty] = useState(false);
   return (
-    <Dialog title={t.manage} onClose={close}>
-      <form
-        className="stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const data = new FormData(e.currentTarget);
-          const day = String(data.get('day')).trim().replace(/\.$/, '');
-          void save('settings', {
-            enabled: data.has('enabled'),
-            suggestions: data.has('suggestions'),
-            stream: data.has('stream'),
-            thanks: data.get('thanks'),
-            birthday: day
-              ? day
-                  .split('.')
-                  .reverse()
-                  .map((x) => x.padStart(2, '0'))
-                  .join('-')
-              : null,
-          });
-        }}
-      >
-        <label className={s.check}>
-          <input name="enabled" type="checkbox" defaultChecked={list.enabled} />
-          {t.visible}
-        </label>
-        <label className={s.check}>
-          <input name="suggestions" type="checkbox" defaultChecked={list.suggestions} />
-          {t.suggestions}
-        </label>
+    <Sheet
+      title={t.manage}
+      onClose={close}
+      dirty={dirty}
+      onSubmit={(form) => {
+        if (busy || !form.reportValidity()) return;
+        const data = new FormData(form);
+        const day = String(data.get('day')).trim().replace(/\.$/, '');
+        void save('settings', {
+          enabled: data.has('enabled'),
+          suggestions: data.has('suggestions'),
+          stream: data.has('stream'),
+          thanks: data.get('thanks'),
+          birthday: day
+            ? day
+                .split('.')
+                .reverse()
+                .map((x) => x.padStart(2, '0'))
+                .join('-')
+            : null,
+        });
+      }}
+      side={
+        <div className="stack wide" onChange={() => setDirty(true)}>
+          <label className={s.check}>
+            <input name="enabled" type="checkbox" defaultChecked={list.enabled} />
+            {t.visible}
+          </label>
+          <label className={s.check}>
+            <input name="suggestions" type="checkbox" defaultChecked={list.suggestions} />
+            {t.suggestions}
+          </label>
+          <label className={s.check}>
+            <input name="stream" type="checkbox" defaultChecked={list.stream} />
+            {t.stream}
+          </label>
+          <Link className={s.external} href="/studio/stream-alerts">
+            {goals.toOverlay} ↗
+          </Link>
+        </div>
+      }
+      footer={<EditorActions error={error} pending={busy} />}
+    >
+      <div className="stack wide" onChange={() => setDirty(true)}>
         <label className="field">
           {t.date}
           <input
@@ -84,30 +129,10 @@ function Settings({
         </label>
         <label className="field">
           {t.thanks}
-          <textarea name="thanks" maxLength={360} rows={3} placeholder={t.done} defaultValue={list.thanks} />
+          <textarea name="thanks" maxLength={360} rows={5} placeholder={t.done} defaultValue={list.thanks} />
         </label>
-        <label className={s.check}>
-          <input name="stream" type="checkbox" defaultChecked={list.stream} />
-          {t.stream}
-        </label>
-        <Link className={s.external} href="/studio/stream-alerts">
-          {goals.toOverlay} ↗
-        </Link>
-        {error && (
-          <p role="alert" className="err">
-            {error}
-          </p>
-        )}
-        <div className="actions">
-          <button type="button" className="btn" onClick={close}>
-            {area.cancel}
-          </button>
-          <button className="btn primary" disabled={busy}>
-            {area.save}
-          </button>
-        </div>
-      </form>
-    </Dialog>
+      </div>
+    </Sheet>
   );
 }
 
@@ -240,24 +265,7 @@ function ProductForm({
         </div>
       }
       footer={
-        <>
-          {(error || upload.error) && (
-            <p role="alert" className="err">
-              {error || upload.error}
-            </p>
-          )}
-
-          <button
-            type="button"
-            className="btn"
-            onClick={(e) => e.currentTarget.closest('dialog')?.requestClose()}
-          >
-            {area.cancel}
-          </button>
-          <button className="btn primary" disabled={!valid || pending || !title.trim()}>
-            {pending ? area.saving : area.save}
-          </button>
-        </>
+        <EditorActions error={error || upload.error} pending={pending} disabled={!valid || !title.trim()} />
       }
     >
       <div className="stack wide" onChange={() => setDirty(true)}>
