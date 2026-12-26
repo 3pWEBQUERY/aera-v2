@@ -2,7 +2,7 @@
 import { titlePlace, type PostDetail, type PostDisplay } from '@aera/core/post-display';
 import { ABOUT_MAX, EVENTS_MAX, FAQ_MAX, opensLater, type PageEvent, type Question } from '@aera/core/page';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
@@ -67,17 +67,32 @@ export function SectionBody(props: Props) {
   }
 }
 
+/** Beim Einfügen fokussieren. Im nächsten Frame kann schon ein anderes Feld aktiv sein. */
+function useFocusOnInsert() {
+  const pending = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const id = pending.current;
+    if (!id) return;
+    pending.current = null;
+    document.getElementById(id)?.focus();
+  });
+  return (id: string) => {
+    pending.current = id;
+  };
+}
+
 function About({ section, onChange, onDone }: Props) {
   const t = useMessages().area;
   const text = section.content.text ?? '';
   const [writing, setWriting] = useState(false);
+  const focusOnInsert = useFocusOnInsert();
   if (!text && !writing) {
     return (
       <Blank
         text={t.empty.about}
         onClick={() => {
+          focusOnInsert('about-text');
           setWriting(true);
-          requestAnimationFrame(() => document.getElementById('about-text')?.focus());
         }}
       />
     );
@@ -417,9 +432,10 @@ function Events({ section, onChange, onDone }: Props) {
 function Faq({ section, onChange, onDone }: Props) {
   const t = useMessages().area;
   const items = (section.content.items ?? []) as Question[];
+  const focusOnInsert = useFocusOnInsert();
   const add = () => {
+    focusOnInsert(`question-${items.length}`);
     onChange({ items: [...items, { question: '', answer: '' }] });
-    requestAnimationFrame(() => document.getElementById(`question-${items.length}`)?.focus());
   };
   const edit = (index: number, part: Partial<Question>) =>
     onChange({ items: items.map((item, i) => (i === index ? { ...item, ...part } : item)) });
