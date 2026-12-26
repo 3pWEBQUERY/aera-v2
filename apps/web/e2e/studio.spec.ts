@@ -471,8 +471,12 @@ test('ordnet Beiträge als Serie und führt Fans über Schlagworte und Suche', a
   await publishPage(page);
   const dialog = page.getByRole('dialog');
   await page.goto('/studio/sammlungen');
-  await expect(page.getByText(/Noch keine Sammlungen/)).toBeVisible();
-  await page.getByRole('button', { name: 'Neue Sammlung' }).click();
+  const hero = page.getByRole('region', { name: 'Ein Thema, viele Beiträge.' });
+  const intro = hero.getByText(/Fasse Texte, Bilder und Videos/);
+  await expect(intro).toBeVisible();
+  await hero.locator('img').evaluate((img: HTMLImageElement) => img.decode());
+  await expectAccessible(page);
+  await hero.getByRole('button', { name: 'Neue Sammlung' }).click();
   await dialog.getByText('Serie, mit nummerierten Teilen').click();
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(dialog.getByText('Gib der Sammlung einen Namen.')).toBeVisible();
@@ -483,6 +487,8 @@ test('ordnet Beiträge als Serie und führt Fans über Schlagworte und Suche', a
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Serie · ein Beitrag')).toBeVisible();
+  await expect(intro).toBeHidden();
+  await expect(hero.getByRole('button', { name: 'Neue Sammlung' })).toBeVisible();
 
   // Vom Beitrag aus in die Serie, mit Schlagworten.
   await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
@@ -566,7 +572,7 @@ test('ordnet Beiträge als Serie und führt Fans über Schlagworte und Suche', a
   await dialog.getByRole('button', { name: 'Löschen' }).click();
   await page.getByRole('dialog', { name: '«Aus dem Studio» löschen?' }).getByRole('button').last().click();
   await expect(page.getByText('Sammlung gelöscht.')).toBeVisible();
-  await expect(page.getByText(/Noch keine Sammlungen/)).toBeVisible();
+  await expect(intro).toBeVisible();
 });
 
 test('merkt sich Zugang und Preis als Vorlage und stellt das Milchglas ein', async ({ page }) => {

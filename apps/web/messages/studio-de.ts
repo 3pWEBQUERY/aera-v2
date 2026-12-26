@@ -179,7 +179,9 @@ export const studioDe = {
     collection: {
       add: 'Neue Sammlung',
       edit: 'Sammlung bearbeiten',
-      none: 'Noch keine Sammlungen. Fasse zusammen, was zusammengehört, oder ordne Beiträge als Serie.',
+      headline: { start: 'Ein Thema,', end: 'viele Beiträge.' },
+      intro:
+        'Fasse Texte, Bilder und Videos in einer Sammlung zusammen oder ordne sie als nummerierte Serie.',
       kind: 'Art',
       kinds: { collection: 'Sammlung', series: 'Serie, mit nummerierten Teilen' },
       kindShort: { collection: 'Sammlung', series: 'Serie' },

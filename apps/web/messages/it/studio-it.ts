@@ -179,7 +179,8 @@ export const studioIt: typeof studioDe = {
     collection: {
       add: 'Nuova collezione',
       edit: 'Modifica della raccolta',
-      none: 'Non ci sono ancora collezioni. Posti di gruppo che appartengono insieme, o li mettono in ordine come serie.',
+      headline: { start: 'Un tema,', end: 'tanti post.' },
+      intro: 'Riunisci testi, immagini e video in una collezione o ordinali in una serie numerata.',
       kind: 'Tipologia',
       kinds: { collection: 'Collezione', series: 'Serie, con parti numerate' },
       kindShort: { collection: 'Collezione', series: 'Serie' },
