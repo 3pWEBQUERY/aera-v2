@@ -1,0 +1,184 @@
+"""Only public, explicitly selected fields are returned. No save names or game paths."""
+import json
+from collections import defaultdict
+import fmsave
+
+
+def fields(**kw):
+    return {k: v for k, v in kw.items() if v is not None}
+
+
+def uid(n):
+    return str(n) if n is not None else None
+
+
+def date(d):
+    return d.isoformat() if d else None
+
+
+def extract(save):
+    info = save.info
+    if info.build not in supported.split(",") or info.game not in ("FM26", "FM27"):
+        return {"error": "build"}
+    if not info.game_date or "game_db" not in info.section_schemas:
+        return {"error": "schema"}
+    if sum(s.decompressed_size for s in info.sections) > 2_500_000_000:
+        return {"error": "size"}
+    coverage = {}
+    def read(key, fn):
+        try:
+            result = fn()
+            coverage[key] = "partial" if info.game == "FM27" or not info.known_build else "read"
+            if not result:
+                coverage[key] = "missing"
+            return result
+        except Exception:
+            coverage[key] = "missing"
+            return []
+    def optional(fn):
+        try:
+            return fn()
+        except Exception:
+            return []
+    managed = {m.club_uid: m.manager_name for m in optional(save.managed_clubs)}
+    clubs = save.clubs()
+    # The catalogue stays inside the browser. Only chosen clubs are read into the packet.
+    ordered = list(dict.fromkeys(map(int,wanted.split(",")))) if wanted else list(managed)
+    selected = set(ordered)
+    if not selected:
+        return {"catalogue": [[str(c.uid), c.name] for c in clubs if c.teams]}
+    catalogue = {c.uid:c for c in clubs if c.uid in selected and c.teams}
+    tracked = [catalogue[k] for k in ordered if k in catalogue]
+    if not tracked:
+        return {"error": "schema"}
+    update(37)
+    t_ids = {t.team_id for c in tracked for t in c.teams}
+    roster = [p for p in save.players() if p.club_uid in selected or p.team_id in t_ids or p.loan_parent_club_uid in selected]
+    ids = {p.uid for p in roster}
+    public = ("pace", "finishing", "passing", "dribbling", "tackling", "stamina", "leadership", "strength", "heading", "reflexes")
+    # A typed row is an expected return, not the day of injury. Avoid private diagnoses.
+    expected = {}
+    for row in optional(lambda: save.injuries()):
+        if row.player_uid in ids and row.kind.value == 'typed' and row.date and row.date > info.game_date:
+            expected[row.player_uid] = max(expected.get(row.player_uid,row.date),row.date)
+    def availability(p):
+        bans = [s for s in (p.suspensions or ()) if s.issued_date <= info.game_date]
+        notes = []
+        if bans:
+            notes.append("Sperre · " + str(max(s.issued_date for s in bans)))
+        if p.uid in expected:
+            notes.append("Voraussichtliche Rückkehr · " + str(expected[p.uid]))
+        return " · ".join(notes) or None
+    players = [fields(id=uid(p.uid), identity=uid(p.unique_id), status=availability(p), name=p.name or f"#{p.uid}", born=date(p.birth_date), club=uid(p.team_club_uid or p.club_uid),
+                      team=uid(p.team_id), position=", ".join(map(str,p.natural_positions)), height=p.height_cm,
+                      group=("Profis" if p.team_slot == 0 else uid(p.team_slot)), loan=p.loan_parent_club_name if p.on_loan else None,
+                      value=p.transfer_value, contract=date(p.contract.end) if p.contract else None,
+                      wage=p.contract.wage if p.contract else None,
+                      attributes={k:getattr(p.attributes,k) for k in public if 1 <= (getattr(p.attributes,k,None) or 0) <= 20}) for p in roster]
+    coverage["players"] = "partial" if players else "missing"
+    coverage["clubs"] = "partial"
+    update(51)
+    stats = [fields(player=uid(s.player_uid), team=uid(s.team_id), kind=s.kind.value, minutes=s.minutes, goals=s.goals,
+                    assists=s.assists, appearances=s.starts+s.substitute_appearances, starts=s.starts, rating=s.average_rating)
+             for s in read("stats", save.player_season_stats) if s.player_uid in ids and s.team_id is not None and not s.kind.value.startswith("calendar")]
+    update(63)
+    tables = [fields(competitionId=uid(t.competition_id),competition=t.competition_name or f"#{t.competition_id}", team=uid(r.team_id), name=r.club_name or f"#{r.team_id}",
+                    position=r.position, played=r.played, points=r.points, won=r.won, drawn=r.drawn, lost=r.lost,
+                    against=r.goals_against, **{"for":r.goals_for}) for t in read("tables",save.league_tables)
+                    if any(r.team_id in t_ids for r in t.rows) for r in t.rows]
+    past = [fields(player=uid(s.player_uid),team=uid(s.team_id),year=s.season_year,kind=s.kind.value,
+                   appearances=s.starts+s.substitute_appearances,minutes=s.minutes,goals=s.goals,
+                   assists=s.assists,rating=s.average_rating)
+            for s in optional(save.player_season_history) if s.player_uid in ids and s.team_id is not None
+            and s.kind.value=="league" and 1800<=s.season_year<=info.game_date.year]
+    if len(past)>12000:
+        past=sorted(past,key=lambda s:s["year"])[-12000:]
+    coverage["history"]="partial" if past else "missing"
+    matches = {}
+    season_years = []
+    team_stats = defaultdict(dict)
+    kickoff = {}
+    lookup = defaultdict(list)
+    for m in read("matches",save.fixtures):
+        if not m.date or not {m.home_team_id,m.away_team_id} & t_ids:
+            continue
+        key = f"{m.date}-{m.competition_id}-{m.home_team_id}-{m.away_team_id}"
+        if key in matches:
+            continue
+        done = m.played and m.date <= info.game_date
+        if m.date <= info.game_date and m.season_start_year and m.season_start_year<=info.game_date.year:
+            season_years.append(m.season_start_year)
+        kickoff[key]=m.kick_off_time
+        matches[key] = fields(id=key, day=date(m.date), competition=m.competition_name or f"#{m.competition_id}",
+                        home=m.home_club_name or f"#{m.home_team_id}", away=m.away_club_name or f"#{m.away_team_id}",
+                        stage=m.round.label.name.replace("_"," ").title() if m.round and m.round.label.value!=-1 else None,
+                        competitionId=uid(m.competition_id), homeId=uid(m.home_team_id), awayId=uid(m.away_team_id), stadium=m.stadium_name,
+                        homeGoals=m.home_goals if done else None, awayGoals=m.away_goals if done else None, performances=[],events=[])
+        for side in (m.home_team_id,m.away_team_id):
+            lookup[m.date,m.competition_id,side].append(key)
+    update(78)
+    if matches:
+        for row in optional(save.team_match_stats):
+            key=f"{row.date}-{row.competition_id}-{row.home_team_id}-{row.away_team_id}"
+            if key in matches and row.date <= info.game_date and (not kickoff[key] or kickoff[key]==row.kick_off_time):
+                team_stats[key][row.is_home]=row
+        for key,rows in team_stats.items():
+            if len(rows)==2 and "homeGoals" in matches[key]:
+                matches[key]["shots"]=[rows[i].shots for i in (True,False)]
+                if min(r.expected_goals for r in rows.values())>=0:
+                    matches[key]["xg"]=[round(rows[i].expected_goals,2) for i in (True,False)]
+        for s in read("performances",save.player_match_stats):
+            if s.player_uid not in ids or not s.has_stats or not s.stats_in_range or s.date>info.game_date:
+                continue
+            keys=lookup[s.date,s.competition_id,s.opponent_team_id]
+            if len(keys)!=1:
+                continue
+            item=matches[keys[0]]
+            if "homeGoals" not in item or any(p["player"]==uid(s.player_uid) for p in item["performances"]):
+                continue
+            if s.entered_at_minute is None and s.minutes:
+                item["events"].append(dict(type="start",player=uid(s.player_uid)))
+            for kind,number in (("goal",s.goals),("assist",s.assists)):
+                if number and number>0:
+                    item["events"].extend(dict(type=kind,player=uid(s.player_uid)) for _ in range(number))
+            item["performances"].append(fields(player=uid(s.player_uid),minutes=s.minutes,goals=s.goals,assists=s.assists,rating=s.rating))
+            for kind,minute in (("in",s.entered_at_minute),("out",s.left_at_minute)):
+                if minute is not None:
+                    item["events"].append(dict(type=kind,player=uid(s.player_uid),minute=minute))
+        coverage.pop("performances",None)
+        coverage["matches"]="partial"
+    stadiums=defaultdict(list)
+    for stadium in optional(save.stadiums):
+        for club_uid in stadium.home_club_uids or ():
+            if club_uid in selected and stadium.name:
+                stadiums[club_uid].append(stadium.name)
+    staff=defaultdict(list)
+    for member in optional(save.staff):
+        if member.club_uid in selected and member.name and member.job and member.job.label.value!=-1:
+            staff[member.club_uid].append(member.name+" · "+member.job.label.name.replace("_"," ").title())
+    main=tracked[0]
+    first=next((t for t in main.teams if t.slot==0),main.teams[0])
+    finance = [fields(month=date(f.month),budget=f.transfer_budget_remaining,balance=f.balance,income=f.total_income,expenses=f.total_expenditure)
+               for f in read("finances",save.finances) if f.club_uid==main.uid and f.month<=info.game_date]
+    for k,rows in (("tables",tables),("matches",matches),("stats",stats),("finances",finance)):
+        if not rows:
+            coverage[k]="missing"
+    # The current adapter exposes bids and negotiation phases. They provide
+    # no evidence of registration, payment or a completed transfer.
+    coverage["transfers"]="missing"
+    update(92)
+    return {"packet":fields(format="ovateo.fm/1",game=info.game,build=info.build,
+            schema=".".join(str(info.section_schemas.get(k,0)) for k in ("game_info","game_db","humans","save_game_summary","transfer_man")),
+            parser="fmsave/0.25.0",world=uid(info.career_id) or "unconfirmed",day=date(info.game_date),season=str(max(season_years,default=info.game_date.year)),
+            manager=managed.get(main.uid),club=uid(main.uid),team=uid(first.team_id),
+            league=next((r["competition"] for r in tables if r["team"]==uid(first.team_id)),None),
+            players=players,stats=stats,history=past,tables=tables,matches=list(matches.values()),finances=finance,
+            clubs=[fields(id=uid(c.uid),name=c.name,stadium=", ".join(stadiums[c.uid])[:140] or None,
+                         staff=", ".join(staff[c.uid])[:1000] or None) for c in tracked],coverage=coverage),
+            "managers":[[str(c.uid),c.name,managed.get(c.uid)] for c in tracked],
+            "catalogue":[[str(c.uid),c.name] for c in clubs if c.teams]}
+
+
+with fmsave.open("/input/save.fm",strict=True) as source:
+    result = json.dumps(extract(source),allow_nan=False)
+result

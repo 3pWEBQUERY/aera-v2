@@ -190,9 +190,9 @@ export const adminEs: typeof adminDe = {
     flags: 'Interruptores',
     fees: 'Comisiones',
     notices: 'Avisos',
-    flagsText:
-      'Para emergencias. Un interruptor se aplica inmediatamente y a todos. El contenido existente permanece disponible.',
+    flagsText: 'Para emergencias. Un interruptor se aplica inmediatamente y a todos.',
     flag: {
+      football: ['Football Manager', 'Pausa las revistas, el estudio, las importaciones y OBS.'],
       creator_sign_up: ['Nuevos creadores', 'Fuera: nadie puede crear una página nueva.'],
       checkout: [
         'Ir a pagar',

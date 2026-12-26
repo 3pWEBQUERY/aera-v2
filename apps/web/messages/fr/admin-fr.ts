@@ -185,9 +185,9 @@ export const adminFr: typeof adminDe = {
     flags: 'Interrupteurs',
     fees: 'Honoraires',
     notices: 'Avis',
-    flagsText:
-      "Pour les urgences. Un interrupteur s'applique immédiatement et à tout le monde. Le contenu existant reste disponible.",
+    flagsText: "Pour les urgences. Un interrupteur s'applique immédiatement et à tout le monde.",
     flag: {
+      football: ['Football Manager', 'Suspendre les magazines, le studio, les imports et OBS.'],
       creator_sign_up: ['Nouveaux créateurs', 'Off: personne ne peut créer une nouvelle page.'],
       checkout: [
         'Passer à la caisse',

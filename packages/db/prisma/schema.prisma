@@ -387,6 +387,7 @@ model creators {
   fan_referral_programs                                                fan_referral_programs?
   fan_referral_rewards                                                 fan_referral_rewards[]
   fee_rules                                                            fee_rules[]
+  fm_studios                                                           fm_studios?
   follows                                                              follows[]
   forum_comment_media                                                  forum_comment_media[]
   forum_moderators                                                     forum_moderators[]
@@ -897,6 +898,7 @@ model media_assets {
   creators_creators_id_avatar_media_idTomedia_assets              creators?               @relation("creators_id_avatar_media_idTomedia_assets")
   creators_creators_id_cover_media_idTomedia_assets               creators?               @relation("creators_id_cover_media_idTomedia_assets")
   download_marks                                                  download_marks[]
+  fm_books                                                        fm_books[]
   forum_comment_media                                             forum_comment_media[]
   forum_thread_media                                              forum_thread_media[]
   forums                                                          forums[]
@@ -1236,6 +1238,8 @@ model orders {
   credit_minor               BigInt                @default(0)
   bookings                   bookings?
   credits                    credits[]
+  fm_sales                   fm_sales?
+  fm_seats                   fm_seats?
   forum_paid_questions       forum_paid_questions?
   group_seats                group_seats?
   order_items                order_items[]
@@ -1747,6 +1751,7 @@ model products {
   goods          Json?
   bundle_items   bundle_items[]
   campaign_pages campaign_pages[]
+  fm_rules       fm_rules[]
   license_keys   license_keys[]
   loyalty_rules  loyalty_rules[]
   order_items    order_items[]
@@ -1961,6 +1966,8 @@ model subscriptions {
   cancellation_feedback                                    cancellation_feedback[]
   dunning_cases                                            dunning_cases[]
   fan_referral_rewards                                     fan_referral_rewards[]
+  fm_joins                                                 fm_joins?
+  fm_seats                                                 fm_seats?
   import_members                                           import_members[]
   offers                                                   offers[]
   offers_offers_creator_id_won_back_fromTosubscriptions    offers[]                @relation("offers_creator_id_won_back_fromTosubscriptions")
@@ -2092,6 +2099,7 @@ model tiers {
   campaign_pages                                                campaign_pages[]
   course_tiers                                                  course_tiers[]
   discord_role_mappings                                         discord_role_mappings?
+  fm_rules                                                      fm_rules[]
   forum_access_rules                                            forum_access_rules[]
   gifts                                                         gifts[]
   import_tiers                                                  import_tiers[]
@@ -2202,6 +2210,13 @@ model users {
   fan_referral_rewards                                                   fan_referral_rewards[]
   feature_flags                                                          feature_flags[]
   fee_rules                                                              fee_rules[]
+  fm_eligible                                                            fm_eligible[]
+  fm_entries                                                             fm_entries[]
+  fm_notices                                                             fm_notices[]
+  fm_previews                                                            fm_previews[]
+  fm_private                                                             fm_private?
+  fm_readers                                                             fm_readers[]
+  fm_seats                                                               fm_seats[]
   follows                                                                follows[]
   forum_comments                                                         forum_comments[]
   forum_members                                                          forum_members[]
@@ -3606,6 +3621,7 @@ model passes {
   status      String        @default("draft")
   created_at  DateTime      @default(now()) @db.Timestamptz(6)
   updated_at  DateTime      @default(now()) @db.Timestamptz(6)
+  fm_rules    fm_rules[]
   order_items order_items[]
   creators    creators      @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   prices      prices[]
@@ -4214,4 +4230,325 @@ model shop_mail {
 
   @@unique([order_id, event])
   @@index([next_at])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model fm_books {
+  id                                             String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                     String          @unique(map: "fm_featured", where: raw("featured")) @db.Uuid
+  slug                                           String
+  title                                          String
+  description                                    String          @default("")
+  color                                          String
+  cover                                          String?         @db.Uuid
+  mode                                           String
+  featured                                       Boolean         @default(false)
+  archived                                       Boolean         @default(false)
+  guest_lineup                                   Boolean         @default(false)
+  founders                                       Boolean         @default(false)
+  created_at                                     DateTime        @default(now()) @db.Timestamptz(6)
+  founder_limit                                  Int             @default(20)
+  media_assets                                   media_assets?   @relation(fields: [cover], references: [id], onUpdate: NoAction)
+  fm_studios                                     fm_studios      @relation(fields: [creator_id], references: [creator_id], onDelete: Cascade, onUpdate: NoAction)
+  fm_challenges_fm_challenges_guest_idTofm_books fm_challenges[] @relation("fm_challenges_guest_idTofm_books")
+  fm_challenges_fm_challenges_host_idTofm_books  fm_challenges[] @relation("fm_challenges_host_idTofm_books")
+  fm_decisions                                   fm_decisions[]
+  fm_entries                                     fm_entries[]
+  fm_joins                                       fm_joins[]
+  fm_notices                                     fm_notices[]
+  fm_previews                                    fm_previews[]
+  fm_readers                                     fm_readers[]
+  fm_rounds                                      fm_rounds[]
+  fm_rules                                       fm_rules[]
+  fm_sales                                       fm_sales[]
+  fm_snapshots                                   fm_snapshots[]
+
+  @@unique([creator_id, slug])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model fm_challenges {
+  id                                        String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  host_id                                   String   @db.Uuid
+  guest_id                                  String   @db.Uuid
+  rules                                     Json
+  status                                    String   @default("invited")
+  created_at                                DateTime @default(now()) @db.Timestamptz(6)
+  fm_books_fm_challenges_guest_idTofm_books fm_books @relation("fm_challenges_guest_idTofm_books", fields: [guest_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fm_books_fm_challenges_host_idTofm_books  fm_books @relation("fm_challenges_host_idTofm_books", fields: [host_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model fm_eligible {
+  round_id  String    @db.Uuid
+  user_id   String    @db.Uuid
+  fm_rounds fm_rounds @relation(fields: [round_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users     users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([round_id, user_id])
+}
+
+model fm_entries {
+  id                                              String         @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  book_id                                         String         @db.Uuid
+  snapshot_id                                     String         @db.Uuid
+  round_id                                        String?        @db.Uuid
+  user_id                                         String         @db.Uuid
+  kind                                            String
+  body                                            Json
+  state                                           String         @default("pending")
+  parent_id                                       String?        @db.Uuid
+  approval                                        Boolean        @default(false)
+  share_hash                                      Bytes?         @unique
+  created_at                                      DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at                                      DateTime       @default(now()) @db.Timestamptz(6)
+  fm_decisions                                    fm_decisions[]
+  fm_decisions_fm_decisions_target_idTofm_entries fm_decisions[] @relation("fm_decisions_target_idTofm_entries")
+  fm_books                                        fm_books       @relation(fields: [book_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fm_rounds                                       fm_rounds?     @relation(fields: [book_id, round_id], references: [book_id, id], onDelete: NoAction, onUpdate: NoAction)
+  fm_snapshots                                    fm_snapshots   @relation(fields: [book_id, snapshot_id], references: [book_id, id], onDelete: NoAction, onUpdate: NoAction)
+  fm_entries                                      fm_entries?    @relation("fm_entriesTofm_entries", fields: [parent_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  other_fm_entries                                fm_entries[]   @relation("fm_entriesTofm_entries")
+  users                                           users          @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fm_stream                                       fm_stream[]
+
+  @@unique([round_id, user_id], map: "fm_one_answer", where: raw("(kind = 'answer'::text)"))
+  @@unique([parent_id, user_id], map: "fm_support", where: raw("(kind = 'support'::text)"))
+  @@index([book_id, snapshot_id, kind], map: "fm_contributions")
+  @@index([user_id], map: "fm_user_entries")
+}
+
+model fm_notices {
+  id             String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  user_id        String    @db.Uuid
+  book_id        String    @db.Uuid
+  event_key      String
+  kind           String
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  read_at        DateTime? @db.Timestamptz(6)
+  push_queued_at DateTime? @db.Timestamptz(6)
+  fm_books       fm_books  @relation(fields: [book_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users          users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, book_id, event_key])
+  @@index([created_at], map: "fm_push_pending", where: raw("((push_queued_at IS NULL) AND (read_at IS NULL))"))
+}
+
+model fm_private {
+  user_id    String   @id @db.Uuid
+  content    Json
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model fm_readers {
+  book_id    String   @db.Uuid
+  user_id    String   @db.Uuid
+  episode    Int
+  saved      String[] @default([])
+  topics     String[] @default([])
+  favorite   Boolean  @default(false)
+  visits     Int      @default(1)
+  blocked    Boolean  @default(false)
+  arrived_at DateTime @default(now()) @db.Timestamptz(6)
+  fm_books   fm_books @relation(fields: [book_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([book_id, user_id])
+  @@index([user_id], map: "fm_library")
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model fm_rounds {
+  id                                                       String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  book_id                                                  String        @db.Uuid
+  snapshot_id                                              String        @db.Uuid
+  kind                                                     String
+  rules                                                    Json
+  closes_at                                                DateTime      @db.Timestamptz(6)
+  created_at                                               DateTime      @default(now()) @db.Timestamptz(6)
+  result                                                   Json?
+  resolved_id                                              String?       @db.Uuid
+  published_at                                             DateTime?     @db.Timestamptz(6)
+  fm_eligible                                              fm_eligible[]
+  fm_entries                                               fm_entries[]
+  fm_results                                               fm_results[]
+  fm_books                                                 fm_books      @relation(fields: [book_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fm_snapshots_fm_rounds_book_id_resolved_idTofm_snapshots fm_snapshots? @relation("fm_rounds_book_id_resolved_idTofm_snapshots", fields: [book_id, resolved_id], references: [book_id, id], onDelete: NoAction, onUpdate: NoAction)
+  fm_snapshots_fm_rounds_book_id_snapshot_idTofm_snapshots fm_snapshots  @relation("fm_rounds_book_id_snapshot_idTofm_snapshots", fields: [book_id, snapshot_id], references: [book_id, id], onDelete: NoAction, onUpdate: NoAction)
+  fm_seats                                                 fm_seats[]
+
+  @@unique([book_id, id])
+}
+
+model fm_rules {
+  id         String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  book_id    String    @db.Uuid
+  section    String
+  season     String    @default("")
+  episode    Int       @default(0)
+  audience   String
+  tier_id    String?   @db.Uuid
+  product_id String?   @db.Uuid
+  pass_id    String?   @db.Uuid
+  terms      String    @default("")
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  fm_books   fm_books  @relation(fields: [book_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  passes     passes?   @relation(fields: [pass_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  products   products? @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tiers      tiers?    @relation(fields: [tier_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([book_id, section, season, episode])
+}
+
+model fm_seats {
+  id              String         @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  round_id        String         @db.Uuid
+  user_id         String         @db.Uuid
+  player          String
+  status          String
+  order_id        String?        @unique @db.Uuid
+  created_at      DateTime       @default(now()) @db.Timestamptz(6)
+  until_at        DateTime       @db.Timestamptz(6)
+  slot            Int?
+  subscription_id String?        @unique @db.Uuid
+  activated_at    DateTime?      @db.Timestamptz(6)
+  orders          orders?        @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  fm_rounds       fm_rounds      @relation(fields: [round_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  subscriptions   subscriptions? @relation(fields: [subscription_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users           users          @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([round_id, player, slot], map: "fm_seat_taken", where: raw("(slot IS NOT NULL)"))
+  @@unique([round_id, player, user_id], map: "fm_current_seat", where: raw("(status = ANY (ARRAY['active'::text, 'reserved'::text, 'wait'::text, 'application'::text]))"))
+  @@index([user_id, created_at], map: "fm_personal_seats")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model fm_snapshots {
+  id                                                    String         @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  book_id                                               String         @db.Uuid
+  lineage                                               String         @default(dbgenerated("uuid_v7()")) @db.Uuid
+  revision                                              Int            @default(1)
+  digest                                                String
+  world                                                 String
+  episode                                               Int
+  season                                                String
+  game_day                                              DateTime       @db.Date
+  imported_at                                           DateTime       @default(now()) @db.Timestamptz(6)
+  release_at                                            DateTime?      @db.Timestamptz(6)
+  withdrawn_at                                          DateTime?      @db.Timestamptz(6)
+  content                                               Json
+  editorial                                             Json
+  packet_bytes                                          Int?
+  scheduled_at                                          DateTime?      @db.Timestamptz(6)
+  replaces_id                                           String?        @db.Uuid
+  schedule_error                                        String?
+  fm_decisions                                          fm_decisions[]
+  fm_entries                                            fm_entries[]
+  fm_results_fm_results_end_idTofm_snapshots            fm_results[]   @relation("fm_results_end_idTofm_snapshots")
+  fm_results_fm_results_start_idTofm_snapshots          fm_results[]   @relation("fm_results_start_idTofm_snapshots")
+  fm_rounds_fm_rounds_book_id_resolved_idTofm_snapshots fm_rounds[]    @relation("fm_rounds_book_id_resolved_idTofm_snapshots")
+  fm_rounds_fm_rounds_book_id_snapshot_idTofm_snapshots fm_rounds[]    @relation("fm_rounds_book_id_snapshot_idTofm_snapshots")
+  fm_snapshots                                          fm_snapshots?  @relation("fm_snapshotsTofm_snapshots", fields: [book_id, replaces_id], references: [book_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fm_replaces")
+  other_fm_snapshots                                    fm_snapshots[] @relation("fm_snapshotsTofm_snapshots")
+  fm_books                                              fm_books       @relation(fields: [book_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fm_stream                                             fm_stream[]
+
+  @@unique([book_id, digest])
+  @@unique([book_id, id])
+  @@unique([book_id, lineage, revision])
+  @@index([book_id, episode, game_day], map: "fm_read", where: raw("(withdrawn_at IS NULL)"))
+  @@index([scheduled_at], map: "fm_due", where: raw("((scheduled_at IS NOT NULL) AND (withdrawn_at IS NULL))"))
+}
+
+model fm_stream {
+  id           String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id   String        @db.Uuid
+  event_key    String
+  snapshot_id  String?       @db.Uuid
+  entry_id     String?       @db.Uuid
+  payload      Json
+  created_at   DateTime      @default(now()) @db.Timestamptz(6)
+  shown_at     DateTime?     @db.Timestamptz(6)
+  fm_studios   fm_studios    @relation(fields: [creator_id], references: [creator_id], onDelete: Cascade, onUpdate: NoAction)
+  fm_entries   fm_entries?   @relation(fields: [entry_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fm_snapshots fm_snapshots? @relation(fields: [snapshot_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([creator_id, event_key])
+}
+
+model fm_studios {
+  creator_id String      @id @db.Uuid
+  enabled    Boolean     @default(false)
+  token_hash Bytes?      @unique
+  overlay    Json        @default("{}")
+  paused     Boolean     @default(false)
+  next_at    DateTime    @default(now()) @db.Timestamptz(6)
+  fm_books   fm_books?
+  fm_stream  fm_stream[]
+  creators   creators    @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model fm_previews {
+  book_id    String   @db.Uuid
+  user_id    String   @db.Uuid
+  episode    Int
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  fm_books   fm_books @relation(fields: [book_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([book_id, user_id, episode])
+}
+
+model fm_results {
+  id                                             String       @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  round_id                                       String       @db.Uuid
+  start_id                                       String       @db.Uuid
+  end_id                                         String       @db.Uuid
+  result                                         Json
+  recorded_at                                    DateTime     @default(now()) @db.Timestamptz(6)
+  fm_snapshots_fm_results_end_idTofm_snapshots   fm_snapshots @relation("fm_results_end_idTofm_snapshots", fields: [end_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  fm_rounds                                      fm_rounds    @relation(fields: [round_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fm_snapshots_fm_results_start_idTofm_snapshots fm_snapshots @relation("fm_results_start_idTofm_snapshots", fields: [start_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([round_id, start_id, end_id])
+}
+
+model fm_sales {
+  book_id  String   @db.Uuid
+  episode  Int
+  order_id String   @id @db.Uuid
+  fm_books fm_books @relation(fields: [book_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders   orders   @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([book_id, episode], map: "fm_sales_by_book")
+}
+
+model fm_decisions {
+  id                                            String       @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  entry_id                                      String       @db.Uuid
+  book_id                                       String       @db.Uuid
+  snapshot_id                                   String       @db.Uuid
+  status                                        String
+  note                                          String
+  video                                         String
+  created_at                                    DateTime     @default(now()) @db.Timestamptz(6)
+  target_id                                     String?      @db.Uuid
+  player                                        String?
+  fm_books                                      fm_books     @relation(fields: [book_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fm_snapshots                                  fm_snapshots @relation(fields: [book_id, snapshot_id], references: [book_id, id], onDelete: NoAction, onUpdate: NoAction)
+  fm_entries                                    fm_entries   @relation(fields: [entry_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fm_entries_fm_decisions_target_idTofm_entries fm_entries?  @relation("fm_decisions_target_idTofm_entries", fields: [target_id], references: [id], onUpdate: NoAction)
+
+  @@index([entry_id, created_at(sort: Desc)], map: "fm_decision_date")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model fm_joins {
+  subscription_id String        @id @db.Uuid
+  book_id         String        @db.Uuid
+  episode         Int
+  fm_books        fm_books      @relation(fields: [book_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  subscriptions   subscriptions @relation(fields: [subscription_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([book_id, episode], map: "fm_joins_by_book")
 }

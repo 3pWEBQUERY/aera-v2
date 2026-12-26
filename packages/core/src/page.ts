@@ -136,6 +136,8 @@ export function creatorUrl(origin: string, handle: string) {
   return url.origin;
 }
 
+const footballRoute = /^\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/;
+
 /** Umkehrung von `creatorUrl`. Nimmt auch den blossen Namen an, so wie ihn jemand abtippt. */
 export function handleOf(origin: string, address: string) {
   const text = address.trim().toLowerCase();
@@ -145,8 +147,16 @@ export function handleOf(origin: string, address: string) {
   if (!URL.canParse(given)) return null;
   const { host, pathname } = new URL(given);
   const suffix = `.${new URL(origin).host}`;
+  if (host === 'fm' + suffix) return pathname.match(footballRoute)?.[1] ?? null;
   if (host.endsWith(suffix)) return host.slice(0, -suffix.length);
   return (host === suffix.slice(1) && pathname.match(/^\/c\/([a-z0-9-]+)/)?.[1]) || null;
+}
+
+/** Der FM-Host hat ein eigenes Verzeichnis und pro Karriere genau zwei Pfadsegmente. */
+export function footballPath(pathname: string) {
+  if (pathname === '/') return '/fm';
+  const match = pathname.match(footballRoute);
+  return match ? `/c/${match[1]}/vereinsheft/${match[2]}` : null;
 }
 
 /**
@@ -159,7 +169,11 @@ export function appPath(origin: string, address: string) {
   const { host, pathname, search, hash } = new URL(address);
   const handle = host.endsWith(suffix) ? host.slice(0, -suffix.length) : '';
   if (!/^[a-z0-9-]+$/.test(handle)) return null;
-  const own = pathname === '/' || /^\/(beitrag|produkt|bundle|kurs|links)(\/|$)/.test(pathname);
+  if (handle === 'fm') {
+    const path = footballPath(pathname);
+    return path && path + search + hash;
+  }
+  const own = pathname === '/' || /^\/(beitrag|produkt|bundle|kurs|links|vereinsheft)(\/|$)/.test(pathname);
   return `${own ? `/c/${handle}` : ''}${own && pathname === '/' ? '' : pathname}${search}${hash}`;
 }
 

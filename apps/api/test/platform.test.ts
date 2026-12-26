@@ -216,6 +216,7 @@ describe('Schalter', () => {
       'checkout',
       'uploads',
       'comments',
+      'football',
     ]);
   });
 });

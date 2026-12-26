@@ -18,6 +18,21 @@ import type { BuyItem } from './context';
 import { codeOf, type Shop } from './dialog';
 import { PromoField } from './promo-field';
 
+function footballReturn(item: BuyItem) {
+  const tag = document.querySelector<HTMLElement>('[data-fm-book]');
+  if (!tag) return {};
+  const q = new URLSearchParams(location.search);
+  return {
+    football: {
+      slug: tag.dataset.fmBook,
+      seat: 'seat' in item ? item.seat : undefined,
+      episode: Number(q.get('episode') || tag.dataset.fmEpisode) || undefined,
+      stand: q.get('stand') || undefined,
+      section: q.get('section') || undefined,
+      detail: q.get('detail') || undefined,
+    },
+  };
+}
 const TIPS = [300, 500, 1000, 2000];
 const CURRENCIES = ['CHF', 'EUR', 'USD'];
 
@@ -192,6 +207,7 @@ export function Details({
           '/checkout',
           {
             ...body,
+            ...footballReturn(item),
             item: {
               ...body.item,
               ...(cart && { expected: quote.total.amount_minor }),

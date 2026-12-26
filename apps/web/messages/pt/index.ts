@@ -1,3 +1,4 @@
+import { football } from '../fm';
 import { shopPt } from './shop-pt';
 import { helpPt } from './help-pt';
 import { alertsPt } from './alerts-pt';
@@ -42,6 +43,7 @@ import { sidebarPt } from './sidebar';
 import { studioPt } from './studio-pt';
 
 export const pt: Messages = {
+  fm: football('pt'),
   shop: shopPt,
   help: helpPt,
   ...onboardingPt,

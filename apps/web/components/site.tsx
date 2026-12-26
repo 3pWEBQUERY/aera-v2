@@ -544,8 +544,9 @@ export function Site({
   posts,
   saved,
   collections,
+  football,
   ...shared
-}: ListShared & { page: PublicPage; collections: Collection[] }) {
+}: ListShared & { page: PublicPage; collections: Collection[]; football?: import('@aera/core/fm').Book[] }) {
   const { t, locale, links, preview } = shared;
   const {
     creator,
@@ -849,6 +850,21 @@ export function Site({
           <SectionTabs items={sections.map(({ kind, title }) => ({ kind, title }))} />
         )}
         <div className="cp-main">
+          {!!football?.length && (
+            <section className="fm-links">
+              <h2>{t.fm.directory}</h2>
+              {football.map((b) => (
+                <a
+                  key={b.id}
+                  className="bbtn line"
+                  href={links.home.replace(/\/$/, '') + '/vereinsheft/' + b.slug}
+                >
+                  {b.featured ? '★ ' : ''}
+                  {b.title}
+                </a>
+              ))}
+            </section>
+          )}
           {page.live.length > 0 && (
             <section className="live-now" aria-labelledby="jetzt-live">
               <h2 id="jetzt-live">

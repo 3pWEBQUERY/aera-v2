@@ -15586,6 +15586,494 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/fm/index:
+    get:
+      operationId: getFootballIndex
+      tags: [Community]
+      summary: Veröffentlichte Vereinshefte
+      x-requirements: [FM]
+      parameters:
+        - {name: handle, in: query, required: false, schema: {type: string}}
+        - {name: status, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /v1/fm/studio:
+    get:
+      operationId: getFootballStudio
+      tags: [Community]
+      summary: Arbeitsbereich mit rollenabhängigen Daten
+      x-requirements: [FM]
+      security: [{session: []}]
+      x-team-roles: [editorial, moderation, finance]
+      parameters:
+        - {name: status, in: query, required: false, description: Nur Aktivierung im aktuellen Creator-Arbeitsbereich abrufen, schema: {type: string, enum: ['1']}}
+        - {name: book, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: at, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: press, in: query, required: false, schema: {type: string, enum: [month, season]}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+    post:
+      operationId: postFootballStudio
+      tags: [Community]
+      summary: Einrichtung, Redaktion, Angebote, Moderation und Livestream
+      x-requirements: [FM]
+      security: [{session: []}]
+      x-team-roles: [editorial, moderation, finance]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [op]
+              properties:
+                op: {type: string, enum: [enable, book, archive, import, edit, release, review, withdraw, rule, round, resolve, moderate, allocate, challenge, respond, overlay, signal]}
+                book: {type: string, format: uuid}
+                stand: {type: string, format: uuid}
+                episode: {type: integer, minimum: 1, maximum: 1000000}
+                packet: {type: object, description: Bereinigte Momentaufnahme ovateo.fm/1}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /v1/fm/read:
+    get:
+      operationId: getFootballRead
+      tags: [Community]
+      summary: Vereinsheft bis zum eigenen Lesestand
+      x-requirements: [FM]
+      parameters:
+        - {name: handle, in: query, required: true, schema: {type: string}}
+        - {name: slug, in: query, required: true, schema: {type: string}}
+        - {name: stand, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: episode, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 1000000}}
+        - {name: season, in: query, required: false, schema: {type: string, maxLength: 140}}
+        - {name: q, in: query, required: false, schema: {type: string, maxLength: 100}}
+        - {name: vs, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: history, in: query, required: false, schema: {type: string, enum: [profiles, season, world, honours, journey, sponsors, community, board, market, lineup, squad]}}
+        - {name: player, in: query, required: false, schema: {type: string, maxLength: 64}}
+        - {name: share, in: query, required: false, schema: {type: string}}
+        - {name: preview, in: query, required: false, schema: {type: string, enum: [guest, fan, member]}}
+        - {name: draft, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /v1/fm/pdf:
+    get:
+      operationId: getFootballPdf
+      tags: [Community]
+      summary: Freigegebene Vereinszeitung als PDF
+      x-requirements: [FM]
+      parameters:
+        - {name: handle, in: query, required: true, schema: {type: string}}
+        - {name: slug, in: query, required: true, schema: {type: string}}
+        - {name: stand, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: episode, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 1000000}}
+        - {name: season, in: query, required: false, schema: {type: string, maxLength: 140}}
+        - {name: preview, in: query, required: false, schema: {type: string, enum: [guest, fan, member]}}
+        - {name: draft, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /v1/fm/library:
+    get:
+      operationId: getFootballLibrary
+      parameters:
+        - {name: before, in: query, required: false, schema: {type: string, format: uuid}}
+      tags: [Community]
+      summary: Eigene Hefte und Beteiligungen
+      x-requirements: [FM]
+      security: [{session: []}]
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /v1/fm/fan:
+    post:
+      operationId: postFootballFan
+      tags: [Community]
+      summary: Lesestand, Teilnahme, Freigaben und Privatimport
+      x-requirements: [FM]
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [op]
+              properties:
+                op: {type: string, enum: [personal, progress, entry, seat, cancel, revoke, share, seen]}
+                book: {type: string, format: uuid}
+                stand: {type: string, format: uuid}
+                episode: {type: integer, minimum: 1, maximum: 1000000}
+                packet: {type: object, description: Bereinigte Momentaufnahme ovateo.fm/1}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /v1/fm/stream:
+    post:
+      operationId: postFootballStream
+      tags: [Community]
+      summary: Nächste ausdrücklich freigegebene Einblendung
+      x-requirements: [FM]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              additionalProperties: false
+              properties:
+                token: {type: string, minLength: 43, maxLength: 43, writeOnly: true}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
   /v1/funding-goals:
     get:
       operationId: listFundingGoals
@@ -28941,6 +29429,18 @@ components:
     CheckoutInput:
       type: object
       properties:
+        football:
+          type: object
+          description: Rückkehr zum Vereinsheft und optionale, kontogebundene Platzreservierung
+          additionalProperties: false
+          required: [slug]
+          properties:
+            slug: {type: string, pattern: '^[a-z0-9-]{2,59}$'}
+            seat: {type: string, format: uuid}
+            episode: {type: integer, minimum: 1}
+            stand: {type: string, format: uuid}
+            section: {type: string, pattern: '^[a-z]{2,24}$'}
+            detail: {type: string, pattern: '^[a-zA-Z0-9._-]{1,64}$'}
         creator_id:
           type: string
           format: uuid

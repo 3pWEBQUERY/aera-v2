@@ -24,6 +24,7 @@ import { conversationRoutes } from './routes/conversations';
 import { commentRoutes } from './routes/comments';
 import { chatRoutes } from './routes/chat';
 import { communityRoutes } from './routes/community';
+import { footballRoutes } from './routes/football';
 import { forumRoutes } from './routes/forums';
 import { forumThreadRoutes } from './routes/forum-threads';
 import { forumWikiRoutes } from './routes/forum-wiki';
@@ -172,6 +173,7 @@ export async function buildApp(ctx: Context) {
       priceSuggestionRoutes,
       postRoutes,
       commentRoutes,
+      footballRoutes,
       forumRoutes,
       forumThreadRoutes,
       forumWikiRoutes,

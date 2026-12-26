@@ -2,6 +2,8 @@
 
 Creator-Plattform (Arbeitstitel). Massgebend ist [docs/spec/PRD-v2.md](docs/spec/PRD-v2.md).
 
+Die optionale [Football-Manager-Integration](docs/fm/README.md) enthält Studio, Vereinshefte, Fanbereich, OBS sowie die [Abnahme und Buildmatrix](docs/fm/ABNAHME.md).
+
 ## Aufbau
 
 | Ordner          | Inhalt                                                                                   |

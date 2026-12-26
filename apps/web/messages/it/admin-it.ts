@@ -192,9 +192,9 @@ export const adminIt: typeof adminDe = {
     flags: 'Interruttori',
     fees: 'Tasse',
     notices: 'Avviso',
-    flagsText:
-      'Per le emergenze. Un interruttore si applica immediatamente e a tutti. I contenuti esistenti rimangono disponibili.',
+    flagsText: 'Per le emergenze. Un interruttore si applica immediatamente e a tutti.',
     flag: {
+      football: ['Football Manager', 'Sospendi riviste, studio, importazioni e OBS.'],
       creator_sign_up: ['Nuovi creatori', 'Off: nessuno può creare una nuova pagina.'],
       checkout: [
         'Vai alla cassa',

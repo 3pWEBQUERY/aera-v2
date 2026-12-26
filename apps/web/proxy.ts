@@ -1,4 +1,5 @@
 import { isLocale } from '@aera/core/translation';
+import { footballPath } from '@aera/core/page';
 import { NextResponse, type NextRequest } from 'next/server';
 import { hostname as readHostname, domainUrl } from '@aera/core/domain';
 import { PLAYER_ORIGINS } from '@aera/core/channels';
@@ -54,7 +55,7 @@ async function ownDomain(host: string): Promise<OwnDomain | null> {
 function creatorPath(handle: string, pathname: string) {
   if (pathname === '/') return `/c/${handle}`;
   const own =
-    /^\/(aktion|beitrag|produkt|bundle|kurs|links|forum|chat|kaufen)\//.test(pathname) ||
+    /^\/(aktion|beitrag|produkt|bundle|kurs|links|forum|chat|kaufen|vereinsheft)\//.test(pathname) ||
     OWN.includes(pathname);
   return own ? `/c/${handle}${pathname}` : null;
 }
@@ -71,6 +72,15 @@ function shortPath(pathname: string) {
  */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  if (pathname.startsWith('/fm-reader/')) {
+    const response = NextResponse.next();
+    response.headers.set(
+      'content-security-policy',
+      "default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'",
+    );
+    response.headers.set('referrer-policy', 'no-referrer');
+    return response;
+  }
   if (pathname.startsWith('/v1/')) return NextResponse.rewrite(new URL(pathname + search, API_URL));
 
   const host = (request.headers.get('host') ?? '').toLowerCase();
@@ -89,13 +99,18 @@ export async function proxy(request: NextRequest) {
     redirect.headers.set('cache-control', 'private, no-store');
     return redirect;
   }
-  const site = help
-    ? '/hilfe' + (pathname === '/' ? '' : pathname)
-    : isShort
-      ? shortPath(pathname)
-      : handle
-        ? creatorPath(handle, pathname)
-        : '';
+  const football =
+    sub === 'fm' ||
+    (host === 'fm.localhost:' + new URL(webOrigin()).port && process.env.NODE_ENV === 'development');
+  const site = football
+    ? footballPath(pathname)
+    : help
+      ? '/hilfe' + (pathname === '/' ? '' : pathname)
+      : isShort
+        ? shortPath(pathname)
+        : handle
+          ? creatorPath(handle, pathname)
+          : '';
   if (own && domainUrl(webOrigin(), own.primary) !== domainUrl(webOrigin(), host.replace(/:\d+$/, '')))
     return NextResponse.redirect(new URL(pathname + search, domainUrl(webOrigin(), own.primary)), 308);
   if (site === null) return NextResponse.redirect(new URL(pathname + search, webOrigin()));
@@ -156,5 +171,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|.*\\.(?:jpg|png|webp|svg|ico|woff2|mp4)$).*)'],
+  matcher: ['/((?!_next/static|_next/image|.*\\.(?:jpg|png|webp|svg|ico|woff2|mp4|vtt)$).*)'],
 };

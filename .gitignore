@@ -13,3 +13,7 @@ playwright-report/
 .DS_Store
 dump.rdb
 coverage/
+/apps/web/public/fm-reader/runtime/
+# Originalspielstände und private Vergleichsansichten gehören nicht ins Repository.
+*.[fF][mM]
+/.fm-pruefung/

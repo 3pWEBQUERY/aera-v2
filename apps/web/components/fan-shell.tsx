@@ -15,6 +15,7 @@ import { NoticeBell } from './fan-notices';
 import { FanUnread } from './inbox/fan-unread';
 
 export type FanView =
+  | 'football'
   | 'home'
   | 'discover'
   | 'library'
@@ -30,6 +31,7 @@ export type FanView =
 const ITEMS: { key: Exclude<FanView, 'notices'>; href: string; icon: IconName }[] = [
   { key: 'home', href: MEMBER_HOME, icon: 'home' },
   { key: 'discover', href: '/entdecken', icon: 'discover' },
+  { key: 'football', href: '/mein-heft', icon: 'target' },
   { key: 'library', href: '/bibliothek', icon: 'library' },
   { key: 'inbox', href: '/postfach', icon: 'inbox' },
   { key: 'memberships', href: '/mitgliedschaften', icon: 'card' },
@@ -41,7 +43,7 @@ const ITEMS: { key: Exclude<FanView, 'notices'>; href: string; icon: IconName }[
 ];
 
 /** Auf dem Handy teilen sich diese sechs einen Platz in der unteren Leiste und haben oben eine Auswahl. */
-const OWNED: FanView[] = ['library', 'memberships', 'purchases', 'requests', 'calls', 'refer'];
+const OWNED: FanView[] = ['football', 'library', 'memberships', 'purchases', 'requests', 'calls', 'refer'];
 
 /** Rahmen des Fan-Bereichs: Seitenleiste wie im Studio, auf dem Handy eine untere Leiste. */
 export async function FanShell({
@@ -60,12 +62,14 @@ export async function FanShell({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const [messages, unread, notices] = await Promise.all([
+  const [messages, unread, notices, football] = await Promise.all([
     getMessages(),
     serverApi<Page<Conversation>>(unreadPath('fan')),
     serverApi<NoticePage>('/community-notices?limit=1'),
+    serverApi<{ enabled: boolean }>('/fm/index?status=1', 'null'),
   ]);
-  const t = messages.library;
+  const t = { ...messages.library, football: messages.fm.mine };
+  const items = ITEMS.filter((i) => i.key !== 'football' || football?.enabled);
   const link = (item: (typeof ITEMS)[number], here = item.key === view) => (
     <Link key={item.key} href={item.href} className="nav-item" aria-current={here ? 'page' : undefined}>
       <Icon name={item.icon} />
@@ -89,7 +93,7 @@ export async function FanShell({
       <header className="side">
         <Brand />
         <nav className="side-nav" aria-label={t.nav}>
-          {ITEMS.map((item) => link(item))}
+          {items.map((item) => link(item))}
           <LanguageSwitch className="nav-item" />
         </nav>
         <Link className="btn small fan-page" href={way.href}>
@@ -109,11 +113,13 @@ export async function FanShell({
       <main id="inhalt" data-fan={intro ? view : undefined}>
         {OWNED.includes(view) && (
           <nav className="segments owned" aria-label={t.owned}>
-            {ITEMS.filter((item) => OWNED.includes(item.key)).map((item) => (
-              <Link key={item.key} href={item.href} aria-current={item.key === view ? 'page' : undefined}>
-                {t[item.key]}
-              </Link>
-            ))}
+            {items
+              .filter((item) => OWNED.includes(item.key))
+              .map((item) => (
+                <Link key={item.key} href={item.href} aria-current={item.key === view ? 'page' : undefined}>
+                  {t[item.key]}
+                </Link>
+              ))}
           </nav>
         )}
         {intro ? (
@@ -132,9 +138,9 @@ export async function FanShell({
         {children}
       </main>
       <nav className="dock" aria-label={t.nav}>
-        {ITEMS.filter((item) => item.key === 'library' || !OWNED.includes(item.key)).map((item) =>
-          link(item, item.key === view || (item.key === 'library' && OWNED.includes(view))),
-        )}
+        {items
+          .filter((item) => item.key === 'library' || !OWNED.includes(item.key))
+          .map((item) => link(item, item.key === view || (item.key === 'library' && OWNED.includes(view))))}
       </nav>
     </div>
   );

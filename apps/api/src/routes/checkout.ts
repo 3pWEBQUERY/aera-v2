@@ -1,3 +1,4 @@
+import { bindSeat, bindMemberSeat, Capacity } from '@aera/db/football';
 import { entryPath } from '@aera/core/forum';
 import { purchasePath } from '@aera/core/page';
 import { ruleName, rulesOf } from '@aera/core/sales-rules';
@@ -49,6 +50,45 @@ import { accountUnavailable, requestPageLocale } from '../lib/users';
 import { requireFlag } from '../lib/platform';
 import { needsSecondFactor, startSession } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
+
+// Attribute one checkout to its source. A later edit of the access rules must not move past revenue.
+async function footballOrigin(
+  tx: DbLike,
+  creator_id: string,
+  { slug, seat, episode, stand }: NonNullable<CheckoutInput['football']>,
+  {
+    order_id,
+    subscription_id,
+    ...offer
+  }: { order_id?: string; subscription_id?: string; tier_id?: string; product_id?: string; pass_id?: string },
+) {
+  const book = await tx.fm_books.findFirst({
+    where: {
+      creator_id,
+      slug,
+      fm_studios: { enabled: true },
+      ...(seat
+        ? { fm_rounds: { some: { fm_seats: { some: { id: seat, order_id, subscription_id } } } } }
+        : { fm_rules: { some: offer } }),
+    },
+    select: {
+      id: true,
+      fm_snapshots: {
+        where: {
+          id: stand,
+          episode: stand ? undefined : episode,
+          release_at: { lte: new Date() },
+          withdrawn_at: null,
+        },
+        select: { episode: true },
+        orderBy: { episode: 'desc' },
+        take: 1,
+      },
+    },
+  });
+  const issue = book?.fm_snapshots[0];
+  return book && issue ? { book_id: book.id, episode: issue.episode } : null;
+}
 
 const DAY = 24 * 3600_000;
 const rentalHours = ({ what }: Purchase) =>
@@ -373,6 +413,21 @@ export async function checkoutRoutes(app: App) {
           }).catch((err) => {
             throw err instanceof SlotTaken ? slotTaken() : err instanceof SessionFull ? soldOut() : err;
           });
+          if (line.kind === 'product' && !line.parcel) {
+            try {
+              await bindSeat(tx, creator.id, user.id, line.productId, order.id, input.football?.seat);
+            } catch (e) {
+              if (e instanceof Capacity) throw soldOut();
+              throw e;
+            }
+          }
+          if (input.football && (line.kind === 'product' || line.kind === 'pass')) {
+            const origin = await footballOrigin(tx, creator.id, input.football, {
+              order_id: order.id,
+              ...(line.kind === 'product' ? { product_id: line.productId } : { pass_id: line.passId }),
+            });
+            if (origin) await tx.fm_sales.create({ data: { ...origin, order_id: order.id } });
+          }
           // Deckt das Guthaben alles, gibt es nichts zu bezahlen und Stripe erfährt nichts davon.
           if (credit === amount) await completeOrder(tx, order.id, new Date());
           return { row: order, credit, offer: null };
@@ -394,6 +449,30 @@ export async function checkoutRoutes(app: App) {
             utm: input.utm,
           },
         });
+        if (input.football?.seat) {
+          if (!here || trialDays || !amount) throw soldOut();
+          try {
+            await bindMemberSeat(
+              tx,
+              creator.id,
+              user.id,
+              what.tierId,
+              made.id,
+              input.football.seat,
+              input.football.slug,
+            );
+          } catch (error) {
+            if (error instanceof Capacity) throw soldOut();
+            throw error;
+          }
+        }
+        if (input.football) {
+          const origin = await footballOrigin(tx, creator.id, input.football, {
+            subscription_id: made.id,
+            tier_id: what.tierId,
+          });
+          if (origin) await tx.fm_joins.create({ data: { ...origin, subscription_id: made.id } });
+        }
         const offer = discount && (await reserveDiscount(tx, discount, made));
         if (discount && !offer) throw inProgress();
         return { row: made, credit: 0, offer };
@@ -423,7 +502,15 @@ export async function checkoutRoutes(app: App) {
             customer,
             currency,
             methods: purchase.methods,
-            returnUrl: returnUrl(env, purchase, token),
+            returnUrl: input.football
+              ? (() => {
+                  const { slug, seat: _, ...fields } = input.football;
+                  const url = new URL('/c/' + creator.handle + '/vereinsheft/' + slug, env.WEB_ORIGIN);
+                  url.searchParams.set('kasse', token);
+                  for (const [key, val] of Object.entries(fields)) url.searchParams.set(key, String(val));
+                  return url.href;
+                })()
+              : returnUrl(env, purchase, token),
           };
           const session = await stripe().startCheckout(
             price

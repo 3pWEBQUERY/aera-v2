@@ -179,9 +179,9 @@ export const adminEn: typeof adminDe = {
     flags: 'Switches',
     fees: 'Fees',
     notices: 'Notices',
-    flagsText:
-      'For emergencies. A switch applies immediately and to everyone. Existing content stays available.',
+    flagsText: 'For emergencies. A switch applies immediately and to everyone.',
     flag: {
+      football: ['Football Manager', 'Pause all club magazines, Studio, imports and OBS.'],
       creator_sign_up: ['New creators', 'Off: nobody can create a new page.'],
       checkout: ['Checkout', 'Off: nobody can buy anything or join. Existing memberships keep renewing.'],
       uploads: ['Uploads', 'Off: creators can’t upload images, videos, audio or files.'],

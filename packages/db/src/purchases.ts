@@ -1,3 +1,4 @@
+import { settleSeat, settleMemberSeat } from './football';
 import type { Parcel } from '@aera/core/shop';
 import { splitPayment } from '@aera/core/fees';
 import { giftLabel } from '@aera/core/gifts';
@@ -192,10 +193,22 @@ export async function abandonCheckout(
       )
       insert into credits (creator_id, user_id, currency, order_id, amount_minor, reason)
       select creator_id, user_id, currency, id, credit_minor, 'returned' from closed where credit_minor > 0`;
+    await tx.fm_seats.updateMany({
+      where: { order_id: reference.order_id, status: 'reserved', orders: { status } },
+      data: { slot: null, status: 'cancelled' },
+    });
   } else {
     await tx.subscriptions.updateMany({
       where: { id: reference.subscription_id, status: 'incomplete' },
       data: { status: 'canceled', ended_at: new Date() },
+    });
+    await tx.fm_seats.updateMany({
+      where: {
+        subscription_id: reference.subscription_id,
+        subscriptions: { status: 'canceled' },
+        status: 'reserved',
+      },
+      data: { slot: null, status: 'cancelled' },
     });
   }
 }
@@ -289,6 +302,7 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
     for (const id of new Set([order.creator_id, ...access.map((item) => item.creator_id)]))
       await follow(tx, id, order.user_id);
   }
+  if (products.length) await settleSeat(tx, orderId, paidAt);
   if (order.order_items.some((item) => item.kind === 'paid_message')) await deliverPaidMessage(tx, order.id);
   if (order.order_items.some((item) => item.kind === 'request')) await openRequest(tx, order.id, paidAt);
   if (order.order_items.some((item) => item.kind === 'booking')) await openBooking(tx, order.id, paidAt);
@@ -503,6 +517,12 @@ export async function syncSubscription(tx: DbLike, subscriptionId: string, now: 
     });
   }
   await alignAccess(tx, subscription);
+  if (subscription.status === 'active') await settleMemberSeat(tx, subscription.id);
+  if (subscription.status === 'canceled')
+    await tx.fm_seats.updateMany({
+      where: { subscription_id: subscription.id, status: 'reserved' },
+      data: { slot: null, status: 'cancelled' },
+    });
   // Bezahlt oder beendet: So oder so ist nichts mehr zu retten.
   if (now.status === 'active' || now.status === 'canceled') {
     await tx.dunning_cases.updateMany({

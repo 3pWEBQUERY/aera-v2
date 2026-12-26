@@ -105,6 +105,18 @@ Anschliessend `ovateo-help.conf` unter `/etc/nginx/conf.d/` installieren und nac
 automatisch erzeugten Creator-Konfiguration. Unter `https://help.ovateo.com/sitemap.xml`
 stehen die Themen und die einzelnen Artikel.
 
+## Football Manager
+
+Der Host `fm.ovateo.com` liefert das Verzeichnis und die Hefte unter `/<handle>/<slug>`.
+Die [Vorlage](ovateo-fm.conf) verwendet dieselben Web- und TLS-Snippets wie das Hilfecenter.
+Der Web-Proxy muss den ursprünglichen Host und das Protokoll erhalten.
+
+1. Vor der Freigabe die Datenbankmigrationen sowie API, Worker und Web samt lokalem FM-Reader ausrollen.
+2. Den DNS-Eintrag für `fm.ovateo.com` auf den Webserver richten und die HTTP-Challenge über den bestehenden ACME-Webroot prüfen.
+3. Das Zertifikat mit `certbot certonly --webroot -w /var/www/pulsr-acme --cert-name ovateo-fm -d fm.ovateo.com` ausstellen.
+4. Die Vorlage separat unter `/etc/nginx/conf.d/ovateo-fm.conf` installieren und mit `nginx -t && systemctl reload nginx` aktivieren.
+5. Den Host mit aktivierter Zertifikatsprüfung, eine veröffentlichte Folge, den Lesestand nach Anmeldung und den Rückweg zur Kasse prüfen. Der globale Schalter liegt unter `/admin/plattform`. Die [Betriebsanleitung](../../docs/fm/README.md) beschreibt Freigaben und Rückweg.
+
 ## Soziale Profile im Designbereich
 
 Manuell eingetragene Profil-Links funktionieren ohne App-Zugänge. Für den einmaligen Import

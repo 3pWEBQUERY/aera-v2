@@ -5,6 +5,20 @@ import { updateMembership } from './memberships';
 import { endSplitsOfClosing, leaveBundles } from './splits';
 
 /** Offene Geldgeschäfte der eigenen Seite `c`. Erst danach darf das Konto weg, sonst fehlt der Empfänger. */
+// Only the paid, time-limited football obligations delay closure. Permanent
+// products remain readable in the purchaser's private library under AN-14.
+const footballUntil = Prisma.sql`
+  select max(until_at) from (
+    select e.ends_at as until_at from entitlements e
+      join fm_rules r on r.pass_id=e.resource_id
+      join fm_books b on b.id=r.book_id and b.creator_id=e.creator_id
+      where e.creator_id=c.id and e.resource_type='pass' and e.revoked_at is null and e.ends_at>now()
+    union all
+    select s.until_at from fm_seats s join fm_rounds r on r.id=s.round_id join fm_books b on b.id=r.book_id
+      where b.creator_id=c.id and s.status='active' and (s.order_id is not null or s.subscription_id is not null)
+        and s.until_at>now()
+  ) football_terms`;
+
 const openMoney = Prisma.sql`
   exists (select 1 from transfers t where t.creator_id = c.id and t.status in ('scheduled', 'awaiting_delivery', 'held'))
   or exists (select 1 from payments p where p.creator_id = c.id and p.status = 'succeeded' and p.creator_net_minor is null)
@@ -52,7 +66,7 @@ export async function deletionWaits(db: DbLike, userId: string) {
   const [row] = await db.$queryRaw<{ waits: boolean }[]>`
     select exists (select 1 from creators c where c.owner_user_id = ${userId}::uuid and c.status <> 'deleted' and (
       exists (select 1 from subscriptions s where s.creator_id = c.id and s.status in ('active', 'past_due', 'paused'))
-      or ${openMoney})) as waits`;
+      or (${footballUntil}) is not null or ${openMoney})) as waits`;
   return row!.waits;
 }
 
@@ -60,6 +74,7 @@ export async function deletionWaits(db: DbLike, userId: string) {
 export async function pageNeededUntil(db: DbLike, userId: string) {
   const [row] = await db.$queryRaw<{ until: Date | null }[]>`
     select greatest(
+      (${footballUntil}),
       (select max(s.current_period_end) from subscriptions s
         where s.creator_id = c.id and s.status in ('active', 'paused')),
       (select max(t.release_at) from transfers t where t.creator_id = c.id and t.status = 'scheduled'),
@@ -469,6 +484,36 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.integration_accounts.deleteMany({ where: { creator_id: creator.id } });
     await tx.discord_servers.deleteMany({ where: { creator_id: creator.id } });
     await tx.guardian_consents.deleteMany({ where: { creator_id: creator.id } });
+    // No new releases, shared links or stream keys after removal.
+    const fm = { creator_id: creator.id };
+    await tx.fm_stream.deleteMany({ where: fm });
+    await tx.fm_studios.updateMany({ where: fm, data: { token_hash: null, paused: true } });
+    await tx.fm_books.updateMany({
+      where: fm,
+      data: { archived: true, cover: null, featured: false, description: '', guest_lineup: false },
+    });
+    await tx.fm_snapshots.updateMany({
+      where: { fm_books: fm, OR: [{ release_at: null }, { release_at: { gt: now } }] },
+      data: { withdrawn_at: now, scheduled_at: null, replaces_id: null },
+    });
+    // Preserve the reference rows needed by historic rounds and receipts, but
+    // erase unpurchased packets, private drafts and withdrawn revisions.
+    await tx.$executeRaw`
+      update fm_snapshots s
+         set content='{}'::jsonb,editorial='{}'::jsonb,world='deleted',digest=s.id::text,
+             withdrawn_at=coalesce(s.withdrawn_at,${now}),scheduled_at=null,replaces_id=null,schedule_error=null
+        from fm_books b
+       where b.creator_id=${creator.id}::uuid and s.book_id=b.id
+         and (s.withdrawn_at is not null or not exists (
+           select 1 from fm_rules r join entitlements e on e.resource_id=r.product_id and e.creator_id=b.creator_id
+           join users u on u.id=e.user_id and u.status<>'deleted'
+           where r.book_id=s.book_id and e.source_type='order' and e.resource_type='product' and e.revoked_at is null
+             and (e.ends_at is null or e.ends_at>${now}) and e.user_id<>${userId}::uuid
+             and (r.episode=0 or r.episode=s.episode) and (r.season='' or r.season=s.season)))`;
+    await tx.fm_entries.updateMany({
+      where: { fm_books: fm, share_hash: { not: null } },
+      data: { share_hash: null },
+    });
     await tx.creators.update({
       where: { id: creator.id },
       data: {
@@ -503,6 +548,13 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     },
   });
   // Mit dem neuen Status zählen die Stimmen nicht mehr; erst danach dürfen die Zeilen weg.
+  await tx.fm_previews.deleteMany({ where: { user_id } });
+  await tx.fm_entries.deleteMany({ where: { user_id } });
+  await tx.fm_eligible.deleteMany({ where: { user_id } });
+  await tx.fm_notices.deleteMany({ where: { user_id } });
+  await tx.fm_private.deleteMany({ where: { user_id } });
+  await tx.fm_seats.deleteMany({ where: { user_id } });
+  await tx.fm_readers.deleteMany({ where: { user_id } });
   await tx.forum_votes.deleteMany({ where: { user_id } });
   await tx.deletion_requests.updateMany({
     where: { user_id, status: 'scheduled' },

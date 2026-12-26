@@ -4,9 +4,10 @@ import type { TextBlock } from '@aera/core/rich-text';
 /** Was ein Knopf verkauft. Den Preis bestimmt die API, die Währung und bei Stufen der Preis sind nur der Startwert. */
 export type BuyItem =
   | { kind: 'cart'; cart: import('@aera/core/shop').CartInput; currency: string; currencies: string[] }
-  | { kind: 'tier'; id: string; price_id: string; currency: string }
+  | { kind: 'tier'; id: string; price_id: string; currency: string; seat?: string }
   | {
       kind: 'post' | 'product' | 'bundle' | 'pass' | 'course' | 'message_unlock';
+      seat?: string;
       id: string;
       currency: string;
     }
@@ -58,7 +59,7 @@ export type BuyItem =
 export const BUY_PARAM = 'kaufen';
 const ID = '[0-9a-f-]{36}';
 const BUY = new RegExp(
-  `^(?:(tip)(?:[.](\\d{3,6}))?|(gift)[.](${ID})(?:[.](1|3|6|12))?|(tier)[.](${ID})[.](${ID})|(post|product|bundle|pass|course)[.](${ID}))[.](CHF|EUR|USD)$`,
+  `^(?:(tip)(?:[.](\\d{3,6}))?|(gift)[.](${ID})(?:[.](1|3|6|12))?|(tier)[.](${ID})[.](${ID})|(post|product|bundle|pass|course)[.](${ID}))[.](CHF|EUR|USD)(?:[.](${ID}))?$`,
 );
 export const writeItem = (item: BuyItem) =>
   [
@@ -68,12 +69,14 @@ export const writeItem = (item: BuyItem) =>
     'months' in item && item.months,
     'amount_minor' in item && item.amount_minor,
     item.currency,
+    'seat' in item && item.seat,
   ]
     .filter(Boolean)
     .join('.');
 export function readItem(text: string): BuyItem | null {
-  const [, tip, amount, gift, giftId, months, tier, tierId, price_id, kind, id, currency = ''] =
+  const [, tip, amount, gift, giftId, months, tier, tierId, price_id, kind, id, currency = '', seat] =
     BUY.exec(text) ?? [];
+  if (seat && !tier && kind !== 'product') return null;
   if (tip) return { kind: 'tip', currency, ...(amount && { amount_minor: Number(amount) }) };
   if (gift)
     return {
@@ -83,6 +86,13 @@ export function readItem(text: string): BuyItem | null {
       currency,
       currencies: [currency],
     };
-  if (tier) return { kind: 'tier', id: tierId!, price_id: price_id!, currency };
-  return kind ? { kind: kind as 'post' | 'product' | 'bundle' | 'pass' | 'course', id: id!, currency } : null;
+  if (tier) return { kind: 'tier', id: tierId!, price_id: price_id!, currency, ...(seat && { seat }) };
+  return kind
+    ? {
+        kind: kind as 'post' | 'product' | 'bundle' | 'pass' | 'course',
+        id: id!,
+        currency,
+        ...(seat && { seat }),
+      }
+    : null;
 }

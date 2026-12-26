@@ -37,3 +37,19 @@ export const addMonths = (month: string, count: number) => {
   const [year, index] = month.split('-').map(Number);
   return new Date(Date.UTC(year!, index! - 1 + count, 1)).toISOString().slice(0, 7);
 };
+
+/** The local minute can be skipped or occur twice. Return only matching instants. */
+export function wallTimes(value: string, zone: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return [];
+  const wanted = Date.parse(value + 'Z');
+  if (!Number.isFinite(wanted)) return [];
+  const possible = new Set<number>();
+  for (const hours of [-24, 0, 24]) {
+    const instant = wanted + hours * 3600000;
+    const { day, time } = toLocal(new Date(instant), zone);
+    const at = wanted - (Date.parse(day + 'T' + time + 'Z') - instant);
+    const check = toLocal(new Date(at), zone);
+    if (check.day + 'T' + check.time === value) possible.add(at);
+  }
+  return [...possible].sort((a, b) => a - b).map((t) => new Date(t).toISOString());
+}

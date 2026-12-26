@@ -306,3 +306,51 @@ it('meldet dem Creator den ersten ungesehenen Kommentar zu einem Beitrag', async
   await turnOff(mira, 'post_comment');
   expect(await send(job(second))).toBe('obsolete');
 });
+
+it('versendet neutrale Heft-Hinweise nur nach Einwilligung und prüft Rückzug und Geräteeinstellung erneut', async () => {
+  const { queueFootballPushes } = await import('../src/push');
+  const { endpoint } = await device(lea);
+  await db.fm_studios.create({ data: { creator_id, enabled: true } });
+  const { id: book_id } = await db.fm_books.create({
+    data: { creator_id, slug: 'test', title: 'Torschützenkönig', mode: 'career', color: '#333333' },
+  });
+  const { lineage, id } = await db.fm_snapshots.create({
+    data: {
+      book_id,
+      release_at: new Date(),
+      season: '2027',
+      game_day: new Date(),
+      episode: 21,
+      content: {},
+      world: 'a',
+      editorial: { headline: 'Saisonrekord' },
+      digest: 'x',
+    },
+  });
+  const where = { book_id_user_id: { book_id, user_id: lea } };
+  await db.fm_readers.create({
+    data: { book_id, user_id: lea, episode: 8, topics: ['edition', 'push', 'digest'] },
+  });
+  const notice = await db.fm_notices.create({
+    data: { book_id, user_id: lea, event_key: 'edition-' + lineage, kind: 'edition' },
+  });
+  const jobs: PushJob[] = [];
+  const enqueue = async (list: PushJob[]) => {
+    jobs.push(...list);
+  };
+  await queueFootballPushes(db, enqueue);
+  await queueFootballPushes(db, enqueue);
+  expect(jobs).toEqual([{ kind: 'football', id: notice.id }]);
+  expect(await send(jobs[0]!)).toBe('sent');
+  expect(sent[0]).toMatchObject([endpoint, { path: '/mein-heft', tag: 'football-' + notice.id }]);
+  expect(JSON.stringify(sent)).not.toMatch(/Saisonrekord|2027|Torschützenkönig/);
+  await db.fm_readers.update({ where, data: { topics: ['edition'] } });
+  expect(await send(jobs[0]!)).toBe('obsolete');
+  await db.fm_readers.update({ where, data: { topics: ['edition', 'push'] } });
+  await db.fm_snapshots.update({ where: { id }, data: { withdrawn_at: new Date() } });
+  expect(await send(jobs[0]!)).toBe('obsolete');
+  await db.fm_snapshots.update({ where: { id }, data: { withdrawn_at: null } });
+  await turnOff(lea, 'new_post');
+  expect(await send(jobs[0]!)).toBe('obsolete');
+  expect(sent).toHaveLength(1);
+});

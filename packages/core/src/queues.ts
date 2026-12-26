@@ -75,6 +75,7 @@ export type ReplyEmailJob = z.infer<typeof replyEmailJob>;
  * dem Forum oder, wenn jemand live ist, der Creator. Bei Nachricht und Forum ergibt sich die Person daraus.
  */
 export const pushJob = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('football'), id: z.uuid() }),
   z.object({ kind: z.literal('new_post'), id: z.uuid(), user_id: z.uuid() }),
   z.object({ kind: z.literal('comment_reply'), id: z.uuid(), user_id: z.uuid() }),
   z.object({ kind: z.literal('message'), id: z.uuid() }),
