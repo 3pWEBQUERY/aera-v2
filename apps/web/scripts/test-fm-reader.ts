@@ -29,7 +29,9 @@ player=Model(uid=17,unique_id=311,ability=Model(ca=141,pa=189),name="Testperson"
 stat=Model(player_uid=17,team_id=8,kind=SeasonStatsKind.LEAGUE,minutes=270,goals=1,assists=1,starts=3,substitute_appearances=0,average_rating=7.3)
 match=Model(date=day,competition_id=3,competition_name="Nord",home_team_id=8,away_team_id=9,home_club_name="Testclub",away_club_name="Gäste",
            played=True,home_goals=1,away_goals=0,stadium_name=None,stadium_uid=720,season_start_year=2027,kick_off_time=None,round=None)
-team=lambda side: Model(date=day,competition_id=3,home_team_id=8,away_team_id=9,is_home=side,shots=3,expected_goals=0.75)
+team=lambda side: Model(date=day,competition_id=3,home_team_id=8,away_team_id=9,is_home=side,shots=3,expected_goals=0.75,
+    shots_on_target=2, possession_percent=62 if side else 38, passes_attempted=450,passes_completed=321,
+    corners=7, fouls_made=10,yellow_cards=0,red_cards=1)
 performance=Model(player_uid=17,has_stats=True,stats_in_range=True,date=day,opponent_team_id=9,competition_id=3,minutes=90,
                   goals=1,assists=0,rating=8.0,entered_at_minute=None,left_at_minute=None)
 history=Model(**vars(stat),season_year=2026)
@@ -40,7 +42,10 @@ money=Model(club_uid=4,month=date(2027,11,1),transfer_budget_remaining=85000,bal
 save=Model(info=info,managed_clubs=lambda:[Model(club_uid=4,manager_name="Testtrainer")],clubs=lambda:[club],players=lambda:[player],
            player_season_stats=lambda:[stat],player_season_history=lambda:[history],league_tables=lambda:[table],fixtures=lambda:[match,match],
            team_match_stats=lambda:[team(True),team(False)],player_match_stats=lambda:[performance],injuries=lambda:[injury],finances=lambda:[money],staff=lambda:[],stadiums=lambda:[])
-save.stadiums=lambda:[Model(uid=720,name=None,home_club_uids=(4,),total_capacity=8150)]
+stadium=Model(uid=720,name=None,home_club_uids=(4,),total_capacity=8150,seated_capacity=5300,
+  pitch_length_dm=1050,pitch_width_dm=680,built_date=date(1958,4,2),rebuilt_date=date(2030,1,1))
+save.stadiums=lambda:[stadium]
+save.staff=lambda:[Model(club_uid=4,name=f'Person {i}',job=Model(label=Model(name='ASSISTANT_MANAGER',value=1)) if i else None) for i in range(60)]
 fmsave.open=lambda file,strict: nullcontext(save)
 `);
 for (const build of builds) {
@@ -54,6 +59,16 @@ for (const build of builds) {
   assert.equal(data.clubs[0]?.identity, '904');
   assert.equal(data.clubs[0]?.stadiumId, '720');
   assert.equal(data.clubs[0]?.stadiumCapacity, 8150);
+  assert.equal(data.clubs[0]?.builtYear, 1958);
+  assert.equal(data.clubs[0]?.rebuiltYear, undefined);
+  assert.deepEqual(data.clubs[0]?.pitchMetres, [105, 68]);
+  assert.equal(data.clubs[0]?.seats, 5300);
+  assert.equal(data.clubs[0]?.staff?.split('\n').length, 60);
+  assert.equal(data.clubs[0]?.staff?.split('\n').at(-1), 'Person 59 · Assistant Manager');
+  assert.deepEqual(data.matches[0]?.possession, [62, 38]);
+  assert.deepEqual(data.matches[0]?.completed, [321, 321]);
+  assert.deepEqual(data.matches[0]?.onTarget, [2, 2]);
+  assert.deepEqual(data.matches[0]?.yellowCards, [0, 0]);
   assert.equal(data.matches[0]?.stadium, '#720');
   assert.equal(data.matches[0]?.stadiumId, '720');
   assert.equal(data.players[0]?.status, 'Voraussichtliche Rückkehr · 2028-01-10');

@@ -8,6 +8,8 @@ import { useMessages } from '../i18n';
 import { Star, usePlayerMarks } from './navigation';
 import { Face, GroundPhoto, MatchPhoto, PhotoFrame, useGround, useClubArt } from './photography';
 import { clubName } from './common';
+import { StationMap } from './atlas';
+import { StaffDirectory } from './staff';
 import { useReadingFilter } from './reading';
 
 type Props = { frames: Frame[]; route: Route };
@@ -263,9 +265,12 @@ export function GroundGuide({ frames, route }: Props) {
   const crest = useClubArt(f);
   const fields = [
     [t.club, c?.name],
-    [t.cityFM, [g?.city, c?.country].filter(Boolean).join(' · ')],
+    [t.cityFM, [g?.city || f.places?.home?.city, c?.country].filter(Boolean).join(' · ')],
     [t.capacity, capacity?.toLocaleString(t.intl)],
-    [t.opened, g?.opened],
+    [t.seatsFM, c?.seats?.toLocaleString(t.intl)],
+    [t.opened, g?.opened ?? c?.builtYear],
+    [t.rebuildFM, c?.rebuiltYear],
+    [t.pitchFM, c?.pitchMetres && c?.pitchMetres?.map((n) => n.toLocaleString(t.intl)).join(' × ') + ' m'],
     [t.surfaceFM, g?.surface],
     [t.trainer, f.data.manager],
     [t.importLeague, f.data.league],
@@ -343,13 +348,13 @@ export function GroundGuide({ frames, route }: Props) {
         </section>
       )}
       <ClubFinances frames={previous} route={route} />
+      {c?.staff && <StaffDirectory key={f.id} body={c.staff} season={f.season} />}
       <div className="fm-club-pages">
         {(
           [
             [t.labelFacilities, c?.facilities],
             [t.trainingFM, g?.training],
             [t.labelAcademy, c?.youth],
-            [t.staff, c?.staff],
             [t.labelSeasonGoals, c?.goals],
             [t.coachAwards, g?.coachAwards],
             [t.residence, g?.residence],
@@ -366,24 +371,7 @@ export function GroundGuide({ frames, route }: Props) {
                   <img className="fm-campus" loading="lazy" alt={title} src={mediaPath(g.trainingPhoto)} />
                 </PhotoFrame>
               )}
-              {i === 3 && body ? (
-                <ul className="fm-staff">
-                  {body
-                    .split('\n')
-                    .filter((s) => s.trim())
-                    .map((line, n) => {
-                      const [person, ...role] = line.split(' · ');
-                      return (
-                        <li key={n}>
-                          <strong>{person}</strong>
-                          <span>{role.join(' · ')}</span>
-                        </li>
-                      );
-                    })}
-                </ul>
-              ) : (
-                <p>{body}</p>
-              )}
+              <p>{body}</p>
             </article>
           ) : null,
         )}
@@ -406,89 +394,6 @@ export function GroundGuide({ frames, route }: Props) {
         </div>
       )}
     </div>
-  );
-}
-export function StationMap({
-  legs,
-  zoom = 1,
-  focus = '',
-  route,
-}: {
-  legs: Frame[][];
-  zoom?: number;
-  focus?: string;
-  route?: Route;
-}) {
-  const { fm: t } = useMessages();
-  const coords = legs.flatMap((fs, i) => {
-    const f = fs[0]!,
-      c = f.data.clubs.find((c) => c.id === f.data.club);
-    return c?.lat != null && c.lon != null ? [{ f, i, name: c.name, x: 180 + c.lon, y: 90 - c.lat }] : [];
-  });
-  const xs = coords.map((c) => c.x),
-    ys = coords.map((c) => c.y);
-  const left = Math.min(...xs),
-    right = Math.max(...xs),
-    top = Math.min(...ys),
-    bottom = Math.max(...ys);
-  const width = Math.min(360, Math.max(20, (right - left) * 1.4, (bottom - top) * 2.8));
-  const x = Math.max(0, Math.min(360 - width, (left + right - width) / 2));
-  const y = Math.max(0, Math.min(180 - width / 2, (top + bottom - width / 2) / 2));
-  const point = coords.find((c) => String(c.i + 1) === focus);
-  const area = width / zoom,
-    scale = area / 360;
-  const viewX = Math.min(360 - area, Math.max(0, (point?.x ?? x + width / 2) - area / 2));
-  const viewY = Math.min(180 - area / 2, Math.max(0, (point?.y ?? y + width / 4) - area / 4));
-  const stops = coords.map((c, index) => {
-    const repeats = coords
-      .slice(0, index)
-      .filter((p) => Math.hypot(p.x - c.x, p.y - c.y) < 14 * scale).length;
-    return { ...c, offset: (c.x > x + width / 2 ? -1 : 1) * repeats * 15 * scale };
-  });
-  return (
-    <>
-      {' '}
-      {!!coords.length && (
-        <svg
-          viewBox={[viewX, viewY, area, area / 2].join(' ')}
-          className="fm-map"
-          aria-label={t.labelClubsByLocation}
-          role="group"
-        >
-          <image href="/fm-reader/land.svg" width="360" height="180" opacity=".48" />
-          <polyline
-            points={coords.map((c) => c.x + ',' + c.y).join(' ')}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={scale * 0.8}
-            strokeDasharray={scale * 3}
-          />
-          {stops.map((c) => (
-            <a
-              key={c.i}
-              href={route ? route('atlas') + '#station-' + c.i : '#station-' + c.i}
-              aria-label={c.i + 1 + ' · ' + c.name + ' · ' + c.f.day}
-            >
-              <title>{c.name + ' · ' + c.f.day}</title>
-              <line
-                x1={c.x}
-                x2={c.x + c.offset}
-                y1={c.y}
-                y2={c.y}
-                stroke="currentColor"
-                strokeWidth={scale}
-              />
-              <g transform={'translate(' + (c.x + c.offset) + ' ' + c.y + ') scale(' + scale + ')'}>
-                <circle r="7" stroke="var(--surface)" strokeWidth="1.2" />
-                <text y="2.3" fontSize="7" textAnchor="middle" fill="var(--surface)">
-                  {c.i + 1}
-                </text>
-              </g>
-            </a>
-          ))}
-        </svg>
-      )}
-    </>
   );
 }
 export function Yearbook({ frames, route }: Props) {

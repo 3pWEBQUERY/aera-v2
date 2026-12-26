@@ -1770,6 +1770,8 @@ it('zeigt das FM27-Stadionpaket nur für freigegebene Bereiche und respektiert d
   Object.assign(packet.clubs[0]!, {
     identity: '899',
     name: '1. FC Nürnberg',
+    lat: undefined,
+    lon: undefined,
     stadium: '#1287',
     stadiumId: '1287',
   });
@@ -1795,6 +1797,11 @@ it('zeigt das FM27-Stadionpaket nur für freigegebene Bereiche und respektiert d
   const draft = await read(true);
   expect(draft.statusCode).toBe(200);
   expect(draft.body).not.toMatch(/max-morlock-stadion|racecourse-ground/);
+  expect(draft.json().frames[0].places).toMatchObject({
+    home: { city: 'Nürnberg', region: 'DEU' },
+    games: { m8: { city: 'Wrexham', region: 'WLS' } },
+  });
+  expect(draft.json().frames[0].data.clubs[0].lat).toBeCloseTo(49.42624);
   expect((await save(false)).statusCode).toBe(200);
   expect((await edit({ op: 'release', book, stand })).statusCode).toBe(200);
   const visible = await read();
@@ -1806,7 +1813,8 @@ it('zeigt das FM27-Stadionpaket nur für freigegebene Bereiche und respektiert d
   await edit({ op: 'rule', book, input: { section: 'matches', audience: 'follow' } });
   const limited = await read();
   expect(limited.body).not.toContain('racecourse-ground');
+  expect(limited.json().frames[0].places.games).toBeUndefined();
   expect(limited.body).toContain('max-morlock-stadion');
   await edit({ op: 'rule', book, input: { section: 'club', audience: 'follow' } });
-  expect((await read()).body).not.toContain('stadiumPhotos');
+  expect((await read()).body).not.toMatch(/"stadiumPhotos"|"places"/);
 });

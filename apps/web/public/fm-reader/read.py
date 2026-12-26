@@ -130,7 +130,21 @@ def extract(save):
                 team_stats[key][row.is_home]=row
         for key,rows in team_stats.items():
             if len(rows)==2 and "homeGoals" in matches[key]:
-                matches[key]["shots"]=[rows[i].shots for i in (True,False)]
+                item = matches[key]
+                for field, attr, limit in (
+                    ("shots", "shots", 250), ("onTarget", "shots_on_target", 250),
+                    ("possession", "possession_percent", 100), ("corners", "corners", 100),
+                    ("fouls", "fouls_made", 200), ("yellowCards", "yellow_cards", 40),
+                    ("redCards", "red_cards", 20), ("passes", "passes_attempted", 5000),
+                    ("completed", "passes_completed", 5000),
+                ):
+                    pair = [getattr(rows[i], attr, None) for i in (True, False)]
+                    if all(type(v) is int and 0 <= v <= limit for v in pair):
+                        if field != "possession" or sum(pair) == 100:
+                            item[field] = pair
+                for part, total in (("completed", "passes"), ("onTarget", "shots")):
+                    if part in item and (total not in item or any(a > b for a,b in zip(item[part],item[total]))):
+                        del item[part]
                 if min(r.expected_goals for r in rows.values())>=0:
                     matches[key]["xg"]=[round(rows[i].expected_goals,2) for i in (True,False)]
         for s in read("performances",save.player_match_stats):
@@ -164,12 +178,35 @@ def extract(save):
             return fields(stadium=", ".join(g.name for g in grounds if g.name)[:140] or None)
         g = grounds[0]
         capacity = g.total_capacity or 0
+        seats = getattr(g, "seated_capacity", 0) or 0
+        length = (getattr(g, "pitch_length_dm", 0) or 0) / 10
+        width = (getattr(g, "pitch_width_dm", 0) or 0) / 10
+        built = getattr(g, "built_date", None)
+        rebuilt = getattr(g, "rebuilt_date", None)
+        def year(d):
+            return d.year if d and 1800 <= d.year and d <= info.game_date else None
         return fields(stadium=ground_name(g.name, g.uid), stadiumId=uid(g.uid),
+                      seats=seats if 1 <= seats <= min(capacity, 500000) else None,
+                      pitchMetres=[length,width] if 90 <= length <= 120 and 45 <= width <= 90 else None,
+                      builtYear=year(built), rebuiltYear=year(rebuilt) if not built or (rebuilt and rebuilt >= built) else None,
                       stadiumCapacity=capacity if 1 <= capacity <= 500000 else None)
     staff=defaultdict(list)
     for member in optional(save.staff):
-        if member.club_uid in selected and member.name and member.job and member.job.label.value!=-1:
-            staff[member.club_uid].append(member.name+" · "+member.job.label.name.replace("_"," ").title())
+        if member.club_uid in selected and member.name:
+            job = member.job.label if member.job else None
+            suffix = " · " + job.name.replace("_"," ").title() if job and job.value != -1 else ""
+            staff[member.club_uid].append(member.name + suffix)
+    def staff_list(club_uid):
+        # Keep whole records, including people without a known role.
+        lines = []
+        size = 0
+        for line in staff[club_uid]:
+            if size + len(line) > 12000:
+                coverage["clubs"] = "partial"
+                break
+            lines.append(line)
+            size += len(line) + 1
+        return "\n".join(lines) or None
     main=tracked[0]
     first=next((t for t in main.teams if t.slot==0),main.teams[0])
     finance = [fields(month=date(f.month),budget=f.transfer_budget_remaining,balance=f.balance,income=f.total_income,expenses=f.total_expenditure)
@@ -188,7 +225,7 @@ def extract(save):
             league=next((r["competition"] for r in tables if r["team"]==uid(first.team_id)),None),
             players=players,stats=stats,history=past,tables=tables,matches=list(matches.values()),finances=finance,
             clubs=[fields(id=uid(c.uid),identity=uid(getattr(c,"unique_id",None)),name=c.name,**ground_fields(c),
-                         staff=", ".join(staff[c.uid])[:1000] or None) for c in tracked],coverage=coverage),
+                         staff=staff_list(c.uid)) for c in tracked],coverage=coverage),
             "managers":[[str(c.uid),c.name,managed.get(c.uid)] for c in tracked],
             "catalogue":[[str(c.uid),c.name] for c in clubs if c.teams]}
 

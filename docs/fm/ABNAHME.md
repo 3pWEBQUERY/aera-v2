@@ -19,23 +19,26 @@ Die Entscheidung für die lokale Python-Laufzeit basiert auf der [fmsave-Quelle]
 - Die [Worker-Schnittstelle](../../apps/web/public/fm-reader/import.js) und der [Python-Adapter](../../apps/web/public/fm-reader/read.py) verwenden einen schreibgeschützten Dateizugriff, den strikten Parsermodus und eine Auswahl erlaubter Felder. Der Browser kann den Worker beenden. Server und Browser verwenden [denselben Datenvertrag](../../packages/core/src/fm.ts). `ovateo.fm/1` bezeichnet das Paket, `fmsave/0.25.0` und `ovateo/1` den gemeldeten Erzeuger. Diese Angaben sind keine Echtheitsbestätigung.
 - Die Spielwelt wird auf Heft-Ebene geprüft. Das Profil speichert Spielversion, Build, Datum und einen Fingerabdruck der gemeldeten Abschnittsschemata von game_info, game_db, humans, save_game_summary und transfer_man. Eine fehlende game_db oder ein unbekannter Build wird abgewiesen. Bei übernommenen Karrieren gilt das tatsächlich gelesene Schema. Eine fehlende Spielweltkennung muss vor der Übernahme bestätigt werden. Dubletten werden aus dem strukturierten Inhalt erkannt.
 - Die lokale Auswahl lässt Aufstellungen und öffentlich wählbare Attribute zu. CA, PA, verborgene Scoutwerte, Dateinamen und Pfade haben keine Felder im Paket. Marktwerte, Gehälter, Attribute und Finanzen sind beim Import anfangs abgewählt. Ein fehlender Messwert bleibt leer. Der Adapter führt keine ausgefüllten Ersatzwerte für verlorene Spiele ein. Für redaktionelle Texte und bearbeitete Pakete bleibt die Quelle der Creator.
-- Der [Adaptertest](../../apps/web/scripts/test-fm-reader.ts) lädt tatsächlich Python, das Wheel und die Zstandard-Bibliothek. Er ersetzt die Dateilesefunktion durch ein konstruiertes Modell mit realen Feldnamen und prüft alle acht Buildkennungen, Tabellen, Historie, Finanzfelder, Spieleridentität, Leistungen, Schüsse, xG, Deduplizierung, Unbekanntes und fehlende Schemata. Der Browser prüft zudem eine unlesbare Binärdatei und die Wiederaufnahme per JSON.
+- Der [Adaptertest](../../apps/web/scripts/test-fm-reader.ts) lädt tatsächlich Python, das Wheel und die Zstandard-Bibliothek. Er ersetzt die Dateilesefunktion durch ein konstruiertes Modell mit realen Feldnamen und prüft alle neun Buildkennungen, Tabellen, Historie, Finanzfelder, Spieleridentität, Leistungen, Schüsse, xG, Deduplizierung, Unbekanntes und fehlende Schemata. Der Browser prüft zudem eine unlesbare Binärdatei und die Wiederaufnahme per JSON.
 
 ### Buildmatrix
 
-**S** bedeutet nur synthetisch getestet. **N** bedeutet nicht unterstützt. **T** bezeichnet teilweise mit echten Daten bestätigt, **E** mit echtem Stand bestätigt. Keine Zeile erfüllt T oder E. Eine Kennung in der Auswahlliste ist keine Zusage, dass alle Abschnitte einer realen Datei lesbar sind.
+**S** bedeutet nur synthetisch getestet. **N** bedeutet nicht unterstützt. **T** bezeichnet teilweise mit echten Daten bestätigt, **E** mit echtem Stand bestätigt. Keine Zeile erfüllt E. Eine Kennung in der Auswahlliste ist keine Zusage, dass alle Abschnitte einer realen Datei lesbar sind.
 
 | Spiel und Build | Kader | Spieleridentität | Saisonstatistik | Einzelspiele | Wettbewerbe | Transfers | Finanzen | Verlauf |
 |---|---|---|---|---|---|---|---|---|
 | FM26 26.1.0+2245540 | S | S | S | S | S | N | S | S |
+| FM26 26.3.0+2286575 | T | S | T | S | S | N | T | T |
 | FM26 26.3.1+2314564 | S | S | S | S | S | N | S | S |
-| FM26 26.3.2+2329565 | S | S | S | S | S | N | S | S |
+| FM26 26.3.2+2329565 | T | S | T | T | T | N | T | T |
 | FM27 27.0.0+2486695 | S | S | S | S | S | N | S | S |
 | FM27 27.1.0+2505117 | S | S | S | S | S | N | S | S |
 | FM27 27.1.1+2511875 | S | S | S | S | S | N | S | S |
 | FM27 27.2.0+2531741 | S | S | S | S | S | N | S | S |
-| FM27 27.2.1+2536568 | T | T | S | S | S | N | S | S |
+| FM27 27.2.1+2536568 | T | T | T | T | T | N | T | T |
 | Übrige oder unbekannte Builds | N | N | N | N | N | N | N | N |
+
+Am 26. Dezember wurden lokal vier Originaldateien mit dem Python-Adapter im strikten Lesemodus geöffnet und die Pakete gegen das gemeinsame Schema geprüft. Die beiden FM26-Dateien verwenden 26.3.0 und 26.3.2, die beiden FM27-Dateien 27.2.1. T belegt hier extrahierte Daten und erfolgreiche Schema-Prüfung. Ein vollständiger Vergleich mit den Spielansichten steht aus. In FM26 fehlten die Positionen der Mitarbeitenden. In der älteren Datei fehlten auch Tabellen und detaillierte Mannschaftswerte für Partien. In FM27 lagen Statistiken nur zu einem Teil der Partien vor. Die Auswertung legt keine Kopie des Spielstands im Projekt ab.
 
 In der verwendeten Paketversion sind 26.3.1, 26.3.2 und 27.0.0 mit vollständiger Layoutregistrierung hinterlegt. Die Erkennung anderer Kennungen ist feldabhängig. Insbesondere FM27 wird vorsichtig als teilweise erfasst ausgewiesen. Siehe [fmsave zur Abdeckung](https://rhiever.github.io/fmsave/guides/trust.html#fm27-coverage).
 

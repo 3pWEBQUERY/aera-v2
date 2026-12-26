@@ -39,7 +39,6 @@ import { TeamCredits } from './team-art';
 import {
   PlayerIndex,
   VenueList,
-  StationMap,
   Yearbook,
   GroundGuide,
   StickerSheet,
@@ -47,6 +46,7 @@ import {
   LeagueCurve,
 } from './programme';
 import { spells, sideTable } from '@/lib/fm-programme';
+import { RouteAtlas } from './atlas';
 import { CareerSummary, StationSeasons, Alumni } from './career';
 import { mediaPath } from '@/lib/images';
 import { Brand } from '../brand';
@@ -588,6 +588,18 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
                     [t.team, chosen.formation],
                     ['xG', chosen.xg?.join(' / ')],
                     [t.shots, chosen.shots?.join(' / ')],
+                    ...(
+                      [
+                        [t.onTargetFM, chosen.onTarget],
+                        [t.possessionFM, chosen.possession?.map((n) => n + ' %')],
+                        [t.passesFM, chosen.passes],
+                        [t.completedFM, chosen.completed],
+                        [t.cornersFM, chosen.corners],
+                        [t.foulsFM, chosen.fouls],
+                        [t.labelYellow, chosen.yellowCards],
+                        [t.labelRed, chosen.redCards],
+                      ] as const
+                    ).flatMap(([k, v]): [string, string][] => (v ? [[k, v.join(' / ')]] : [])),
                   ]}
                 />
                 {chosen.events.map((v, i) => (
@@ -1170,8 +1182,7 @@ function Journey({ frames, route, atlas }: { frames: Frame[]; route: Route; atla
   const [mode, set] = useReadingFilter('byClub');
   const group = mode === '1';
   const legs = spells(frames, group);
-  const [zoom, magnify] = useState(1),
-    [focus, locate] = useReadingFilter('spell');
+  const [focus, locate] = useReadingFilter('spell');
   return (
     <section className="fm-card fm-stack">
       <div className="fm-strip">
@@ -1181,6 +1192,14 @@ function Journey({ frames, route, atlas }: { frames: Frame[]; route: Route; atla
         )}
         <a href={route('yearbook')}>{t.yearbook} ↗</a>
       </div>
+      <RouteAtlas
+        legs={legs}
+        route={route}
+        group={group}
+        toggle={() => set(group ? '' : '1')}
+        focus={focus}
+        locate={locate}
+      />
       {!atlas && (
         <CareerSummary
           frames={frames.filter((f) => f.editorial.sections.includes('journey'))}
@@ -1188,70 +1207,7 @@ function Journey({ frames, route, atlas }: { frames: Frame[]; route: Route; atla
           route={route}
         />
       )}
-      <label className="fm-check">
-        <input
-          type="checkbox"
-          checked={group}
-          onChange={() => {
-            set(group ? '' : '1');
-            locate('');
-            magnify(1);
-          }}
-        />
-        {t.labelGroupSpellsByClub}{' '}
-      </label>
-      <div className="fm-row">
-        <select
-          aria-label={t.stationFM}
-          value={focus}
-          onChange={(ev) => {
-            locate(ev.target.value);
-            magnify(ev.target.value ? 2 : 1);
-          }}
-        >
-          <option value="">{t.allMap}</option>
-          {legs.map((fs, i) => (
-            <option key={i} value={i + 1}>
-              {i + 1} · {clubName(fs.at(-1)!.data)} · {fs[0]!.season}
-            </option>
-          ))}
-        </select>
-        {legs.some((fs) =>
-          fs[0]!.data.clubs.some((c) => c.id === fs[0]!.data.club && c.lat != null && c.lon != null),
-        ) && (
-          <>
-            <button
-              type="button"
-              className="btn"
-              disabled={zoom <= 1}
-              onClick={() => magnify((z) => z / 2)}
-              aria-label={t.zoomOutFM}
-            >
-              −
-            </button>
-            <button
-              type="button"
-              className="btn"
-              disabled={zoom >= 8}
-              onClick={() => magnify((z) => z * 2)}
-              aria-label={t.zoomInFM}
-            >
-              +
-            </button>
-            <button
-              className="btn"
-              type="button"
-              onClick={() => {
-                magnify(1);
-                locate('');
-              }}
-            >
-              {t.allMap}
-            </button>
-          </>
-        )}
-      </div>
-      <StationMap legs={legs} zoom={zoom} focus={focus} />
+
       {atlas && <VenueList frames={legs[Number(focus) - 1] ?? legs.flat()} route={route} />}
       {legs.map((fs, i) => {
         const h = fs.at(-1)!,
@@ -1264,7 +1220,11 @@ function Journey({ frames, route, atlas }: { frames: Frame[]; route: Route; atla
             <h2>
               {i + 1} · {c?.name}
             </h2>
-            <p>{[c?.country, c?.stadium, c?.lat, c?.lon].filter((v) => v != null).join(' · ')}</p>
+            <p>
+              {[h.editorial.ground?.city || h.places?.home?.city, c?.country, c?.stadium]
+                .filter((v) => v != null)
+                .join(' · ')}
+            </p>
             <GroundPhoto
               f={h}
               link={h.editorial.sections.includes('club') ? route('club', '', h) : undefined}

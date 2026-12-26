@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { edition, type Frame } from '@aera/core/fm';
 import { season } from '../../../packages/core/test/fm-fixture';
+import { itinerary, mapLayout } from './fm-atlas';
+import { staffRows } from './fm-staff';
 import { grounds, playerDirectory, sideTable, spells } from './fm-programme';
 
 function issue(episode: number): Frame {
@@ -72,4 +74,39 @@ it('berechnet Heim- und Auswärtspunkte getrennt und überspringt offene Partien
     lost: 1,
     drawn: 1,
   });
+});
+
+it('zeigt Personen getrennt nach Aufgabe aus Altimport und redaktionellen Zeilen', () => {
+  const a = staffRows(
+    'Alex K. · Coach, Maria Liu · Head Physio, Tim Meier · Director Of Football, Toni · Chief Scout',
+  );
+  expect(a.people.map((s) => s.category)).toEqual(['coachingFM', 'medicineFM', 'officeFM', 'scoutingFM']);
+  const b = staffRows('Müller, Alex · Co-Trainer\nLina Vogt\nRémi D. · Analyse · U21');
+  expect(b.people).toHaveLength(3);
+  expect(b.people[0]?.name).toBe('Müller, Alex');
+  expect(b.people[1]?.role).toBe('');
+  expect(b.people[2]?.role).toBe('Analyse · U21');
+  const cut = staffRows('A'.repeat(984) + ' · Coach, Abcdef');
+  expect(cut.legacy).toBe(true);
+  expect(cut.people.length).toBe(1);
+});
+it('trennt Rückkehr, spielt nur freigegebene Resultate ein und verortet ungeklärte Plätze nicht', () => {
+  const a = issue(8),
+    b = issue(22),
+    c = issue(9);
+  a.data.matches[0]!.stadium = 'Auenpark';
+  b.data.matches[0]!.stadium = 'Unbekannt';
+  c.editorial.sections = ['journey'];
+  const plan = itinerary(spells([a, b, c]));
+  expect(plan.markers.map((s) => s.number)).toEqual([1, 2, 3]);
+  expect(plan.places.length).toBe(2);
+  expect(plan.grounds[0]?.tone).toBe('win');
+  expect(plan.games.length).toBe(2);
+  const map = mapLayout(plan, 330, 360, 1, { x: 0, y: 0 })!;
+  const [start, , end] = map.pins;
+  expect(start!.origin).toEqual(end!.origin);
+  expect(Math.hypot(start!.x - end!.x, start!.y - end!.y)).toBeGreaterThan(34);
+  expect(itinerary(spells([a, b, c]), '2').grounds.length).toBe(0);
+  a.data.clubs[0]!.lat = undefined;
+  expect(mapLayout(itinerary([[a]]), 380, 340, 1, { x: 0, y: 0 })).toBeUndefined();
 });
