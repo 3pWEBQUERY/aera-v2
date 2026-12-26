@@ -2,6 +2,7 @@ import {
   clickUntil,
   expect,
   expectAccessible,
+  expectCreatorWidth,
   newEmail,
   openArea,
   openFan,
@@ -50,6 +51,7 @@ test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, ba
   await expect(fan.getByRole('link', { name: 'Allgemein' })).toBeVisible();
   await expect(fan.getByRole('banner').getByRole('link', { name: 'Dein Bereich' })).toBeVisible();
   const footer = fan.locator('.cp-foot');
+  await expectCreatorWidth(fan, '.article.forum', '.forums');
   await expect(footer.getByRole('link', { name: 'Erstellt mit Ovateo' })).toBeVisible();
   await expect(footer.getByText('Ovateo', { exact: true })).toHaveCSS('font-weight', '700');
   await expect(footer).toBeInViewport({ ratio: 1 });

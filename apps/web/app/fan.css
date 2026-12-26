@@ -443,7 +443,46 @@
   }
 }
 
-/* Öffentliche Kopfzeile. Bild und Profil folgen im Hauptinhalt, auch in der geteilten Ansicht. */
+/* Kopfzeile, Reiter und Seiteninhalt haben dieselben Aussenkanten. Die Studio-Vorschau
+   hat keinen öffentlichen Kopf und behält ihre eigenen Abstände. */
+.layout-split {
+  --cp-inset: var(--pad);
+}
+.layout-banner {
+  --cp-inset: max(24px, (100% - 1012px) / 2);
+}
+.cp-nav,
+.cp-header .cp-tabs,
+.cp-header + main > :is(.cp, .article, .link-in) {
+  width: auto;
+  margin-inline: var(--cp-inset);
+  padding-inline: 0;
+}
+.cp-header .cp-tabs,
+.cp-header + main > .cp > .cp-tabs {
+  gap: 20px;
+}
+.layout-split .cp-header + main > .cp > .cp-main {
+  max-width: none;
+  padding-inline: 0;
+  padding-bottom: 0;
+}
+@container (min-width: 840px) {
+  .layout-split .cp-header + main > .cp > .cp-main {
+    padding-left: 40px;
+  }
+}
+.cp > :is(.cp-foot, .product-footer) {
+  grid-column: 1 / -1;
+}
+.layout-banner .cp > :is(.cp-foot, .product-footer) {
+  margin-top: 46px;
+}
+.layout-split .cp > :is(.cp-foot, .product-footer) {
+  margin-block: 24px 32px;
+}
+
+/* Öffentliche Kopfzeile. Bild und Profil folgen im Hauptinhalt. */
 .cp-header,
 .cp-header + main {
   --nav-height: 72px;
@@ -464,19 +503,17 @@
   align-items: center;
   gap: 16px;
   height: var(--nav-height);
-  margin-inline: auto;
-  padding-inline: var(--pad);
 }
-.layout-banner .cp-nav {
-  max-width: 1060px;
-  padding-inline: 24px;
+.cp-sections {
+  background: var(--canvas);
+  box-shadow: inset 0 1px var(--line);
 }
 .cp-header .cp-tabs {
   position: relative;
   top: auto;
   margin-top: 0;
-  padding-inline: max(24px, (100% - 1012px) / 2);
-  box-shadow: inset 0 1px var(--line);
+  background: transparent;
+  box-shadow: none;
 }
 .cp-brand {
   display: flex;
@@ -540,14 +577,11 @@
 @container (width < 600px) {
   .cp-header,
   .cp-header + main {
+    --cp-inset: 16px;
     --nav-height: 60px;
   }
   .cpage .cp-nav {
     gap: 4px;
-    padding-inline: 16px;
-  }
-  .cp-header .cp-tabs {
-    padding-inline: 16px;
   }
   .cp-brand {
     gap: 7px;
@@ -571,8 +605,9 @@
   }
 }
 @container (width < 360px) {
-  .cpage .cp-nav {
-    padding-inline: 10px;
+  .cp-header,
+  .cp-header + main {
+    --cp-inset: 10px;
   }
   .cp-header:has(.cp-member a + a) .cp-logo {
     display: none;

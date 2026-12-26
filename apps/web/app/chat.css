@@ -1,7 +1,6 @@
 /* Kanäle auf der Seite eines Creators */
 .article.forum.wide {
   gap: 10px;
-  width: min(1240px, 100%);
   padding-bottom: 32px;
 }
 .article.wide h1 {
@@ -380,9 +379,6 @@
   .chat.with-talk {
     grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
     height: calc(100dvh - var(--top) - 100px);
-    margin-inline: -20px;
-    border-inline: 0;
-    border-radius: 0;
   }
   .chat-list {
     padding: 6px 12px;

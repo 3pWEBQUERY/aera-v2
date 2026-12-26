@@ -442,7 +442,9 @@ export function SiteFrame({
           <MemberLinks creator={page.creator} t={t} links={links} signedIn={signedIn} path={path} />
         </nav>
         {links.sections && links.sections.length > 0 && (
-          <SectionTabs items={links.sections} home={links.home} active={active} />
+          <div className="cp-sections">
+            <SectionTabs items={links.sections} home={links.home} active={active} />
+          </div>
         )}
       </header>
       <main id="inhalt">{children}</main>
@@ -833,6 +835,7 @@ export function Site({
   };
   const joinable =
     tiers.length > 0 && !creator.membership_tier_id && sections.some(({ kind }) => kind === 'offers');
+  const footer = <Foot page={page} t={t} links={links} />;
   return (
     <SiteFrame page={page} {...shared}>
       <div className="cp">
@@ -881,8 +884,9 @@ export function Site({
               <p className="cp-text">{t.site.emptyText(creator.name)}</p>
             </section>
           )}
-          <Foot page={page} t={t} links={links} />
+          {preview && footer}
         </div>
+        {!preview && footer}
       </div>
     </SiteFrame>
   );
@@ -1239,6 +1243,23 @@ export function SiteProduct({
     [t.shop.care, product.goods?.care],
   ].filter(([, text]) => text);
 
+  const footer = (
+    <footer className="product-footer">
+      <div className="product-links">
+        <a className="cp-home-link" href={links.home}>
+          <PageLogo theme={page.theme} />
+          <span>{page.creator.name}</span>
+        </a>
+        {hasShop && (
+          <a href={shop}>
+            {t.shop.keepShopping}
+            <Icon name="forth" size={17} />
+          </a>
+        )}
+      </div>
+      <Foot page={page} t={t} links={links} path={path} />
+    </footer>
+  );
   return (
     <SiteFrame page={page} path={path} active="shop" {...shared}>
       <div className="cp cp-product">
@@ -1343,22 +1364,9 @@ export function SiteProduct({
               </div>
             )}
           </article>
-          <footer className="product-footer">
-            <div className="product-links">
-              <a className="cp-home-link" href={links.home}>
-                <PageLogo theme={page.theme} />
-                <span>{page.creator.name}</span>
-              </a>
-              {hasShop && (
-                <a href={shop}>
-                  {t.shop.keepShopping}
-                  <Icon name="forth" size={17} />
-                </a>
-              )}
-            </div>
-            <Foot page={page} t={t} links={links} path={path} />
-          </footer>
+          {preview && footer}
         </div>
+        {!preview && footer}
       </div>
     </SiteFrame>
   );

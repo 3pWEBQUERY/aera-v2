@@ -1,4 +1,4 @@
-import { test, expect, linkFor, newEmail, send, shot, expectAccessible } from './helpers';
+import { test, expect, linkFor, newEmail, send, shot, expectAccessible, expectCreatorWidth } from './helpers';
 import { openShop, visitor } from './shop';
 test('verkauft einen bestickten Schal und bearbeitet seine Rückgabe', async ({ page }) => {
   test.setTimeout(150000);
@@ -64,6 +64,7 @@ test('verkauft einen bestickten Schal und bearbeitet seine Rückgabe', async ({ 
     shop.home + '#abschnitt-shop',
   );
   const footer = buyer.locator('footer');
+  await expectCreatorWidth(buyer, '.cp-product', '.product-footer');
   await expect(footer.getByRole('link', { name: 'Weiter einkaufen' })).toHaveAttribute(
     'href',
     shop.home + '#abschnitt-shop',
@@ -77,6 +78,7 @@ test('verkauft einen bestickten Schal und bearbeitet seine Rückgabe', async ({ 
   await expect(account.getByRole('link', { name: 'Dein Bereich' })).toHaveAttribute('href', /\/uebersicht$/);
   await expect(account.getByRole('button', { name: /Sprache/ })).toBeVisible();
   const top = (await account.boundingBox())!;
+  await expectCreatorWidth(page, '.cp-hero', '.product', '.product-footer');
   expect((await page.locator('.cp-hero').boundingBox())!.y).toBeGreaterThanOrEqual(top.y + top.height);
   await shot(page, 'shop-account');
   await expect(buyer.getByText('Waldgrün', { exact: true })).toBeVisible();

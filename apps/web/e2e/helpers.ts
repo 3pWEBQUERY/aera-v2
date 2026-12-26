@@ -123,6 +123,20 @@ export async function expectAccessible(page: Page) {
   expect(width).toBeLessThanOrEqual(page.viewportSize()!.width);
 }
 
+/** Die sichtbaren Kanten der Kopfzeile geben die Breite des Inhalts und des Footers vor. */
+export async function expectCreatorWidth(page: Page, ...parts: string[]) {
+  const brand = (await page.locator('.cp-header .cp-brand').boundingBox())!;
+  const member = (await page.locator('.cp-header .cp-member').boundingBox())!;
+  for (const part of [...parts, '.cp-foot']) {
+    const box = (await page.locator(part).boundingBox())!;
+    expect(box.x, part).toBeCloseTo(brand.x, 0);
+    expect(box.x + box.width, part).toBeCloseTo(member.x + member.width, 0);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    page.viewportSize()!.width,
+  );
+}
+
 /** Editoren im Studio füllen das ganze Fenster. */
 export async function expectFullScreen(editor: Locator) {
   const { width, height } = editor.page().viewportSize()!;

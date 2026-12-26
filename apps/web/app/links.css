@@ -1,4 +1,4 @@
-/* Link-Seite: eine schmale Spalte, auf dem Computer in der Mitte. Kleine Karten stehen zu zweit nebeneinander. */
+/* Link-Seite: kleine Karten stehen zu zweit nebeneinander. */
 .link-page {
   --tile-r: 14px;
   --tile-line: var(--line);
@@ -17,6 +17,7 @@
   min-height: 100%;
 }
 .link-in {
+  --link-pad: 18px;
   position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -25,8 +26,11 @@
   gap: 12px;
   width: min(540px, 100%);
   margin-inline: auto;
-  padding: 44px 18px 48px;
+  padding: 44px var(--link-pad) 48px;
   text-align: center;
+}
+.cp-header + main > .link-in {
+  --link-pad: 0px;
 }
 .link-in > * {
   grid-column: 1 / -1;
@@ -76,8 +80,8 @@
 /* Titelbild und grosses Bild reichen bis an den Rand. */
 .link-photo {
   display: block;
-  width: calc(100% + 36px);
-  margin: -44px -18px 0;
+  width: calc(100% + 2 * var(--link-pad));
+  margin: -44px calc(-1 * var(--link-pad)) 0;
   overflow: hidden;
 }
 .head-banner .link-photo {
@@ -89,6 +93,7 @@
   box-shadow: 0 0 0 4px var(--canvas);
 }
 .head-portrait .link-photo {
+  max-width: 540px;
   aspect-ratio: 1;
   margin-bottom: -44px;
   mask-image: linear-gradient(#000 50%, #0000 96%);
@@ -101,7 +106,7 @@
 .link-share {
   position: absolute;
   top: 14px;
-  right: 18px;
+  right: var(--link-pad);
   display: grid;
   place-items: center;
   width: 40px;
@@ -356,10 +361,10 @@ a.link-tile:hover {
 .link-pictures.as-scroll {
   grid-auto-columns: min(78%, 340px);
   grid-auto-flow: column;
-  margin-inline: -18px;
-  padding-inline: 18px;
+  margin-inline: calc(-1 * var(--link-pad));
+  padding-inline: var(--link-pad);
   overflow-x: auto;
-  scroll-padding-inline: 18px;
+  scroll-padding-inline: var(--link-pad);
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
