@@ -190,9 +190,9 @@ export const adminNl: typeof adminDe = {
     flags: 'Schakelen',
     fees: 'Vergoedingen',
     notices: 'Aankondigingen',
-    flagsText:
-      'Voor noodgevallen. Een schakelaar is direct van toepassing en voor iedereen. Bestaande inhoud blijft beschikbaar.',
+    flagsText: 'Voor noodgevallen. Een schakelaar is direct van toepassing en voor iedereen.',
     flag: {
+      football: ['Football Manager', 'Pauzeer clubbladen, studio, imports en OBS.'],
       creator_sign_up: ['Nieuwe makers', 'Uit: niemand kan een nieuwe pagina aanmaken.'],
       checkout: [
         'Afrekenen',

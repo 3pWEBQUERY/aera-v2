@@ -92,6 +92,22 @@ const item = z.discriminatedUnion('kind', [
 
 /** Schema `CheckoutInput`. Rabatte beim Kündigen kommen mit ihrem eigenen Teil. */
 export const checkoutInput = z.strictObject({
+  football: z
+    .strictObject({
+      slug: z.string().regex(/^[a-z0-9-]{2,59}$/),
+      seat: z.uuid().optional(),
+      episode: z.int().positive().optional(),
+      stand: z.uuid().optional(),
+      section: z
+        .string()
+        .regex(/^[a-z]{2,24}$/)
+        .optional(),
+      detail: z
+        .string()
+        .regex(/^[a-zA-Z0-9._-]{1,64}$/)
+        .optional(),
+    })
+    .optional(),
   creator_id: z.uuid(),
   item,
   currency: z.enum(['CHF', 'EUR', 'USD']),

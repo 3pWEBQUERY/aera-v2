@@ -104,6 +104,45 @@ interface Notice extends PushText {
 const notices: {
   [K in PushJob['kind']]: (db: Db, job: Extract<PushJob, { kind: K }>) => Promise<Notice | null>;
 } = {
+  async football(db, { id }) {
+    // Push text is deliberately neutral, even if the subscriber has read ahead.
+    // Check both the live event and explicit book/topic consent at delivery.
+    const [row] = await db.$queryRaw<
+      { user_id: string; creator_id: string; locale: string }[]
+    >`select r.user_id,b.creator_id,u.locale
+      from fm_notices n join fm_readers r using(user_id,book_id) join users u on u.id=r.user_id and u.status='active'
+      join fm_books b on b.id=r.book_id join fm_studios st on st.creator_id=b.creator_id and st.enabled
+      join creators c on c.id=b.creator_id and c.status='published'
+      where n.id=${id}::uuid and n.read_at is null and not r.blocked and n.kind=any(r.topics) and 'push'=any(r.topics)
+      and exists(select 1 from feature_flags where key='football' and enabled)
+      and exists(select 1 from fm_snapshots s where s.book_id=n.book_id and s.withdrawn_at is null and s.release_at<=now() and (
+      (n.kind='edition' and 'edition-'||s.lineage=n.event_key) or
+      (s.episode<=r.episode and (
+       (n.kind='digest' and s.release_at>=greatest(r.arrived_at,((case when n.kind='digest' then substring(n.event_key from 8)::date end)-7)::timestamptz) and s.release_at<(case when n.kind='digest' then substring(n.event_key from 8)::date end)) or
+       (n.kind='result' and exists(select 1 from fm_rounds o join fm_snapshots a on a.id=o.snapshot_id and a.withdrawn_at is null and a.release_at<=now() and a.episode<=r.episode
+           where o.id::text=n.event_key and o.book_id=b.id and o.resolved_id=s.id and o.published_at<=now())) or
+       (n.kind='sponsor' and exists(select 1 from fm_seats p join fm_rounds o on o.id=p.round_id where 'sponsor-'||p.id=n.event_key and p.status='active' and p.until_at>now() and p.user_id=r.user_id and o.snapshot_id=s.id))
+      ))))`;
+    if (!row) return null;
+    const texts: Record<string, string> = {
+      de: 'In deinem Vereinsheft gibt es Neuigkeiten.',
+      en: 'There is news in your club magazine.',
+      es: 'Hay novedades en tu revista del club.',
+      fr: 'Du nouveau dans ton magazine du club.',
+      it: 'Ci sono novità nella rivista del club.',
+      nl: 'Er is nieuws in je clubblad.',
+      pt: 'Há novidades na revista do clube.',
+    };
+    return {
+      user_id: row.user_id,
+      creator_id: row.creator_id,
+      pref: 'new_post',
+      tag: 'football-' + id,
+      title: 'Ovateo',
+      body: texts[row.locale] ?? texts.en!,
+      path: '/mein-heft',
+    };
+  },
   async new_post(db, { id, user_id }) {
     const post = await db.posts.findFirst({
       where: { id, status: 'published', deleted_at: null, creators: { status: 'published' } },
@@ -391,4 +430,20 @@ export async function queueLivePushes(
     where exists (select 1 ${devices(Prisma.sql`p.id`)}) and ${wanted(Prisma.sql`p.id`, creator, 'live')}`;
   for (let i = 0; i < people.length; i += BATCH)
     await add(people.slice(i, i + BATCH).map(({ user_id }) => ({ kind: 'live', id: creator_id, user_id })));
+}
+
+export async function queueFootballPushes(db: Db, enqueue: (jobs: PushJob[]) => Promise<unknown>) {
+  const batch = await db.$queryRaw<
+    { id: string; send: boolean }[]
+  >`select n.id,coalesce(not r.blocked and n.kind=any(r.topics) and 'push'=any(r.topics) and n.created_at>now()-interval '24 hours',false) as send
+ from fm_notices n left join fm_readers r using(book_id,user_id)
+ where n.push_queued_at is null and n.read_at is null order by n.created_at,n.id limit 250`;
+  const jobs = batch.filter((n) => n.send).map(({ id }) => ({ kind: 'football' as const, id }));
+  if (jobs.length) await enqueue(jobs);
+  // BullMQ's job ID is the notice ID, so retrying an interrupted batch is safe.
+  if (batch.length)
+    await db.fm_notices.updateMany({
+      where: { id: { in: batch.map((n) => n.id) }, push_queued_at: null },
+      data: { push_queued_at: new Date() },
+    });
 }

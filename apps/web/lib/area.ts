@@ -33,6 +33,7 @@ import type {
 /** Alles, was «Mein Bereich» zeigt. Nach jeder Änderung lädt die Seite diesen Stand neu. */
 export interface AreaData {
   helpUrl: string;
+  football: boolean;
   user: User;
   creator: Creator;
   theme: Theme;
@@ -133,6 +134,7 @@ async function areaData(path: string): Promise<AreaData> {
   ]);
   return {
     helpUrl: await helpUrl(),
+    football: !!(await serverApi<{ enabled: boolean }>('/fm/index?status=1', 'null'))?.enabled,
     user,
     creator,
     theme,
@@ -181,6 +183,7 @@ async function loadTeamArea(user: User, path: string): Promise<AreaData> {
   const consent = step('guardian_consent');
   return {
     helpUrl: await helpUrl(),
+    football: !!(await serverApi<{ enabled: boolean }>('/fm/index?status=1', 'null'))?.enabled,
     user,
     creator,
     theme,

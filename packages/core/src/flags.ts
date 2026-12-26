@@ -1,5 +1,5 @@
-/** Schalter im Admin-Bereich (A-9). Jeder stoppt nur Neues; was schon da ist, bleibt erreichbar. */
-export const FLAGS = ['creator_sign_up', 'checkout', 'uploads', 'comments'] as const;
+/** Schalter im Admin-Bereich (A-9). Football sperrt auch Lesezugriffe, die übrigen stoppen nur neue Vorgänge. */
+export const FLAGS = ['creator_sign_up', 'checkout', 'uploads', 'comments', 'football'] as const;
 export type Flag = (typeof FLAGS)[number];
 
 export const MESSAGE_AUDIENCES = ['all', 'creators', 'fans'] as const;

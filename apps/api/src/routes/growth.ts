@@ -44,7 +44,8 @@ const visit = z.strictObject({
   tracking_code: z.string().max(40).optional(),
   post_id: z.uuid().optional(),
   /** Aufruf der Link-Seite; sie zählt zusätzlich für sich. */
-  page: z.literal('links').optional(),
+  page: z.enum(['links', 'football']).optional(),
+  book: z.uuid().optional(),
   slug: z.string().max(40).default(''),
 });
 
@@ -168,6 +169,25 @@ export async function growthRoutes(app: App) {
       if (creator.status !== 'published' || !countable(creator.id, auth, agent))
         return reply.code(204).send();
 
+      if (request.body.page === 'football') {
+        const id = request.body.book;
+        const now = new Date();
+        if (
+          id &&
+          (await db.fm_books.count({
+            where: {
+              id,
+              creator_id: creator.id,
+              fm_studios: { enabled: true },
+              fm_snapshots: { some: { withdrawn_at: null, release_at: { lte: now } } },
+            },
+          })) &&
+          (await db.feature_flags.findUnique({ where: { key: 'football' } }))?.enabled
+        ) {
+          await addDaily(db, creator.id, toLocal(now, STATS_ZONE).day, 'fm_views', id);
+        }
+        return reply.code(204).send();
+      }
       if (auth) await recordActivity(db, creator.id, auth.userId);
 
       const from = referrer && URL.canParse(referrer) ? new URL(referrer).origin : undefined;

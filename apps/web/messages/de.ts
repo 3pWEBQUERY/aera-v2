@@ -1,3 +1,4 @@
+import { football } from './fm';
 import { shopDe } from './shop-de';
 import { helpDe } from './help-de';
 import { alertsDe } from './alerts-de';
@@ -41,6 +42,7 @@ import { sidebarDe } from './sidebar';
 import { studioDe } from './studio-de';
 
 export const de = {
+  fm: football('de'),
   shop: shopDe,
   help: helpDe,
   ...onboardingDe,

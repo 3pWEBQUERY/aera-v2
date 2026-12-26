@@ -28,6 +28,12 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
     konto: Prisma.sql`select id, email, email_verified_at, display_name,
         (select file_name from media_assets where id = users.avatar_media_id) as profilbild, birth_date, locale, color_mode, time_zone, country, created_at
       from users where id = ${user}`,
+    heftvorschauen: Prisma.sql`select book_id,episode,created_at from fm_previews where user_id=${user}`,
+    heftmeldungen: Prisma.sql`select book_id,kind,created_at,read_at from fm_notices where user_id=${user}`,
+    vereinshefte: Prisma.sql`select book_id,episode,saved,topics,favorite from fm_readers where user_id=${user}`,
+    mein_heft: Prisma.sql`select content,updated_at from fm_private where user_id=${user}`,
+    vereinsbeitraege: Prisma.sql`select kind,body,created_at,state from fm_entries where user_id=${user}`,
+    patenschaften: Prisma.sql`select player,status,created_at,until_at from fm_seats where user_id=${user}`,
     anmeldungen: Prisma.sql`select host(ip) as ip, user_agent, created_at, last_seen_at, revoked_at from sessions where user_id = ${user}`,
     passkeys: Prisma.sql`select label, created_at, last_used_at from passkeys where user_id = ${user}`,
     verknuepfte_anbieter: Prisma.sql`select provider, subject as kennung, created_at from oauth_accounts where user_id = ${user}`,

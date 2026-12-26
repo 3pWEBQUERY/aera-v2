@@ -1,3 +1,4 @@
+import { pendingFootball } from '@aera/db/football';
 import { notifyAlert } from '@aera/core/alerts';
 import { announceHighlights, missingFilters } from './media-tools';
 import {
@@ -120,7 +121,7 @@ import { sendModerationEmail } from './moderation-email';
 import { createPayments } from './payments';
 import { endUnpaidPlans, sendPlanEmail } from './plan';
 import { exportPersonalData } from './personal-data';
-import { createPush, queueLivePushes, queuePostPushes, sendPushNotice } from './push';
+import { createPush, queueFootballPushes, queueLivePushes, queuePostPushes, sendPushNotice } from './push';
 import { queuePostEmails, sendPostEmail } from './post-email';
 import { sendCommunityEmail } from './community-email';
 import { fetchLinkPreview, loadPage } from './link-preview';
@@ -496,6 +497,11 @@ const workers = [
     exchange_rates: () => saveExchangeRates(db),
     publish_posts: async () => {
       await publishDuePosts(db);
+      await db
+        .$transaction((tx) => pendingFootball(tx), { timeout: 30000 })
+        .catch((err) => log.error({ err }, 'Vereinshefte'));
+      if (push)
+        await queueFootballPushes(db, addPushes).catch((err) => log.error({ err }, 'Vereinsheft Push'));
       await dueBoxes(db).catch((err) => log.error({ err }, 'Monatspakete'));
       await sendShopMail(deps).catch((err) => log.error({ err }, 'Bestellnachrichten'));
       await applyLaterPrices(db);

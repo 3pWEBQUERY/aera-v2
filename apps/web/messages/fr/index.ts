@@ -1,3 +1,4 @@
+import { football } from '../fm';
 import { shopFr } from './shop-fr';
 import { helpFr } from './help-fr';
 import { alertsFr } from './alerts-fr';
@@ -42,6 +43,7 @@ import { sidebarFr } from './sidebar';
 import { studioFr } from './studio-fr';
 
 export const fr: Messages = {
+  fm: football('fr'),
   shop: shopFr,
   help: helpFr,
   ...onboardingFr,

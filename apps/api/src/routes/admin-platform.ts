@@ -89,6 +89,10 @@ export async function adminPlatformRoutes(app: App) {
           data: { enabled, updated_by: userId, updated_at: new Date() },
         });
         if (known.enabled !== enabled) {
+          if (key === 'football' && !enabled) {
+            await tx.fm_studios.updateMany({ data: { token_hash: null } });
+            await tx.fm_stream.updateMany({ where: { shown_at: null }, data: { shown_at: new Date() } });
+          }
           await audit(tx, request, {
             action: `flag.${enabled ? 'on' : 'off'}`,
             target_type: 'feature_flag',

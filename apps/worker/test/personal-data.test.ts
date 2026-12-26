@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createMemoryStorage } from '@aera/core/testing';
 import { createDb, type Db } from '@aera/db';
+import { anonymizeAccount } from '@aera/db/deletion';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { sendDeletionEmail } from '../src/deletion-email';
@@ -90,6 +91,96 @@ it('schreibt die eigenen Daten in eine Datei, aber keine von anderen', async () 
   expect(text).not.toContain('mira@example.com');
   expect(sent.at(-1)).toMatchObject({ to: 'lea@example.com', subject: 'Deine Daten sind bereit' });
   expect(await db.export_jobs.findUnique({ where: { id } })).toMatchObject({ status: 'ready' });
+});
+
+it('trennt Heftdaten im Export und entfernt bei Kontolöschung auch vorgemerkte Zitate', async () => {
+  const { id: owner } = await db.users.create({ data: { email: 'redaktion@example.test' } });
+  const { id: fan } = await db.users.create({ data: { email: 'fan@example.test' } });
+  const { id: creator_id } = await db.creators.create({
+    data: { owner_user_id: owner, handle: 'stadion', name: 'Im Stadion', status: 'published' },
+  });
+  await db.fm_studios.create({
+    data: { creator_id, enabled: true, token_hash: Buffer.from('studio-secret') },
+  });
+  const { id: book_id } = await db.fm_books.create({
+    data: { creator_id, title: 'Heft', slug: 'heft', color: '#144223', mode: 'career' },
+  });
+  const { id: snapshot_id } = await db.fm_snapshots.create({
+    data: {
+      book_id,
+      digest: 'test',
+      world: 'eins',
+      episode: 8,
+      season: '2027',
+      game_day: new Date(),
+      content: { title: 'Geheimer Entwurf' },
+      editorial: {},
+    },
+  });
+  const closes_at = new Date(Date.now() + 86_400_000);
+  const { id: round_id } = await db.fm_rounds.create({
+    data: { book_id, snapshot_id, kind: 'scouts', rules: {}, closes_at },
+  });
+  const { id: sponsor } = await db.fm_rounds.create({
+    data: { book_id, snapshot_id, kind: 'sponsor', rules: {}, closes_at },
+  });
+  for (const user_id of [fan, owner]) {
+    const reader = { user_id, book_id, episode: user_id === fan ? 8 : 21 };
+    const quote = user_id === fan ? 'Mein Tipp' : 'Fremder Tipp';
+    await db.fm_readers.create({ data: { ...reader, favorite: true, topics: ['results'] } });
+    await db.fm_previews.create({ data: reader });
+    await db.fm_private.create({
+      data: { user_id, content: { name: user_id === fan ? 'Mein Paket' : 'Anderes Paket' } },
+    });
+    await db.fm_notices.create({ data: { user_id, book_id, kind: 'results', event_key: 'runde' } });
+    await db.fm_eligible.create({ data: { user_id, round_id } });
+    await db.fm_seats.create({
+      data: {
+        user_id,
+        round_id: sponsor,
+        player: user_id === fan ? 'p1' : 'p2',
+        slot: 1,
+        status: 'active',
+        until_at: closes_at,
+      },
+    });
+    const { id: entry_id } = await db.fm_entries.create({
+      data: { user_id, book_id, snapshot_id, round_id, kind: 'answer', body: { quote }, approval: true },
+    });
+    await db.fm_stream.create({
+      data: { creator_id, snapshot_id, entry_id, event_key: entry_id, payload: { quote } },
+    });
+  }
+  const { id } = await db.export_jobs.create({ data: { requested_by: fan, kind: 'personal_data' } });
+  expect(await exportPersonalData(deps(), { id })).toBe('ready');
+  const text = files.get(`exports/${id}.json`)!.toString();
+  expect(JSON.parse(text)).toMatchObject({
+    vereinshefte: [{ book_id, episode: 8, favorite: true, topics: ['results'] }],
+    heftvorschauen: [{ book_id, episode: 8 }],
+    heftmeldungen: [{ book_id, kind: 'results' }],
+    mein_heft: [{ content: { name: 'Mein Paket' } }],
+    vereinsbeitraege: [{ body: { quote: 'Mein Tipp' } }],
+    patenschaften: [{ player: 'p1' }],
+  });
+  expect(text).not.toMatch(/Fremder Tipp|Anderes Paket|Geheimer Entwurf|studio-secret/);
+  await db.$transaction((tx) => anonymizeAccount(tx, fan));
+  for (const user_id of [fan, owner]) {
+    const where = { user_id };
+    const counts = await Promise.all([
+      db.fm_readers.count({ where }),
+      db.fm_previews.count({ where }),
+      db.fm_private.count({ where }),
+      db.fm_notices.count({ where }),
+      db.fm_eligible.count({ where }),
+      db.fm_entries.count({ where }),
+      db.fm_seats.count({ where }),
+    ]);
+    expect(counts).toEqual(Array(counts.length).fill(user_id === fan ? 0 : 1));
+  }
+  expect(await db.fm_stream.findMany({ where: { creator_id } })).toMatchObject([
+    { payload: { quote: 'Fremder Tipp' } },
+  ]);
+  expect(await db.fm_snapshots.count({ where: { book_id } })).toBe(1);
 });
 
 it('bestätigt den Antrag auf Löschung mit dem Datum', async () => {

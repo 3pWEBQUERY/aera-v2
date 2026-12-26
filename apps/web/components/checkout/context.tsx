@@ -54,7 +54,14 @@ export function CheckoutProvider({
     const token = url.searchParams.get('kasse');
     if (!token) return;
     // Stripe hängt eigene Angaben an, die niemand teilen soll.
-    history.replaceState(null, '', url.pathname);
+    if (
+      url.pathname.includes('/vereinsheft/') ||
+      (url.pathname.split('/').length === 3 && url.hostname.startsWith('fm.'))
+    ) {
+      for (const key of Array.from(url.searchParams.keys()))
+        if (!['episode', 'stand', 'section', 'detail'].includes(key)) url.searchParams.delete(key);
+      history.replaceState(null, '', url);
+    } else history.replaceState(null, '', url.pathname);
     setOpen({ returned: token });
   }, []);
 

@@ -46,6 +46,19 @@ it('macht aus einer Eingabe eine Adresse im Web', () => {
     expect(webAddress(wrong), wrong).toBeNull();
 });
 
+it('behält Heft, Lesestand und Sprungziel in der installierten Web-App bei', () => {
+  const origin = 'https://aera.example';
+  const fm = 'https://fm.aera.example';
+  expect(appPath(origin, fm + '/')).toBe('/fm');
+  expect(handleOf(origin, fm)).toBeNull();
+  expect(handleOf(origin, fm + '/mira/anpfiff')).toBe('mira');
+  for (const url of [fm + '/mira/anpfiff/', 'https://mira.aera.example/vereinsheft/anpfiff']) {
+    expect(appPath(origin, url + '?episode=8#team')).toBe('/c/mira/vereinsheft/anpfiff?episode=8#team');
+  }
+  expect(appPath(origin, fm + '/mira/anpfiff/extra')).toBeNull();
+  expect(appPath(origin, fm + '/mira/%2F')).toBeNull();
+});
+
 it('hält Creator-Seiten in der Web-App auf der Hauptdomain', () => {
   const path = (address: string) => appPath('https://aera.example', address);
   expect(path('https://mira.aera.example/')).toBe('/c/mira');

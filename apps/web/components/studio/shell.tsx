@@ -20,6 +20,7 @@ export type StudioView =
   | 'comments'
   | 'calendar'
   | 'collections'
+  | 'football'
   | 'highlights'
   | 'courses'
   | 'inbox'
@@ -69,6 +70,7 @@ const ITEMS: Record<StudioView, Item> = {
   comments: { key: 'comments', href: '/studio/kommentare', icon: 'text' },
   calendar: { key: 'calendar', href: '/studio/kalender', icon: 'calendar' },
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
+  football: { key: 'football', href: '/studio/football-manager', icon: 'target' },
   highlights: { key: 'highlights', href: '/studio/highlights', icon: 'video' },
   courses: { key: 'courses', href: '/studio/kurse', icon: 'education' },
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
@@ -121,7 +123,7 @@ const GROUP_ICONS: Record<GroupKey, IconName> = {
 };
 
 /** Zeigt nur, was eingeschaltet ist (SN-2) und was die Rolle im Team erlaubt (ST-9). */
-function menu({ creator, features, user }: AreaData): { group?: GroupKey; items: Item[] }[] {
+function menu({ creator, features, user, football }: AreaData): { group?: GroupKey; items: Item[] }[] {
   const on = (...keys: string[]) => features.some((f) => f.enabled && keys.includes(f.key));
   const selling = on('memberships', 'shop', 'tips', 'courses');
   const all: { group?: GroupKey; items: (Item | false)[] }[] = [
@@ -131,6 +133,7 @@ function menu({ creator, features, user }: AreaData): { group?: GroupKey; items:
       items: [
         ...(on('posts') ? [ITEMS.posts, ITEMS.calendar, ITEMS.collections, ITEMS.highlights] : []),
         on('courses') && ITEMS.courses,
+        football && ITEMS.football,
       ],
     },
     {
@@ -269,19 +272,21 @@ export function Shell({
   );
   const status = user.team ? t.inTeam : t.pageStatus[creator.status];
   const nameOf = (key: StudioView) =>
-    key === 'tariff'
-      ? t.tariff.title
-      : key === 'promos'
-        ? promos.title
-        : key === 'postDisplay'
-          ? postDisplay.title
-          : key === 'avatars'
-            ? avatars.title
-            : key === 'goal'
-              ? goals.section
-              : key === 'highlights'
-                ? highlights.title
-                : t[key];
+    key === 'football'
+      ? 'Football Manager'
+      : key === 'tariff'
+        ? t.tariff.title
+        : key === 'promos'
+          ? promos.title
+          : key === 'postDisplay'
+            ? postDisplay.title
+            : key === 'avatars'
+              ? avatars.title
+              : key === 'goal'
+                ? goals.section
+                : key === 'highlights'
+                  ? highlights.title
+                  : t[key];
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   const item = ({ key, href, icon }: Item): NavItem => ({

@@ -1,0 +1,915 @@
+import { Client } from 'pg';
+import { env } from '../playwright.config';
+import { mkdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { season } from '../../../packages/core/test/fm-fixture';
+import {
+  expect,
+  expectAccessible,
+  openArea,
+  publishPage,
+  send,
+  test,
+  newEmail,
+  linkFor,
+  requestLink,
+  openCheckout,
+  setUpPayouts,
+} from './helpers';
+import { visitor } from './shop';
+
+test('Vereinsheft · lokal prüfen, freigeben, Partie und Spielerakte öffnen', async ({
+  page,
+  baseURL,
+  browser,
+}, testInfo) => {
+  test.setTimeout(120000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const dir = process.env.FM_SCREENSHOTS;
+  const shot = async (name: string) => {
+    if (!dir) return;
+    await mkdir(dir, { recursive: true });
+    await page.screenshot({
+      path: join(dir, testInfo.project.name + '-' + name + '.png'),
+      animations: 'disabled',
+    });
+  };
+  await page.goto('/studio/football-manager');
+  const ui = page.locator('.fm');
+  await expect(ui.getByRole('button', { name: 'Football Manager aktivieren' })).toBeVisible();
+  await ui.getByRole('button', { name: 'Football Manager aktivieren' }).click();
+  await ui.getByLabel('Titel', { exact: true }).fill('Flutlicht am Fluss');
+  await ui.locator('input[name=slug]').fill('flutlicht');
+  await ui
+    .getByLabel(/Öffentlicher Anriss/)
+    .fill('Die Karriere des FC Flussstadt aus der Sicht der Tribüne.');
+  const picture = async (color: string) =>
+    Buffer.from(
+      await page.evaluate((color) => {
+        const c = document.createElement('canvas');
+        c.width = 960;
+        c.height = 640;
+        const g = c.getContext('2d')!;
+        g.fillStyle = color;
+        g.fillRect(0, 0, c.width, c.height);
+        if (color !== '#ff00ff') {
+          g.lineWidth = 5;
+          g.strokeStyle = '#ffffff88';
+          g.strokeRect(42, 42, 876, 556);
+          g.strokeRect(42, 180, 138, 280);
+          g.strokeRect(780, 180, 138, 280);
+          g.beginPath();
+          g.arc(480, 320, 92, 0, Math.PI * 2);
+          g.stroke();
+          g.beginPath();
+          g.moveTo(480, 42);
+          g.lineTo(480, 598);
+          g.stroke();
+        }
+        return c.toDataURL('image/png').split(',')[1]!;
+      }, color),
+      'base64',
+    );
+  await ui.locator('input[name=guest]').check();
+  await ui
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'Feld.png', mimeType: 'image/png', buffer: await picture('#134b32') });
+  await expect
+    .poll(
+      () =>
+        ui
+          .locator('.fm-cover-mini img')
+          .evaluateAll((images) => (images[0] as HTMLImageElement | undefined)?.naturalWidth ?? 0),
+      { timeout: 18000 },
+    )
+    .toBeGreaterThan(0);
+  await ui.getByRole('button', { name: 'Neue Karriere', exact: true }).click();
+  await expect(page).toHaveURL(/book=/);
+  await ui.getByRole('button', { name: 'Spielstände', exact: true }).click();
+  const outbound: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST') outbound.push(request.postData() ?? '');
+  });
+  const file = ui.locator('input[type=file]');
+  // Delay the local runtime to exercise a real worker cancellation even on a warm cache.
+  await page.route(
+    '**/fm-reader/runtime/pyodide.mjs',
+    async (request) => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      await request.continue().catch(() => {});
+    },
+    { times: 1 },
+  );
+  await file.setInputFiles({
+    name: 'cancel.fm',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('cancel-me'),
+  });
+  await ui.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(ui.locator('progress')).toHaveCount(0);
+  await file.setInputFiles({
+    name: 'unknown-save.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...season(), build: '27.9999' })),
+  });
+  await expect(ui.getByRole('alert')).toContainText('Unbekannter Build');
+  await file.setInputFiles({
+    name: 'private-incorrect.fm',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('not a game'),
+  });
+  await expect(ui.getByRole('alert')).toContainText('Datei nicht lesbar', { timeout: 20000 });
+  const packet = season();
+  await file.setInputFiles({
+    name: 'sensitive-save.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(packet)),
+  });
+  await expect(ui.getByText('FC Flussstadt · Dani Schmid')).toBeVisible();
+  expect(outbound.join('')).not.toContain('Nico Blum');
+  await ui.locator('[name=episode]').fill('8');
+  await ui.locator('[name=ok]').check();
+  const imported = page.waitForResponse(
+    (r) => r.url().endsWith('/v1/fm/studio') && r.request().method() === 'POST',
+  );
+  await ui.getByRole('button', { name: 'Entwurf speichern' }).click();
+  const result = await imported;
+  expect(result.status(), await result.text()).toBe(200);
+  const { id: stand } = await result.json();
+  expect(outbound.join('')).not.toMatch(/private-incorrect|sensitive-save|"wage"|"value"|"ca"|"pa"/);
+  const url = '/c/' + handle + '/vereinsheft/flutlicht';
+  await expect((await page.request.get('/v1/fm/read?handle=' + handle + '&slug=flutlicht')).status()).toBe(
+    404,
+  );
+  await ui.getByRole('button', { name: 'Redaktion' }).click();
+  await ui.locator('input[name=headline]').fill('Später Sieg im Auenpark');
+  await ui
+    .locator('textarea[name=story]')
+    .fill('Nico eröffnet den Abend mit einem Treffer. In der 79. Minute entscheidet Emil Wild das Spiel.');
+  await ui.locator('[name=teaser]').fill('Zwei Talente, zwei Tore und drei Punkte zum Saisonstart.');
+  await ui
+    .getByLabel('Video oder Clip mit Zeitmarke', { exact: true })
+    .fill('https://youtu.be/test-video?t=83');
+  await ui
+    .locator('input[type=file]')
+    .last()
+    .setInputFiles({ name: 'Video.png', mimeType: 'image/png', buffer: await picture('#174365') });
+  await expect(ui.locator('input[name=thumbnail]')).not.toHaveValue('');
+  await ui.getByRole('button', { name: /Saison · Entwurf/ }).click();
+  await expect(ui.locator('textarea[name=paper]')).toHaveValue(/FC Flussstadt/);
+  const save = page.waitForResponse(
+    (r) => r.url().endsWith('/v1/fm/studio') && r.request().method() === 'POST',
+  );
+  await ui.getByRole('button', { name: 'Speichern', exact: true }).click();
+  expect((await save).ok()).toBeTruthy();
+  const release = page.waitForResponse(
+    (r) => r.url().endsWith('/v1/fm/studio') && r.request().method() === 'POST',
+  );
+  await ui.getByRole('button', { name: 'Veröffentlichen', exact: true }).click();
+  expect((await release).ok()).toBeTruthy();
+  await page.reload();
+  await expect(ui.getByRole('button', { name: 'Redaktion' })).toBeVisible();
+  await ui.getByRole('button', { name: 'Redaktion' }).click();
+  await expect(ui.getByText('Freigabe zurückziehen')).toBeVisible();
+  const book = new URL(page.url()).searchParams.get('book');
+  await shot('studio');
+  await page.goto(url);
+  await expect(page.getByRole('heading', { name: 'Später Sieg im Auenpark' })).toBeVisible();
+  await expect(ui.locator('.fm-video img')).toBeVisible();
+  await expect(ui.locator('.fm-video')).toHaveAttribute('href', 'https://youtu.be/test-video?t=83');
+  await shot('heft');
+  await expectAccessible(page);
+  const originalTheme = await page.evaluate(() => {
+    const root = document.documentElement;
+    const old = root.getAttribute('data-theme');
+    root.dataset.theme = 'dark';
+    return old;
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+  await expectAccessible(page);
+  await shot('nacht');
+  await page.evaluate((old) => {
+    if (old) document.documentElement.setAttribute('data-theme', old);
+    else document.documentElement.removeAttribute('data-theme');
+  }, originalTheme);
+  await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
+  const report = ui.getByRole('link', { name: /Zum Spielbericht/ });
+  await report.focus();
+  await expect(report).toBeFocused();
+  await report.press('Enter');
+  await expect(ui.getByRole('heading', { name: /FC Flussstadt 2 : 1/ })).toBeVisible();
+  const nico = ui.getByRole('link', { name: 'Nico Blum' }).first();
+  await nico.focus();
+  await nico.press('Enter');
+  await expect(ui.getByRole('heading', { name: 'Nico Blum' })).toBeVisible();
+  await shot('akte');
+  await expectAccessible(page);
+  await page.goBack();
+  await expect(ui.getByRole('heading', { name: /FC Flussstadt 2 : 1/ })).toBeVisible();
+  const edit = (body: object) => send(page, 'POST', '/fm/studio', { ...body, book });
+  const deadline = new Date(Date.now() + 86400000).toISOString();
+  await edit({
+    op: 'round',
+    stand,
+    input: {
+      kind: 'scouts',
+      players: ['p0', 'p1', 'p2'],
+      title: 'Wer sammelt bis zur Winterpause die meisten Ligaminuten?',
+      team: '10',
+      target: season(21).day,
+      deadline,
+    },
+  });
+  await page.goto(url + '?section=community');
+  await expect(ui.getByText('Wer sammelt bis zur Winterpause die meisten Ligaminuten?')).toBeVisible();
+  await ui.locator('[name=player][value=p1]').check();
+  await ui.locator('input[name=text]').fill('Gute Form im August');
+  await shot('scouts');
+  await expectAccessible(page);
+  await ui.getByRole('button', { name: 'Absenden' }).click();
+  await expect(ui.getByText(/Deine Wahl/)).toBeVisible();
+  await edit({
+    op: 'round',
+    stand,
+    input: {
+      kind: 'sponsor',
+      players: ['p1'],
+      title: 'Talente am Fluss',
+      terms: 'Bis zum Saisonende',
+      deadline,
+    },
+  });
+  await page.goto(url + '?section=sponsors&detail=p1');
+  await ui.getByRole('button', { name: 'Patenschaft übernehmen' }).click();
+  await expect(ui.getByText(/Mein Spieler · Nico Blum/)).toBeVisible();
+  const memory = page.waitForEvent('download');
+  await ui.getByRole('button', { name: /Erinnerungskarte/ }).click();
+  expect(await (await memory).failure()).toBeNull();
+  const nextPacket = season(21);
+  const semi = {
+    ...nextPacket.matches[0]!,
+    competition: 'Nordpokal',
+    stage: 'Halbfinale',
+    day: '2027-12-01',
+    advancesTo: 'end',
+  };
+  nextPacket.matches.push(
+    { ...semi, id: 'a' },
+    { ...semi, id: 'b', home: 'SV Hafen', away: 'FC Nord' },
+    { ...semi, id: 'end', day: '2027-12-12', stage: 'Finale', away: 'SV Hafen', advancesTo: undefined },
+  );
+  const second = await edit({ op: 'import', episode: 21, packet: nextPacket, confirm: true });
+  await edit({ op: 'release', stand: second.id });
+  await page.goto(url + '?section=honours');
+  await expect(ui.getByText('Winterrekord')).toHaveCount(0);
+  await ui.locator('.fm-progress summary').click();
+  await ui.locator('[name=episode]').fill('21');
+  await ui.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(ui.locator('.fm-progress summary')).toContainText('Folge 21');
+  await page.goto(url + '?section=honours');
+  await expect(ui.getByText('Winterrekord')).toBeVisible();
+  await page.goto(url + '?section=profiles&detail=p1');
+  await expect(ui.locator('.fm-bars meter')).toHaveCount(2);
+  await expectAccessible(page);
+  await page.goto(url + '?section=squad');
+  const searchPlayer = ui.getByRole('textbox', { name: 'Im Heft suchen' });
+  await searchPlayer.fill('Nico');
+  await ui.getByRole('link', { name: 'Nico Blum', exact: true }).first().click();
+  await expect(ui.getByRole('heading', { name: 'Nico Blum' })).toBeVisible();
+  await page.goBack();
+  await expect(searchPlayer).toHaveValue('Nico');
+  await page.goto(url + '?section=season');
+  await expect(ui.getByRole('table')).toBeVisible();
+  await expect(ui.getByRole('region', { name: 'Pokalbaum' }).getByRole('link')).toHaveCount(3);
+  await expectAccessible(page);
+  const cup = ui.getByRole('region', { name: 'Pokalbaum' });
+  await cup.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await shot('pokal');
+  await cup.focus();
+  await page.keyboard.press('Tab');
+  await expect(cup.getByRole('link').first()).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/detail=a(&|$)/);
+  await expect(ui.getByRole('heading', { name: /FC Flussstadt 2 : 1/ })).toBeVisible();
+  const proposal = await send(page, 'POST', '/fm/fan', {
+    op: 'entry',
+    book,
+    stand: second.id,
+    kind: 'transfer',
+    body: { text: 'Schneller Stürmer', player: 'p13', position: 'ST', estimate: 2500000 },
+  });
+  await edit({ op: 'moderate', entry: proposal.id, state: 'approved' });
+  await page.goto(url + '?section=market');
+  await ui.getByLabel('Mein Budgetrahmen').fill('2000000');
+  await ui.getByRole('checkbox', { name: /Vergleich · Valentin/ }).check();
+  await expect(ui.getByText(/Budget überschritten/)).toBeVisible();
+  await ui
+    .getByRole('region', { name: 'Beobachtungsliste' })
+    .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await shot('markt');
+  await expectAccessible(page);
+  await page.goto(url + '?section=community');
+  await ui.getByRole('button', { name: 'Lösung anzeigen' }).click();
+  await expect(ui.getByRole('button', { name: 'Nächste Frage' })).toBeVisible();
+  await page.goto(url + '?section=journey');
+  await expect(ui.locator('.fm-leg')).toHaveCount(1);
+  await page.goto(url + '?section=lineup');
+  await ui.getByLabel('Stationsvorlage').selectOption({ index: 1 });
+  await ui.getByLabel('Beste belegte Liganote').check();
+  await ui.getByLabel('Kapitän').selectOption('p1');
+  await ui.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(ui.getByRole('button', { name: 'Teilen', exact: true })).toBeVisible();
+  await ui
+    .locator('.fm-pitch')
+    .first()
+    .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await shot('traumelf');
+  const secret = await picture('#ff00ff');
+  await ui
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'p1.png', mimeType: 'image/png', buffer: secret });
+  await expect(ui.locator('.fm-pitch img').first()).toBeVisible();
+  for (const kind of ['Feed', 'Story']) {
+    const download = page.waitForEvent('download');
+    await ui.getByRole('button', { name: kind + ' ↓', exact: true }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toContain(kind.toLowerCase() + '.png');
+    expect(await file.failure()).toBeNull();
+    const png = await readFile(await file.path());
+    const image = await page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + data;
+      await image.decode();
+      const c = document.createElement('canvas');
+      c.width = image.width;
+      c.height = image.height;
+      const g = c.getContext('2d')!;
+      g.drawImage(image, 0, 0);
+      const pixels = g.getImageData(0, 0, c.width, c.height).data;
+      let local = 0;
+      for (let i = 0; i < pixels.length; i += 4)
+        if (pixels[i] === 255 && pixels[i + 1] === 0 && pixels[i + 2] === 255) local++;
+      return [image.width, image.height, local];
+    }, png.toString('base64'));
+    expect(image).toEqual([1080, kind === 'Feed' ? 1350 : 1920, 0]);
+    expect(outbound.join('')).not.toMatch(/p1\.png|blob:|data:image\/png;base64/i);
+  }
+  await ui.getByRole('button', { name: 'Teilen', exact: true }).click();
+  const share = await ui.getByRole('textbox', { name: 'Teilen' }).inputValue();
+  const visitor = await browser.newPage();
+  try {
+    await visitor.goto(new URL(url + '?section=lineup', baseURL).href);
+    await visitor.getByLabel('Stationsvorlage').selectOption({ index: 1 });
+    await visitor.getByLabel('Beste belegte Liganote').check();
+    await expect(visitor.locator('.fm-pitch button')).toHaveCount(11);
+    await expect(visitor.locator('.fm-pitch img')).toHaveCount(0);
+    await visitor.goto(share);
+    await expect(visitor.locator('.fm-pitch button')).toHaveCount(11);
+    await expect(visitor.locator('.fm-pitch button').first()).toBeDisabled();
+    await ui.getByRole('button', { name: 'Widerrufen', exact: true }).click();
+    await expect(ui.getByRole('textbox', { name: 'Teilen' })).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        const u = new URL(share);
+        return (
+          await visitor.request.get(
+            baseURL + '/v1/fm/read?handle=' + handle + '&slug=flutlicht&share=' + u.searchParams.get('share'),
+          )
+        ).status();
+      })
+      .toBe(404);
+    const source = await send(page, 'POST', '/fm/studio', { op: 'overlay', action: 'rotate' });
+    await send(page, 'POST', '/fm/studio', { op: 'overlay', action: 'test' });
+    await visitor.goto(baseURL + '/fm-obs#' + source.token);
+    await expect(visitor.locator('.fm-obs article')).toContainText('Football Manager · OBS');
+    const next = visitor.waitForResponse((r) => r.url().endsWith('/v1/fm/stream'));
+    await visitor.reload();
+    expect((await (await next).json()).event).toBeNull();
+    await expect(visitor.locator('.fm-obs article')).toHaveCount(0);
+    const revoked = visitor.waitForResponse((r) => r.url().endsWith('/v1/fm/stream') && r.status() === 404);
+    await send(page, 'POST', '/fm/studio', { op: 'overlay', action: 'rotate' });
+    await revoked;
+  } finally {
+    await visitor.close();
+  }
+
+  await page.goto(url + '?section=archive');
+  await ui.getByRole('textbox', { name: 'Im Heft suchen' }).fill('Winterrekord');
+  await ui.getByRole('button', { name: 'Im Heft suchen' }).click();
+  await expect(ui.getByText(/#21 ·/).first()).toBeAttached();
+  const third = await edit({ op: 'import', episode: 22, packet: season(22), confirm: true });
+  await edit({ op: 'release', stand: third.id });
+  await send(page, 'POST', '/fm/fan', { op: 'progress', book, episode: 22 });
+  await page.goto(url + '?section=world');
+  await expect(ui.getByRole('table').first()).toContainText('2027/28');
+  await expect(ui.getByRole('table').first()).toContainText('2028/29');
+  await page.goto(url + '?section=journey');
+  await expect(ui.locator('.fm-leg')).toHaveCount(2);
+  await expect(ui.locator('.fm-leg').last()).toContainText('SV Hafen');
+  await expect(ui.locator('.fm-map a')).toHaveCount(2);
+  await ui.locator('.fm-map a').last().focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#station-1$/);
+  await ui.locator('.fm-map').scrollIntoViewIfNeeded();
+  await shot('stationen');
+  await expectAccessible(page);
+  await ui.locator('.fm-leg').first().getByRole('link', { name: '#8' }).click();
+  await expect(ui.getByRole('heading', { name: 'Später Sieg im Auenpark' })).toBeVisible();
+  await page.goBack();
+  await expect(ui.locator('.fm-leg')).toHaveCount(2);
+  const fm = new URL(baseURL!);
+  fm.hostname = 'fm.' + fm.hostname;
+  await page.goto(fm.origin + '/' + handle + '/flutlicht');
+  await expect(ui.getByRole('heading', { name: 'Flutlicht am Fluss', level: 1 })).toBeVisible();
+  await page.goto(fm.origin + '/' + handle + '/flutlicht?sprache=en');
+  await expect(ui.getByRole('link', { name: 'Match centre', exact: true })).toBeVisible();
+  await page.goto(fm.origin + '/' + handle + '/flutlicht?sprache=de');
+  await page.goto('/mein-heft');
+  await expect(ui.getByText('Privater Kurzblick')).toBeVisible();
+  await ui.locator('input[type=file]').setInputFiles({
+    name: 'local.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(season())),
+  });
+  await expect(ui.locator('[data-fm-quick-view]')).toContainText('Nico Blum');
+  await ui.locator('[data-fm-quick-view] input').fill('Nico');
+  await expect(ui.locator('[data-fm-quick-view] tbody tr')).toHaveCount(1);
+  await ui.locator('[name=ok]').check();
+  await ui.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(ui.getByRole('button', { name: 'Löschen', exact: true })).toBeVisible();
+  const exported = page.waitForEvent('download');
+  await ui.getByRole('button', { name: 'JSON ↓' }).click();
+  expect((await exported).suggestedFilename()).toBe('ovateo.fm.json');
+  page.once('dialog', (d) => d.accept());
+  await ui.getByRole('button', { name: 'Löschen', exact: true }).click();
+  await expect(ui.locator('[data-fm-quick-view]')).toHaveCount(0);
+  await page.goto('/fm');
+  await expect(ui.getByText('Flutlicht am Fluss').first()).toBeVisible();
+  await send(page, 'POST', '/fm/studio', { op: 'enable', enabled: false });
+  expect((await page.request.get('/v1/fm/read?handle=' + handle + '&slug=flutlicht')).status()).toBe(404);
+});
+
+test('Simulation ohne Trainer, zwei Stationen in einer Saison und ein lückenhafter Stand', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const ui = page.locator('.fm');
+  const studio = (data: object) => send(page, 'POST', '/fm/studio', data);
+  const publish = async (book: string, episode: number, packet: ReturnType<typeof season>) => {
+    const { id } = await studio({ op: 'import', book, episode, confirm: true, packet });
+    await studio({ op: 'release', book, stand: id });
+  };
+  await studio({ op: 'enable', enabled: true });
+  const route = '/c/' + handle + '/vereinsheft/';
+  const title = 'Liga ' + 'Nordwest'.repeat(15);
+  const { id: universe } = await studio({ op: 'book', input: { slug: 'welt', title, mode: 'simulation' } });
+  const first = season(21);
+  delete first.manager;
+  delete first.station;
+  first.tables.push({
+    competition: 'Liga Nord',
+    team: '20',
+    name: 'SV Hafen',
+    position: 3,
+    played: 12,
+    points: 9,
+  });
+  first.honours = [{ kind: 'title', title: 'FC Flussstadt gewinnt die Liga Nord' }];
+  for (let i = 1; i <= 19; i++)
+    first.matches.push({
+      ...first.matches[0]!,
+      competition: 'Weltpokal',
+      competitionId: 'cup',
+      id: 'cup' + i,
+      stage: 'Runde ' + i,
+      day: '2027-09-' + String(i).padStart(2, '0'),
+      advancesTo: i < 19 ? 'cup' + (i + 1) : undefined,
+    });
+  const second = season(22);
+  delete second.manager;
+  delete second.station;
+  second.tables.push({
+    competition: 'Liga Nord',
+    team: '10',
+    name: 'FC Flussstadt',
+    position: 3,
+    played: 12,
+    points: 11,
+  });
+  second.honours = [{ kind: 'title', title: 'SV Hafen gewinnt die Liga Nord' }];
+  await publish(universe, 1, first);
+  await publish(universe, 2, second);
+  await page.goto(route + 'welt?section=world');
+  await expect(ui.locator('.fm-mast')).toContainText('SIMULATION');
+  await expect(ui.getByRole('heading', { level: 1 })).toHaveText(title);
+  const compare = ui.getByRole('table').first();
+  await expect(compare.locator('tbody tr')).toHaveCount(6);
+  await expect(ui.getByRole('link', { name: /FC Flussstadt gewinnt/ })).toBeVisible();
+  await expect(ui.getByRole('link', { name: /SV Hafen gewinnt/ })).toBeVisible();
+  const select = ui.getByRole('combobox', { name: 'Mannschaft', exact: true });
+  await select.selectOption('20');
+  await expect(compare.locator('tbody tr')).toHaveCount(2);
+  await expect(compare.locator('tbody tr').first()).toContainText('2028/29');
+  await expect(compare.locator('tbody tr').last()).toContainText('2027/28');
+  await expect(ui.getByRole('table').nth(1)).toContainText('Valentin Winterhalder');
+  await select.selectOption('10');
+  await expect(compare).not.toContainText('SV Hafen');
+  await expect(ui.getByRole('table').nth(1)).toContainText('Jan Haller');
+  await expectAccessible(page);
+  await compare.getByRole('link', { name: /2027-12-24/ }).click();
+  await expect(ui.locator('.fm-progress summary')).toContainText('Folge 1');
+  await expect(ui.getByRole('table').first()).toContainText('FC Flussstadt');
+  await expect(ui.getByRole('table').first()).not.toContainText('2028/29');
+  const bracket = ui.getByRole('region', { name: 'Pokalbaum' });
+  await expect(bracket.locator('li')).toHaveCount(19);
+  const earlier = bracket.getByRole('link', { name: /Frühere Runden/ });
+  await earlier.first().click();
+  await expect(page).toHaveURL(/#cup-cup11$/);
+  await earlier.last().click();
+  await expect(page).toHaveURL(/#cup-cup3$/);
+  await bracket.getByRole('link', { name: 'Spätere Runden →' }).last().click();
+  await expect(page).toHaveURL(/#cup-cup11$/);
+
+  const { id: book } = await studio({ op: 'book', input: { slug: 'wechsel', title: 'Der Wechsel' } });
+  const start = season(8);
+  const moved = season(22);
+  moved.season = start.season;
+  moved.day = '2028-03-12';
+  moved.matches[0]!.day = moved.day;
+  moved.transfers[0]!.day = moved.day;
+  moved.finances[0]!.month = moved.day;
+  moved.matches[0]!.homeGoals = 3;
+  moved.stats[1]!.goals = 9;
+  await publish(book, 8, start);
+  await publish(book, 9, moved);
+  const empty = {
+    ...moved,
+    day: '2028-08-02',
+    season: '2028/29',
+    tables: [],
+    matches: [],
+    stats: [],
+    honours: [],
+    transfers: [],
+    finances: [],
+    coverage: { tables: 'missing' as const, matches: 'missing' as const, stats: 'missing' as const },
+  };
+  await publish(book, 10, empty);
+  await page.goto(route + 'wechsel?section=season');
+  await expect(ui.getByRole('table')).toHaveCount(0);
+  await expect(ui.getByText('Nicht verfügbar', { exact: true }).first()).toBeVisible();
+  await expectAccessible(page);
+  await page.goto(route + 'wechsel?section=journey');
+  const legs = ui.locator('.fm-leg');
+  await expect(legs).toHaveCount(2);
+  for (const [index, club, score, date] of [
+    [0, 'FC Flussstadt', '2 : 1', '2027-08-08'],
+    [1, 'SV Hafen', '3 : 1', '2028-03-12'],
+  ] as const) {
+    const leg = legs.nth(index);
+    await expect(leg).toContainText(club);
+    await expect(leg).toContainText(score);
+    await leg.getByRole('link', { name: '#' + (8 + index), exact: true }).click();
+    await expect(ui.locator('.fm-progress summary')).toContainText(date);
+    await ui.getByRole('link', { name: 'Saison', exact: true }).click();
+    const table = ui.getByRole('table').first();
+    await expect(table).toContainText('2027/28');
+    await expect(table).toContainText(club);
+    await expect(table).not.toContainText(index ? 'FC Flussstadt' : 'SV Hafen');
+    await ui.getByRole('link', { name: 'Kader & Taktik', exact: true }).click();
+    await ui.getByRole('link', { name: 'Nico Blum', exact: true }).first().click();
+    const line = ui
+      .getByRole('table', { name: /Ligawerte unter/ })
+      .locator('tbody tr')
+      .last();
+    await expect(line).toContainText(club);
+    await expect(line.locator('td').nth(4)).toHaveText(index ? '9' : '1');
+    await page.goto(route + 'wechsel?section=journey');
+  }
+});
+
+test('Gastkauf der Vereinszeitung führt nach Zahlungsfehler und erneutem Versuch zur selben Folge', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  await setUpPayouts(page);
+  await send(page, 'PATCH', '/creators/me/features/shop', { enabled: true });
+  await page.goto('/studio/angebote');
+  const editor = page.getByRole('dialog');
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Produkt anlegen' }).click({ timeout: 1000 });
+    await expect(editor).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await editor.getByLabel('Name des Produkts').fill('Sonderausgabe');
+  await editor.getByTestId('product-files').setInputFiles({
+    name: 'sonderheft.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4 Sonderheft'),
+  });
+  await expect(editor.getByText('sonderheft.pdf', { exact: true })).toBeVisible();
+  await editor.getByLabel('Betrag').fill('12');
+  const created = page.waitForResponse(
+    (r) => r.url().endsWith('/v1/products') && r.request().method() === 'POST',
+  );
+  await editor.getByRole('button', { name: 'Veröffentlichen' }).click();
+  const product = await created;
+  expect(product.status()).toBe(201);
+  const product_id = (await product.json()).id;
+  await expect(editor).toBeHidden();
+  const studio = (data: object) => send(page, 'POST', '/fm/studio', data);
+  await studio({ op: 'enable', enabled: true });
+  const { id: book } = await studio({ op: 'book', input: { title: 'Die Sonntagsausgabe', slug: 'zeitung' } });
+  const { id: stand } = await studio({ op: 'import', book, episode: 8, confirm: true, packet: season() });
+  await studio({
+    op: 'edit',
+    book,
+    stand,
+    episode: 8,
+    input: {
+      headline: 'Im Auenpark',
+      teaser: 'Vorschau zum Pokal',
+      paper: 'Der entscheidende Pass von Nico.',
+    },
+  });
+  await studio({
+    op: 'rule',
+    book,
+    input: { section: 'paper', episode: 8, audience: 'offer', product_id, terms: 'Ausgabe zur achten Folge' },
+  });
+  await studio({ op: 'release', book, stand });
+  const fan = await visitor(page);
+  fan.page.setDefaultTimeout(10000);
+  try {
+    const address = '/c/' + handle + '/vereinsheft/zeitung?episode=8&section=paper';
+    await fan.page.goto(address);
+    await expect(fan.page.getByText('Der entscheidende Pass von Nico.')).toHaveCount(0);
+    await expect(fan.page.getByText('Ausgabe zur achten Folge')).toBeVisible();
+    const dialog = await openCheckout(fan.page, /Sonderausgabe.*CHF/);
+    await dialog.getByLabel('E-Mail').fill(newEmail());
+    await dialog.getByLabel('Ich bin mindestens 16 Jahre alt.').check();
+    await dialog.getByLabel(/Ich möchte sofort Zugang/).check();
+    const request = fan.page.waitForRequest((r) => r.url().endsWith('/v1/checkout') && r.method() === 'POST');
+    await dialog.getByRole('button', { name: 'Weiter zur Zahlung' }).click();
+    await expect(dialog.getByText('Zahlungsfelder von Stripe')).toBeVisible();
+    expect((await request).postDataJSON().football).toMatchObject({
+      slug: 'zeitung',
+      episode: 8,
+      section: 'paper',
+    });
+    const pay = dialog.getByRole('button', { name: 'CHF 12 bezahlen' });
+    fan.stripe.decline = true;
+    await pay.click();
+    await expect(dialog.getByText('Deine Karte wurde abgelehnt.')).toBeVisible();
+    await expect(fan.page.getByText('Der entscheidende Pass von Nico.')).toHaveCount(0);
+    fan.stripe.decline = false;
+    await pay.click();
+    await expect(dialog.getByRole('heading', { name: 'Gekauft' })).toBeVisible({ timeout: 12000 });
+    await dialog.getByRole('button', { name: 'Schliessen' }).click();
+    await expect(fan.page).toHaveURL(address);
+    await expect(fan.page.getByText('Der entscheidende Pass von Nico.')).toBeVisible();
+    await fan.page.reload();
+    await expect(fan.page.getByText('Der entscheidende Pass von Nico.')).toBeVisible();
+    await expect(fan.page.getByRole('link', { name: /PDF/ })).toBeVisible();
+  } finally {
+    await fan.context.close();
+  }
+});
+
+test('Mitgliedschaft aus einer gesperrten Spielerakte führt nach Anmeldung und Zahlung zur Akte zurück', async ({
+  page,
+}) => {
+  test.setTimeout(80000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  await setUpPayouts(page);
+  const tier = (await (await page.request.get('/v1/tiers')).json()).items[0];
+  expect(tier.name).toBe('Backstage');
+  const studio = (data: object) => send(page, 'POST', '/fm/studio', data);
+  await studio({ op: 'enable', enabled: true });
+  const { id: book } = await studio({ op: 'book', input: { title: 'Ligaprofis', slug: 'liga' } });
+  const { id: stand } = await studio({ op: 'import', book, episode: 8, confirm: true, packet: season() });
+  await studio({
+    op: 'rule',
+    book,
+    input: {
+      section: 'profiles',
+      episode: 8,
+      audience: 'offer',
+      tier_id: tier.id,
+      terms: 'Spielerakten der achten Folge',
+    },
+  });
+  const forum = await send(page, 'POST', '/forums', {
+    name: 'Tribüne',
+    access: ['read', 'thread', 'comment'].map((action) => ({ action, kind: 'public' })),
+    auto: { links: 'allowed', seconds_between: 0 },
+  });
+  const thread = await send(page, 'POST', '/forums/' + forum.id + '/threads', {
+    type: 'questions',
+    title: 'Fragen zur Pause',
+    round: {
+      ends_at: new Date(Date.now() + 86400000).toISOString(),
+      prices: [{ currency: 'CHF', amount_minor: 1500 }],
+    },
+  });
+  await studio({ op: 'edit', book, stand, episode: 8, input: { question: thread.id } });
+  await studio({ op: 'release', book, stand });
+  const fan = await visitor(page);
+  fan.page.setDefaultTimeout(10000);
+  try {
+    const address = '/c/' + handle + '/vereinsheft/liga?episode=8&section=profiles&detail=p1';
+    const profile = fan.page.getByRole('heading', { name: 'Nico Blum', exact: true });
+    await fan.page.goto(address);
+    await expect(profile).toHaveCount(0);
+    await fan.page.getByRole('link', { name: /Backstage.*CHF/ }).click();
+    const email = newEmail();
+    await requestLink(fan.page, email);
+    await fan.page.goto(await linkFor(email));
+    await expect(fan.page).toHaveURL(address);
+    await expect(profile).toHaveCount(0);
+    const dialog = await openCheckout(fan.page, /Backstage.*CHF/);
+    await expect(dialog.getByText('Verlängert sich jeden Monat, bis du kündigst.')).toBeVisible();
+    await expect(dialog.getByLabel('Ich bin mindestens 16 Jahre alt.')).toHaveCount(0);
+    await dialog.getByLabel(/Ich möchte sofort Zugang/).check();
+    const request = fan.page.waitForRequest((r) => r.url().endsWith('/v1/checkout') && r.method() === 'POST');
+    await dialog.getByRole('button', { name: 'Weiter zur Zahlung' }).click();
+    await expect(dialog.getByText('Zahlungsfelder von Stripe')).toBeVisible();
+    expect((await request).postDataJSON().football).toMatchObject({
+      slug: 'liga',
+      episode: 8,
+      section: 'profiles',
+      detail: 'p1',
+    });
+    await dialog.getByRole('button', { name: 'CHF 8 bezahlen' }).click();
+    await expect(dialog.getByRole('heading', { name: 'Willkommen!' })).toBeVisible({ timeout: 12000 });
+    await dialog.getByRole('button', { name: 'Schliessen' }).click();
+    await expect(fan.page).toHaveURL(address);
+    await expect(profile).toBeVisible();
+    await expect(fan.page.locator('.fm-progress summary')).toContainText('Folge 8');
+    await fan.page.reload();
+    await expect(profile).toBeVisible();
+    await fan.page.goto('/c/' + handle + '/vereinsheft/liga?episode=8&section=community');
+    const question = fan.page.getByRole('textbox', { name: 'Deine Frage' });
+    await question.click();
+    await question.pressSequentially('Wer trainiert die Jugend?');
+    if (await fan.page.getByLabel('Dein Name').isVisible())
+      await fan.page.getByLabel('Dein Name').fill('Lea Brunner');
+    await fan.page.getByLabel(/oben anzeigen lassen/).check();
+    const pay = await openCheckout(fan.page, 'Weiter, CHF 15');
+    await pay.getByLabel(/Die Frage soll sofort im Forum erscheinen/).check();
+    await pay.getByRole('button', { name: 'Weiter zur Zahlung' }).click();
+    await pay.getByRole('button', { name: 'CHF 15 bezahlen' }).click();
+    await expect(pay.getByRole('heading', { name: 'Frage gestellt' })).toBeVisible();
+    await pay.getByRole('button', { name: 'Schliessen' }).click();
+    await expect(fan.page.getByText('Wer trainiert die Jugend?').first()).toBeVisible();
+  } finally {
+    await fan.context.close();
+  }
+});
+
+test('Ordner liest nur stabile Dateien, hält beim Stoppen an und überträgt keine Rohdaten', async ({
+  page,
+}) => {
+  test.setTimeout(65000);
+  await openArea(page);
+  await publishPage(page);
+  await send(page, 'POST', '/fm/studio', { op: 'enable', enabled: true });
+  const { id } = await send(page, 'POST', '/fm/studio', {
+    op: 'book',
+    input: { title: 'Lokaler Ordner', slug: 'ordner' },
+  });
+  // The picker permission is the only native step. Use real origin-private files,
+  // deterministic scans and a controlled clock for the two stability criteria.
+  await page.addInitScript(() => {
+    const interval = window.setInterval.bind(window);
+    const control = window as unknown as {
+      showDirectoryPicker: () => Promise<FileSystemDirectoryHandle>;
+      scan?: () => Promise<void>;
+      scans: number;
+      time: number;
+    };
+    control.scans = 0;
+    control.time = 0;
+    const now = Date.now;
+    Date.now = () => now() + control.time;
+    control.showDirectoryPicker = async () => {
+      const dir = await navigator.storage.getDirectory();
+      return {
+        async *values() {
+          try {
+            for (const name of ['ignorieren.txt', 'Speicherstand.fm']) yield await dir.getFileHandle(name);
+          } finally {
+            control.scans++;
+          }
+        },
+      } as unknown as FileSystemDirectoryHandle;
+    };
+    window.setInterval = ((cb: TimerHandler, ms?: number, ...args: unknown[]) => {
+      if (ms === 7000 && typeof cb === 'function') {
+        control.scan = cb as () => Promise<void>;
+        return interval(() => {}, 60000);
+      }
+      return interval(cb, ms, ...args);
+    }) as typeof window.setInterval;
+  });
+  await page.goto('/studio/football-manager?book=' + id);
+  const ui = page.locator('.fm');
+  const tab = ui.getByRole('button', { name: 'Spielstände', exact: true });
+  await tab.focus();
+  await tab.press('Enter');
+  const write = (text: string) =>
+    page.evaluate(async (text) => {
+      const dir = await navigator.storage.getDirectory();
+      for (const name of ['ignorieren.txt', 'Speicherstand.fm']) {
+        const writer = await (await dir.getFileHandle(name, { create: true })).createWritable();
+        await writer.write(text);
+        await writer.close();
+      }
+    }, text);
+  const scan = (time: number) =>
+    page.evaluate(async (time) => {
+      const control = window as unknown as { scan: () => Promise<void>; time: number };
+      control.time = time;
+      await control.scan();
+    }, time);
+  const workers: string[] = [],
+    sent: string[] = [];
+  page.on('worker', (w) => {
+    if (w.url().includes('/fm-reader/import.js')) workers.push(w.url());
+  });
+  page.on('request', (r) => {
+    if (r.method() === 'POST') sent.push(r.postData() ?? '');
+  });
+  await write('halb');
+  const picker = ui.getByRole('button', { name: 'Ordner auswählen' });
+  await picker.focus();
+  await picker.press('Space');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { scans: number }).scans)).toBe(1);
+  await scan(1000);
+  expect(workers).toHaveLength(0);
+  await write('halb-noch-in-arbeit');
+  await scan(16000);
+  expect(workers).toHaveLength(0);
+  await scan(24000);
+  await expect(ui.getByRole('alert')).toContainText('Datei nicht lesbar', { timeout: 20000 });
+  await scan(33000);
+  await ui.getByRole('button', { name: 'Ordner nicht mehr beobachten' }).click();
+  await write('neuer-stand');
+  await scan(48000);
+  await scan(55000);
+  expect(workers).toHaveLength(1);
+  expect(sent.join('')).not.toMatch(/noch-in-arbeit|Speicherstand.fm|neuer-stand/);
+  await expect(picker).toBeVisible();
+});
+
+test('FM-Subdomain und eigene Domain öffnen dieselbe Folge und respektieren den Rückzug', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(90000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const edit = (body: object) => send(page, 'POST', '/fm/studio', body);
+  await edit({ op: 'enable', enabled: true });
+  const { id: book } = await edit({ op: 'book', input: { title: 'Nordkurve', slug: 'nordkurve' } });
+  const { id: stand } = await edit({ op: 'import', book, episode: 8, packet: season(), confirm: true });
+  await edit({ op: 'edit', book, stand, episode: 8, input: { headline: 'Acht am Fluss' } });
+  await edit({ op: 'release', book, stand });
+  const { port } = new URL(baseURL!);
+  const domain = handle + '-heft.test';
+  const db = new Client({ connectionString: env.DATABASE_URL });
+  const guest = await browser.newPage();
+  await db.connect();
+  try {
+    // Like domain.spec.ts, emulate only DNS and certificate provisioning on .test.
+    await db.query(
+      "insert into custom_domains(creator_id,hostname,verification_token,status,is_primary,checked_at,activated_at) select id,$2,'local','active',true,now(),now() from creators where handle=$1",
+      [handle, domain],
+    );
+    const fm = 'http://fm.localhost:' + port + '/' + handle + '/nordkurve';
+    const alias = 'http://' + domain + ':' + port + '/vereinsheft/nordkurve';
+    for (const url of [fm, alias]) {
+      await guest.goto(url + '?episode=8');
+      await expect(guest.getByRole('heading', { name: 'Acht am Fluss' })).toBeVisible({ timeout: 8000 });
+      await guest.locator('.fm-tabs').getByRole('link', { name: 'Saison', exact: true }).click();
+      await expect(guest.getByRole('table').first()).toContainText('FC Flussstadt');
+      expect(guest.url()).toContain(url + '?');
+      expect(guest.url()).toContain('episode=8');
+    }
+    await edit({ op: 'withdraw', book, stand, confirm: true, affected: 0 });
+    for (const url of [fm, alias]) {
+      await guest.goto(url + '?episode=8');
+      await expect(guest.getByRole('heading', { name: 'Acht am Fluss' })).toHaveCount(0);
+    }
+  } finally {
+    await guest.close();
+    await db.query("delete from custom_domains where hostname=$1 and verification_token='local'", [domain]);
+    await db.end();
+  }
+});

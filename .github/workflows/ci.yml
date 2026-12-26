@@ -57,8 +57,15 @@ jobs:
           ffmpeg -version && ffprobe -version
       - run: pnpm test:coverage
         if: matrix.teil == 'Dienste'
+      - name: Lange FM-Karriere mit parallelen Leseständen prüfen
+        if: matrix.teil == 'Dienste'
+        run: pnpm --filter @aera/api test football-large.test
+        env: { FM_MEASURE: '1' }
       - run: pnpm build
         if: matrix.teil != 'Dienste'
+      - name: Lokalen FM-Reader mit den acht synthetischen Buildvarianten prüfen
+        if: matrix.teil == 'Browser 1/4'
+        run: pnpm --filter @aera/web exec tsx scripts/test-fm-reader.ts
       # Als Schritt, weil Dienste oben keinen eigenen Startbefehl annehmen.
       - run: >-
           docker run -d -p 7070:7070 -e ROOT_ACCESS_KEY=aera -e ROOT_SECRET_KEY=aera-lokal

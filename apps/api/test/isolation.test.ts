@@ -716,8 +716,8 @@ async function seed() {
   };
 }
 
-/** Jede Zeile, die Mira oder ihrem Mitglied gehört, je Tabelle als Prüfsumme. */
-async function snapshot(creatorId: string, userIds: string[]) {
+/** Das migrierte Schema bleibt pro Prüflauf gleich. Nach jeder Operation alle Zeilen neu lesen. */
+async function prepareSnapshot(creatorId: string, userIds: string[]) {
   const columns = await h.db.$queryRaw<{ table_name: string; column_name: string }[]>`
     select c.table_name::text, c.column_name::text from information_schema.columns c
     join information_schema.tables t using (table_schema, table_name)
@@ -727,12 +727,13 @@ async function snapshot(creatorId: string, userIds: string[]) {
     return Prisma.sql`select ${`${table}.${column}`} as name, md5(coalesce(string_agg(t::text, '' order by t::text), '')) as sum
       from ${Prisma.raw(`"${table}"`)} t where ${Prisma.raw(`t."${column}"`)}::text = any(${owners})`;
   });
-  const rows = await h.db.$queryRaw<{ name: string; sum: string }[]>(
-    Prisma.sql`${Prisma.join(parts, ' union all ')}
+  const query = Prisma.sql`${Prisma.join(parts, ' union all ')}
       union all select 'creators', md5(string_agg(c::text, '')) from creators c where c.id = ${creatorId}::uuid
-      union all select 'media', md5(string_agg(m::text, '' order by m.id)) from media_assets m where m.creator_id = ${creatorId}::uuid`,
-  );
-  return Object.fromEntries(rows.map(({ name, sum }) => [name, sum]));
+      union all select 'media', md5(string_agg(m::text, '' order by m.id)) from media_assets m where m.creator_id = ${creatorId}::uuid`;
+  return async () => {
+    const rows = await h.db.$queryRaw<{ name: string; sum: string }[]>(query);
+    return Object.fromEntries(rows.map(({ name, sum }) => [name, sum]));
+  };
 }
 
 /** Was sich aus dem Schema allein nicht gültig bilden lässt. */
@@ -897,7 +898,8 @@ async function attack(
   harmless: string[] = [],
 ) {
   const users = [mira.c.user.id, mira.lea.user.id];
-  const before = await snapshot(mira.ids.creator_id, users);
+  const snapshot = await prepareSnapshot(mira.ids.creator_id, users);
+  const before = await snapshot();
 
   /** Werte, die keine Kennung sind, aber gültig sein müssen. */
   const plain: Record<string, string> = {
@@ -994,7 +996,7 @@ async function attack(
       const wrong = errors.filter(({ code }) => code !== 'not_found');
       if (wrong.length) invalid.push(`${id}: ${JSON.stringify(wrong)}`);
     }
-    const now = await snapshot(mira.ids.creator_id, users);
+    const now = await snapshot();
     for (const name of Object.keys(before)) {
       if (now[name] !== before[name] && !AS_VISITOR.includes(id)) leaks.push(`${id} ändert ${name}`);
       before[name] = now[name]!;

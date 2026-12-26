@@ -31,13 +31,21 @@ export function createSheet({
   title,
   author,
   compact = false,
+  bufferPages = false,
 }: {
   lang: string;
   title: string;
   author: string;
   compact?: boolean;
+  bufferPages?: boolean;
 }) {
-  const pdf = new PDFDocument({ size: 'A4', margin: LEFT, lang, info: { Title: title, Author: author } });
+  const pdf = new PDFDocument({
+    size: 'A4',
+    margin: LEFT,
+    lang,
+    bufferPages,
+    info: { Title: title, Author: author },
+  });
   const done = collect(pdf);
   const width = pdf.page.width - 2 * LEFT;
   return {

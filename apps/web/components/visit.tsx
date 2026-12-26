@@ -9,16 +9,24 @@ export function Visit({
   postId,
   page,
   slug,
+  book,
 }: {
   handle: string;
   postId?: string;
-  page?: 'links';
+  page?: 'links' | 'football';
+  book?: string;
   /** Weitere Link-Seite. */
   slug?: string;
 }) {
   useEffect(() => {
     const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
     // Neu laden und zurückgehen sind keine neuen Besuche.
+    if (page === 'football') {
+      // No URL, reader identity, tracking code, search term or private share token.
+      if (navigation?.type === 'navigate')
+        void api('POST', '/visits', { handle, page, book }).catch(() => {});
+      return;
+    }
     if (navigation?.type === 'navigate')
       void api('POST', '/visits', {
         handle,
@@ -41,6 +49,6 @@ export function Visit({
       removeEventListener('click', carry, true);
       removeEventListener('auxclick', carry, true);
     };
-  }, [handle, postId, page, slug]);
+  }, [handle, postId, page, slug, book]);
   return null;
 }

@@ -186,9 +186,9 @@ export const adminPt: typeof adminDe = {
     flags: 'Comutadores',
     fees: 'Taxas',
     notices: 'Avisos',
-    flagsText:
-      'Para emergências. Um interruptor aplica-se imediatamente e a todos. O conteúdo existente permanece disponível.',
+    flagsText: 'Para emergências. Um interruptor aplica-se imediatamente e a todos.',
     flag: {
+      football: ['Football Manager', 'Pausar revistas, estúdio, importações e OBS.'],
       creator_sign_up: ['Novos criadores', 'Desligado: ninguém pode criar uma nova página.'],
       checkout: [
         'Finalizar compra',

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./football": "./src/football.ts",
     "./boxes": "./src/boxes.ts",
     "./shop": "./src/shop.ts",
     "./access": "./src/access.ts",

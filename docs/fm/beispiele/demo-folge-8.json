@@ -1,0 +1,486 @@
+{
+  "format": "ovateo.fm/1",
+  "game": "FM26",
+  "build": "26.3.2+2329565",
+  "schema": "42",
+  "parser": "ovateo/1",
+  "world": "river",
+  "day": "2027-08-08",
+  "season": "2027/28",
+  "manager": "Dani Schmid",
+  "club": "river",
+  "team": "10",
+  "league": "Liga Nord",
+  "station": "1",
+  "coverage": {
+    "players": "editorial",
+    "stats": "editorial",
+    "matches": "editorial"
+  },
+  "players": [
+    {
+      "id": "p0",
+      "name": "Luca Kern",
+      "born": "2004-02-02",
+      "position": "GK",
+      "team": "10",
+      "club": "river",
+      "group": "1",
+      "generated": false,
+      "contract": "2029-06-01",
+      "value": 12000,
+      "wage": 1200,
+      "attributes": {
+        "pace": 12,
+        "passing": 14
+      }
+    },
+    {
+      "id": "p1",
+      "name": "Nico Blum",
+      "born": "2005-02-02",
+      "position": "DC",
+      "team": "10",
+      "club": "river",
+      "group": "1",
+      "generated": true,
+      "contract": "2029-06-01",
+      "value": 12000,
+      "wage": 1200,
+      "attributes": {
+        "pace": 13,
+        "passing": 14
+      }
+    },
+    {
+      "id": "p2",
+      "name": "Emil Wild",
+      "born": "2006-02-02",
+      "position": "DC",
+      "team": "10",
+      "club": "river",
+      "group": "1",
+      "generated": false,
+      "contract": "2029-06-01",
+      "value": 12000,
+      "wage": 1200,
+      "attributes": {
+        "pace": 14,
+        "passing": 14
+      }
+    },
+    {
+      "id": "p3",
+      "name": "Luca Kern",
+      "born": "2007-02-02",
+      "position": "DC",
+      "team": "10",
+      "club": "river",
+      "group": "1",
+      "generated": false,
+      "contract": "2029-06-01",
+      "value": 12000,
+      "wage": 1200,
+      "attributes": {
+        "pace": 15,
+        "passing": 14
+      }
+    },
+    {
+      "id": "p4",
+      "name": "Leo Gärtner",
+      "born": "2008-02-02",
+      "position": "DC",
+      "team": "10",
+      "club": "river",
+      "group": "1",
+      "generated": false,
+      "contract": "2029-06-01",
+      "value": 12000,
+      "wage": 1200,
+      "attributes": {
+        "pace": 16,
+        "passing": 14
+      }
+    },
+    {
+      "id": "p5",
+      "name": "Ben Meier",
+      "born": "2009-02-02",
+      "position": "MC",
+      "team": "10",
+      "club": "river",
+      "group": "1",
+      "generated": false,
+      "contract": "2029-06-01",
+      "value": 12000,
+      "wage": 1200,
+      "attributes": {
+        "pace": 12,
+        "passing": 14
+      }
+    },
+    {
+      "id": "p6",
+      "name": "Juri Held",
+      "born": "2004-02-02",
+      "position": "MC",
+      "team": "10",
+      "club": "river",
+      "group": "1",
+      "generated": false,
+      "contract": "2029-06-01",
+      "value": 12000,
+      "wage": 1200,
+      "attributes": {
+        "pace": 13,
+        "passing": 14
+      }
+    },
+    {
+      "id": "p7",
+      "name": "Alex Zeller",
+      "born": "2005-02-02",
+      "position": "MC",
+      "team": "10",
+      "club": "river",
+      "group": "1",
+      "generated": false,
+      "contract": "2029-06-01",
+      "value": 12000,
+      "wage": 1200,
+      "attributes": {
+        "pace": 14,
+        "passing": 14
+      }
+    },
+    {
+      "id": "p8",
+      "name": "Lio Frei",
+      "born": "2006-02-02",
+      "position": "ST",
+      "team": "10",
+      "club": "river",
+      "group": "1",
+      "generated": false,
+      "contract": "2029-06-01",
+      "value": 12000,
+      "wage": 1200,
+      "attributes": {
+        "pace": 15,
+        "passing": 14
+      }
+    },
+    {
+      "id": "p9",
+      "name": "Mika Ort",
+      "born": "2007-02-02",
+      "position": "ST",
+      "team": "10",
+      "club": "river",
+      "group": "1",
+      "generated": false,
+      "contract": "2029-06-01",
+      "value": 12000,
+      "wage": 1200,
+      "attributes": {
+        "pace": 16,
+        "passing": 14
+      }
+    },
+    {
+      "id": "p10",
+      "name": "Elia Schmid",
+      "born": "2008-02-02",
+      "position": "ST",
+      "team": "10",
+      "club": "river",
+      "group": "1",
+      "generated": false,
+      "loan": "FC Nord",
+      "contract": "2029-06-01",
+      "value": 12000,
+      "wage": 1200,
+      "attributes": {
+        "pace": 12,
+        "passing": 14
+      }
+    },
+    {
+      "id": "p11",
+      "name": "Tom Brunner",
+      "born": "2009-02-02",
+      "position": "ST",
+      "team": "10",
+      "club": "river",
+      "group": "U21",
+      "generated": false,
+      "contract": "2029-06-01",
+      "value": 12000,
+      "wage": 1200,
+      "attributes": {
+        "pace": 13,
+        "passing": 14
+      }
+    },
+    {
+      "id": "p12",
+      "name": "Jan Haller",
+      "born": "2004-02-02",
+      "position": "ST",
+      "team": "10",
+      "club": "river",
+      "group": "U21",
+      "generated": false,
+      "contract": "2029-06-01",
+      "value": 12000,
+      "wage": 1200,
+      "attributes": {
+        "pace": 14,
+        "passing": 14
+      }
+    },
+    {
+      "id": "p13",
+      "name": "Valentin Winterhalder",
+      "born": "2005-02-02",
+      "position": "ST",
+      "team": "10",
+      "club": "river",
+      "group": "U21",
+      "generated": false,
+      "contract": "2029-06-01",
+      "value": 12000,
+      "wage": 1200,
+      "attributes": {
+        "pace": 15,
+        "passing": 14
+      }
+    }
+  ],
+  "stats": [
+    {
+      "player": "p0",
+      "team": "10",
+      "kind": "league",
+      "minutes": 45,
+      "goals": 0,
+      "assists": 0,
+      "appearances": 1,
+      "rating": 6.5
+    },
+    {
+      "player": "p1",
+      "team": "10",
+      "kind": "league",
+      "minutes": 45,
+      "goals": 1,
+      "assists": 0,
+      "appearances": 1,
+      "rating": 6.6
+    },
+    {
+      "player": "p2",
+      "team": "10",
+      "kind": "league",
+      "minutes": 45,
+      "goals": 0,
+      "assists": 0,
+      "appearances": 1,
+      "rating": 6.7
+    },
+    {
+      "player": "p3",
+      "team": "10",
+      "kind": "league",
+      "minutes": 45,
+      "goals": 0,
+      "assists": 0,
+      "appearances": 1,
+      "rating": 6.8
+    },
+    {
+      "player": "p4",
+      "team": "10",
+      "kind": "league",
+      "minutes": 45,
+      "goals": 0,
+      "assists": 0,
+      "appearances": 1,
+      "rating": 6.9
+    },
+    {
+      "player": "p5",
+      "team": "10",
+      "kind": "league",
+      "minutes": 45,
+      "goals": 0,
+      "assists": 0,
+      "appearances": 1,
+      "rating": 7
+    },
+    {
+      "player": "p6",
+      "team": "10",
+      "kind": "league",
+      "minutes": 45,
+      "goals": 0,
+      "assists": 0,
+      "appearances": 1,
+      "rating": 7.1
+    },
+    {
+      "player": "p7",
+      "team": "10",
+      "kind": "league",
+      "minutes": 45,
+      "goals": 0,
+      "assists": 0,
+      "appearances": 1,
+      "rating": 7.2
+    },
+    {
+      "player": "p8",
+      "team": "10",
+      "kind": "league",
+      "minutes": 45,
+      "goals": 0,
+      "assists": 0,
+      "appearances": 1,
+      "rating": 7.3
+    },
+    {
+      "player": "p9",
+      "team": "10",
+      "kind": "league",
+      "minutes": 45,
+      "goals": 0,
+      "assists": 0,
+      "appearances": 1,
+      "rating": 7.4
+    },
+    {
+      "player": "p10",
+      "team": "10",
+      "kind": "league",
+      "minutes": 45,
+      "goals": 0,
+      "assists": 0,
+      "appearances": 1,
+      "rating": 7.5
+    },
+    {
+      "player": "p11",
+      "team": "10",
+      "kind": "league",
+      "minutes": 45,
+      "goals": 0,
+      "assists": 0,
+      "appearances": 1,
+      "rating": 7.6
+    },
+    {
+      "player": "p12",
+      "team": "10",
+      "kind": "league",
+      "minutes": 45,
+      "goals": 0,
+      "assists": 0,
+      "appearances": 1,
+      "rating": 7.7
+    },
+    {
+      "player": "p13",
+      "team": "10",
+      "kind": "league",
+      "minutes": 45,
+      "goals": 0,
+      "assists": 0,
+      "appearances": 1,
+      "rating": 7.8
+    }
+  ],
+  "history": [],
+  "matches": [
+    {
+      "id": "m8",
+      "day": "2027-08-08",
+      "competition": "Liga Nord",
+      "home": "FC Flussstadt",
+      "away": "Eintracht Süd",
+      "homeId": "10",
+      "homeGoals": 2,
+      "awayGoals": 1,
+      "formation": "4-3-3",
+      "shots": [12, 4],
+      "xg": [1.6, 0.7],
+      "events": [
+        {
+          "player": "p1",
+          "minute": 34,
+          "type": "goal"
+        },
+        {
+          "player": "p2",
+          "minute": 79,
+          "type": "goal"
+        }
+      ],
+      "performances": [
+        {
+          "player": "p1",
+          "minutes": 87,
+          "goals": 1,
+          "rating": 8.1
+        }
+      ]
+    }
+  ],
+  "tables": [
+    {
+      "competition": "Liga Nord",
+      "team": "10",
+      "name": "FC Flussstadt",
+      "position": 1,
+      "played": 1,
+      "points": 3,
+      "won": 1,
+      "for": 10,
+      "against": 4
+    },
+    {
+      "competition": "Liga Nord",
+      "team": "12",
+      "name": "Eintracht Süd",
+      "position": 2,
+      "played": 1,
+      "points": 0
+    }
+  ],
+  "clubs": [
+    {
+      "id": "river",
+      "name": "FC Flussstadt",
+      "country": "Schweiz",
+      "stadium": "Auenpark",
+      "lat": 47.4,
+      "lon": 8.1
+    },
+    {
+      "id": "harbor",
+      "name": "SV Hafen",
+      "country": "Deutschland",
+      "stadium": "Hafenfeld",
+      "lat": 53.5,
+      "lon": 9.9
+    }
+  ],
+  "transfers": [],
+  "honours": [],
+  "finances": [
+    {
+      "month": "2027-08-08",
+      "budget": 123456
+    }
+  ]
+}

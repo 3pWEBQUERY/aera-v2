@@ -182,8 +182,9 @@ export const adminDe = {
     flags: 'Schalter',
     fees: 'Gebühren',
     notices: 'Hinweise',
-    flagsText: 'Für den Notfall. Ein Schalter gilt sofort und für alle. Was schon da ist, bleibt erreichbar.',
+    flagsText: 'Für den Notfall. Ein Schalter gilt sofort und für alle.',
     flag: {
+      football: ['Football Manager', 'Alle Vereinshefte, Studio, Importe und OBS pausieren.'],
       creator_sign_up: ['Neue Creator', 'Aus: Niemand kann eine neue Seite anlegen.'],
       checkout: [
         'Kasse',
