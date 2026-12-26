@@ -1,5 +1,50 @@
 import { join } from 'node:path';
-import { expect, expectFullScreen, openArea, openDialog, portrait, publishPage, test } from './helpers';
+import {
+  expect,
+  expectAccessible,
+  expectFullScreen,
+  openArea,
+  openDialog,
+  portrait,
+  publishPage,
+  shot,
+  test,
+} from './helpers';
+
+test('bearbeitet die Wunschliste in Meine Seite und im Studio im Vollbild', async ({ page }) => {
+  await openArea(page);
+  const title = 'Wunschliste bearbeiten';
+  const settings = page.getByRole('dialog', { name: title });
+  await openDialog(page, title, settings);
+  await expectFullScreen(settings);
+  await expectAccessible(page);
+  await shot(page, 'wunschliste-bearbeiten');
+
+  const birthday = settings.getByLabel('Geburtstag');
+  const thanks = settings.getByLabel('Persönliches Dankeschön');
+  const save = settings.getByRole('button', { name: 'Speichern', exact: true });
+  await birthday.fill('25');
+  await save.click();
+  await expect(birthday).toBeFocused();
+  await birthday.fill('25.3.');
+  await thanks.fill('Vielen Dank für deine Unterstützung!');
+  await settings.getByLabel('Auf meiner Seite anzeigen').check();
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await save.click();
+  await expect(settings).toBeHidden();
+
+  await page.goto('/studio/wunschliste');
+  await openDialog(page, title, settings);
+  await expectFullScreen(settings);
+  await expect(birthday).toHaveValue('25.03.');
+  await expect(thanks).toHaveValue('Vielen Dank für deine Unterstützung!');
+  await expect(settings.getByLabel('Auf meiner Seite anzeigen')).toBeChecked();
+  await settings.getByLabel('Auf meiner Seite anzeigen').uncheck();
+  await settings.getByRole('button', { name: 'Abbrechen' }).click();
+  await page.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  await expect(settings).toBeHidden();
+  await expect(page.getByLabel('Auf meiner Seite anzeigen')).toBeChecked();
+});
 
 test('füllt beim Anlegen und Bearbeiten eines Wunschs das ganze Fenster', async ({ page }) => {
   await openArea(page);
