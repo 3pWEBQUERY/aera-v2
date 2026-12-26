@@ -49,6 +49,16 @@ test('lädt im Studio in eine private Gruppe ein und aktualisiert beide Postfäc
   const log = page.getByRole('log');
   const incoming = fan.getByRole('log');
   await expect(incoming).toHaveCount(1);
+  for (const client of [page, fan]) {
+    await client.locator('.seal-note').getByRole('button', { name: 'Verschlüsselung' }).click();
+    await expect(client.locator('.seal-peers li')).toHaveCount(2);
+    await client.getByRole('button', { name: 'Empfänger bestätigen' }).click();
+  }
+  const sent: string[] = [];
+  for (const client of [page, fan])
+    client.on('request', (req) => {
+      if (req.url().includes('/v1/inbox/') && req.postData()) sent.push(req.postData()!);
+    });
   await page.getByRole('textbox', { name: 'Nachricht', exact: true }).fill('Wie war der Kurs?');
   await page.getByRole('button', { name: 'Senden', exact: true }).click();
   await expect(incoming).toContainText('Wie war der Kurs?');
@@ -69,6 +79,69 @@ test('lädt im Studio in eine private Gruppe ein und aktualisiert beide Postfäc
   await expect(incoming).toContainText('❤️');
   await expectAccessible(page);
   await shot(page, 'gruppe-chat');
+  expect(sent.some((s) => s.includes('seal'))).toBe(true);
+  expect(sent.join(' ')).not.toMatch(/Wunderbar!|Wie war der Kurs|mira.jpg|❤️/);
+  const group = page.url().split('/').pop();
+  const response = await fan.request.get('/v1/inbox/groups/' + group);
+  expect(response.ok()).toBe(true);
+  expect(await response.text()).not.toMatch(/Wunderbar!|Wie war der Kurs|mira.jpg|❤️/);
+  await page.reload();
+  await expect(log).toContainText('Wunderbar!');
+  await expect(log).toContainText('❤️');
+  await expect(log.locator('img')).toHaveAttribute('src', /^blob:/);
+  // Nur die Sitzung übertragen. Erst der lokale Schlüssel aus der Sicherung öffnet den Verlauf.
+  await fan.getByRole('button', { name: 'Verschlüsselung' }).click();
+  const safe = fan.getByRole('dialog');
+  await safe.getByRole('button', { name: 'Schlüssel sichern' }).click();
+  const password = 'Atelier in den Bergen 824';
+  await safe.getByLabel(/Passwort für/).fill(password);
+  const download = fan.waitForEvent('download');
+  await safe.getByRole('button', { name: 'Schlüssel sichern' }).click();
+  const saved = await (await download).path();
+  const second = await browser.newPage({
+    baseURL,
+    storageState: await fan.context().storageState(),
+    viewport: page.viewportSize(),
+  });
+  await isolateRequests(second.context(), baseURL);
+  await second.goto(fan.url());
+  await expect(second.locator('.seal-note')).toContainText('Schlüssel importieren');
+  await expect(second.getByRole('log')).not.toContainText('Wunderbar!');
+  await second.locator('.seal-note').getByRole('button').click();
+  const restore = second.getByRole('dialog');
+  await restore.getByRole('button', { name: 'Schlüssel importieren' }).click();
+  await restore.locator('input[type=file]').setInputFiles(saved);
+  await restore.getByLabel(/Passwort für/).fill(password);
+  await restore.locator('button[type=submit]').click();
+  await expect(second.getByRole('log')).toContainText('Wunderbar!');
+  await expect(second.getByRole('log')).not.toContainText('Wie war der Kurs?');
+  await second.locator('.seal-note').getByRole('button').click();
+  await restore.getByRole('button', { name: 'Empfänger bestätigen' }).click();
+  await expect(second.getByRole('log')).toContainText('Wie war der Kurs?');
+  await second.close();
+
+  await fan.getByRole('button', { name: 'Optionen für Wunderbar!' }).click();
+  await safe.getByRole('button', { name: 'Bearbeiten' }).click();
+  await safe.locator('textarea').fill('Grossartig!');
+  await safe.getByRole('button', { name: 'Speichern' }).click();
+  await expect(log).toContainText('Grossartig!');
+  await expect(log.locator('img')).toHaveAttribute('src', /^blob:/);
+  expect(sent.join(' ')).not.toContain('Grossartig!');
+
+  await fan.getByRole('button', { name: 'Verschlüsselung' }).click();
+  await safe.getByRole('button', { name: 'Schlüssel ersetzen' }).click();
+  await safe.getByRole('checkbox').check();
+  await safe.locator('button[type=submit]').click();
+  await expect(page.locator('.seal-note')).toContainText('Neue Empfänger');
+  await expect(incoming).not.toContainText('Grossartig!');
+  for (const client of [page, fan]) {
+    await client.locator('.seal-note').getByRole('button').click();
+    await client.getByRole('button', { name: 'Empfänger bestätigen' }).click();
+  }
+  await page.getByRole('textbox', { name: 'Nachricht', exact: true }).fill('Neuer Schlüssel');
+  await page.getByRole('button', { name: 'Senden', exact: true }).click();
+  await expect(incoming).toContainText('Neuer Schlüssel');
+  await expect(incoming).not.toContainText('Grossartig!');
   await page.getByRole('button', { name: 'Gruppeninfo', exact: true }).click();
   await dialog.getByRole('button', { name: 'Gruppe bearbeiten' }).click();
   await dialog.getByLabel('Gruppenname').fill('Freitagsrunde');

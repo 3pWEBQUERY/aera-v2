@@ -2,6 +2,31 @@
 export const inboxIt = {
   inbox: {
     groups: {
+      previous: 'Mittenti precedenti nella cronologia',
+      encrypted: 'Crittografia end-to-end',
+      security: 'Crittografia',
+      preparing: 'Preparazione delle chiavi…',
+      waiting: 'Tutti devono aprire il gruppo almeno una volta per attivare la chat protetta.',
+      verify: 'Destinatari o chiavi cambiati. Controlla i codici prima di inviare.',
+      approve: 'Conferma destinatari',
+      explain:
+        'I messaggi di gruppo, le reazioni e i file sono cifrati sul tuo dispositivo. Ovateo vede il nome del gruppo, la descrizione, i membri e gli orari.',
+      compare:
+        'Confronta i codici con i membri su un altro canale. Conferma solo i destinatari conosciuti. Anche il team autorizzato del creator può leggere i messaggi.',
+      backup: 'Salva chiave',
+      restore: 'Importa chiave',
+      backupHint:
+        'Conserva il file e la password separatamente. Servono entrambi se cambi browser o cancelli i dati. Ovateo non può recuperare la chiave.',
+      password: 'Password del file (almeno 14 caratteri)',
+      reset: 'Sostituisci chiave',
+      resetWarn:
+        'Vale per tutti i gruppi. Con la nuova chiave non puoi leggere i messaggi precedenti. Anche sugli altri dispositivi serve il nuovo file.',
+      resetCheck: 'Voglio creare una nuova chiave.',
+      keyError: 'Verifica il file e la password o riprova.',
+      unavailable: 'Crittografia non disponibile. Consenti la memoria locale e apri Ovateo tramite HTTPS.',
+      locked: 'Impossibile decifrare il messaggio o verificare la firma.',
+      legacy: 'Prima della crittografia',
+      fileError: 'File non supportato o trasferimento non riuscito.',
       title: 'Gruppi',
       new: 'Nuovo gruppo',
       create: 'Crea gruppo',

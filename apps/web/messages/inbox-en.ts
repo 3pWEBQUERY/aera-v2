@@ -2,6 +2,31 @@
 export const inboxEn = {
   inbox: {
     groups: {
+      previous: 'Previous senders in your history',
+      encrypted: 'End-to-end encrypted',
+      security: 'Encryption',
+      preparing: 'Preparing keys …',
+      waiting: 'All members need to open the group once to start secure chat.',
+      verify: 'Recipients or keys have changed. Check the security codes before sending.',
+      approve: 'Confirm recipients',
+      explain:
+        'Group messages, reactions and files are encrypted on your device. Ovateo can see the group name, description, membership and timestamps.',
+      compare:
+        'Compare codes with members through another channel. Only confirm known recipients. Authorized creator team members can also read messages.',
+      backup: 'Back up key',
+      restore: 'Import key',
+      backupHint:
+        'Store the key file and password separately. You need both when changing browsers or clearing browser data. Ovateo cannot recover your key.',
+      password: 'Key file password (at least 14 characters)',
+      reset: 'Replace key',
+      resetWarn:
+        'This affects all your groups. Your new key cannot read earlier messages. Other devices will need the new key file too.',
+      resetCheck: 'I want to create a new key.',
+      keyError: 'Check the key file and password or try again.',
+      unavailable: 'Encryption unavailable. Allow local storage and open Ovateo via HTTPS.',
+      locked: 'Cannot decrypt the message or verify the signature.',
+      legacy: 'Before encryption',
+      fileError: 'Unsupported file or transfer failed.',
       title: 'Groups',
       new: 'New group',
       create: 'Create group',

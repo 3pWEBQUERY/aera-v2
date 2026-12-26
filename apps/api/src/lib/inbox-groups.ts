@@ -77,7 +77,7 @@ export async function groupList(db: DbLike, auth: Auth, side: Side, unread: bool
       coalesce(p.muted,false) as muted,
       case when ${!admin} and p.start_seq is null then 1
            else g.last_seq - ${admin ? Prisma.sql`g.creator_read` : Prisma.sql`p.read_seq`} end as unread,
-      m.body, m.seq, m.deleted
+      m.body, m.seq, m.deleted, (m.seal is not null) as encrypted
     from inbox_groups g join creators c on c.id=g.creator_id
     left join inbox_participants p on p.group_id=g.id and p.user_id=${auth.userId}::uuid
     left join inbox_posts m on m.group_id=g.id and m.seq=g.last_seq and (${admin} or m.seq>=p.start_seq)

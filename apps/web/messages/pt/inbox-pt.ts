@@ -2,6 +2,31 @@
 export const inboxPt = {
   inbox: {
     groups: {
+      previous: 'Remetentes anteriores do histórico',
+      encrypted: 'Encriptação ponto a ponto',
+      security: 'Encriptação',
+      preparing: 'A preparar as chaves…',
+      waiting: 'Todos os membros precisam de abrir o grupo uma vez para ativar a conversa segura.',
+      verify: 'Os destinatários ou as chaves mudaram. Verifica os códigos antes de enviar.',
+      approve: 'Confirmar destinatários',
+      explain:
+        'As mensagens de grupo, reações e ficheiros são encriptados no teu dispositivo. A Ovateo consegue ver o nome do grupo, a descrição, os membros e os horários.',
+      compare:
+        'Compara os códigos por outro canal. Confirma apenas destinatários conhecidos. A equipa autorizada do criador também pode ler as mensagens.',
+      backup: 'Guardar chave',
+      restore: 'Importar chave',
+      backupHint:
+        'Guarda o ficheiro e a palavra-passe em separado. Precisas de ambos se mudares de navegador ou apagares os dados. A Ovateo não consegue recuperar a chave.',
+      password: 'Palavra-passe do ficheiro (mínimo de 14 caracteres)',
+      reset: 'Substituir chave',
+      resetWarn:
+        'Afeta todos os grupos. A nova chave não permite ler mensagens anteriores. Os outros dispositivos também precisam do novo ficheiro.',
+      resetCheck: 'Quero criar uma nova chave.',
+      keyError: 'Verifica o ficheiro e a palavra-passe ou volta a tentar.',
+      unavailable: 'Encriptação indisponível. Permite o armazenamento local e abre a Ovateo por HTTPS.',
+      locked: 'Não foi possível desencriptar a mensagem ou verificar a assinatura.',
+      legacy: 'Antes da encriptação',
+      fileError: 'Ficheiro não suportado ou falha na transferência.',
       title: 'Grupos',
       new: 'Novo grupo',
       create: 'Criar grupo',

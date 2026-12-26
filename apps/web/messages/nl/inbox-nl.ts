@@ -2,6 +2,31 @@
 export const inboxNl = {
   inbox: {
     groups: {
+      previous: 'Eerdere afzenders in de chatgeschiedenis',
+      encrypted: 'End-to-end versleuteld',
+      security: 'Versleuteling',
+      preparing: 'Sleutels voorbereiden…',
+      waiting: 'Alle leden moeten de groep één keer openen om veilig te chatten.',
+      verify: 'Ontvangers of sleutels zijn gewijzigd. Controleer de codes voordat je verzendt.',
+      approve: 'Ontvangers bevestigen',
+      explain:
+        'Groepsberichten, reacties en bestanden worden op je apparaat versleuteld. Ovateo kan de groepsnaam, beschrijving, leden en tijdstippen zien.',
+      compare:
+        'Vergelijk de codes via een ander kanaal. Bevestig alleen bekende ontvangers. Het bevoegde team van de creator kan ook meelezen.',
+      backup: 'Sleutel opslaan',
+      restore: 'Sleutel importeren',
+      backupHint:
+        'Bewaar het bestand en het wachtwoord apart. Je hebt beide nodig na het wisselen van browser of het wissen van gegevens. Ovateo kan de sleutel niet herstellen.',
+      password: 'Wachtwoord voor het bestand (minstens 14 tekens)',
+      reset: 'Sleutel vervangen',
+      resetWarn:
+        'Dit geldt voor al je groepen. Met de nieuwe sleutel kun je eerdere berichten niet lezen. Andere apparaten hebben ook het nieuwe bestand nodig.',
+      resetCheck: 'Ik wil een nieuwe sleutel maken.',
+      keyError: 'Controleer het bestand en het wachtwoord of probeer het opnieuw.',
+      unavailable: 'Versleuteling niet beschikbaar. Sta lokale opslag toe en open Ovateo via HTTPS.',
+      locked: 'Het bericht kan niet worden ontsleuteld of de handtekening is ongeldig.',
+      legacy: 'Vóór de versleuteling',
+      fileError: 'Bestand niet ondersteund of overdracht mislukt.',
       title: 'Groepen',
       new: 'Nieuwe groep',
       create: 'Groep maken',

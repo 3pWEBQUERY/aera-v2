@@ -2,6 +2,31 @@
 export const inboxDe = {
   inbox: {
     groups: {
+      previous: 'Frühere Absender im Verlauf',
+      encrypted: 'Ende-zu-Ende-verschlüsselt',
+      security: 'Verschlüsselung',
+      preparing: 'Schlüssel werden vorbereitet …',
+      waiting: 'Für den sicheren Chat müssen alle Mitglieder die Gruppe einmal öffnen.',
+      verify: 'Neue Empfänger oder Schlüssel. Prüfe die Sicherheitscodes vor dem Senden.',
+      approve: 'Empfänger bestätigen',
+      explain:
+        'Gruppennachrichten, Reaktionen und Dateien werden auf deinem Gerät verschlüsselt. Gruppenname, Beschreibung, Mitgliedschaft und Zeitangaben bleiben für Ovateo sichtbar.',
+      compare:
+        'Vergleiche die Codes mit den Mitgliedern über einen anderen Kanal. Bestätige nur bekannte Empfänger. Auch das berechtigte Creator-Team kann mitlesen.',
+      backup: 'Schlüssel sichern',
+      restore: 'Schlüssel importieren',
+      backupHint:
+        'Bewahre die Schlüsseldatei und das Passwort getrennt auf. Du brauchst beides nach einem Browserwechsel oder wenn du die Browserdaten löschst. Ovateo kann den Schlüssel nicht wiederherstellen.',
+      password: 'Passwort für die Schlüsseldatei (mindestens 14 Zeichen)',
+      reset: 'Schlüssel ersetzen',
+      resetWarn:
+        'Das betrifft alle deine Gruppen. Mit dem neuen Schlüssel kannst du frühere Nachrichten nicht lesen. Auch andere Geräte brauchen die neue Schlüsseldatei.',
+      resetCheck: 'Ich möchte einen neuen Schlüssel erstellen.',
+      keyError: 'Prüfe Schlüsseldatei und Passwort oder versuche es erneut.',
+      unavailable: 'Verschlüsselung nicht verfügbar. Erlaube lokalen Speicher und öffne Ovateo über HTTPS.',
+      locked: 'Nachricht nicht entschlüsselbar oder Signatur ungültig.',
+      legacy: 'Vor der Verschlüsselung',
+      fileError: 'Datei nicht unterstützt oder Übertragung fehlgeschlagen.',
       title: 'Gruppen',
       new: 'Neue Gruppe',
       create: 'Gruppe erstellen',

@@ -2235,7 +2235,9 @@ model users {
   guest_posts                                                            guest_posts[]
   highlight_runs                                                         highlight_runs[]
   idempotency_keys                                                       idempotency_keys[]
+  inbox_blobs                                                            inbox_blobs[]
   inbox_emojis                                                           inbox_emojis[]
+  inbox_keys                                                             inbox_keys?
   inbox_participants                                                     inbox_participants[]
   inbox_posts                                                            inbox_posts[]
   lesson_progress                                                        lesson_progress[]
@@ -4568,6 +4570,7 @@ model inbox_groups {
   last_seq     Int                  @default(0)
   creator_read Int                  @default(0)
   updated_at   DateTime             @default(now()) @db.Timestamptz(6)
+  inbox_blobs  inbox_blobs[]
   creator      creators             @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   participants inbox_participants[]
   posts        inbox_posts[]
@@ -4599,10 +4602,15 @@ model inbox_posts {
   created_at   DateTime       @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
   edited_at    DateTime?      @db.Timestamptz(6)
   deleted      Boolean        @default(false)
+  seal         String?
+  revision     Int            @default(0)
+  key_id       String?
+  inbox_blobs  inbox_blobs[]
   reactions    inbox_emojis[]
   files        inbox_files[]
   author       users          @relation(fields: [author_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   group        inbox_groups   @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  inbox_keys   inbox_keys?    @relation(fields: [key_id], references: [kid], onUpdate: NoAction)
 
   @@unique([group_id, seq])
   @@index([author_id])
@@ -4620,12 +4628,42 @@ model inbox_files {
 }
 
 model inbox_emojis {
-  post_id String      @db.Uuid
-  user_id String      @db.Uuid
-  emoji   String
-  post    inbox_posts @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  user    users       @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  post_id    String      @db.Uuid
+  user_id    String      @db.Uuid
+  emoji      String
+  seal       String?
+  key_id     String?
+  inbox_keys inbox_keys? @relation(fields: [key_id], references: [kid], onUpdate: NoAction)
+  post       inbox_posts @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user       users       @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([post_id, user_id])
   @@index([user_id])
+}
+
+model inbox_blobs {
+  id           String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  group_id     String?       @db.Uuid
+  user_id      String?       @db.Uuid
+  post_id      String?       @db.Uuid
+  bytes        Int
+  created_at   DateTime      @default(now()) @db.Timestamptz(6)
+  used         Boolean       @default(false)
+  inbox_groups inbox_groups? @relation(fields: [group_id], references: [id], onUpdate: NoAction)
+  inbox_posts  inbox_posts?  @relation(fields: [post_id], references: [id], onUpdate: NoAction)
+  users        users?        @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@index([created_at], map: "inbox_blobs_pending", where: raw("(post_id IS NULL)"))
+  @@index([post_id])
+}
+
+model inbox_keys {
+  kid          String         @id
+  user_id      String         @unique(map: "inbox_keys_active", where: raw("(retired_at IS NULL)")) @db.Uuid
+  enc          String         @unique
+  sign         String         @unique
+  retired_at   DateTime?      @db.Timestamptz(6)
+  inbox_emojis inbox_emojis[]
+  users        users          @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  inbox_posts  inbox_posts[]
 }

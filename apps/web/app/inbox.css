@@ -1034,3 +1034,64 @@ label.group-person:has(:checked) {
     max-width: 88%;
   }
 }
+
+.seal-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 14px;
+}
+.seal-note span {
+  flex: 1 1 180px;
+}
+.seal-peers {
+  max-height: 34dvh;
+  overflow: auto;
+  display: grid;
+  gap: 8px;
+}
+.seal-peers li {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--hover);
+  overflow-wrap: anywhere;
+}
+.seal-peers code {
+  font-size: 13px;
+  line-height: 1.6;
+  user-select: all;
+}
+.private-file {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+.private-file :is(img, video, audio) {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  max-height: 340px;
+  object-fit: contain;
+  border-radius: 14px;
+}
+.private-file :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  height: auto;
+  font-size: 13px;
+}
+.private-file .icon {
+  flex: none;
+}

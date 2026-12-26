@@ -202,7 +202,9 @@ export function Inbox({
                             ? t.groups.pending + ' · ' + group.creator
                             : group.deleted
                               ? t.groups.deleted
-                              : (group.body ?? (group.seq ? t.onlyFiles : group.creator))}
+                              : group.encrypted
+                                ? t.groups.encrypted
+                                : (group.body ?? (group.seq ? t.onlyFiles : group.creator))}
                         </small>
                       </span>
                       <span className="talk-side">

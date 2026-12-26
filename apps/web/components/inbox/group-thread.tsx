@@ -15,7 +15,9 @@ import { useAction } from '../use-action';
 import { Attachments } from './attachments';
 import { GroupEditor } from './group-editor';
 import { Face, useDay } from './inbox';
-import { Writer } from './thread';
+import { SecureFile, SecureWriter } from './secure-files';
+import { useGroupSecurity } from './group-security';
+import type { SecretFile } from '@aera/core/group-seal';
 
 type Panel = 'info' | 'edit' | 'invite' | 'message' | 'correct' | 'delete' | 'leave' | 'end' | 'remove';
 
@@ -41,9 +43,6 @@ export function GroupThread({ initial, zone }: { initial: Group; zone: string })
   const seen = useRef(0);
   const id = initial.id;
   const canWrite = data.enabled && !data.invited && (data.admin || !data.only_admins);
-  const items = data.items;
-  const chosen = items.find((p) => p.seq === selected && !p.deleted);
-  const quoted = items.find((p) => p.seq === reply && !p.deleted);
   const count = 1 + data.members.filter((m) => !m.pending).length;
   const close = () => {
     setPanel(undefined);
@@ -83,6 +82,10 @@ export function GroupThread({ initial, zone }: { initial: Group; zone: string })
     },
     [initial.admin, path],
   );
+  const security = useGroupSecurity(data, refresh);
+  const items = security.items;
+  const chosen = items.find((p) => p.seq === selected && !p.deleted);
+  const quoted = items.find((p) => p.seq === reply && !p.deleted && !p.locked);
   useEffect(() => {
     void refresh();
     const timer = setInterval(() => {
@@ -100,11 +103,18 @@ export function GroupThread({ initial, zone }: { initial: Group; zone: string })
     loaded.current = items.length;
     const el = box.current;
     if (el && keep.current >= 0) el.scrollTop = el.scrollHeight - keep.current;
-    keep.current = -1;
-  }, [items]);
+    if (security.decoded || !data.security) keep.current = -1;
+  }, [data.items, security.decoded, data.security]);
+  const readable = !!security.own && !items[0]?.locked;
   useEffect(() => {
     const mark = () => {
-      if (!data.last || data.invited || document.visibilityState !== 'visible' || data.last <= seen.current)
+      if (
+        !data.last ||
+        !readable ||
+        data.invited ||
+        document.visibilityState !== 'visible' ||
+        data.last <= seen.current
+      )
         return;
       seen.current = data.last;
       api('PATCH', path, { action: 'read', seq: data.last }).then(
@@ -117,19 +127,39 @@ export function GroupThread({ initial, zone }: { initial: Group; zone: string })
     mark();
     document.addEventListener('visibilitychange', mark);
     return () => document.removeEventListener('visibilitychange', mark);
-  }, [path, data.last, data.invited]);
+  }, [path, data.last, data.invited, readable]);
   const older = () =>
     run('older', async () => {
       const request = turn.current;
       const page = await api<Group>('GET', path + '?before=' + items.at(-1)!.seq);
       if (request !== turn.current) return;
       keep.current = box.current ? box.current.scrollHeight - box.current.scrollTop : 0;
-      setData({ ...data, items: [...items, ...page.items], more: page.more });
+      setData({ ...data, items: [...data.items, ...page.items], more: page.more });
     });
   const act = (action: string, fields: object = {}) =>
     run(action, async () => {
       if (action === 'end') await api('DELETE', path);
-      else await api('PATCH', path, { action, ...fields });
+      else if (action === 'react' || action === 'edit') {
+        if (!('seq' in fields)) return;
+        const post = items.find((m) => m.seq === fields.seq);
+        if (!post || post.deleted || post.locked || !security.ready) return;
+        const text = 'body' in fields ? fields.body : 'emoji' in fields ? fields.emoji : null;
+        const seal =
+          text === null
+            ? null
+            : await security.protect(
+                action === 'react' ? 'reaction' : 'edit',
+                String(text),
+                action === 'edit' ? post.privateFiles : [],
+                post,
+              );
+        try {
+          await api('PATCH', path, { action, seq: post.seq, seal });
+        } catch (err) {
+          await refresh();
+          throw err;
+        }
+      } else await api('PATCH', path, { action, ...fields });
       close();
       announce({ type: 'read' });
       if (action === 'end' || action === 'leave') {
@@ -139,10 +169,16 @@ export function GroupThread({ initial, zone }: { initial: Group; zone: string })
       }
       await refresh();
     });
-  const send = async (body: object) => {
+  const send = async (body: string, files: SecretFile[]) => {
     let sent = false;
     await run('send', async () => {
-      await api('POST', path + '/messages', { ...body, reply_seq: quoted?.seq });
+      const seal = await security.protect('post', body, files, undefined, quoted?.seq);
+      try {
+        await api('POST', path + '/messages', { seal });
+      } catch (err) {
+        await refresh();
+        throw err;
+      }
       sent = true;
       setReply(undefined);
       announce({ type: 'read' });
@@ -196,6 +232,7 @@ export function GroupThread({ initial, zone }: { initial: Group; zone: string })
             {data.creator} · {data.invited ? g.pending : count + ' ' + g.people}
           </small>
         </div>
+        {security.button}
         {!data.invited && (
           <button
             type="button"
@@ -208,6 +245,8 @@ export function GroupThread({ initial, zone }: { initial: Group; zone: string })
           </button>
         )}
       </header>
+      {security.modal}
+      {security.banner}
       {failed && (
         <button className="btn small" type="button" onClick={() => void refresh()}>
           {t.loadFailed} {t.retry}
@@ -293,18 +332,34 @@ export function GroupThread({ initial, zone }: { initial: Group; zone: string })
                         )}
                         {m.deleted ? (
                           <small className="sub">{g.deleted}</small>
+                        ) : m.locked ? (
+                          <small className="sub">{g.locked}</small>
                         ) : (
                           <>
                             {m.reply && <blockquote>{m.reply.body || t.onlyFiles}</blockquote>}
                             {m.body && <p>{m.body}</p>}
-                            <Attachments
-                              message={{ attachments: m.attachments, unlock: null }}
-                              mine={m.mine}
-                              artist={m.author || data.creator}
-                            />
+                            {m.seal ? (
+                              m.privateFiles?.map((file) => (
+                                <SecureFile key={file.id} group={id} file={file} />
+                              ))
+                            ) : (
+                              <Attachments
+                                message={{ attachments: m.attachments, unlock: null }}
+                                mine={m.mine}
+                                artist={m.author || data.creator}
+                              />
+                            )}
                           </>
                         )}
                         <div className="group-meta">
+                          {!m.deleted &&
+                            (m.seal ? (
+                              <span title={g.encrypted} aria-label={g.encrypted} role="img">
+                                <Icon name="lock" size={12} />
+                              </span>
+                            ) : (
+                              <span>{g.legacy}</span>
+                            ))}
                           <time dateTime={m.created_at}>
                             {m.edited && comments.edited + ' · '}
                             {date.time}
@@ -313,7 +368,7 @@ export function GroupThread({ initial, zone }: { initial: Group; zone: string })
                             <button
                               key={emoji}
                               className="group-reaction"
-                              disabled={!canWrite}
+                              disabled={!canWrite || !security.ready}
                               aria-pressed={m.reactions.some((r) => r.mine && r.emoji === emoji)}
                               onClick={() =>
                                 void act('react', {
@@ -325,19 +380,20 @@ export function GroupThread({ initial, zone }: { initial: Group; zone: string })
                               {emoji} {m.reactions.filter((r) => r.emoji === emoji).length}
                             </button>
                           ))}
-                          {!m.deleted && (canWrite || data.admin || m.mine) && (
-                            <button
-                              className="icon-btn"
-                              type="button"
-                              aria-label={t.options(summary(m).slice(0, 48))}
-                              onClick={() => {
-                                setSelected(m.seq);
-                                setPanel('message');
-                              }}
-                            >
-                              <Icon name="dots" size={18} />
-                            </button>
-                          )}
+                          {!m.deleted &&
+                            ((canWrite && security.ready && !m.locked) || data.admin || m.mine) && (
+                              <button
+                                className="icon-btn"
+                                type="button"
+                                aria-label={t.options(m.locked ? g.locked : summary(m).slice(0, 48))}
+                                onClick={() => {
+                                  setSelected(m.seq);
+                                  setPanel('message');
+                                }}
+                              >
+                                <Icon name="dots" size={18} />
+                              </button>
+                            )}
                         </div>
                       </li>
                     </Fragment>
@@ -347,36 +403,33 @@ export function GroupThread({ initial, zone }: { initial: Group; zone: string })
             </div>
           </div>
           {canWrite ? (
-            <Writer
-              id={'group-' + id}
-              busy={!!pending}
-              error={panel ? '' : error}
-              send={send}
-              attach={{
-                currency: 'CHF',
-                sale: 'none',
-                group: true,
-                conversationId: data.admin ? undefined : id,
-              }}
-              tools={
-                quoted
-                  ? () => (
-                      <div className="group-quote">
-                        <strong>{label(quoted)}</strong>
-                        <span>{summary(quoted)}</span>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          aria-label={area.cancel}
-                          onClick={() => setReply(undefined)}
-                        >
-                          <Icon name="close" size={16} />
-                        </button>
-                      </div>
-                    )
-                  : undefined
-              }
-            />
+            security.ready && (
+              <SecureWriter
+                group={id}
+                id={'group-' + id + '-' + security.own}
+                busy={!!pending}
+                error={panel ? '' : error}
+                send={send}
+                tools={
+                  quoted
+                    ? () => (
+                        <div className="group-quote">
+                          <strong>{label(quoted)}</strong>
+                          <span>{summary(quoted)}</span>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            aria-label={area.cancel}
+                            onClick={() => setReply(undefined)}
+                          >
+                            <Icon name="close" size={16} />
+                          </button>
+                        </div>
+                      )
+                    : undefined
+                }
+              />
+            )
           ) : (
             <div className="composer closed">
               {data.enabled ? g.closed : g.disabled}
@@ -468,7 +521,7 @@ export function GroupThread({ initial, zone }: { initial: Group; zone: string })
       {panel === 'message' && chosen && (
         <Dialog title={label(chosen)} onClose={close}>
           <blockquote className="group-snippet">{summary(chosen)}</blockquote>
-          {canWrite && (
+          {canWrite && security.ready && !chosen.locked && (
             <>
               <div className="group-emojis" role="group" aria-label={t.react}>
                 {MESSAGE_REACTIONS.map((emoji) => {
@@ -498,7 +551,7 @@ export function GroupThread({ initial, zone }: { initial: Group; zone: string })
               >
                 {g.reply}
               </button>
-              {chosen.mine && (
+              {security.canEdit(chosen) && (
                 <button className="btn" type="button" onClick={() => setPanel('correct')}>
                   {area.edit}
                 </button>

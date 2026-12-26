@@ -354,7 +354,7 @@ export function Writer({ attach, ...props }: ComposerProps & { attach: AttachOpt
   );
 }
 
-function Composer({
+export function Composer({
   id,
   busy,
   error,

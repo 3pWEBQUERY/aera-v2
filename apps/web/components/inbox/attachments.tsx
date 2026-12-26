@@ -119,7 +119,6 @@ export interface AttachOptions {
   sale: 'open' | 'payout' | 'none';
   /** Gespräch, in das ein Fan schickt. */
   conversationId?: string;
-  group?: boolean;
   /** Warum es gerade noch nicht geht. */
   wait?: string;
   /** Schaltfläche mit Text statt nur mit Zeichen. */
@@ -130,10 +129,10 @@ export interface AttachOptions {
 export function useAttach(
   value: Attached,
   change: (update: (old: Attached) => Attached) => void,
-  { currency, sale, conversationId, wait, named, group }: AttachOptions,
+  { currency, sale, conversationId, wait, named }: AttachOptions,
 ) {
   const { inbox: t, onboarding } = useMessages();
-  const upload = useUpload('message', conversationId, undefined, undefined, group);
+  const upload = useUpload('message', conversationId);
   const input = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [invalid, setInvalid] = useState(false);

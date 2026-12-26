@@ -497,6 +497,22 @@ const workers = [
     exchange_rates: () => saveExchangeRates(db),
     publish_posts: async () => {
       await publishDuePosts(db);
+      // Erst nach Ablauf aller Upload-Links löschen. Neue Nachrichten dürfen nur frische Uploads benutzen.
+      try {
+        const orphaned = await db.inbox_blobs.findMany({
+          where: { post_id: null, created_at: { lt: new Date(Date.now() - 2 * 3600_000) } },
+          take: 500,
+          select: { id: true },
+        });
+        if (orphaned.length) {
+          await deps.storage.remove(orphaned.map((b) => 'groups/sealed/' + b.id));
+          await db.inbox_blobs.deleteMany({
+            where: { id: { in: orphaned.map((b) => b.id) }, post_id: null },
+          });
+        }
+      } catch (err) {
+        log.error({ err }, 'Gruppenanhänge');
+      }
       await db
         .$transaction((tx) => pendingFootball(tx), { timeout: 30000 })
         .catch((err) => log.error({ err }, 'Vereinshefte'));

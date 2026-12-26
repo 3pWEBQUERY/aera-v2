@@ -358,9 +358,14 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   await tx.inbox_participants.deleteMany({ where: { user_id } });
   await tx.inbox_files.deleteMany({ where: { post: { author_id: userId, from_creator: false } } });
   await tx.inbox_emojis.deleteMany({ where: { post: { author_id: userId, from_creator: false } } });
+  await tx.inbox_blobs.updateMany({
+    where: { inbox_posts: { author_id: userId, from_creator: false } },
+    data: { post_id: null },
+  });
+  await tx.inbox_keys.updateMany({ where: { user_id: userId, retired_at: null }, data: { retired_at: now } });
   await tx.inbox_posts.updateMany({
     where: { author_id: userId, from_creator: false },
-    data: { body: null, deleted: true, reply_seq: null },
+    data: { body: null, seal: null, key_id: null, deleted: true, reply_seq: null },
   });
   if (creator) await tx.inbox_groups.deleteMany({ where: { creator_id: creator.id } });
   await tx.broadcasts.deleteMany({ where: { created_by: userId } });

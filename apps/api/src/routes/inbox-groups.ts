@@ -1,21 +1,25 @@
+import { GROUP_DESCRIPTION_MAX, GROUP_ICONS, GROUP_NAME_MAX, GROUP_SIZE } from '@aera/core/inbox';
+import { sealed } from '@aera/core/group-seal';
+import { groupSecurityRoutes } from './group-security';
 import {
-  ATTACHMENTS_MAX,
-  GROUP_DESCRIPTION_MAX,
-  GROUP_ICONS,
-  GROUP_NAME_MAX,
-  GROUP_SIZE,
-  MESSAGE_REACTIONS,
-} from '@aera/core/inbox';
+  directory,
+  incoming,
+  publicFields,
+  blobPath,
+  changed,
+  invalid,
+  sameFilesAndReaders,
+} from '../lib/group-security';
 import { notifyUsers } from '@aera/core/realtime';
 import type { creators } from '@aera/db';
 import { creatorUsers } from '@aera/db/team';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { memberImages } from '../lib/images';
-import { messageText, requireMessageFiles, writingNotAllowed } from '../lib/inbox';
+import { writingNotAllowed } from '../lib/inbox';
 import { contacts, invite, openGroup, requireGroupWriter, writable } from '../lib/inbox-groups';
 import { mediaView } from '../lib/media';
-import { invalidField, notFound } from '../lib/problem';
+import { notFound } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
 import { actsFor, requireAuth, requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
@@ -52,14 +56,15 @@ const change = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('invite'), users: ids }),
   z.strictObject({ action: z.literal('remove'), user_id: z.uuid() }),
   z.strictObject({ action: z.literal('settings'), ...settings }),
-  z.strictObject({ action: z.literal('edit'), seq, body: messageText }),
+  z.strictObject({ action: z.literal('edit'), seq, seal: sealed }),
   z.strictObject({ action: z.literal('delete'), seq }),
-  z.strictObject({ action: z.literal('react'), seq, emoji: z.enum(MESSAGE_REACTIONS).nullable() }),
+  z.strictObject({ action: z.literal('react'), seq, seal: sealed.nullable() }),
 ]);
 const path = '/inbox/groups/:groupId';
 
 export async function inboxGroupRoutes(app: App) {
-  const { db, env, redis } = app.ctx;
+  const { db, env, redis, storage } = app.ctx;
+  await groupSecurityRoutes(app);
   // Nur eine ID an die berechtigten Postfächer schicken. Die aktuelle Berechtigung prüft jeder Abruf neu.
   async function notify(
     request: FastifyRequest,
@@ -137,11 +142,13 @@ export async function inboxGroupRoutes(app: App) {
     },
     async (request) => {
       const auth = requireAuth(request);
-      const { group, admin, member, start } = await openGroup(db, auth, request.params.groupId);
+      const open = await openGroup(db, auth, request.params.groupId);
+      const { group, admin, member, start } = open;
       if (admin) requireCreator(request);
       const { id, name, description, icon, only_admins, creator, participants } = group;
       const on = await writable(db, creator);
       const meta = {
+        security: start === null ? null : { owner: auth.userId, ...(await directory(db, open, auth.userId)) },
         id,
         name,
         description,
@@ -161,7 +168,8 @@ export async function inboxGroupRoutes(app: App) {
         take: limit + 1,
         include: {
           author: { select: { display_name: true } },
-          reactions: true,
+          inbox_keys: { select: publicFields },
+          reactions: { include: { inbox_keys: { select: publicFields } } },
           files: { orderBy: { position: 'asc' }, include: { media: true } },
         },
       });
@@ -207,7 +215,11 @@ export async function inboxGroupRoutes(app: App) {
             author: m.from_creator ? creator.name : m.author.display_name,
             from_creator: m.from_creator,
             mine: admin ? m.from_creator : !m.from_creator && m.author_id === auth.userId,
-            body: m.body,
+            body: m.seal ? null : m.body,
+            seal: m.seal,
+            sender: m.inbox_keys,
+            revision: m.revision,
+            reply_seq: m.reply_seq,
             reply: quote ? { seq: quote.seq, body: quote.body?.slice(0, 140) ?? null } : null,
             attachments: m.files.map(({ media }) => ({
               kind: media.kind,
@@ -215,7 +227,12 @@ export async function inboxGroupRoutes(app: App) {
               locked: false,
               blurred: null,
             })),
-            reactions: m.reactions.map((r) => ({ emoji: r.emoji, mine: r.user_id === auth.userId })),
+            reactions: m.reactions.map((r) => ({
+              emoji: r.emoji,
+              mine: r.user_id === auth.userId,
+              seal: r.seal,
+              sender: r.inbox_keys,
+            })),
           };
         }),
       };
@@ -228,44 +245,45 @@ export async function inboxGroupRoutes(app: App) {
       config,
       schema: {
         params,
-        body: z
-          .strictObject({
-            body: messageText.optional(),
-            reply_seq: seq.optional(),
-            media_ids: z
-              .array(z.uuid())
-              .max(ATTACHMENTS_MAX)
-              .refine((a) => new Set(a).size === a.length)
-              .default([]),
-          })
-          .refine((b) => b.body || b.media_ids.length),
+        body: z.strictObject({ seal: sealed }),
       },
     },
     async (request, reply) => {
       const auth = requireAuth(request);
       const id = request.params.groupId;
-      const { body, reply_seq, media_ids } = request.body;
+      const { seal } = request.body;
       await rateLimit(redis, `group-message:${auth.userId}`, 60, 60);
       const group = await db.$transaction(async (tx) => {
         const open = await openGroup(tx, auth, id, true);
         const { group, admin, start } = open;
         if (admin) requireCreator(request);
         await requireGroupWriter(tx, open);
+        const h = await incoming(tx, open, auth.userId, seal, 'post');
+        if (h.revision !== 0) throw invalid();
+        const reply_seq = h.reply;
         if (
           reply_seq &&
           (reply_seq < start! ||
             !(await tx.inbox_posts.count({ where: { group_id: id, seq: reply_seq, deleted: false } })))
         )
           throw notFound();
-        if (
-          media_ids.length &&
-          (await requireMessageFiles(
-            tx,
-            admin ? { creator_id: group.creator_id } : { creator_id: null, uploaded_by: auth.userId },
-            media_ids,
-          ))
-        )
-          throw invalidField('media_ids', 'upload_failed', 'Das Video ist noch nicht bereit');
+        if (await tx.inbox_posts.count({ where: { id: h.post } })) throw changed();
+        const blobs = await tx.inbox_blobs.findMany({
+          where: {
+            id: { in: h.files },
+            group_id: id,
+            user_id: auth.userId,
+            used: false,
+            post_id: null,
+            created_at: { gt: new Date(Date.now() - 3600_000) },
+          },
+        });
+        if (blobs.length !== h.files.length) throw invalid();
+        await Promise.all(
+          blobs.map(async (b) => {
+            if ((await storage.size(blobPath(b.id))) !== b.bytes) throw invalid();
+          }),
+        );
         const next = group.last_seq + 1;
         await tx.inbox_posts.create({
           data: {
@@ -273,11 +291,17 @@ export async function inboxGroupRoutes(app: App) {
             author_id: auth.userId,
             seq: next,
             from_creator: admin,
-            body,
+            id: h.post,
+            seal,
+            key_id: h.sender,
             reply_seq,
-            files: { create: media_ids.map((media_id, position) => ({ media_id, position })) },
           },
         });
+        if (blobs.length)
+          await tx.inbox_blobs.updateMany({
+            where: { id: { in: h.files } },
+            data: { used: true, post_id: h.post },
+          });
         await tx.inbox_groups.update({
           where: { id },
           data: { last_seq: next, updated_at: new Date(), ...(admin && { creator_read: next }) },
@@ -345,6 +369,7 @@ export async function inboxGroupRoutes(app: App) {
       } else if (cmd.action === 'react' || cmd.action === 'delete' || cmd.action === 'edit') {
         const post = await tx.inbox_posts.findFirst({
           where: { group_id: id, seq: cmd.seq, deleted: false },
+          include: { inbox_keys: { select: publicFields } },
         });
         if (!post || post.seq < start) throw notFound();
         if (
@@ -354,19 +379,45 @@ export async function inboxGroupRoutes(app: App) {
           throw writingNotAllowed();
         if (cmd.action === 'react') {
           const key = { post_id: post.id, user_id: auth.userId };
-          if (cmd.emoji)
+          if (cmd.seal) {
+            const h = await incoming(
+              tx,
+              { group, admin, member, start },
+              auth.userId,
+              cmd.seal,
+              'reaction',
+              post.seq,
+            );
+            if (h.post !== post.id || h.files.length || h.revision !== 0 || h.reply !== null) throw invalid();
+            const data = { seal: cmd.seal, key_id: h.sender, emoji: '' };
             await tx.inbox_emojis.upsert({
               where: { post_id_user_id: key },
-              create: { ...key, emoji: cmd.emoji },
-              update: { emoji: cmd.emoji },
+              create: { ...key, ...data },
+              update: data,
             });
-          else await tx.inbox_emojis.deleteMany({ where: key });
+          } else await tx.inbox_emojis.deleteMany({ where: key });
         } else if (cmd.action === 'edit') {
-          if (admin ? !post.from_creator : post.author_id !== auth.userId || post.from_creator)
+          if (!post.seal || !post.inbox_keys || post.author_id !== auth.userId || post.from_creator !== admin)
             throw notFound();
+          const h = await incoming(
+            tx,
+            { group, admin, member, start },
+            auth.userId,
+            cmd.seal,
+            'post',
+            post.seq,
+          );
+          if (
+            h.post !== post.id ||
+            h.sender !== post.key_id ||
+            h.reply !== post.reply_seq ||
+            h.revision !== post.revision + 1
+          )
+            throw changed();
+          await sameFilesAndReaders(post.seal, post.inbox_keys, cmd.seal);
           await tx.inbox_posts.update({
             where: { id: post.id },
-            data: { body: cmd.body, edited_at: new Date() },
+            data: { seal: cmd.seal, revision: h.revision, edited_at: new Date() },
           });
         } else {
           if (!admin && (post.author_id !== auth.userId || post.from_creator)) throw notFound();
@@ -374,6 +425,9 @@ export async function inboxGroupRoutes(app: App) {
             where: { id: post.id },
             data: {
               body: null,
+              seal: null,
+              key_id: null,
+              inbox_blobs: { set: [] },
               deleted: true,
               reply_seq: null,
               files: { deleteMany: {} },

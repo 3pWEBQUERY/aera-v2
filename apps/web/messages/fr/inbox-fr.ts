@@ -2,6 +2,31 @@
 export const inboxFr = {
   inbox: {
     groups: {
+      previous: 'Anciens expéditeurs dans l’historique',
+      encrypted: 'Chiffrement de bout en bout',
+      security: 'Chiffrement',
+      preparing: 'Préparation des clés…',
+      waiting: 'Chaque membre doit ouvrir le groupe une fois pour activer le chat sécurisé.',
+      verify: 'Les destinataires ou les clés ont changé. Vérifie les codes avant l’envoi.',
+      approve: 'Confirmer les destinataires',
+      explain:
+        'Messages de groupe, réactions et fichiers sont chiffrés sur ton appareil. Ovateo voit le nom du groupe, la description, les membres et les horaires.',
+      compare:
+        'Compare les codes avec les membres par un autre canal. Confirme seulement les destinataires connus. L’équipe autorisée du créateur peut aussi lire les messages.',
+      backup: 'Sauvegarder la clé',
+      restore: 'Importer la clé',
+      backupHint:
+        'Conserve le fichier de clé et le mot de passe séparément. Il faut les deux après un changement de navigateur ou un effacement des données. Ovateo ne peut pas récupérer ta clé.',
+      password: 'Mot de passe du fichier (14 caractères minimum)',
+      reset: 'Remplacer la clé',
+      resetWarn:
+        'Cela touche tous tes groupes. La nouvelle clé ne permet pas de lire les anciens messages. Il faut aussi le nouveau fichier sur tes autres appareils.',
+      resetCheck: 'Je souhaite créer une nouvelle clé.',
+      keyError: 'Vérifie le fichier et le mot de passe ou réessaie.',
+      unavailable: 'Chiffrement indisponible. Autorise le stockage local et ouvre Ovateo en HTTPS.',
+      locked: 'Déchiffrement ou vérification de la signature impossible.',
+      legacy: 'Avant le chiffrement',
+      fileError: 'Fichier non pris en charge ou échec du transfert.',
       title: 'Groupes',
       new: 'Nouveau groupe',
       create: 'Créer le groupe',
