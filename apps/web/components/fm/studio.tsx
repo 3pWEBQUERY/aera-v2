@@ -14,6 +14,7 @@ import {
   type Section,
   type Snapshot,
 } from '@aera/core/fm';
+import { PhotoDesk, readDesk } from './photo-desk';
 import { LocalTime } from './common';
 import { useArea } from '../area/area';
 import { Shell } from '../studio/shell';
@@ -483,6 +484,7 @@ function Editor({ b, s, send }: { b: Book; s: Studio; send: Send }) {
   const edit = async (formData: FormData) => {
     const input = {
       ...e,
+      ...readDesk(formData),
       cover: field(formData, 'cover') || null,
       thumbnail: field(formData, 'thumbnail') || null,
       paperPeriod: period ?? e.paperPeriod,
@@ -525,13 +527,23 @@ function Editor({ b, s, send }: { b: Book; s: Studio; send: Send }) {
         ))}
       </select>
       <div className="fm-split" key={stand}>
-        <form className="fm-card fm-stack" onSubmit={form(edit)}>
+        <form
+          className="fm-card fm-stack"
+          onSubmit={(ev) => {
+            if (ev.currentTarget.querySelector('.fm-desk progress')) {
+              ev.preventDefault();
+              return;
+            }
+            void form(edit)(ev);
+          }}
+        >
           <h2>
             {f.release_at ? local(f.release_at, t.intl) : t.draft} · v{f.revision}
           </h2>
           <Field label={t.episode} name="episode" type="number" min={1} initial={f.episode} required />
           <Check name="intermediate" label={t.intermediate} initial={e.intermediate} />
           <IssueCover initial={e.cover} />
+          <PhotoDesk frames={frames} f={f} />
           <Field label={t.headline} name="headline" initial={e.headline} max={170} />
           <Field label={t.issueSeparatelyApprovedTeaser} name="teaser" initial={e.teaser} max={320} />
           <Field label={t.story} name="story" type="area" initial={e.story} />

@@ -24,7 +24,28 @@ import {
   usePlayerMarks,
 } from './navigation';
 import { filterKeys, useReadingFilter } from './reading';
+import {
+  SquadFacts,
+  SquadStatus,
+  SquadPlan,
+  PlayerControls,
+  Skills,
+  GameLinks,
+  MatchHistory,
+} from './sports';
 import { DataCenter, Development, Leaders } from './analysis';
+import { Photography, Face, GroundPhoto } from './photography';
+import {
+  PlayerIndex,
+  VenueList,
+  StationMap,
+  Yearbook,
+  GroundGuide,
+  StickerSheet,
+  Favourites,
+  LeagueCurve,
+} from './programme';
+import { spells, sideTable } from '@/lib/fm-programme';
 import { CareerSummary, StationSeasons, Alumni } from './career';
 import { mediaPath } from '@/lib/images';
 import { Brand } from '../brand';
@@ -131,7 +152,9 @@ type ReaderProps = {
 export function Reader(props: ReaderProps) {
   return (
     <PlayerMarks key={props.v.book.id} book={props.v.book.id}>
-      <IssueReader {...props} />
+      <Photography v={props.v}>
+        <IssueReader {...props} />
+      </Photography>
     </PlayerMarks>
   );
 }
@@ -173,6 +196,9 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
     [
       'cover',
       'journey',
+      'atlas',
+      'playerIndex',
+      'yearbook',
       'season',
       'matches',
       'squad',
@@ -197,7 +223,9 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
     (k) =>
       (k === 'datacenter' || k === 'development'
         ? !!e && viewEnabled(e, k)
-        : has(k === 'manager' || k === 'quiz' ? 'community' : k)) &&
+        : k === 'atlas' || k === 'yearbook' || k === 'playerIndex'
+          ? has('journey') && (k !== 'playerIndex' || has('profiles') || has('squad'))
+          : has(k === 'manager' || k === 'quiz' ? 'community' : k)) &&
       !(k === 'lineup' && !signed && !b.guest_lineup && !v.shared) &&
       !(k === 'profiles' && has('squad') && section !== 'profiles'),
   );
@@ -237,6 +265,7 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
     <main
       id="inhalt"
       className="fm fm-public fm-stack"
+      data-fm-page={selected}
       data-fm-book={b.slug}
       data-fm-episode={f?.episode ?? v.locked.at(-1)?.issue}
       style={{ '--fm-color': b.color } as React.CSSProperties}
@@ -268,7 +297,38 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
             {t.title} / {b.mode === 'simulation' ? 'SIMULATION' : 'FOOTBALL MANAGER'}{' '}
             {b.archived ? '· ' + t.archive : ''}
           </small>
-          <h1>{b.title}</h1>
+          <div className="fm-nameplate">
+            {e?.ground?.crest ? (
+              <img width={70} src={mediaPath(e.ground.crest)} alt={t.crestFM} />
+            ) : (
+              <svg viewBox="0 0 76 86" aria-hidden="true">
+                <path fill="currentColor" d="M3 4h70v38c0 18-13 31-35 41C16 73 3 60 3 42z" />
+                <path d="M9 10h58v32q0 20-29 34Q9 62 9 42Z" stroke="white" fill="none" strokeWidth="2" />
+                <circle cx="38" cy="38" r="20" fill="white" />
+                <path
+                  fill="currentColor"
+                  d="m38 29 9 7-3 10H32l-3-10zM30 19l8 5 8-5M17 37l8-6-1-7M59 37l-8-6 1-7M20 50l9-1 4 9M56 50l-9-1-4 9"
+                />
+                <path
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  d="M38 30v-7M31 38l-8-7m23 7 7-8M34 45l-7 6m16-6 6 6"
+                />
+              </svg>
+            )}
+            <h1>{b.title}</h1>
+          </div>
+          {f && (
+            <div className="fm-issue-rule">
+              <strong>
+                {t.issueFM} № {String(f.episode).padStart(2, '0')}
+              </strong>
+              <span>
+                {f.season} · {f.day}
+              </span>
+              <span>{t[selected]}</span>
+            </div>
+          )}
         </div>
         {f && (
           <TurnPage v={v} f={f} route={route} selected={selected} detail={id}>
@@ -446,11 +506,28 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
                   {has('matches') && <a href={route('matches')}>{t.allMatches} →</a>}
                 </aside>
               </div>
-              {e.story && <article className="fm-card fm-story">{e.story}</article>}
+              <div className="fm-feature">
+                <div>
+                  {e.story && <article className="fm-card fm-story">{e.story}</article>}
+                  {has('journey') && (
+                    <div className="fm-strip">
+                      {(['journey', 'atlas', 'playerIndex', 'yearbook'] as const)
+                        .filter((k) => tabs.includes(k))
+                        .map((k) => (
+                          <a key={k} href={route(k)}>
+                            {t[k]} →
+                          </a>
+                        ))}
+                    </div>
+                  )}
+                </div>
+                {has('club') && <GroundPhoto f={f} link={route('club')} />}
+              </div>
+              {has('squad') && has('profiles') && <Favourites frames={[f]} route={route} />}
               <div className="fm-grid">
                 {(
                   [
-                    'journey',
+                    'club',
                     'season',
                     'squad',
                     'datacenter',
@@ -497,7 +574,13 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
                   {chosen.competition} · {chosen.day} · {chosen.stadium}
                 </small>
                 <h2>{matchLabel(chosen)}</h2>
-                <p className="fm-story">{chosen.report}</p>
+                <GameLinks
+                  match={chosen}
+                  games={sideOf(chosen, s) == null ? fixtures : clubFixtures}
+                  frame={f}
+                  route={nav}
+                />
+                {chosen.report && <p className="fm-story">{chosen.report}</p>}
                 <Facts
                   items={[
                     [t.team, chosen.formation],
@@ -546,7 +629,13 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
           {selected === 'season' && <Season frames={frames} route={nav} />}
           {selected === 'datacenter' && <DataCenter frames={frames} route={route} />}
           {selected === 'development' && <Development frames={frames} route={route} />}
-          {selected === 'journey' && <Journey frames={frames} route={route} />}
+          {(selected === 'journey' || selected === 'atlas') && (
+            <Journey frames={frames} route={route} atlas={selected === 'atlas'} />
+          )}
+          {selected === 'playerIndex' && <PlayerIndex frames={frames} route={route} />}
+          {selected === 'yearbook' && (
+            <Yearbook frames={frames.filter((a) => a.editorial.sections.includes('journey'))} route={route} />
+          )}
           {(selected === 'squad' || selected === 'profiles') &&
             (id ? (
               <Profile
@@ -559,27 +648,7 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
             ) : (
               <Roster frames={frames} route={route} person={person} />
             ))}
-          {selected === 'club' && (
-            <div className="fm-grid">
-              {s.clubs
-                .filter((c) => c.id === s.club)
-                .map((c) => (
-                  <article className="fm-card" key={c.id}>
-                    <h2>{c.name}</h2>
-                    <Facts
-                      items={[
-                        [t.club, c.country],
-                        [t.stadium, c.stadium],
-                        [t.labelFacilities, c.facilities],
-                        [t.staff, c.staff],
-                        [t.labelAcademy, c.youth],
-                        [t.labelSeasonGoals, c.goals],
-                      ]}
-                    />
-                  </article>
-                ))}
-            </div>
-          )}
+          {selected === 'club' && <GroundGuide frames={frames} route={route} />}
           {selected === 'transfers' && (
             <section className="fm-card fm-stack">
               <Table
@@ -900,10 +969,12 @@ function Calendar({ matches, s, route }: { matches: Match[]; s: Snapshot; route:
     [q, set] = useReadingFilter('findMatch'),
     [competition, change] = useReadingFilter('leagueFilter'),
     [place, choose] = useReadingFilter('place'),
-    [status, switchStatus] = useReadingFilter('matchState');
+    [status, switchStatus] = useReadingFilter('matchState'),
+    [video, toggle] = useReadingFilter('videoOnly');
   const filtered = matches.filter(
     (m) =>
       (!competition || m.competition === competition) &&
+      (!video || !!m.video) &&
       (!place || sideOf(m, s) === Number(place)) &&
       (!status || (status === 'played') === (m.homeGoals != null)) &&
       foldName([matchLabel(m), m.competition, m.day, m.stage, m.stadium].join(' ')).includes(foldName(q)),
@@ -930,6 +1001,10 @@ function Calendar({ matches, s, route }: { matches: Match[]; s: Snapshot; route:
           <option value="0">{t.atHome}</option>
           <option value="1">{t.onRoad}</option>
         </select>
+        <label className="fm-check">
+          <input checked={!!video} type="checkbox" onChange={(ev) => toggle(ev.target.checked ? '1' : '')} />
+          {t.matchVideo}
+        </label>
         <select aria-label={t.labelStatus} value={status} onChange={(e) => switchStatus(e.target.value)}>
           <option value="">{t.all}</option>
           <option value="played">{t.playedFM}</option>
@@ -939,6 +1014,7 @@ function Calendar({ matches, s, route }: { matches: Match[]; s: Snapshot; route:
       <small role="status">
         {filtered.length} {t.labelOf} {matches.length}
       </small>
+      <MatchHistory games={filtered} s={s} route={route} />
       <MatchList matches={filtered} route={route} />
     </div>
   );
@@ -947,6 +1023,7 @@ function Season({ frames, route }: { frames: Frame[]; route: Route }) {
   const { fm: t } = useMessages(),
     [competition, set] = useReadingFilter('leagueFilter'),
     [aggregate, toggle] = useReadingFilter('allTime');
+  const [side, changeSide] = useReadingFilter('tableSide');
   const total = aggregate === '1';
   const f = frames.at(-1)!,
     s = f.data;
@@ -979,15 +1056,23 @@ function Season({ frames, route }: { frames: Frame[]; route: Route }) {
     .filter((m) => !competition || m.competition === competition)
     .sort((a, b) => a.day.localeCompare(b.day));
   const rounds = Array.from(new Set(games.flatMap((g) => (g.stage ? [g.stage] : []))));
-  const filtered = Array.from(rows.values())
-    .filter((r) => !competition || r.competition === competition)
-    .sort((a, b) => (total ? b.points - a.points : a.position - b.position));
+  const split = !total && (side === 'home' || side === 'away');
+  const league = competition || s.league;
+  const filtered: Snapshot['tables'] = split
+    ? sideTable(
+        games.filter((g) => g.competition === league && g.day <= f.day),
+        side === 'away',
+      ).map((r) => ({ ...r, competition: league || '' }))
+    : Array.from(rows.values())
+        .filter((r) => !competition || r.competition === competition)
+        .sort((a, b) => (total ? b.points - a.points : a.position - b.position));
   return (
     <section className="fm-card fm-stack">
       <h2>
         {clubName(s)} · {s.season}
       </h2>
       <Leaders frame={f} route={route} />
+      <SquadStatus frame={f} route={route} />
       <div className="fm-row">
         <select
           aria-label={t.date}
@@ -1019,6 +1104,22 @@ function Season({ frames, route }: { frames: Frame[]; route: Route }) {
           {t.allTime}
         </label>
       </div>
+      {!total && (
+        <div className="fm-row">
+          {(['', 'home', 'away'] as const).map((v, i) => (
+            <button
+              key={v}
+              type="button"
+              className="btn small"
+              aria-pressed={side === v}
+              onClick={() => changeSide(v)}
+            >
+              {[t.all, t.atHome, t.onRoad][i]}
+            </button>
+          ))}
+        </div>
+      )}
+      {split && <small>{t.observedTable}</small>}
       <Table
         caption={total ? t.labelLastSavePerSeason : s.season + ' · ' + s.day}
         head={['#', t.club, t.importLeague, t.labelP, 'S', 'U', 'N', t.goals, t.points]}
@@ -1034,6 +1135,7 @@ function Season({ frames, route }: { frames: Frame[]; route: Route }) {
           <strong key="points">{r.points}</strong>,
         ])}
       />
+      {!total && <LeagueCurve frames={frames} competition={competition} route={route} />}
       <div className="fm-row">
         {f.editorial.sections.includes('transfers') && (
           <a href={route('transfers')}>
@@ -1054,95 +1156,101 @@ function Season({ frames, route }: { frames: Frame[]; route: Route }) {
           ))}
         </div>
       )}
+      <MatchHistory games={games} s={s} route={route} />
       <Balance matches={games} s={s} route={route} />
       <MatchList matches={games.filter((m) => !m.stage)} route={route} />
     </section>
   );
 }
-function Journey({ frames, route }: { frames: Frame[]; route: Route }) {
+function Journey({ frames, route, atlas }: { frames: Frame[]; route: Route; atlas: boolean }) {
   const { fm: t } = useMessages();
   const [mode, set] = useReadingFilter('byClub');
   const group = mode === '1';
-  const legs = new Map<string, Frame[]>();
-  let index = 0,
-    previous = '';
-  for (const f of frames) {
-    if (!f.editorial.sections.includes('journey')) continue;
-    const k = JSON.stringify([f.data.station, f.data.club, f.data.team, f.data.manager]);
-    if (k !== previous) index++;
-    previous = k;
-    const key = group ? f.data.club : String(index);
-    legs.set(key, [...(legs.get(key) ?? []), f]);
-  }
-  const coords = Array.from(legs.values()).flatMap((fs, i) => {
-    const f = fs[0]!,
-      c = f.data.clubs.find((c) => c.id === f.data.club);
-    return c?.lat != null && c.lon != null ? [{ f, i, name: c.name, x: 180 + c.lon, y: 90 - c.lat }] : [];
-  });
-  const xs = coords.map((c) => c.x),
-    ys = coords.map((c) => c.y);
-  const left = Math.min(...xs),
-    right = Math.max(...xs),
-    top = Math.min(...ys),
-    bottom = Math.max(...ys);
-  const width = Math.min(360, Math.max(20, (right - left) * 1.4, (bottom - top) * 2.8));
-  const x = Math.max(0, Math.min(360 - width, (left + right - width) / 2));
-  const y = Math.max(0, Math.min(180 - width / 2, (top + bottom - width / 2) / 2));
-  const scale = width / 360;
-  const stops = coords.map((c, index) => {
-    const repeats = coords
-      .slice(0, index)
-      .filter((p) => Math.hypot(p.x - c.x, p.y - c.y) < 14 * scale).length;
-    return { ...c, offset: (c.x > x + width / 2 ? -1 : 1) * repeats * 15 * scale };
-  });
+  const legs = spells(frames, group);
+  const [zoom, magnify] = useState(1),
+    [focus, locate] = useReadingFilter('spell');
   return (
     <section className="fm-card fm-stack">
-      <CareerSummary
-        frames={frames.filter((f) => f.editorial.sections.includes('journey'))}
-        stations={index}
-        route={route}
-      />
+      <div className="fm-strip">
+        <a href={route(atlas ? 'journey' : 'atlas')}>{atlas ? t.journey : t.atlas} ↗</a>
+        {frames.at(-1)!.editorial.sections.some((k) => k === 'squad' || k === 'profiles') && (
+          <a href={route('playerIndex')}>{t.playerIndex} ↗</a>
+        )}
+        <a href={route('yearbook')}>{t.yearbook} ↗</a>
+      </div>
+      {!atlas && (
+        <CareerSummary
+          frames={frames.filter((f) => f.editorial.sections.includes('journey'))}
+          stations={spells(frames).length}
+          route={route}
+        />
+      )}
       <label className="fm-check">
-        <input type="checkbox" checked={group} onChange={() => set(group ? '' : '1')} />
+        <input
+          type="checkbox"
+          checked={group}
+          onChange={() => {
+            set(group ? '' : '1');
+            locate('');
+            magnify(1);
+          }}
+        />
         {t.labelGroupSpellsByClub}{' '}
       </label>
-      {!!coords.length && (
-        <svg
-          viewBox={[x, y, width, width / 2].join(' ')}
-          className="fm-map"
-          aria-label={t.labelClubsByLocation}
-          role="group"
+      <div className="fm-row">
+        <select
+          aria-label={t.stationFM}
+          value={focus}
+          onChange={(ev) => {
+            locate(ev.target.value);
+            magnify(ev.target.value ? 2 : 1);
+          }}
         >
-          <image href="/fm-reader/land.svg" width="360" height="180" opacity=".48" />
-          <polyline
-            points={coords.map((c) => c.x + ',' + c.y).join(' ')}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={scale * 0.8}
-            strokeDasharray={scale * 3}
-          />
-          {stops.map((c) => (
-            <a key={c.i} href={'#station-' + c.i} aria-label={c.i + 1 + ' · ' + c.name + ' · ' + c.f.day}>
-              <title>{c.name + ' · ' + c.f.day}</title>
-              <line
-                x1={c.x}
-                x2={c.x + c.offset}
-                y1={c.y}
-                y2={c.y}
-                stroke="currentColor"
-                strokeWidth={scale}
-              />
-              <g transform={'translate(' + (c.x + c.offset) + ' ' + c.y + ') scale(' + scale + ')'}>
-                <circle r="7" stroke="var(--surface)" strokeWidth="1.2" />
-                <text y="2.3" fontSize="7" textAnchor="middle" fill="var(--surface)">
-                  {c.i + 1}
-                </text>
-              </g>
-            </a>
+          <option value="">{t.allMap}</option>
+          {legs.map((fs, i) => (
+            <option key={i} value={i + 1}>
+              {i + 1} · {clubName(fs.at(-1)!.data)} · {fs[0]!.season}
+            </option>
           ))}
-        </svg>
-      )}
-      {Array.from(legs.values()).map((fs, i) => {
+        </select>
+        {legs.some((fs) =>
+          fs[0]!.data.clubs.some((c) => c.id === fs[0]!.data.club && c.lat != null && c.lon != null),
+        ) && (
+          <>
+            <button
+              type="button"
+              className="btn"
+              disabled={zoom <= 1}
+              onClick={() => magnify((z) => z / 2)}
+              aria-label={t.zoomOutFM}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={zoom >= 8}
+              onClick={() => magnify((z) => z * 2)}
+              aria-label={t.zoomInFM}
+            >
+              +
+            </button>
+            <button
+              className="btn"
+              type="button"
+              onClick={() => {
+                magnify(1);
+                locate('');
+              }}
+            >
+              {t.allMap}
+            </button>
+          </>
+        )}
+      </div>
+      <StationMap legs={legs} zoom={zoom} focus={focus} />
+      {atlas && <VenueList frames={legs[Number(focus) - 1] ?? legs.flat()} route={route} />}
+      {legs.map((fs, i) => {
         const h = fs.at(-1)!,
           c = h.data.clubs.find((c) => c.id === h.data.club);
         return (
@@ -1154,7 +1262,14 @@ function Journey({ frames, route }: { frames: Frame[]; route: Route }) {
               {i + 1} · {c?.name}
             </h2>
             <p>{[c?.country, c?.stadium, c?.lat, c?.lon].filter((v) => v != null).join(' · ')}</p>
+            <GroundPhoto
+              f={h}
+              link={h.editorial.sections.includes('club') ? route('club', '', h) : undefined}
+            />
+            {h.editorial.ground?.stationStory && <p className="fm-lede">{h.editorial.ground.stationStory}</p>}
+            {c?.facilities && <p>{c.facilities}</p>}
             <StationSeasons frames={fs} route={route} />
+            <Favourites frames={fs} route={route} />
             <Balance
               matches={fs.flatMap((a) => a.data.matches.filter((m) => i === 0 || m.day >= fs[0]!.day))}
               s={h.data}
@@ -1205,7 +1320,8 @@ function Roster({
     [q, set] = useReadingFilter('findPlayer'),
     [group, choose] = useReadingFilter('teamFilter'),
     [watched, toggle] = useReadingFilter('watchlist'),
-    [order, sort] = useReadingFilter('rosterOrder');
+    [order, sort] = useReadingFilter('rosterOrder'),
+    [cards, layout] = useReadingFilter('stickers');
   const { marked } = usePlayerMarks();
   const s = frames.at(-1)!.data;
   const list =
@@ -1223,6 +1339,9 @@ function Roster({
   const values = new Map(
     s.stats.filter((r) => r.kind === 'league' && r.team === s.team).map((r) => [r.player, r]),
   );
+  const columns = [...new Set(s.players.flatMap((p) => Object.keys(p.attributes ?? {})))];
+  const contracts = s.players.some((p) => p.wage != null || p.contract || p.value != null);
+  const skillLabel = (k: string) => t[(k === 'heading' ? 'headingFM' : k) as keyof typeof t] || k;
   const metric = (id: string) => {
     const r = values.get(id);
     return (
@@ -1237,7 +1356,16 @@ function Roster({
   };
   if (order)
     players.sort(
-      (a, b) => (order === 'name' ? 0 : metric(b.id) - metric(a.id)) || a.name.localeCompare(b.name, t.intl),
+      (a, b) =>
+        (order === 'contract'
+          ? (a.contract || 'z').localeCompare(b.contract || 'z')
+          : order === 'wage' || order === 'value'
+            ? (b[order] ?? -1) - (a[order] ?? -1)
+            : columns.includes(order)
+              ? (b.attributes?.[order] ?? -1) - (a.attributes?.[order] ?? -1)
+              : order === 'name'
+                ? 0
+                : metric(b.id) - metric(a.id)) || a.name.localeCompare(b.name, t.intl),
     );
   const [savedIds, select] = useReadingFilter('comparePlayers');
   const selection = savedIds
@@ -1285,6 +1413,14 @@ function Roster({
         <select aria-label={t.metric} value={order} onChange={(e) => sort(e.target.value)}>
           <option value="">{t.metric}</option>
           <option value="name">{t.player}</option>
+          {s.players.some((p) => p.contract) && <option value="contract">{t.contract}</option>}
+          {s.players.some((p) => p.wage != null) && <option value="wage">{t.wages}</option>}
+          {s.players.some((p) => p.value != null) && <option value="value">{t.marketValue}</option>}
+          {columns.map((k) => (
+            <option key={k} value={k}>
+              {skillLabel(k)}
+            </option>
+          ))}
           {(['minutes', 'rating', 'goals', 'assists'] as const).map((k) => (
             <option key={k} value={k}>
               {t[k]}
@@ -1296,55 +1432,135 @@ function Roster({
           {t.watchPlayers}
         </label>
       </div>
-      <Table
-        caption={s.league ?? t.squad}
-        head={[
-          t.compare,
-          t.player,
-          t.labelPos,
-          t.team,
-          t.labelStartingEleven,
-          t.appearances,
-          t.minutes,
-          t.goals,
-          t.assists,
-          t.rating,
-          t.labelStatus,
-        ]}
-        rows={players.map((p) => {
-          const r = values.get(p.id);
-          return [
-            <input
-              type="checkbox"
-              key={p.id}
-              aria-label={t.labelCompare + ' ' + p.name + ' ' + p.id}
-              checked={selection.includes(p.id)}
-              disabled={group === 'old' || (selection.length === 3 && !selection.includes(p.id))}
-              onChange={() =>
-                select(
-                  (selection.includes(p.id)
-                    ? selection.filter((id) => id !== p.id)
-                    : [...selection, p.id]
-                  ).join(','),
-                )
-              }
-            />,
-            <span className="fm-row" key={p.id}>
-              <Star player={p} />
+      {group !== 'old' && <SquadFacts frame={frames.at(-1)!} players={players} />}
+      {group !== 'old' && (
+        <div className="fm-row">
+          <button type="button" className="btn small" aria-pressed={!cards} onClick={() => layout('')}>
+            {t.tableView}
+          </button>
+          {contracts && (
+            <button
+              type="button"
+              className="btn small"
+              aria-pressed={cards === 'contracts'}
+              onClick={() => layout('contracts')}
+            >
+              {t.labelContracts}
+            </button>
+          )}
+          {!!columns.length && (
+            <button
+              type="button"
+              className="btn small"
+              aria-pressed={cards === 'skills'}
+              onClick={() => layout('skills')}
+            >
+              {t.attributes}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn small"
+            aria-pressed={cards === '1'}
+            onClick={() => layout('1')}
+          >
+            {t.keeperBook}
+          </button>
+          <button
+            type="button"
+            className="btn small"
+            aria-pressed={cards === 'plan'}
+            onClick={() => layout('plan')}
+          >
+            {t.depthChart}
+          </button>
+        </div>
+      )}
+      {cards === 'contracts' && group !== 'old' && contracts ? (
+        <Table
+          caption={t.labelContracts}
+          head={[t.player, t.labelPos, t.contract, t.marketValue, t.wages, t.loan]}
+          rows={players.map((p) => [
+            <span key={p.id} className="fm-row">
+              <Face player={p} />
               {person(p.id)}
             </span>,
             p.position,
-            p.group,
-            r?.starts,
-            r?.appearances,
-            r?.minutes,
-            r?.goals,
-            r?.assists,
-            r?.rating,
-            p.status || p.loan || p.role,
-          ];
-        })}
-      />
+            p.contract,
+            value(p.value, t.intl),
+            value(p.wage, t.intl),
+            p.loan,
+          ])}
+        />
+      ) : cards === 'skills' && group !== 'old' && columns.length ? (
+        <Table
+          caption={t.attributes}
+          head={[t.player, t.labelPos, ...columns.map(skillLabel)]}
+          rows={players.map((p) => [
+            <span key={p.id} className="fm-row">
+              <Face player={p} />
+              {person(p.id)}
+            </span>,
+            p.position,
+            ...columns.map((k) => p.attributes?.[k]),
+          ])}
+        />
+      ) : cards === 'plan' && group !== 'old' ? (
+        <SquadPlan frame={frames.at(-1)!} players={players} route={route} />
+      ) : cards === '1' && group !== 'old' ? (
+        <StickerSheet players={players} f={frames.at(-1)!} route={route} />
+      ) : (
+        <Table
+          caption={s.league ?? t.squad}
+          head={[
+            t.compare,
+            t.player,
+            t.labelPos,
+            t.team,
+            t.labelStartingEleven,
+            t.appearances,
+            t.minutes,
+            t.goals,
+            t.assists,
+            t.rating,
+            t.labelStatus,
+          ]}
+          rows={players.map((p) => {
+            const r = values.get(p.id);
+            return [
+              <input
+                type="checkbox"
+                key={p.id}
+                aria-label={t.labelCompare + ' ' + p.name + ' ' + p.id}
+                checked={selection.includes(p.id)}
+                disabled={group === 'old' || (selection.length === 3 && !selection.includes(p.id))}
+                onChange={() =>
+                  select(
+                    (selection.includes(p.id)
+                      ? selection.filter((id) => id !== p.id)
+                      : [...selection, p.id]
+                    ).join(','),
+                  )
+                }
+              />,
+              <span className="fm-row" key={p.id}>
+                <Face player={p} />
+                <Star player={p} />
+                {person(p.id)}
+              </span>,
+              p.position,
+              p.group,
+              r?.starts,
+              r?.appearances,
+              r?.minutes,
+              r?.goals,
+              r?.assists,
+              r?.rating,
+              p.status || p.loan || p.role,
+            ];
+          })}
+        />
+      )}
       {!!compared.length && (
         <Table
           caption={t.labelPlayerComparison}
@@ -1419,7 +1635,9 @@ function Profile({
   );
   return (
     <div className="fm-stack">
+      <PlayerControls frame={f} p={p} route={route} />
       <article className="fm-hero fm-profile">
+        <Face player={p} frame={f} />
         <div>
           <small>
             {p.position} · #{p.id} · {f.day}
@@ -1518,14 +1736,7 @@ function Profile({
             <small>{t.labelSomeZerosInImportedCareers} </small>
           </>
         )}
-        <div className="fm-grid">
-          {Object.entries(p.attributes ?? {}).map(([k, n]) => (
-            <label key={k}>
-              {k} · {n}
-              <meter min={0} max={20} value={n ?? 0} />
-            </label>
-          ))}
-        </div>
+        <Skills p={p} prior={history.at(-2)?.p} />
         {p.quote && <blockquote>{p.quote}</blockquote>}
         <URLLink href={p.clip}>Clip</URLLink>
         <p>{p.awards?.join(' · ')}</p>

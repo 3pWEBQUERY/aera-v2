@@ -1,16 +1,17 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { Face } from './photography';
+import { useRef, useEffect, useState } from 'react';
 import type { Book, Entry, Frame, Magazine, Player } from '@aera/core/fm';
 import { useMessages } from '../i18n';
 import { download, type Send } from './common';
 
 // Export only text and neutral shirts. Local photographs never enter this canvas.
-function graphic(b: Book, f: Frame, names: string[], story: boolean, formation = '4-3-3') {
+function graphic(b: Book, f: Frame, names: string[], story: boolean, formation = '4-3-3', chalk = false) {
   const c = document.createElement('canvas');
   c.width = 1080;
   c.height = story ? 1920 : 1350;
   const g = c.getContext('2d')!;
-  g.fillStyle = b.color;
+  g.fillStyle = chalk ? '#224452' : b.color;
   g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = 'rgba(0,0,0,.42)';
   g.fillRect(0, 0, c.width, c.height);
@@ -103,12 +104,14 @@ export function Pitch({
   formation = '4-3-3',
   captain,
   images = {},
+  faces = true,
   onPick,
 }: {
   players: Player[];
   formation?: string;
   captain?: string;
   images?: Record<string, string>;
+  faces?: boolean;
   onPick?: (id: string) => void;
 }) {
   const sizes = [1, ...formation.split('-').map(Number)];
@@ -120,12 +123,17 @@ export function Pitch({
       <div key={index}>
         {row.map((p) => (
           <button title={p.name} key={p.id} type="button" onClick={() => onPick?.(p.id)} disabled={!onPick}>
-            {images[p.id] ? (
+            {faces && Object.hasOwn(images, p.id) && images[p.id] ? (
               <img src={images[p.id]} alt="" />
+            ) : faces ? (
+              <Face player={p} />
             ) : (
               <i>{p.id === captain ? 'C' : p.position?.slice(0, 3) || '·'}</i>
             )}
-            <span>{p.name}</span>
+            <span>
+              {p.id === captain ? '© ' : ''}
+              {p.name}
+            </span>
           </button>
         ))}
       </div>
@@ -149,6 +157,48 @@ export function Lineup({ v, send, signed }: { v: Magazine; send: Send; signed: b
     [images],
   );
   const [search, findPlayer] = useState('');
+  const [faces, portraits] = useState(true),
+    [chalk, pitch] = useState(false);
+  const show = useRef<HTMLDialogElement>(null);
+  const [presenting, present] = useState(false);
+  const current = { formation, best, ids, captain, faces, chalk };
+  type Version = typeof current;
+  const [past, remember] = useState<Version[]>([]),
+    [future, redo] = useState<Version[]>([]);
+  function keep() {
+    remember((s) => [...s.slice(-49), current]);
+    redo([]);
+  }
+  function apply(v: Version) {
+    slot(undefined);
+    setFormation(v.formation);
+    set(v.ids);
+    choose(v.captain);
+    setBest(v.best);
+    portraits(v.faces);
+    pitch(v.chalk);
+  }
+  function undo() {
+    if (!past.length) return;
+    redo((s) => [current, ...s]);
+    apply(past.at(-1)!);
+    remember(past.slice(0, -1));
+  }
+  function repeat() {
+    if (!future.length) return;
+    remember((s) => [...s, current]);
+    apply(future[0]!);
+    redo(future.slice(1));
+  }
+  const [order, slot] = useState<number>();
+  function move(a: number, b: number) {
+    if (a === b || !ids[a] || !ids[b]) return;
+    keep();
+    const next = [...ids];
+    [next[a], next[b]] = [next[b]!, next[a]!];
+    set(next);
+    if (!next.slice(0, 11).includes(captain)) choose('');
+  }
   const pool = new Map(
     v.lineupPool?.players.map((row) => [row.current.player.id, best ? row.best : row.current]),
   );
@@ -160,10 +210,14 @@ export function Lineup({ v, send, signed }: { v: Magazine; send: Send; signed: b
   const [limit, more] = useState(100);
   const players = ids.flatMap((id) => pool.get(id)?.player ?? []);
   const toggle = (id: string) => {
+    keep();
+    slot(undefined);
     if (captain === id) choose('');
     set((old) => (old.includes(id) ? old.filter((p) => p !== id) : old.length < 18 ? [...old, id] : old));
   };
   const load = (a: Entry) => {
+    keep();
+    slot(undefined);
     set(a.players);
     choose(a.captain ?? '');
     setFormation(a.formation ?? '4-3-3');
@@ -200,21 +254,63 @@ export function Lineup({ v, send, signed }: { v: Magazine; send: Send; signed: b
     );
   const complete = ids.length === players.length && ids.length >= 11 && ids.slice(0, 11).includes(captain);
   return (
-    <div className="fm-split">
+    <div
+      className="fm-split"
+      onKeyDown={(e) => {
+        if ((e.target as HTMLElement).matches('input,textarea,select')) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) repeat();
+          else undo();
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          repeat();
+        }
+      }}
+    >
       <article className="fm-card fm-stack">
         <h2>{t.lineup}</h2>
+        <div className="fm-row">
+          <button className="btn small" type="button" disabled={!past.length} onClick={undo}>
+            ↶ {t.previousPick}
+          </button>
+          <button className="btn small" type="button" disabled={!future.length} onClick={repeat}>
+            ↷ {t.nextPick}
+          </button>
+          <button
+            className="btn small"
+            type="button"
+            onClick={() => {
+              present(true);
+              show.current?.showModal();
+            }}
+          >
+            {t.presentationFM}
+          </button>
+        </div>
         <div className="fm-row">
           <select
             aria-label={t.tactic}
             value={formation}
-            onChange={(e) => setFormation(e.target.value as typeof formation)}
+            onChange={(e) => {
+              keep();
+              setFormation(e.target.value as typeof formation);
+            }}
           >
             {['4-3-3', '4-4-2', '3-5-2', '4-2-3-1'].map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
           <label className="fm-check">
-            <input type="checkbox" checked={best} onChange={() => setBest(!best)} />
+            <input
+              type="checkbox"
+              checked={best}
+              onChange={() => {
+                keep();
+                setBest(!best);
+              }}
+            />
             {t.labelBestRecordedLeagueRating}{' '}
           </label>
         </div>
@@ -224,6 +320,8 @@ export function Lineup({ v, send, signed }: { v: Magazine; send: Send; signed: b
           onChange={(e) => {
             const source = teams.find((x) => x.id === e.target.value);
             if (source) {
+              keep();
+              slot(undefined);
               set(source.players);
               choose('');
             }
@@ -252,6 +350,7 @@ export function Lineup({ v, send, signed }: { v: Magazine; send: Send; signed: b
           {matching.slice(0, limit).map(({ player: p, rating, day }) => (
             <label className="fm-check" key={p.id}>
               <input type="checkbox" checked={ids.includes(p.id)} onChange={() => toggle(p.id)} />
+              <Face player={p} />
               {p.name} · {p.position} · {rating < 0 ? '–' : rating} · {day}
             </label>
           ))}
@@ -263,7 +362,13 @@ export function Lineup({ v, send, signed }: { v: Magazine; send: Send; signed: b
         )}
         <label>
           {t.captain}
-          <select value={captain} onChange={(e) => choose(e.target.value)}>
+          <select
+            value={captain}
+            onChange={(e) => {
+              keep();
+              choose(e.target.value);
+            }}
+          >
             <option value="">{t.select}</option>
             {players.slice(0, 11).map((p) => (
               <option key={p.id} value={p.id}>
@@ -307,7 +412,85 @@ export function Lineup({ v, send, signed }: { v: Magazine; send: Send; signed: b
         )}
       </article>
       <div className="fm-stack">
-        <Pitch players={players} formation={formation} captain={captain} images={images} onPick={toggle} />
+        <div className="fm-row">
+          <button
+            type="button"
+            className="btn small"
+            aria-pressed={faces}
+            onClick={() => {
+              keep();
+              portraits(!faces);
+            }}
+          >
+            {faces ? t.portraits : t.shirtFM}
+          </button>
+          <button
+            type="button"
+            className="btn small"
+            aria-pressed={chalk}
+            onClick={() => {
+              keep();
+              pitch(!chalk);
+            }}
+          >
+            {chalk ? t.slate : t.grass}
+          </button>
+          <span>{players.length} / 18</span>
+        </div>
+        <div className={chalk ? 'fm-chalk' : ''}>
+          <Pitch
+            players={players}
+            formation={formation}
+            captain={captain}
+            images={images}
+            faces={faces}
+            onPick={toggle}
+          />
+        </div>
+        <dialog
+          ref={show}
+          onClose={() => present(false)}
+          className={'fm-show-pitch ' + (chalk ? 'fm-chalk' : '')}
+          aria-label={t.presentationFM}
+        >
+          <div className="fm-line">
+            <strong>
+              {v.book.title} · {formation}
+            </strong>
+            <button className="btn" onClick={() => show.current?.close()} type="button">
+              {t.closeFM}
+            </button>
+          </div>
+          {presenting && (
+            <Pitch players={players} formation={formation} captain={captain} images={images} faces={faces} />
+          )}
+        </dialog>
+        {players.length > 1 && (
+          <details className="fm-inset">
+            <summary>
+              {t.labelStartingEleven} ↔ {t.labelBench}
+            </summary>
+            <div className="fm-row">
+              {players.map((p, i) => (
+                <button
+                  type="button"
+                  key={p.id}
+                  className="btn small"
+                  aria-pressed={order === i}
+                  onClick={() => {
+                    if (order == null) slot(i);
+                    else {
+                      move(order, i);
+                      slot(undefined);
+                    }
+                  }}
+                >
+                  {i + 1} · {p.name}
+                </button>
+              ))}
+            </div>
+          </details>
+        )}
         <p>
           {t.labelBench}{' '}
           {players
@@ -328,6 +511,7 @@ export function Lineup({ v, send, signed }: { v: Magazine; send: Send; signed: b
                   players.map((p) => p.name + (p.id === captain ? ' ©' : '')),
                   story,
                   formation,
+                  chalk,
                 )
               }
             >

@@ -13,6 +13,7 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 | A1–A13 | [API-Integration](../../apps/api/test/football.test.ts) in Dateireihenfolge. A1 Lesestand, A2 Platz und Wahl, A3 Gastkauf, A4 Spätzahlung, A5 Korrektur, A6 Widerruf und Admin, A7 Transfer, A8 Quiz und Challenge, A9 Pass und Wahlberechtigung, A10 Live-Abstimmung, A11 Zeitplanung und Benachrichtigungen, A12 bezahlte Fragerunde, A13 Mitgliedschaft mit reserviertem Platz |
 | A14–A27 | A14 geplante Korrektur, A15 Teamrollen, A16 Aufrufe, A17 Zitate und PDF, A18 Bündelung und Transferakte, A19 Käuferrechte nach Löschung, A20 Blättern, A21 Jahresmitgliedschaft und Gründer, A22 Portalname, A23 Zeitungsquellen, A24 Rückzug, A25 Manager- und Quizkorrektur, A26 Einblendungen, A27 Kaufzuordnung und Rückbuchungen |
 | A28 | [Blättern, Lesestand, Liga, Entwicklung, Feldfreigaben und Sperren](../../apps/api/test/football.test.ts) |
+| A29 | [Bildrechte, Spielorte, Spieler und Vereinsdaten](../../apps/api/test/football.test.ts) |
 | B | [Browserablauf](../../apps/web/e2e/football.spec.ts) auf Desktop und Handy mit [Konfiguration](../../apps/web/playwright.football.config.ts) |
 | L | [Grosse Karriere](../../apps/api/test/football-large.test.ts) mit FM_MEASURE=1 |
 | I | [Rollenisolation](../../apps/api/test/isolation.test.ts) und [Plattformschalter](../../apps/api/test/platform.test.ts) |
@@ -31,6 +32,18 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 - [x] Schalter in der Redaktion für Datencenter, Entwicklungscenter und die lokale Proberunde. Die Freigaben von Kader, Spielerakten und Mitmachen bleiben erforderlich.
 - [x] [Rechentests](../../apps/web/lib/fm-analysis.test.ts) prüfen Rückkehr, Dubletten, Gruppen, fehlende Werte, Freigaben und Zählerrücksetzungen.
 - [x] Freigaben, Lücken, alle sieben Sprachen und Tastaturwege geprüft. Die Browserabläufe liefen auf Desktop und in der mobilen Pixel-7-Ansicht mit Testdaten.
+
+### Ergänzungen nach Prüfung der Unterseiten
+
+- [x] Eigene Heftgestaltung mit Vereinsfarben, Titelbild, Bildunterschriften, Sammelkarten und Blättern. Die [Bilder](BILDER.md) für die fiktive Demo zeigen 16 Spieler und drei Spielorte.
+- [x] Chronik, Stationswechsel, gruppierte Vereinsansicht, Karte mit Zoom und Stationswahl, Spielorte, Bilanz und Videofilter. Das Register filtert nach Station, Positionsbezeichnung, mehreren Stationen und persönlichen Sternen.
+- [x] Jahrbuch mit Titelalbum, Saisonübersicht, Endspielen, Ausgaben, Publikumslieblingen, Trainerstationen und Schlusswort mit Karte und Spielerlinks.
+- [x] Saison mit Punkteabständen, Platzverlauf, Heim- und Auswärtstabelle, Monatsbilanzen, Verfügbarkeit und Spielberichten mit Nachbarpartien, direktem Vergleich und Stadionbildern.
+- [x] Kader mit Verträgen, öffentlichen Attributen, Kaderplan, vier Formationen und Spielerakten mit Positionsfilter. Die Traumelf unterstützt Präsentation, Platztausch, Trikots, Porträts und Rückgängig.
+- [x] Vereinsstation mit Wappen, Stadion, Trainingsgelände, Stab, Zielen, Jugend, Ausbaustufen und Finanzentwicklung. Die Redaktion kann Bilder einzeln oder nach Spieler-ID hinzufügen und wiederverwenden. A29 und B prüfen Veröffentlichung und Sichtbarkeit.
+- [x] Quiz für eine oder mehrere geladene Ausgaben mit persönlichem Sitzungsrekord. Zeitraumwahl in der Proberunde. Optionale Punkte je Positionsgruppe in neuen Managerrunden mit Test in K.
+- [x] [Rechentests](../../apps/web/lib/fm-programme.test.ts) für Stationswechsel, kumulierte Werte, Heim- und Auswärtspunkte sowie Videofilter.
+- [ ] Reale Spielstände je Build und Datenvollständigkeit bleiben offen. Bei der Referenz wurden die Seitenarten und ausgewählte historische Beispiele geprüft. Weitere Werte wie nicht gelieferte Passdaten, nicht erfasste Ereignisse oder GPS-Daten der Auswärtsplätze lassen sich daraus nicht belegen.
 
 ## Nacharbeit ohne Originalspielstände
 
@@ -153,7 +166,7 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 | Moderation, Meldung, Sperre, Ausblenden, Widerruf und freiwillige Namen | API/fan, API/studio, studio-community | A5, A6, A21, A22 | Frühe Leser und Gründungsmitglieder konfigurierbar. Mitgliedsabzeichen nur mit zusätzlicher Zustimmung. Freigabe und Widerruf geprüft. |
 | Designsystem, helle und dunkle Ansicht, Fokus, Bewegung, Tabellen und alternative Texte | football.css, reader, lineup | B | Axe, Breitenprüfung, dunkle Ansicht, reduzierte Bewegung und Tastaturpfade im Browser. Kein Nachweis mit physischem Screenreader. |
 | Filter, Kalender, Vergleich, Saisonwahl, bisherige Position bei Rücknavigation | reader/useReadingFilter | B, Sichtung | Kaderfilter und Zurücknavigation geprüft. Scrollposition über Browserverlauf, keine allgemeine Wiederherstellung über Geräte |
-| Sieben Sprachen für Navigation, Formulare, Hinweise, Fehler und Freigaben | messages/fm, fm-labels, Sprachpakete | S, B | 708 Schlüssel in sieben Sprachen geprüft. Lokale Uhrzeiten mit Zeitzone, sprachabhängige Zahlenformate und englische Ansicht geprüft. Stichtage im Spiel verwenden das ISO-Datum. |
+| Sieben Sprachen für Navigation, Formulare, Hinweise, Fehler und Freigaben | messages/fm, fm-labels, Sprachpakete | S, B | 778 Schlüssel in sieben Sprachen geprüft. Lokale Uhrzeiten mit Zeitzone, sprachabhängige Zahlenformate und englische Ansicht geprüft. Stichtage im Spiel verwenden das ISO-Datum. |
 | Kontodaten, getrennte Rechte, unzuverlässige Eingaben, minimale Aktionsprotokolle | Core, API/access, API/studio/audit, routes/football | A1, A5, A6, I | Geprüft für zentrale Rechte und ausgewählte Eingaben |
 | Kontoexport, persönliche Pakete, Anonymisierung, Löschen und Kaufhistorie | worker/personal-data, db/deletion, fm_private | D, A3, A19, A20, A24 | Datenexport, Löschfrist, verbleibendes Kaufrecht, Erstattung und Blättern über 305 eigene Beiträge geprüft. |
 | Begrenztes Lesen, Archivsuche, Deduplizierung und Auswertungen | API/access/windowIds, API/reader, API/studio | A1, A5, L | 36 Stände, zwölf Spielzeiten, sechs parallele Lesestände, Profil, Archivvergleich und frühere Kader geprüft. Messung im Bericht. |

@@ -30,6 +30,7 @@ const read = z.object({
       'world',
       'honours',
       'journey',
+      'club',
       'sponsors',
       'community',
       'board',

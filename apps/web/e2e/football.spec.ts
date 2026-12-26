@@ -180,6 +180,7 @@ test('Vereinsheft · lokal prüfen, freigeben, Partie und Spielerakte öffnen', 
   });
   await expect(ui.getByRole('alert')).toContainText('Datei nicht lesbar', { timeout: 20000 });
   const packet = season();
+  packet.matches[0]!.stadium = 'Auenpark';
   await file.setInputFiles({
     name: 'sensitive-save.json',
     mimeType: 'application/json',
@@ -204,6 +205,28 @@ test('Vereinsheft · lokal prüfen, freigeben, Partie und Spielerakte öffnen', 
   await ui.getByRole('button', { name: 'Redaktion' }).click();
   await expect(ui.locator('input[name=readerView]:checked')).toHaveCount(3);
   await ui.getByRole('checkbox', { name: 'Entwicklungscenter', exact: true }).uncheck();
+  const desk = ui.locator('.fm-desk');
+  await desk.locator('summary').click();
+  await desk.locator('[name="ground.capacity"]').fill('6400');
+  await desk.locator('[name="ground.trainingLevel"]').fill('7');
+  await desk.locator('[name="ground.stationStory"]').fill('Unser erstes Heimspiel am Fluss.');
+  await desk
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({ name: 'Stadion.png', mimeType: 'image/png', buffer: await picture('#234567') });
+  await expect(desk.locator('img')).toHaveCount(1);
+  await desk
+    .locator('input[multiple]')
+    .setInputFiles({ name: 'p2.png', mimeType: 'image/png', buffer: await picture('#225499') });
+  await expect(desk.locator('img')).toHaveCount(2);
+  await desk.locator('[name=afterword]').fill('Bis zum nächsten Spiel am Fluss.');
+  await desk
+    .locator('input[type=file]:not([multiple])')
+    .nth(3)
+    .setInputFiles({ name: 'Nordkurve.png', mimeType: 'image/png', buffer: await picture('#992277') });
+  await expect(desk.locator('img')).toHaveCount(3);
+  await desk.getByRole('checkbox', { name: /Emil Wild/ }).check();
+  await desk.locator('summary').click();
   await ui.locator('input[name=headline]').fill('Später Sieg im Auenpark');
   await ui
     .locator('textarea[name=story]')
@@ -235,6 +258,20 @@ test('Vereinsheft · lokal prüfen, freigeben, Partie und Spielerakte öffnen', 
   await expect(ui.getByText('Freigabe zurückziehen')).toBeVisible();
   const book = new URL(page.url()).searchParams.get('book');
   await shot('studio');
+  await page.goto(url + '?section=club');
+  await expect(ui.locator('.fm-ground:not(.fm-away-ground) img')).toBeVisible();
+  await expect(ui.locator('.fm-venue .fm-away-ground img')).toBeHidden();
+  await expect(ui.locator('.fm-level summary')).toContainText(/7\s*\/\s*10/);
+  await expect(ui.getByText('Unser erstes Heimspiel am Fluss.')).toBeVisible();
+  await expectAccessible(page);
+  await shot('stadion');
+  await page.goto(url + '?section=yearbook&volume=finalWord');
+  await expect(ui.getByText('Bis zum nächsten Spiel am Fluss.')).toBeVisible();
+  await page.goto(url + '?section=yearbook&volume=picks');
+  const favourite = ui.locator('.fm-sticker').filter({ hasText: 'Emil Wild' });
+  await expect(favourite.locator('img')).toBeVisible();
+  await favourite.locator('a').click();
+  await expect(ui.locator('.fm-profile .fm-face img')).toBeVisible();
   await page.goto(url);
   await expect(page.getByRole('heading', { name: 'Später Sieg im Auenpark' })).toBeVisible();
   await expect(ui.locator('.fm-video img')).toBeVisible();
@@ -262,6 +299,7 @@ test('Vereinsheft · lokal prüfen, freigeben, Partie und Spielerakte öffnen', 
   await expect(report).toBeFocused();
   await report.press('Enter');
   await expect(ui.getByRole('heading', { name: /FC Flussstadt 2 : 1/ })).toBeVisible();
+  await expect(ui.locator('.fm-away-ground img')).toBeVisible();
   const nico = ui.getByRole('link', { name: 'Nico Blum' }).first();
   await nico.focus();
   await nico.press('Enter');
@@ -390,6 +428,11 @@ test('Vereinsheft · lokal prüfen, freigeben, Partie und Spielerakte öffnen', 
     .first()
     .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await shot('traumelf');
+  await ui.getByRole('button', { name: 'Präsentation', exact: true }).click();
+  const presentation = ui.getByRole('dialog', { name: 'Präsentation' });
+  await expect(presentation.locator('.fm-pitch button')).toHaveCount(11);
+  await page.keyboard.press('Escape');
+  await expect(ui.locator('.fm-pitch button')).toHaveCount(11);
   const secret = await picture('#ff00ff');
   await ui
     .locator('input[type=file]')
@@ -988,6 +1031,7 @@ test('Vereinsheft · Karriere, Spielersuche, Datencenter und Entwicklungscenter'
   const { id: book } = await sendEdit({ op: 'book', input: { title: 'Am Auenpark', slug: 'am-auenpark' } });
   const first = season(8),
     second = season(21);
+  first.matches[0]!.stadium = 'Auenpark';
   second.players[1]!.attributes!.pace = 16;
   second.matches.unshift(first.matches[0]!);
   for (const [episode, packet] of [
@@ -1080,6 +1124,29 @@ test('Vereinsheft · Karriere, Spielersuche, Datencenter und Entwicklungscenter'
   await ui.getByRole('combobox', { name: /Kapitän/ }).selectOption('p1');
   await ui.getByRole('button', { name: 'Zur Auswertung' }).click();
   await expect(ui.getByRole('heading', { name: '195 Punkte' })).toBeVisible();
+  await page.goto(path + '?section=playerIndex');
+  await ready();
+  await ui.locator('.fm-controls input[type=search]').fill('Nico');
+  await expect(ui.locator('.fm-sticker')).toHaveCount(1);
+  await expect(ui.locator('.fm-sticker')).toContainText('Nico Blum');
+  await expectAccessible(page);
+  await page.goto(path + '?section=atlas');
+  await ready();
+  await ui.locator('.fm-venue summary').click();
+  await expect(ui.locator('.fm-venue a')).toHaveCount(1);
+  await expectAccessible(page);
+  await page.goto(path + '?section=squad&stickers=plan');
+  await ready();
+  await expect(ui.locator('.fm-plan .fm-pitch a')).toHaveCount(11);
+  await shot('kaderplan');
+  await expectAccessible(page);
+  await ui.getByRole('button', { name: 'Sammelkarten', exact: true }).click();
+  await expect(ui.locator('.fm-sticker').first()).toBeVisible();
+  await expectAccessible(page);
+  await ui.getByRole('button', { name: 'Verträge', exact: true }).click();
+  await expect(ui.getByRole('table', { name: 'Verträge' })).toContainText('2029-06-01');
+  await ui.getByRole('button', { name: 'Öffentliche Attribute', exact: true }).click();
+  await expect(ui.getByRole('table', { name: 'Öffentliche Attribute' })).toContainText('16');
   await page.goto(path + '?section=development&episode=8');
   await expect(ui.getByRole('link', { name: 'Nächste Ausgabe' })).toHaveCount(0);
   await expect(ui.getByRole('slider')).toHaveCount(0);

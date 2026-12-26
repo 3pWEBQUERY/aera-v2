@@ -784,7 +784,27 @@ export async function runCommand(db: DbLike, request: FastifyRequest, c: creator
         game_day: new Date(data.day),
         lineage: old?.lineage,
         revision,
-        editorial: { ...edition.parse(old?.editorial ?? {}), correction: x.reason },
+        editorial: {
+          ...edition.parse(old?.editorial ?? {}),
+          ...(old
+            ? {
+                ground:
+                  (old.content as Snapshot).club === data.club
+                    ? (old.editorial as Edition).ground
+                    : undefined,
+                venues: (old.editorial as Edition).venues?.filter((v) =>
+                  data.matches.some((m) => m.stadium === v.stadium && m.home === v.home),
+                ),
+                portraits: (old.editorial as Edition).portraits?.filter((row) =>
+                  data.players.some((p) => p.id === row.player),
+                ),
+                favourites: (old.editorial as Edition).favourites?.filter((id) =>
+                  data.players.some((p) => p.id === id),
+                ),
+              }
+            : {}),
+          correction: x.reason,
+        },
       },
     });
     return { id: created.id };
@@ -793,6 +813,36 @@ export async function runCommand(db: DbLike, request: FastifyRequest, c: creator
     const s = await stand(x.stand);
     if (x.input.cover) await requireOwnImage(db, creator_id, 'cover', x.input.cover);
     if (x.input.thumbnail) await requireOwnImage(db, creator_id, 'cover', x.input.thumbnail);
+    const { ground, portraits = [], favourites = [], venues = [] } = x.input;
+    const snapshot = s.content as Snapshot;
+    const roster = new Set(snapshot.players.map((p) => p.id));
+    if (venues.some((v) => !snapshot.matches.some((m) => m.stadium === v.stadium && m.home === v.home)))
+      throw notFound();
+    if (portraits.some((p) => !roster.has(p.player)) || favourites.some((id) => !roster.has(id)))
+      throw notFound();
+    const pictures = new Set(
+      [
+        ground?.crest,
+        ground?.stadiumPhoto,
+        ground?.trainingPhoto,
+        ...portraits.map((p) => p.image),
+        ...venues.map((v) => v.image),
+      ].filter((v): v is string => !!v),
+    );
+    if (
+      pictures.size &&
+      (await db.media_assets.count({
+        where: {
+          creator_id,
+          id: { in: [...pictures] },
+          purpose: 'public_image',
+          kind: 'image',
+          status: 'ready',
+          deleted_at: null,
+        },
+      })) !== pictures.size
+    )
+      throw notFound();
     if (
       JSON.stringify(x.input.paperQuotes ?? []) !== JSON.stringify((s.editorial as Edition).paperQuotes ?? [])
     ) {

@@ -354,7 +354,49 @@ export function cupTree(games: Match[]) {
 
 export type Player = Snapshot['players'][number];
 export const readerViews = ['datacenter', 'development', 'practiceManager'] as const;
+// Pictures are separately selected, public creator assets. There is deliberately
+// no URL, filename or image field in a save packet.
+export const facilityFields = [
+  'reputationFM',
+  'trainingLevel',
+  'academyLevel',
+  'youthCoaching',
+  'recruitment',
+] as const;
+const level = z.int().min(1).max(10).optional();
+const ground = z.strictObject({
+  reputationFM: level,
+  trainingLevel: level,
+  academyLevel: level,
+  youthCoaching: level,
+  recruitment: level,
+  stadiumPhoto: z.uuid().optional(),
+  trainingPhoto: z.uuid().optional(),
+  crest: z.uuid().optional(),
+  city: text(80).optional(),
+  capacity: z.int().min(1).max(500000).optional(),
+  opened: z.int().min(1800).max(9999).optional(),
+  surface: text(80).optional(),
+  training: text(420).optional(),
+  stationStory: text(1500).optional(),
+  residence: text(120).optional(),
+  coachAwards: text(300).optional(),
+});
+export type Ground = z.infer<typeof ground>;
 export const edition = z.strictObject({
+  ground: ground.optional(),
+  afterword: text(3000).optional(),
+  venues: z
+    .array(z.strictObject({ stadium: text(), home: label, image: z.uuid() }))
+    .max(64)
+    .refine((rows) => unique(rows.map((v) => JSON.stringify([v.stadium, v.home]))))
+    .optional(),
+  portraits: z
+    .array(z.strictObject({ player: key, image: z.uuid() }))
+    .max(120)
+    .refine((rows) => unique(rows.map((r) => r.player)))
+    .optional(),
+  favourites: z.array(key).max(8).refine(unique).optional(),
   views: z.array(z.enum(readerViews)).max(readerViews.length).refine(unique).optional(),
   question: z.uuid().optional(),
   cover: z.uuid().nullable().optional(),
@@ -408,6 +450,17 @@ export const accessRule = z.strictObject({
   terms: text(800).default(''),
 });
 export type Rule = z.infer<typeof accessRule>;
+export const positionUnits = ['GK', 'D', 'M', 'F'] as const;
+type Unit = (typeof positionUnits)[number];
+export function positionUnit(p: Player): Unit | undefined {
+  const pos = p.position?.toUpperCase().trim();
+  if (!pos) return;
+  if (/^(GK|TW|TOR|GOL|GOALKEEPER)/.test(pos)) return 'GK';
+  if (/^(ST|CF|FW|ANG|SC|ATT|MS|LF|RF)/.test(pos)) return 'F';
+  if (/^(DM|AM|M|OM|ZM|LM|RM)/.test(pos)) return 'M';
+  if (/^(D|V|IV|AV|LV|RV|WB|CB|LB|RB)/.test(pos)) return 'D';
+}
+const metricWeights = z.strictObject({ minutes: count, goals: count, assists: count, appearances: count });
 export const roundInput = z.strictObject({
   kind: z.enum(['scouts', 'manager', 'quiz', 'board', 'sponsor']),
   title: label,
@@ -436,9 +489,10 @@ export const roundInput = z.strictObject({
   terms: text(1700).default(''),
   captain: z.int().min(1).max(5).default(2),
   changes: count.default(0),
-  weights: z
-    .strictObject({ minutes: count, goals: count, assists: count, appearances: count })
-    .default({ minutes: 0, goals: 5, assists: 3, appearances: 1 }),
+  positionWeights: z
+    .strictObject({ GK: metricWeights, D: metricWeights, M: metricWeights, F: metricWeights })
+    .optional(),
+  weights: metricWeights.default({ minutes: 0, goals: 5, assists: 3, appearances: 1 }),
   slots: z.int().min(1).max(1000).default(1),
   limit: z.int().min(1).max(100).default(1),
   days: z.int().min(1).max(3650).default(90),
@@ -681,9 +735,13 @@ export function evaluate(r: Rules, a: Snapshot, b: Snapshot, answers: Entry[]) {
   const scores = r.players
     .map((id) => {
       const delta = (m: Metric) => leagueDelta(a, b, r.team ?? a.team, id, m, r.target!);
+      // Resolve the position at the start of the round, before any transfer or role change.
+      const player = r.positionWeights && a.players.find((p) => p.id === id);
+      const category = player && positionUnit(player);
+      const weights = (category && r.positionWeights?.[category]) || r.weights;
       const score =
         r.kind === 'manager'
-          ? metrics.reduce((n, k) => n + (r.weights[k] ? delta(k) * r.weights[k] : 0), 0)
+          ? metrics.reduce((n, k) => n + (weights[k] ? delta(k) * weights[k] : 0), 0)
           : delta(r.metric);
       return { id, score, votes: answers.filter((e) => e.player === id).length };
     })

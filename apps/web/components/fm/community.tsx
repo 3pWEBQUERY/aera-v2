@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   seasonStandings,
+  positionUnits,
+  positionUnit,
   metrics,
   milestones,
   type Magazine,
@@ -15,6 +17,7 @@ import { useMessages } from '../i18n';
 import { BuyButton } from '../checkout/context';
 import { keepsake } from './lineup';
 import { questions } from './quiz';
+import { useHydrated } from '../use-hydrated';
 import { ManagerPractice } from './manager-practice';
 import { AskForm } from '../forum/ask';
 import { api } from '@/lib/api';
@@ -170,8 +173,22 @@ function Game({ r, v, send, login, signed, route, player }: Props & { r: Round }
       {a.kind === 'manager' && (
         <p>
           {t.game5Players} {t.captain} × {a.captain} · {mine?.used ?? 0}/{a.changes} {t.gameChanges}{' '}
-          {metrics.map((k) => t[k] + ' × ' + a.weights[k]).join(' · ')}
+          {!a.positionWeights && metrics.map((k) => t[k] + ' × ' + a.weights[k]).join(' · ')}
         </p>
+      )}
+      {a.kind === 'manager' && a.positionWeights && (
+        <details className="fm-inset">
+          <summary>{t.positionWeights}</summary>
+          {positionUnits.map((role) => (
+            <p key={role}>
+              <strong>{role}</strong> ·{' '}
+              {metrics.map((k) => t[k] + ' × ' + a.positionWeights![role][k]).join(' · ')}
+            </p>
+          ))}
+          <p>
+            {t.all} · {metrics.map((k) => t[k] + ' × ' + a.weights[k]).join(' · ')}
+          </p>
+        </details>
       )}
       {a.target && (
         <p>
@@ -206,7 +223,12 @@ function Game({ r, v, send, login, signed, route, player }: Props & { r: Round }
                         set((old) => (old.includes(id) ? old.filter((x) => x !== id) : [...old, id]))
                       }
                     />
-                    {name(id)}
+                    {name(id)}{' '}
+                    {a.positionWeights && (
+                      <small>
+                        {positionUnit(start.data.players.find((v) => v.id === id) ?? { id, name: id }) ?? '–'}
+                      </small>
+                    )}
                   </label>
                 ))}
               </div>
@@ -656,14 +678,47 @@ export function Community(p: Props) {
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
-  const practice =
+  const hydrated = useHydrated();
+  const [issue, select] = useState(''),
+    [correct, score] = useState(0),
+    [best, record] = useState(0);
+  const issues =
     section === 'community' && p.gameKind !== 'manager'
-      ? questions(f, t).filter(
-          (item) =>
-            !v.rounds.some((r) => r.rules.kind === 'quiz' && !r.result && r.rules.title === item.question),
-        )
+      ? v.frames.filter((a) => a.editorial.sections.includes('community')).toReversed()
       : [];
+  const decks = issues
+    .map((at) => ({
+      at,
+      items: questions(at, t).filter(
+        (item) =>
+          !v.rounds.some((r) => r.rules.kind === 'quiz' && !r.result && r.rules.title === item.question),
+      ),
+    }))
+    .filter((d) => d.items.length);
+  const selected = issue || decks[0]?.at.id;
+  const seen = new Set<string>();
+  const practice = decks.flatMap(({ at, items }) =>
+    selected === 'all' || at.id === selected
+      ? items.flatMap((item) => {
+          if (seen.has(item.question)) return [];
+          seen.add(item.question);
+          return [{ ...item, at }];
+        })
+      : [],
+  );
   const game = practice[question % practice.length];
+  function answerQuiz(index: number) {
+    if (!game || answer != null) return;
+    const n = correct + Number(game.answer === index);
+    score(n);
+    show(index);
+    if (question === practice.length - 1) record(Math.max(best, n));
+  }
+  function resetQuiz() {
+    next(0);
+    score(0);
+    show(undefined);
+  }
   const rounds = v.rounds.filter((r) =>
     board
       ? r.rules.kind === 'board'
@@ -809,6 +864,29 @@ export function Community(p: Props) {
           {game && (
             <article className="fm-card fm-stack">
               <h2>{t.labelPracticeQuizUnranked}</h2>
+              {decks.length > 1 && (
+                <select
+                  aria-label={t.quiz + ' · ' + t.episode}
+                  value={selected}
+                  onChange={(ev) => {
+                    select(ev.target.value);
+                    resetQuiz();
+                    record(0);
+                  }}
+                >
+                  <option value="all">{t.fullRun}</option>
+                  {decks.map(({ at }) => (
+                    <option value={at.id} key={at.id}>
+                      #{at.episode} · {at.day} · {at.data.clubs.find((c) => c.id === at.data.club)?.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <small>
+                #{game.at.episode} · {question + 1} / {practice.length} · {correct} {t.points}
+                {best > 0 ? ' · ' + t.personalBest + ' ' + best : ''}
+              </small>
+              <progress max={practice.length} value={question + Number(answer != null)} aria-label={t.quiz} />
               <p>{game.question}</p>
               <div className="fm-row">
                 {game.choices.map((x, i) => (
@@ -817,14 +895,14 @@ export function Community(p: Props) {
                     className="btn"
                     key={x}
                     aria-pressed={answer === i}
-                    disabled={answer != null}
-                    onClick={() => show(i)}
+                    disabled={!hydrated || answer != null}
+                    onClick={() => answerQuiz(i)}
                   >
                     {x}
                   </button>
                 ))}
                 {answer == null && (
-                  <button type="button" className="btn" onClick={() => show(-1)}>
+                  <button type="button" className="btn" disabled={!hydrated} onClick={() => answerQuiz(-1)}>
                     {t.labelShowSolution}
                   </button>
                 )}
@@ -835,9 +913,15 @@ export function Community(p: Props) {
                     {answer === game.answer ? '✓ ' : answer === -1 ? '' : '× '}
                     {game.choices[game.answer]}
                   </strong>
-                  {game.match && <a href={p.route('matches', game.match, f)}>{t.matchReport} ↗</a>}
-                  {game.player && <a href={p.route('profiles', game.player, f)}>{t.profiles} ↗</a>}
-                  {practice.length > 1 && (
+                  {game.match && <a href={p.route('matches', game.match, game.at)}>{t.matchReport} ↗</a>}
+                  {game.player && game.at.editorial.sections.includes('profiles') && (
+                    <a href={p.route('profiles', game.player, game.at)}>{t.profiles} ↗</a>
+                  )}
+                  {question === practice.length - 1 ? (
+                    <button type="button" className="btn small" onClick={resetQuiz}>
+                      {t.restartFM}
+                    </button>
+                  ) : (
                     <button
                       type="button"
                       className="btn small"

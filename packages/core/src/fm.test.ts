@@ -262,3 +262,23 @@ it('teilt tiefe Pokalbäume auf, erhält jede Begegnung einmal und verwirft ung�
     false,
   );
 });
+it('wertet bei Positionspunkten die Rolle vor Beginn der Runde und lässt bestehende Runden unverändert', () => {
+  const a = season(8),
+    b = season(21);
+  b.players[1]!.position = 'FW';
+  const goal = (goals: number) => ({ minutes: 0, goals, assists: 0, appearances: 0 });
+  const rules = roundInput.parse({
+    ...r,
+    kind: 'manager',
+    weights: goal(5),
+    positionWeights: { GK: goal(10), D: goal(8), M: goal(6), F: goal(5) },
+  });
+  const score = () => evaluate(rules, a, b, []).scores.find((p) => p.id === 'p1')?.score;
+  expect(score()).toBe(8);
+  a.players[1]!.position = undefined;
+  expect(score()).toBe(5);
+  expect(
+    evaluate({ ...rules, positionWeights: undefined }, start, end, []).scores.find((p) => p.id === 'p1')
+      ?.score,
+  ).toBe(5);
+});

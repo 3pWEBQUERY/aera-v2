@@ -19,6 +19,24 @@ Das optionale Football-Manager-Modul verbindet eine Karriere mit den Folgen eine
 13. In der Redaktion kannst du Spiele desselben Wettbewerbs über **Der Sieger kommt in diese Partie** verbinden. Der Pokalbaum zeigt nur diese bestätigten Verbindungen. Bei Simulationen findest du unter **Spielwelt** die Tabellen je Saison, Titel und die belegten Torjäger. Wähle eine Mannschaft, um ihre Platzierungen zu vergleichen.
 14. Lege im vorhandenen Ovateo-Forum eine Fragerunde mit Frist und optionalen Preisen an. Als Inhaber wählst du die Runde in der Redaktion der passenden Folge und gibst **Mitmachen** frei. Die Forumsregeln gelten weiterhin. Im Quiz kannst du eine Frage zum Spielstand, einem Torschützen, einer Spielminute oder einem torreichen Spiel übernehmen. Kontrolliere die Antwort vor dem Öffnen der Runde.
 
+### Spielerbilder und Vereinsstationen
+
+Öffne in **Redaktion** die gewünschte Ausgabe und klappe **Bilder und Vereinsstation** auf.
+
+1. Wähle eigene oder lizenzierte Bilder des Stadions, des Trainingsgeländes und das Vereinswappen. Unter **Spielorte** ordnest du bis zu 64 weiteren Kombinationen aus Platz und Gastgeber ein Foto zu. Die Auswahl stammt aus den Partien der Ausgabe. Im Spielbericht hat dieses Foto Vorrang vor dem allgemeinen Stadionbild.
+2. Hinterlege Ort, Belag, Plätze, Eröffnungsjahr und die Geschichte der Station. Die fünf Ausbaustufen reichen von 1 bis 10. Lass unbekannte Werte frei. Für das Trainerporträt kannst du Preise und den Wohnort der Spielfigur angeben. Verwende im Feld für den Trainerstab eine Zeile pro Person, etwa „Dani Schmid · Trainer“.
+3. Suche einen Spieler nach Name, Position oder ID. Wähle ein einzelnes Bild oder mehrere Dateien in PNG, JPEG oder WebP. Die Sammelauswahl erwartet als Dateinamen die Spielerkennung vor der Endung, zum Beispiel `p2.png`. Pro Ausgabe sind 120 Porträts und acht Publikumslieblinge möglich. Ein Stern bei der Redaktion gilt für alle Leser. Persönliche Sterne im Heft bleiben davon getrennt.
+4. **Fehlende Bilder aus voriger Ausgabe ergänzen** übernimmt passende Bilder derselben Station nach Verein, Spielerkennung oder Spielort. Prüfe insbesondere nach einem Stadionwechsel die Vorschau. Entfernen löst die Zuordnung in dieser Ausgabe. Die Dateien haben ab dem Hochladen öffentliche Adressen. Lade keine vertraulichen Dateien hoch. Die lokale Bildauswahl der Traumelf bleibt auf deinem Gerät.
+5. Das **Schlusswort** im Jahrbuch unterstützt Spielerverweise wie `@[p2]`. Die Leser sehen einen Link zur freigegebenen Spielerakte oder zum Kader. Warte das Ende der Übertragung ab, speichere und kontrolliere die Vorschau vor der Veröffentlichung.
+
+Das **Spielerregister** zählt pro Saison und Mannschaft den letzten belegten Ligastand. **Stadionatlas** und **Jahrbuch** gehören zur Chronik. Der Atlas zeigt die Vereinsorte auf der Karte und die besuchten Plätze mit Spielbilanz in einer Liste. Die sichtbaren Fotos folgen den Freigaben von Verein und Partien, Porträts den Freigaben von Kader oder Spielerakten. Ausbaustufen und Finanzverläufe verlinken ihre jeweilige Quelle. Für Finanzwerte muss auch die Budgetfreigabe vorliegen.
+
+Unter **Kader & Taktik** kannst du nach Leistung, Vertrag, Wert und verfügbaren Attributen sortieren. Der Kaderplan verteilt Spieler mit belegter Liganote nach Positionsgruppe und zeigt Lücken. Die Traumelf bietet eine frei wählbare Besetzung mit Bank, Rückgängig, Wiederholen und Präsentation. Die Heim- und Auswärtstabellen verwenden nur erfasste Ergebnisse mit drei Punkten je Sieg. Wenn Partien fehlen oder die Liga Sonderregeln hat, weichen sie von der offiziellen Tabelle ab.
+
+Unter **Mitmachen → Managerspiel** kannst du beim Anlegen einer neuen Runde **Punkte nach Startposition** aktivieren. GK, D, M und F stehen für Tor, Abwehr, Mittelfeld und Angriff. Die Position zum Rundenstart entscheidet. Bei unbekannter Position gelten die allgemeinen Punkte. Der Kapitänsbonus wird nach der Einzelwertung angewendet. Bereits laufende Runden behalten ihre vereinbarten Regeln.
+
+Die [Illustrationen der Demo](BILDER.md) sind für die fiktive Karriere von GameX erstellt. Der Import überträgt keine Bilder aus einem Spielstand oder einem lokalen Grafikpaket.
+
 ### Ausgaben und Freigaben
 
 Unter **Redaktion → Analyse · Managerspiel** kannst du Datencenter, Entwicklungscenter und die Proberunde für die ausgewählte Ausgabe einzeln ein- und ausblenden. Speichere und prüfe den Entwurf über die Gastvorschau. Bereits veröffentlichte Ausgaben verwenden standardmässig alle drei Ansichten, wenn die dazugehörigen Rubriken freigegeben sind. Um Daten zu schützen, verwende die Rubrikfreigaben und Zugangsregeln. Die Schalter steuern die Darstellung.

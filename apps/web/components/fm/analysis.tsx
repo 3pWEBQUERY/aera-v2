@@ -15,6 +15,7 @@ import {
   type Route,
 } from '@/lib/fm-analysis';
 import { useMessages } from '../i18n';
+import { Face } from './photography';
 import { clubName } from './common';
 import { Star, usePlayerMarks } from './navigation';
 import { useReadingFilter } from './reading';
@@ -61,7 +62,10 @@ function Best({ list, frame, route }: Current & { list: Performers }) {
       <div key={key} className="fm-inset">
         <small>{t[key]}</small>
         <strong>{num(best, t)}</strong>
-        <Person player={winners[0]!.player} frame={frame} route={route} />
+        <div className="fm-row">
+          <Face player={winners[0]!.player} frame={frame} />
+          <Person player={winners[0]!.player} frame={frame} route={route} />
+        </div>
         {winners.length > 1 && (
           <details>
             <summary>+ {winners.length - 1}</summary>

@@ -22,6 +22,15 @@ export const filterKeys = [
   'matchState',
   'watchlist',
   'rosterOrder',
+  'playerRole',
+  'tableSide',
+  'spell',
+  'roleFM',
+  'stickers',
+  'volume',
+  'videoOnly',
+  'quizIssue',
+  'quizAll',
 ] as const;
 export function useReadingFilter(key: (typeof filterKeys)[number]) {
   const query = useSearchParams();

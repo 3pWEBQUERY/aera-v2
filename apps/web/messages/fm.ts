@@ -1,9 +1,11 @@
+import { programmeLabels } from './fm-programme';
 import { analysisLabels } from './fm-analysis';
 import { magazineLabels } from './fm-labels';
 import type { PageLocale } from '@aera/core/translation';
 const strings = {
   ...magazineLabels,
   ...analysisLabels,
+  ...programmeLabels,
   publishedScores:
     'Freigegebene Wertungen und deine eigenen Ergebnisse|Approved standings and your own results|Clasificaciones aprobadas y tus resultados|Classements publiés et tes résultats|Classifiche pubblicate e i tuoi risultati|Gepubliceerde scores en je eigen resultaten|Classificações aprovadas e os teus resultados',
   affectedAccess:

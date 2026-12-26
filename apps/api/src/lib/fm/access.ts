@@ -235,6 +235,11 @@ export function filterFrame(s: fm_snapshots, rules: Rule[], a: Rights) {
     data,
     editorial: {
       ...e,
+      ground: has('club') && !a.retained ? e.ground : undefined,
+      venues: has('club') && has('matches') && !a.retained ? e.venues : undefined,
+      afterword: has('journey') ? e.afterword : undefined,
+      portraits: players && !a.retained ? e.portraits : undefined,
+      favourites: players && has('journey') ? e.favourites : undefined,
       question: undefined,
       paperQuotes: undefined,
       paperPeriod: has('paper') ? e.paperPeriod : undefined,

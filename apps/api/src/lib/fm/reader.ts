@@ -440,6 +440,8 @@ export async function magazine(
       }
       if (area === 'season' || area === 'world') {
         f.data.tables = f.data.tables.filter((row) => {
+          if (area === 'season' && row.team === f.data.team && f.season === current.at(-1)?.season)
+            return true;
           const k = JSON.stringify([f.season, row.competitionId ?? row.competition, row.team, row.stage]);
           if (tables.has(k)) return false;
           tables.add(k);

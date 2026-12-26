@@ -1,3 +1,4 @@
+import { Face } from './photography';
 import { useState } from 'react';
 import { contribution, evaluate, viewEnabled, points, roundInput, type Frame } from '@aera/core/fm';
 import { performances, spell } from '@/lib/fm-analysis';
@@ -10,13 +11,43 @@ export function ManagerPractice({ frames }: { frames: Frame[] }) {
   const [captain, choose] = useState('');
   const [show, reveal] = useState(false);
   const last = frames.at(-1)!;
-  const start = spell(frames).findLast((f) => f.episode !== last.episode && f.day < last.day);
+  const [since, setSince] = useState('');
+  const options = spell(frames).filter(
+    (f) => f.episode !== last.episode && f.day < last.day && viewEnabled(f.editorial, 'practiceManager'),
+  );
+  const start = options.find((v) => v.id === since) ?? options.at(-1);
   const empty = <p className="fm-card">{t.labelNoRoundsPublishedForThis}</p>;
   if (!start || ![start, last].every((f) => viewEnabled(f.editorial, 'practiceManager'))) return empty;
   const candidates = performances(last, start).squad.filter(
     ({ stats: s }) => s.goals != null && s.assists != null && s.appearances != null,
   );
-  if (candidates.length < 5) return empty;
+  const periods = options.length > 1 && (
+    <label className="fm-field">
+      {t.periodFM}
+      <select
+        value={start.id}
+        onChange={(ev) => {
+          setSince(ev.target.value);
+          pick([]);
+          choose('');
+          reveal(false);
+        }}
+      >
+        {options.map((v) => (
+          <option value={v.id} key={v.id}>
+            #{v.episode} · {v.day} — {last.day}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  if (candidates.length < 5)
+    return (
+      <div className="fm-card fm-stack">
+        {periods}
+        {empty}
+      </div>
+    );
   const team = candidates.filter(({ player }) => ids.includes(player.id));
   const ready = team.length === 5 && ids.includes(captain);
   const rules = roundInput.parse({
@@ -38,6 +69,7 @@ export function ManagerPractice({ frames }: { frames: Frame[] }) {
           {start.day} – {last.day} · {last.data.league}
         </small>
         <h2>{t.practiceManager}</h2>
+        {periods}
       </div>
       <p>
         {t.game5Players} {t.captain} × {rules.captain} · {t.goals} × {rules.weights.goals} · {t.assists} ×{' '}
@@ -81,6 +113,7 @@ export function ManagerPractice({ frames }: { frames: Frame[] }) {
                     pick(ids.includes(p.id) ? ids.filter((id) => id !== p.id) : [...ids, p.id]);
                   }}
                 />
+                <Face player={p} frame={last} />
                 {p.name} · {p.position} #{p.id}
               </label>
             ))}

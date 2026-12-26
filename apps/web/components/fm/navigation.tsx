@@ -12,9 +12,14 @@ import { foldName, register, type Route } from '@/lib/fm-analysis';
 import { useMessages } from '../i18n';
 import { useHydrated } from '../use-hydrated';
 
-type Page = Section | 'datacenter' | 'development' | 'quiz' | 'manager';
+import { Face } from './photography';
+type Page =
+  'atlas' | 'yearbook' | 'playerIndex' | Section | 'datacenter' | 'development' | 'quiz' | 'manager';
 const groups: { label: 'journey' | 'season' | 'analysisFM' | 'club' | 'community'; pages: Page[] }[] = [
-  { label: 'journey', pages: ['cover', 'journey', 'honours', 'archive', 'lineup'] },
+  {
+    label: 'journey',
+    pages: ['cover', 'journey', 'atlas', 'playerIndex', 'yearbook', 'honours', 'archive', 'lineup'],
+  },
   { label: 'season', pages: ['season', 'matches', 'transfers', 'manager'] },
   { label: 'analysisFM', pages: ['squad', 'profiles', 'datacenter', 'development'] },
   { label: 'club', pages: ['club', 'world', 'paper'] },
@@ -188,6 +193,7 @@ function Finder({ frames, route }: { frames: Frame[]; route: Route }) {
                 : route('squad', '', frame) + '&findPlayer=' + encodeURIComponent(p.id);
               return (
                 <div className="fm-line" key={p.id}>
+                  <Face player={p} frame={frame} />
                   <a href={target}>
                     <strong>{p.name}</strong>
                     <br />

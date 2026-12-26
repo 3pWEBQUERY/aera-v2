@@ -28,6 +28,7 @@ export default async function Page({
       'world',
       'honours',
       'journey',
+      'club',
       'sponsors',
       'community',
       'board',
@@ -39,6 +40,7 @@ export default async function Page({
     ].includes(section)
   )
     q.set('history', section);
+  if (section && ['atlas', 'playerIndex', 'yearbook'].includes(section)) q.set('history', 'journey');
   if (section === 'quiz' || section === 'manager') q.set('history', 'community');
   if (section === 'profiles' && detail && /^[a-zA-Z0-9._-]{1,64}$/.test(detail)) {
     q.set('history', 'profiles');

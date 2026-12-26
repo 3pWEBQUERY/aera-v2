@@ -1638,3 +1638,76 @@ it('blättert ohne Vorschau auf spätere Daten und begrenzt die Analyse auf frei
   ).toBe(200);
   expect((await guest.request('GET', url + '&stand=' + stand)).json().nextLineage).toBeUndefined();
 });
+it('bindet nur eigene freigegebene Bilder an gültige Spieler und schützt Stationsdaten im Rückblick', async () => {
+  const c = await creator(h),
+    other = await creator(h),
+    guest = h.browser();
+  const edit = (x: object) => c.request('POST', '/v1/fm/studio', x);
+  await edit({ op: 'enable', enabled: true });
+  const book = (await edit({ op: 'book', input: { title: 'Im Stadion', slug: 'im-stadion' } })).json().id;
+  const packet = season();
+  packet.matches[0]!.stadium = 'Auenpark';
+  const stand = (await edit({ op: 'import', book, episode: 8, packet, confirm: true })).json().id;
+  const photo = async (who: typeof c) =>
+    (
+      await h.db.media_assets.create({
+        data: {
+          creator_id: who.id,
+          uploaded_by: who.user.id,
+          kind: 'image',
+          purpose: 'public_image',
+          status: 'ready',
+          storage_key: randomUUID() + '.png',
+          file_name: 'player.png',
+          mime_type: 'image/png',
+          size_bytes: 1000,
+        },
+      })
+    ).id;
+  const stadiumPhoto = await photo(c),
+    image = await photo(c);
+  const save = (input: object) => edit({ op: 'edit', book, stand, episode: 8, input });
+  const ground = { stadiumPhoto, capacity: 6400, trainingLevel: 7, stationStory: 'Fussball am Fluss' };
+  const player = { player: 'p1', image };
+  expect((await save({ ground: { crest: await photo(other) } })).statusCode).toBe(404);
+  expect((await save({ portraits: [{ ...player, player: 'outsider' }] })).statusCode).toBe(404);
+  expect((await save({ portraits: [player, player] })).statusCode).toBe(422);
+  expect((await save({ ground: { trainingPhoto: 'https://example.org/stadion.jpg' } })).statusCode).toBe(422);
+  expect((await save({ ground: { trainingLevel: 11 } })).statusCode).toBe(422);
+  const venue = { stadium: 'Auenpark', home: 'FC Flussstadt', image: await photo(c) };
+  expect((await save({ venues: [{ ...venue, stadium: 'Fremder Platz' }] })).statusCode).toBe(404);
+  expect((await save({ ground, portraits: [player], favourites: ['p1'], venues: [venue] })).statusCode).toBe(
+    200,
+  );
+  expect((await edit({ op: 'release', book, stand })).statusCode).toBe(200);
+  const later = (await edit({ op: 'import', book, episode: 21, packet: season(21), confirm: true })).json()
+    .id;
+  expect((await edit({ op: 'release', book, stand: later })).statusCode).toBe(200);
+  const get = (history: string) =>
+    guest.request('GET', '/v1/fm/read?handle=' + c.handle + '&slug=im-stadion&history=' + history);
+  expect((await get('journey')).json().frames[0].editorial).toMatchObject({
+    ground,
+    portraits: [player],
+    favourites: ['p1'],
+  });
+  const club = await get('club');
+  expect(club.json().frames[0].editorial.ground).toEqual(ground);
+  expect(club.json().frames[0].editorial.venues).toEqual([venue]);
+  expect(
+    (await edit({ op: 'rule', book, input: { section: 'matches', audience: 'follow' } })).statusCode,
+  ).toBe(200);
+  const gated = await get('journey');
+  expect(gated.body).not.toContain(venue.image);
+  expect(gated.body).toContain(stadiumPhoto);
+  expect(club.body).not.toContain('123456');
+  for (const section of ['club', 'squad', 'profiles'])
+    expect((await edit({ op: 'rule', book, input: { section, audience: 'follow' } })).statusCode).toBe(200);
+  for (const history of ['club', 'journey']) {
+    const response = await get(history);
+    expect(response.statusCode).toBe(200);
+    expect(response.body).not.toContain(stadiumPhoto);
+    expect(response.body).not.toContain(image);
+    expect(response.body).not.toContain('Fussball am Fluss');
+    expect(response.body).not.toContain('Nico Blum');
+  }
+});

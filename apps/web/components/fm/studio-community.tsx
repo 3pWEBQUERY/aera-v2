@@ -4,6 +4,7 @@ import { questions } from './quiz';
 import { LocalTime, eventName } from './common';
 import {
   milestoneIndex,
+  positionUnits,
   metrics,
   type Book,
   type Studio,
@@ -22,6 +23,7 @@ export function Rounds({ b, s, send }: Props) {
   const [kind, setKind] = useState<Rules['kind']>('scouts'),
     [start, setStart] = useState(''),
     [summary, setSummary] = useState<object>();
+  const [usePositions, byPosition] = useState(false);
   const frames = s.frames.filter(
     (f) => f.release_at && Date.parse(f.release_at) <= Date.now() && !f.withdrawn_at,
   );
@@ -55,6 +57,15 @@ export function Rounds({ b, s, send }: Props) {
       members: form.has('members'),
       captain: num('bonus'),
       changes: num('changes'),
+      positionWeights:
+        kind === 'manager' && usePositions
+          ? Object.fromEntries(
+              positionUnits.map((role) => [
+                role,
+                Object.fromEntries(metrics.map((k) => [k, num(role + '.' + k)])),
+              ]),
+            )
+          : undefined,
       weights: kind === 'manager' ? Object.fromEntries(metrics.map((k) => [k, num(k)])) : undefined,
       slots: num('slots'),
       limit: num('limit'),
@@ -166,6 +177,34 @@ export function Rounds({ b, s, send }: Props) {
                     initial={2}
                   />
                   <Field name="changes" label={t.labelChanges} type="number" min={0} initial={0} />
+                  <label className="fm-check">
+                    <input
+                      type="checkbox"
+                      checked={usePositions}
+                      onChange={(ev) => byPosition(ev.target.checked)}
+                    />
+                    {t.positionWeights}
+                  </label>
+                  {usePositions &&
+                    positionUnits.map((role, index) => (
+                      <fieldset key={role} className="fm-stack">
+                        <legend>
+                          {role} · {t.roundLeagueScoring}
+                        </legend>
+                        {metrics.map((m, i) => (
+                          <Field
+                            key={m}
+                            name={role + '.' + m}
+                            type="number"
+                            required
+                            min={0}
+                            max={1000000}
+                            label={t[m]}
+                            initial={i === 1 ? [10, 8, 6, 5][index] : [0, 5, 3, 1][i]}
+                          />
+                        ))}
+                      </fieldset>
+                    ))}
                 </div>
               )}
               <p>{t.roundMissingOrConflictingDataBlocks} </p>

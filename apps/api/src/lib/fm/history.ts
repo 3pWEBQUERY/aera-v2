@@ -19,7 +19,7 @@ export function historySlice(
   const people = area === 'community' || area === 'sponsors' || area === 'market';
   const world = area === 'world';
   const honours = journey
-    ? d.honours.filter((h) => h.kind === 'title' || h.kind === 'legend')
+    ? d.honours.filter((h) => ['title', 'legend', 'award', 'final'].includes(h.kind))
     : area === 'honours' || world
       ? d.honours
       : profile || area === 'sponsors'
@@ -37,10 +37,10 @@ export function historySlice(
       else if (top[0]!.goals === row.goals) top.push(row);
     }
   const ownTeams = new Set([d.team]);
-  if (dataCenter || development)
+  if (dataCenter || development || journey)
     for (const p of d.players) if (p.club === d.club && p.team) ownTeams.add(p.team);
   const stats =
-    dataCenter || development
+    dataCenter || development || journey
       ? d.stats.filter((s) => s.kind === 'league' && ownTeams.has(s.team))
       : profile
         ? d.stats.filter((s) => s.player === player)
@@ -58,12 +58,13 @@ export function historySlice(
     development || dataCenter || journey
       ? d.players
           .filter((p) => p.club === d.club || p.team === d.team || (journey && names.has(p.id)))
-          .map(({ id, team, name, position, attributes, value, club }) => ({
+          .map(({ id, team, name, position, attributes, value, club, group, captain }) => ({
             id,
             team,
             name,
             position,
             club,
+            ...(journey ? { group, captain } : {}),
             ...(development ? { attributes, value } : {}),
           }))
       : profile
@@ -80,7 +81,7 @@ export function historySlice(
                 value: area === 'market' ? value : undefined,
               }));
   const matches: Snapshot['matches'] = [];
-  if (profile || area === 'journey' || area === 'season' || area === 'squad') {
+  if (profile || area === 'journey' || area === 'season' || area === 'squad' || area === 'club') {
     for (const m of d.matches) {
       if (
         profile &&
@@ -89,7 +90,12 @@ export function historySlice(
       )
         continue;
       if (area === 'squad' && !dataCenter && !m.formation) continue;
-      if ((area === 'journey' || area === 'squad') && m.homeId !== d.team && m.awayId !== d.team) continue;
+      if (
+        (area === 'journey' || area === 'squad' || area === 'club') &&
+        m.homeId !== d.team &&
+        m.awayId !== d.team
+      )
+        continue;
       const { id, day, competitionId, competition, stage, home, homeId, away, awayId, homeGoals, awayGoals } =
         m;
       matches.push({
@@ -105,6 +111,8 @@ export function historySlice(
         homeGoals,
         awayGoals,
         advancesTo: m.advancesTo,
+        stadium: journey || area === 'season' || area === 'club' ? m.stadium : undefined,
+        video: journey || area === 'club' ? m.video : undefined,
         xg: dataCenter ? m.xg : undefined,
         shots: dataCenter ? m.shots : undefined,
         formation: area === 'squad' && !dataCenter ? m.formation : undefined,
@@ -121,7 +129,12 @@ export function historySlice(
     ...frame,
     editorial: {
       ...e,
-      headline: '',
+      portraits: e.portraits?.filter((row) => players.some((p) => p.id === row.player)),
+      ground: journey || area === 'club' ? e.ground : undefined,
+      venues: journey || area === 'club' ? e.venues : undefined,
+      afterword: journey ? e.afterword : undefined,
+      favourites: journey ? e.favourites : undefined,
+      headline: journey ? e.headline : '',
       teaser: '',
       story: '',
       paper: '',
@@ -136,7 +149,7 @@ export function historySlice(
       honours,
       matches,
       clubs: world ? d.clubs : d.clubs.filter((c) => c.id === d.club),
-      finances: [],
+      finances: area === 'club' ? d.finances : [],
       history: profile ? d.history.filter((r) => r.player === player) : [],
       transfers: area === 'market' ? d.transfers : [],
       tables: journey
