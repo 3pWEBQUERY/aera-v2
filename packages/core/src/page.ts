@@ -57,8 +57,49 @@ const event = z.strictObject({ title: z.string().trim().min(1).max(120), date: z
 export type Question = z.infer<typeof question>;
 export type PageEvent = z.infer<typeof event>;
 
+/** Ohne Menü folgt die Navigation wie bisher den Abschnitten. Eine leere Liste blendet sie aus. */
+export const MENU_TARGETS = [
+  'start',
+  'goal',
+  'wishlist',
+  'posts',
+  'offers',
+  'shop',
+  'courses',
+  'events',
+  'about',
+  'faq',
+  'recommendations',
+] as const;
+export type MenuTarget = (typeof MENU_TARGETS)[number];
+export const MENU_MAX = 24;
+export const MENU_TITLE_MAX = 40;
+const menuTitle = z.string().trim().min(1).max(MENU_TITLE_MAX);
+export const pageMenu = z
+  .array(
+    z.union([
+      z.strictObject({ kind: z.enum(MENU_TARGETS), title: menuTitle.optional() }),
+      z.strictObject({
+        kind: z.literal('link'),
+        title: menuTitle,
+        url: z
+          .string()
+          .trim()
+          .max(1600)
+          .transform((input) => webAddress(input) ?? '')
+          .pipe(z.string().min(1).max(1600)),
+      }),
+    ]),
+  )
+  .max(MENU_MAX)
+  .refine((items) => {
+    const internal = items.filter((item) => item.kind !== 'link');
+    return new Set(internal.map((item) => item.kind)).size === internal.length;
+  });
+export type PageMenu = z.infer<typeof pageMenu>;
+
 export const sectionContent = {
-  header: z.strictObject({}),
+  header: z.strictObject({ menu: pageMenu.optional(), menu_hidden: z.boolean().optional() }),
   about: z.strictObject({ title, text: z.string().trim().max(ABOUT_MAX).default('') }),
   offers: z.strictObject({ title }),
   shop: z.strictObject({ title }),

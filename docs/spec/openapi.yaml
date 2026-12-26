@@ -26150,6 +26150,13 @@ components:
           type: boolean
         content:
           type: object
+          description: >-
+            Im Kopf der Startseite (header) legt menu die Reihenfolge von höchstens 24 Menüpunkten fest.
+            Interne Ziele haben kind (start, goal, wishlist, posts, offers, shop, courses, events, about,
+            faq oder recommendations) und optional title. Jedes interne Ziel kommt höchstens einmal vor.
+            Eigene Links haben kind link, title (1–40 Zeichen) und url (HTTP oder HTTPS, bis 1600 Zeichen).
+            Ohne menu gilt die automatische Navigation. Eine leere Liste zeigt keine Reiter.
+            menu_hidden blendet das Menü aus und behält die Einträge im Editor.
           additionalProperties: true
       additionalProperties: false
       required:
@@ -26197,6 +26204,13 @@ components:
           type: boolean
         content:
           type: object
+          description: >-
+            Im Kopf der Startseite (header) legt menu die Reihenfolge von höchstens 24 Menüpunkten fest.
+            Interne Ziele haben kind (start, goal, wishlist, posts, offers, shop, courses, events, about,
+            faq oder recommendations) und optional title. Jedes interne Ziel kommt höchstens einmal vor.
+            Eigene Links haben kind link, title (1–40 Zeichen) und url (HTTP oder HTTPS, bis 1600 Zeichen).
+            Ohne menu gilt die automatische Navigation. Eine leere Liste zeigt keine Reiter.
+            menu_hidden blendet das Menü aus und behält die Einträge im Editor.
           additionalProperties: true
       additionalProperties: false
       required:

@@ -227,6 +227,12 @@ export async function publicPageRoutes(app: App) {
       const has = (kind: string) => community.some((row) => row.kind === kind);
       const following = viewer.kind === 'user' ? follow !== null : viewer.kind !== 'visitor';
       const goal = offers && page.kind === 'home' ? await publicOpenGoal(db, creator_id) : null;
+      // Ausgeblendete Menüs bleiben im Editor erhalten. Auch die Linkziele bleiben privat.
+      const header = page.page_sections.find((section) => section.kind === 'header');
+      const config = header?.content;
+      if (header && config && typeof config === 'object' && 'menu_hidden' in config && config.menu_hidden) {
+        header.content = { menu: [] };
+      }
       const view =
         page.kind === 'links'
           ? await linkPageView(db, env, page, { following, translate: tr.t })

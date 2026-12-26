@@ -13,8 +13,8 @@ import { initials } from '../creator-page';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { PageName } from '../page-logo';
-import { sectionId } from '../page-parts';
-import { SectionTabs } from '../section-tabs';
+import { sectionId, type SiteSection } from '../page-parts';
+import { PageMenuBar } from './page-menu-editor';
 import { useAutosave } from '../use-autosave';
 import { useUpload } from '../use-upload';
 import { useArea } from './area';
@@ -26,7 +26,13 @@ import { SectionBody } from './sections';
 import { Sheet } from './sheet';
 
 /** Die eigene Seite im Bearbeitungsmodus. Texte und Reihenfolge speichern sich selbst (MB-1, MB-2, MB-7). */
-export function PageEditor({ wishlist }: { wishlist?: ManagedWishlist | null }) {
+export function PageEditor({
+  wishlist,
+  visible,
+}: {
+  wishlist?: ManagedWishlist | null;
+  visible: SiteSection[];
+}) {
   const [list, setList] = useState(wishlist);
   const messages = useMessages();
   const t = messages.area;
@@ -44,18 +50,16 @@ export function PageEditor({ wishlist }: { wishlist?: ManagedWishlist | null }) 
   const latest = useRef(sections);
   /** Stand, auf dem die nächste Änderung beruht. */
   const version = useRef(data.page.updated_at);
+  const writeSections = async (list: Section[]) => {
+    const saved = await api<SitePage>('PATCH', '/pages/home', {
+      updated_at: version.current,
+      sections: list.map(({ id, kind, is_visible, content }) => ({ id, kind, is_visible, content })),
+    });
+    version.current = saved.updated_at;
+  };
   const page = useAutosave<Section[]>(async (list) => {
     try {
-      const saved = await api<SitePage>('PATCH', '/pages/home', {
-        updated_at: version.current,
-        sections: list.map(({ id, kind, is_visible, content }) => ({
-          id,
-          kind,
-          is_visible,
-          content,
-        })),
-      });
-      version.current = saved.updated_at;
+      await writeSections(list);
     } catch (err) {
       if (!(err instanceof ApiError && err.code === 'page_changed')) throw err;
       version.current = '';
@@ -107,6 +111,28 @@ export function PageEditor({ wishlist }: { wishlist?: ManagedWishlist | null }) 
   }
   const look = pageLook(data.theme);
   const missing = HOME_SECTIONS.filter((kind) => !sections.some((s) => s.kind === kind));
+  const banner = data.theme.layout === 'banner';
+  const navigation = (
+    <PageMenuBar
+      sections={sections}
+      banner={banner}
+      visible={visible}
+      wishlist={!!list?.enabled}
+      save={async (menu, hidden) => {
+        // Auch die letzte noch offene Texteingabe gehört zur selben Seitenversion.
+        await page.settle();
+        const next = latest.current.map((section) =>
+          section.kind === 'header'
+            ? { ...section, content: { ...section.content, menu, menu_hidden: hidden || undefined } }
+            : section,
+        );
+        await writeSections(next);
+        latest.current = next;
+        setSections(next);
+        say(t.saved);
+      }}
+    />
+  );
 
   return (
     <>
@@ -140,17 +166,9 @@ export function PageEditor({ wishlist }: { wishlist?: ManagedWishlist | null }) 
               onDone={settle}
             />
           </Hero>
-          {data.theme.layout === 'banner' && sections.length > 1 && (
-            <SectionTabs
-              items={[
-                ...(list?.enabled ? [{ kind: 'wishlist' as const, title: messages.wishes.title }] : []),
-                ...sections
-                  .filter((section) => section.kind !== 'header')
-                  .map((section) => ({ kind: section.kind, title: titleOf(section) })),
-              ]}
-            />
-          )}
+          {banner && navigation}
           <div className="cp-main">
+            {!banner && navigation}
             <Progress lead={t.checklist.lead} />
             {list && (
               <section id={sectionId('wishlist')}>
