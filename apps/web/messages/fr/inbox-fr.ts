@@ -2,16 +2,19 @@
 export const inboxFr = {
   inbox: {
     sync: {
+      connected: 'Navigateur connecté',
+      check: 'Connecter un appareil',
+      idle: 'Aucune demande en attente. Ouvre la messagerie sur le nouvel appareil et réessaie si besoin. Le code apparaîtra ici automatiquement.',
       title: 'Connecter la messagerie',
       question: 'Connecter un nouvel appareil ?',
-      wait: 'Ouvre ta messagerie sur ton ancien appareil ou navigateur. Confirmes-y ce code dans les trois minutes.',
+      wait: 'Ce navigateur n’est pas encore connecté. Confirme ce code dans les trois minutes dans la messagerie d’un appareil déjà connecté.',
       approve:
         'Cet appareil aura accès à tes messages passés et futurs. Ne confirme que si le même code apparaît sur ton propre nouvel appareil.',
       allow: 'Les codes correspondent',
       deny: 'Refuser',
       cancel: 'Annuler',
       expired: 'La demande a été refusée, interrompue ou a expiré.',
-      busy: 'Un autre appareil attend ton accord. Termine d’abord sa connexion.',
+      busy: 'Ce navigateur n’est pas encore connecté et ne peut pas autoriser l’autre appareil. Ouvre ta messagerie là où tu lisais tes discussions chiffrées.',
       failed: 'Impossible de synchroniser ta messagerie.',
       cancelled: 'Connexion annulée.',
     },

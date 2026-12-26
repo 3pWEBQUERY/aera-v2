@@ -2,16 +2,19 @@
 export const inboxNl = {
   inbox: {
     sync: {
+      connected: 'Browser verbonden',
+      check: 'Apparaat verbinden',
+      idle: 'Geen openstaand verzoek. Open je postvak op het nieuwe apparaat en probeer het daar zo nodig opnieuw. De code verschijnt hier automatisch.',
       title: 'Postvak verbinden',
       question: 'Een nieuw apparaat verbinden?',
-      wait: 'Open je postvak op je vorige apparaat of in je vorige browser. Bevestig daar binnen drie minuten deze code.',
+      wait: 'Deze browser is nog niet verbonden. Bevestig deze code binnen drie minuten in het postvak van een verbonden apparaat.',
       approve:
         'Het apparaat krijgt toegang tot eerdere en toekomstige berichten. Bevestig alleen als je precies dezelfde code op je eigen nieuwe apparaat ziet.',
       allow: 'Codes komen overeen',
       deny: 'Weigeren',
       cancel: 'Annuleren',
       expired: 'Het verzoek is geweigerd, onderbroken of verlopen.',
-      busy: 'Een ander apparaat wacht op goedkeuring. Verbind dat apparaat eerst.',
+      busy: 'Deze browser is nog niet verbonden en kan het andere apparaat niet goedkeuren. Open het postvak waar je eerder versleutelde chats kon lezen.',
       failed: 'Je postvak kon niet worden gesynchroniseerd.',
       cancelled: 'Verbinding geannuleerd.',
     },
