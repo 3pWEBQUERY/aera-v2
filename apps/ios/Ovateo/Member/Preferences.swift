@@ -222,7 +222,7 @@ struct ProfileForm: View {
     draft.theme == "dark" ? .dark : draft.theme == "light" ? .light : nil
   }
   var body: some View {
-    Form {
+    List {
       if appearance {
         appearanceSections
       } else {
@@ -292,11 +292,11 @@ struct ProfileForm: View {
       }
       .frame(maxWidth: .infinity).padding(.vertical, 12)
       .background(
-        selected ? Color.ovateo.opacity(0.09) : Color.secondary.opacity(0.05),
+        selected ? Color.ovateo.opacity(0.09) : Color.clear,
         in: RoundedRectangle(cornerRadius: 15)
       )
       .overlay(
-        RoundedRectangle(cornerRadius: 15).stroke(selected ? Color.ovateo : .clear, lineWidth: 1.5))
+        RoundedRectangle(cornerRadius: 15).strokeBorder(selected ? Color.ovateo : Color.primary.opacity(0.16), lineWidth: selected ? 1.5 : 1))
     }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
   }
   private var pictureSection: some View {

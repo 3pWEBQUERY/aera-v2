@@ -58,7 +58,7 @@ private struct LinkContent: View {
     let item: Record
     var body: some View {
         if let photo = try? item["image"].decode(Photo.self) {
-            Picture(photo: photo).aspectRatio(contentMode: .fit)
+            ContentPhoto(photo: photo).fullWidthMediaRow()
         }
         if let url = item.mediaURL {
             if Routes.allowed(url) {
@@ -117,7 +117,7 @@ private struct CreatorForm: View {
     private var booking: Bool { block["kind"].string == "booking" }
     private var base: String { "/link-blocks/" + block.id.segment }
     var body: some View {
-        Form {
+        List {
             if sent {
                 Label(booking ? "Termin gebucht" : "Anfrage verschickt", systemImage: "checkmark.circle.fill")
             } else {

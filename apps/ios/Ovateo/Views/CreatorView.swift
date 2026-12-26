@@ -69,15 +69,13 @@ struct CreatorView: View {
           Text("Über").tag("Über")
         }.pickerStyle(.segmented).accessibilityIdentifier("creator-sections").padding(
           .horizontal, 16)
-        Group {
-          switch section {
-          case "Angebote": ProfileOffers(profile: profile)
-          case "Über": ProfileInfo(profile: profile)
-          default: postList
-          }
-        }.padding(.horizontal, 16)
+        switch section {
+        case "Angebote": ProfileOffers(profile: profile)
+        case "Über": ProfileInfo(profile: profile)
+        default: postList
+        }
       }
-      .padding(.bottom, 24).frame(maxWidth: 740).frame(maxWidth: .infinity)
+      .padding(.bottom, 24).frame(maxWidth: .infinity)
     }
     .canvas()
     .navigationTitle("@" + original.handle).navigationBarTitleDisplayMode(.inline)
@@ -117,6 +115,13 @@ struct CreatorView: View {
     .refreshable { await refresh() }
   }
   @ViewBuilder private var postList: some View {
+    postFilters.padding(.horizontal, 16)
+    ForEach(posts.items) { post in
+      PostCard(creator: profile.creator, post: post, showCreator: false, onTag: { tag = $0 })
+    }
+    PageEnd(page: posts, path: path)
+  }
+  @ViewBuilder private var postFilters: some View {
     HStack {
       Menu {
         Picker("Sortierung", selection: $sort) {
@@ -176,10 +181,6 @@ struct CreatorView: View {
           ? "Hier erscheinen die Veröffentlichungen dieses Creators."
           : "Ändere die Suche oder die gewählten Filter.")
     }
-    ForEach(posts.items) { post in
-      PostCard(creator: profile.creator, post: post, showCreator: false, onTag: { tag = $0 })
-    }
-    PageEnd(page: posts, path: path)
   }
   private func refresh() async {
     async let first: Void = loadProfile()
@@ -228,9 +229,9 @@ private struct CreatorHeader: View {
           .bottom, 45)
         HStack(alignment: .bottom, spacing: 12) {
           Avatar(creator: creator, size: 92)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: Circle())
+            .background(Color(uiColor: .systemBackground), in: Circle())
             .overlay(
-              Circle().stroke(Color(uiColor: .secondarySystemGroupedBackground), lineWidth: 4))
+              Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 4))
           Spacer()
           if data["member_count"].exists { metric(data["member_count"].number, "Mitglieder") }
           if data["post_count"].exists { metric(data["post_count"].number, "Beiträge") }
@@ -279,7 +280,7 @@ private struct CreatorHeader: View {
         }
       }
     }
-    .padding(.bottom, 14).background(Color(uiColor: .secondarySystemGroupedBackground))
+    .padding(.bottom, 2)
   }
   private func actions(compact: Bool) -> some View {
     HStack(spacing: 8) {
@@ -354,7 +355,7 @@ struct ProfileOffers: View {
     let data = profile.page
     let publisher = data["creator"]
     ForEach(profile.offers, id: \.self) { kind in
-      Text(kind.title).font(.title3.bold())
+      Text(kind.title).font(.title3.bold()).padding(.horizontal, 16)
       Records(data[kind.rawValue].array) { item in
         NavigationLink {
           List { OfferSection(creator: publisher, kind: kind.payment, item: item) }
@@ -370,7 +371,7 @@ struct ProfileOffers: View {
         creatorID: publisher.id, kind: "tip", item: Record(["title": "Trinkgeld"]),
         price: Record(["currency": publisher["default_currency"].string])
       )
-      .padding(16).frame(maxWidth: .infinity, alignment: .leading).panel()
+      .padding(16).frame(maxWidth: .infinity, alignment: .leading)
     }
   }
 }
@@ -386,7 +387,7 @@ private struct OfferPreview: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       if let cover = try? item["cover"].decode(Photo.self) {
-        Picture(photo: cover).aspectRatio(2.35, contentMode: .fit)
+        ContentPhoto(photo: cover)
       } else if kind == .tiers {
         LinearGradient(colors: [accent, .indigo], startPoint: .leading, endPoint: .trailing).frame(
           height: 5)
@@ -416,7 +417,8 @@ private struct OfferPreview: View {
           Text(price.priceLabel).font(.headline).foregroundStyle(Color.ovateo)
         }
       }.padding(17)
-    }.multilineTextAlignment(.leading).panel()
+      Divider()
+    }.multilineTextAlignment(.leading)
   }
 }
 
@@ -428,17 +430,17 @@ struct ProfileInfo: View {
     if let bio = profile.creator.bio?.nonempty,
       !profile.sections.contains(where: { $0["kind"].string == "about" })
     {
-      Text(bio).frame(maxWidth: .infinity, alignment: .leading).padding().panel()
+      Text(bio).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
     }
     Records(profile.sections) { section in
       let content = section["content"]
       switch section["kind"].string {
       case "about" where !content["text"].string.isEmpty:
-        Text(content.name.nonempty ?? "Über " + profile.creator.name).font(.title3.bold())
+        Text(content.name.nonempty ?? "Über " + profile.creator.name).font(.title3.bold()).padding(.horizontal, 16)
         Text(content["text"].string).lineSpacing(4).textSelection(.enabled)
-          .frame(maxWidth: .infinity, alignment: .leading).padding().panel()
+          .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
       case "faq" where !content["items"].array.isEmpty:
-        Text(content.name.nonempty ?? "Häufige Fragen").font(.title3.bold())
+        Text(content.name.nonempty ?? "Häufige Fragen").font(.title3.bold()).padding(.horizontal, 16)
         Records(content["items"].array) { pair in
           DisclosureGroup {
             Text(pair["answer"].string).frame(maxWidth: .infinity, alignment: .leading).padding(
@@ -446,15 +448,15 @@ struct ProfileInfo: View {
             ).textSelection(.enabled)
           } label: {
             Text(pair["question"].string).font(.headline)
-          }.padding().panel()
+          }.padding(.horizontal, 16)
         }
       case "events" where !content["items"].array.isEmpty:
-        Text(content.name.nonempty ?? "Termine").font(.title3.bold())
+        Text(content.name.nonempty ?? "Termine").font(.title3.bold()).padding(.horizontal, 16)
         Records(content["items"].array) { event in
           MemberRow(
             title: event.name, subtitle: ProfileDate.label(event["date"].string), icon: "calendar"
           )
-          .frame(maxWidth: .infinity, alignment: .leading).padding().panel()
+          .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
         }
       default: EmptyView()
       }
@@ -468,7 +470,7 @@ struct ProfileInfo: View {
         Text(money(goal, "raised_minor") + " von " + money(goal, "target_minor")).font(
           .subheadline.bold())
         Text("\(goal["supporters"].number) Unterstützer").foregroundStyle(.secondary)
-      }.padding().panel()
+      }.padding(.horizontal, 16)
     }
     if page["podcast_enabled"].bool {
       NavigationLink {
@@ -476,19 +478,20 @@ struct ProfileInfo: View {
       } label: {
         Label("Podcasts", systemImage: "headphones")
       }
-      .padding().frame(maxWidth: .infinity, alignment: .leading).panel()
+      .padding(.horizontal, 16).frame(maxWidth: .infinity, alignment: .leading)
     }
     if !page["recommendations"].array.isEmpty {
-      Text("Empfehlungen").font(.title3.bold())
+      Text("Empfehlungen").font(.title3.bold()).padding(.horizontal, 16)
       Records(page["recommendations"].array) { row in
-        CreatorRecommendation(row: row).padding().panel()
+        CreatorRecommendation(row: row).padding(.horizontal, 16)
       }
     }
     NavigationLink {
       ReportView(type: "creator", id: profile.creator.id)
     } label: {
-      Label("Creator melden", systemImage: "flag").font(.subheadline).foregroundStyle(.secondary)
-    }.padding(.vertical, 8)
+      Label("Creator melden", systemImage: "flag").font(.subheadline)
+        .foregroundStyle(Color.secondary).frame(minHeight: 44)
+    }.padding(.horizontal, 16)
   }
 
   private func money(_ goal: Record, _ key: String) -> String {

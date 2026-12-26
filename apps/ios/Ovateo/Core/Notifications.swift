@@ -15,18 +15,38 @@ import UserNotifications
         DeviceNotifications.shared.registrationFailed()
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                             didReceive response: UNNotificationResponse) async {
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-              let path = response.notification.request.content.userInfo["path"] as? String else { return }
-        await DeviceNotifications.shared.received(path)
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+    ) {
+        let path = response.actionIdentifier == UNNotificationDefaultActionIdentifier
+            ? response.notification.request.content.userInfo["path"] as? String : nil
+        Self.finishResponse(path, completion: completionHandler)
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                             willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        guard let path = notification.request.content.userInfo["path"] as? String,
-              Routes.pushTarget(path) != nil, await DeviceNotifications.shared.signedIn else { return [] }
-        return [.banner, .list, .sound]
+    // UIKit can restore the window synchronously in this callback. The implicit
+    // async delegate bridge may resume it on a background executor.
+    nonisolated static func finishResponse(_ path: String?, completion: @escaping @Sendable () -> Void) {
+        Task { @MainActor in
+            defer { completion() }
+            if let path { DeviceNotifications.shared.received(path) }
+        }
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void
+    ) {
+        let path = notification.request.content.userInfo["path"] as? String
+        Task { @MainActor in
+            guard let path, DeviceNotifications.shared.foregroundNotification(path) else {
+                completionHandler([])
+                return
+            }
+            completionHandler([.banner, .list, .sound])
+        }
     }
 }
 
@@ -56,6 +76,7 @@ struct DeviceRegistration: Encodable, Equatable {
 @MainActor @Observable final class DeviceNotifications {
     static let shared = DeviceNotifications()
     private(set) var signedIn = false
+    private(set) var revision = 0
     private(set) var enabled = false
     private(set) var denied = false
     private(set) var working = false
@@ -71,8 +92,16 @@ struct DeviceRegistration: Encodable, Equatable {
 
     private func preference(_ id: String) -> String { "ovateo.push." + id }
 
+    func foregroundNotification(_ path: String) -> Bool {
+        guard signedIn, Routes.pushTarget(path) != nil else { return false }
+        revision += 1
+        return true
+    }
+
     func received(_ path: String) {
-        if let target = Routes.pushTarget(path) { pendingURL = target }
+        guard let target = Routes.pushTarget(path) else { return }
+        revision += 1
+        pendingURL = target
     }
 
     func bind(user: Member, api: API) async {

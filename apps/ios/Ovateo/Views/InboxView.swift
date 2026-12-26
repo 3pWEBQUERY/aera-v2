@@ -19,7 +19,7 @@ struct InboxView: View {
                     Text("Alle").tag(false)
                     Text("Ungelesen").tag(true)
                 }.pickerStyle(.segmented)
-            }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            }.listRowSeparator(.hidden).listRowBackground(Color.clear)
             if !groups.isEmpty {
                 Section("Gruppen") {
                     ForEach(groups) { group in
@@ -65,7 +65,7 @@ struct InboxView: View {
                 NavigationLink { NewMessageView() } label: { Label("Nachricht schreiben", systemImage: "square.and.pencil") }
             }
         }
-        .task(id: "\(onlyUnread)-\(session.revision)-\(scene == .active)") {
+        .task(id: "\(onlyUnread)-\(session.revision)-\(session.push.revision)-\(scene == .active)") {
             guard scene != .background else { return }
             await load()
             guard scene == .active else { return }
@@ -174,6 +174,7 @@ struct NoticesView: View {
             else if loading { ProgressView().frame(maxWidth: .infinity) }
             else if entries.isEmpty {
                 EmptyPanel(icon: "bell", title: "Keine Mitteilungen", detail: "Hier erscheinen Antworten und Erwähnungen aus deinen Communities.")
+                    .listRowSeparator(.hidden)
             } else if cursor != nil {
                 Button("Ältere Mitteilungen") { Task { await load(more: true) } }
             }
@@ -181,7 +182,7 @@ struct NoticesView: View {
             .toolbar {
                 NavigationLink { NotificationSettings() } label: { Label("Benachrichtigungen", systemImage: "gearshape") }
             }
-            .task(id: session.revision) { await load() }
+            .task(id: "\(session.revision)-\(session.push.revision)") { await load() }
             .refreshable { await load() }
     }
     private func markRead() async {

@@ -22,6 +22,7 @@ struct MemberSheet: View {
                     }
                 }
         }
+        .memberSurface()
         .environment(community)
         .task { if session.member != nil { await community.reload() } }
         .problem($community.failure)

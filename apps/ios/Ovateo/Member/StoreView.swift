@@ -119,7 +119,7 @@ struct OfferSection: View {
     var body: some View {
         let prices = item["prices"].array
         Section {
-            if let photo = try? item["cover"].decode(Photo.self) { Picture(photo: photo).aspectRatio(1.6, contentMode: .fit) }
+            if let photo = try? item["cover"].decode(Photo.self) { ContentPhoto(photo: photo).fullWidthMediaRow() }
             Text(item.name).font(.title2.bold())
             if let text = item["description"].string.nonempty { Text(text) }
             Records(item["benefits"].array) { Label($0.string, systemImage: "checkmark") }

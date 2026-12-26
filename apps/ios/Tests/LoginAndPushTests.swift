@@ -38,6 +38,21 @@ final class LoginAndPushTests: XCTestCase {
         }
     }
 
+    func testNotificationCompletionReturnsToMainThreadEvenForDismissedActions() async {
+        let finished = expectation(description: "Notification callbacks")
+        finished.expectedFulfillmentCount = 2
+        finished.assertForOverFulfill = true
+        await Task.detached {
+            for path in [nil, "/studio"] as [String?] {
+                AppDelegate.finishResponse(path) {
+                    XCTAssertTrue(Thread.isMainThread)
+                    finished.fulfill()
+                }
+            }
+        }.value
+        await fulfillment(of: [finished], timeout: 3)
+    }
+
     func testPushOnlyOpensTrustedMemberActions() throws {
         for route in ["/c/atelier/beitrag/ideen#kommentare", "/c/atelier/forum/thema", "/postfach/123",
                       "/calls/gruppe/123", "/calls/123", "/mein-heft", "/mitteilungen", "/uebersicht"] {

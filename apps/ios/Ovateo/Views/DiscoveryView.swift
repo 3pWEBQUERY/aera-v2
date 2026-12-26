@@ -21,13 +21,13 @@ struct DiscoveryView: View {
                             }
                         }
                     }
-                }
+                }.contentMargins(.horizontal, 16, for: .scrollContent)
                 if results.loaded && results.items.isEmpty {
                     EmptyPanel(icon: "magnifyingglass", title: "Keine Treffer", detail: "Ändere den Suchbegriff oder wähle ein anderes Thema.")
                 }
                 ForEach(results.items) { creator in CreatorCard(creator: creator) }
                 PageEnd(page: results, path: path)
-            }.padding(16).frame(maxWidth: 710).frame(maxWidth: .infinity)
+            }.padding(.vertical, 12).frame(maxWidth: .infinity)
         }
         .canvas().navigationTitle("Entdecken")
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Creator suchen")
@@ -61,7 +61,8 @@ struct CreatorCard: View {
                 Spacer()
                 FollowButton(creator: creator)
             }.padding(.horizontal, 16).padding(.vertical, 12)
-        }.panel()
+            Divider()
+        }
     }
 }
 
@@ -78,8 +79,8 @@ struct CreatorBanner: View {
                 }
             }.frame(height: height).clipped().padding(.bottom, 26)
             Avatar(creator: creator, size: 68)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: Circle())
-                .overlay(Circle().stroke(Color(uiColor: .secondarySystemGroupedBackground), lineWidth: 4))
+                .background(Color(uiColor: .systemBackground), in: Circle())
+                .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 4))
                 .padding(.leading, 18)
             if creator.isMember {
                 Text(creator.membership ?? "Mitglied").font(.caption.bold())

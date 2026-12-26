@@ -17,6 +17,12 @@ import XCTest
       element.tap()
       print("OVUI", key)
     }
+    func checkAvatar() {
+      let avatar = app.buttons["profile-avatar"].firstMatch
+      XCTAssertTrue(avatar.waitForExistence(timeout: 8))
+      XCTAssertTrue(avatar.isHittable)
+      XCTAssertGreaterThan(avatar.frame.midX, app.frame.midX)
+    }
     func back() {
       tap(app.navigationBars.firstMatch.buttons.firstMatch, "Zurück")
     }
@@ -29,6 +35,7 @@ import XCTest
       tap(row, key)
     }
     tap(tabs.buttons["Entdecken"], "Entdecken")
+    checkAvatar()
     tap(app.buttons["creator-card"].firstMatch, "Creator")
     let segments = app.segmentedControls.firstMatch
     tap(segments.buttons["Über"], "Profilinfos")
@@ -40,8 +47,19 @@ import XCTest
     tap(app.buttons["Suche schliessen"].firstMatch, "Suche beenden")
     back()
     tap(tabs.buttons["Bibliothek"], "Bibliothek")
+    checkAvatar()
     tap(tabs.buttons["Postfach"], "Postfach")
-    tap(tabs.buttons["Profil"], "Profil")
+    checkAvatar()
+    tap(tabs.buttons["Mitteilungen"], "Mitteilungen")
+    checkAvatar()
+    XCTAssertTrue(app.navigationBars["Mitteilungen"].waitForExistence(timeout: 5))
+    XCTAssertFalse(tabs.buttons["Profil"].exists)
+    tap(app.buttons["profile-avatar"].firstMatch, "Profil aus Mitteilungen")
+    XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 5))
+    back()
+    tap(tabs.buttons["Übersicht"], "Übersicht")
+    checkAvatar()
+    tap(app.buttons["profile-avatar"].firstMatch, "Profil")
     setting("profil")
     XCTAssertTrue(app.buttons["save-profile"].waitForExistence(timeout: 10))
     XCTAssertFalse(app.buttons["save-profile"].isEnabled)
@@ -98,6 +116,7 @@ import XCTest
       }
       back()
     }
-    tap(tabs.buttons["Übersicht"], "Übersicht")
+    back()
+    XCTAssertTrue(app.buttons["profile-avatar"].firstMatch.waitForExistence(timeout: 5))
   }
 }

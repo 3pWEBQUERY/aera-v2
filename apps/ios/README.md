@@ -28,6 +28,14 @@ Mit ⌘U laufen die Tests. Sie verwenden isolierte Testdaten und erzeugen keine 
 
 Vor der Verteilung die tatsächliche Anmeldung, zweiten Faktor, Push-Zustellung und Navigation nach dem Antippen einer Mitteilung prüfen. Mit dafür vorgesehenen Konten zusätzlich Mitgliedschaften, Zugriff auf gesperrte Inhalte, Downloads, Schlüsselimport, Gruppenchat, Anrufe und den vollständigen Bezahlvorgang im Testmodus durchspielen. Die automatisierten Tests decken diese externen Dienste nur über ihre Schnittstellen ab.
 
+## Navigation und Beiträge
+
+Die Tab-Leiste enthält Übersicht, Entdecken, Bibliothek, Postfach und Mitteilungen. Der Avatar oben rechts öffnet das Profil aus allen fünf Bereichen. Ohne Foto zeigt die App Initialen. Beitragstitel und Bedienelemente behalten einen seitlichen Abstand. Inhaltsbilder nutzen die volle verfügbare Breite im ursprünglichen Seitenverhältnis. Avatar und Titelbild eines Creators verwenden weiterhin den festgelegten Bildausschnitt.
+
+Ein Push mit dem Ziel `/mitteilungen` öffnet den gleichnamigen Tab. Links auf Beiträge und gebuchte Calls führen direkt zum jeweiligen Inhalt. Der Abschluss der iOS-Mitteilungsaktion erfolgt auf dem Hauptthread. Beim Gerätetest die Zustellung im Vordergrund sowie das Öffnen über ein Banner aus dem Hintergrund getrennt prüfen. Ein erfolgreicher Versand bei APNs allein bestätigt die Zustellung am iPhone noch nicht.
+
+Bei Calls verwendet die App dieselben TURN-Server wie die Webanwendung, sofern der Raum sie bereitstellt. Bei einer Unterbrechung lässt sich der Raum erneut betreten. Der Zugriff auf Kamera und Mikrofon beginnt frühestens beim Beitritt. Für einen vollständigen Test des Live-Dienstes ist ein offener Termin mit einer zweiten Testperson erforderlich.
+
 ## Kontoeinstellungen und Geräteprüfung
 
 Die Kontoseiten laden die gleichen Ressourcen wie die Webanwendung. Das Profil liest die aktuellen Angaben aus `/v1/me`. Beim Speichern werden ausschliesslich geänderte Felder gesendet. Die zurückgegebene Kontoversion aktualisiert Anzeige und Farbschema. Die Sprache betrifft das Konto und verfügbare Creator-Übersetzungen. Bildausschnitte verwenden die prozentuale Position und den Zoom der Webanwendung.

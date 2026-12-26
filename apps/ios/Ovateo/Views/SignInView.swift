@@ -125,6 +125,6 @@ struct SignInView: View {
 private extension View {
     func field() -> some View {
         textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.continue)
-            .padding(16).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 15))
+            .padding(16).overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.primary.opacity(0.18)))
     }
 }

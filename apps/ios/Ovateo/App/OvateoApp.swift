@@ -8,6 +8,7 @@ struct OvateoApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .memberSurface()
                 .environment(session)
                 .tint(.ovateo)
         }
@@ -31,7 +32,7 @@ struct RootView: View {
                 WelcomeView(confirming: session.phase == .confirmation)
             case .signedIn:
                 if let user = session.member {
-                    MemberTabs(user: user, api: session.api, shelf: session.shelf)
+                    MemberTabs(api: session.api, shelf: session.shelf)
                         .id(user.id)
                         .preferredColorScheme(user.colorMode == "dark" ? .dark : user.colorMode == "light" ? .light : nil)
                 }

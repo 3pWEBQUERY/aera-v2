@@ -7,6 +7,7 @@ import SwiftUI
     private(set) var revision = 0
     private(set) var signingOut = false
     var destination: Destination?
+    var showNotices = false
     var signInPage: SignInPage?
     var issue: String?
     let api: API
@@ -30,6 +31,7 @@ import SwiftUI
         push.endSession()
         shelf.clear()
         member = nil
+        showNotices = false
         destination = nil
         signInPage = nil
         phase = next
@@ -81,6 +83,11 @@ import SwiftUI
         let legal = Routes.primary(url) && Routes.legal.contains(String(url.path.dropFirst()))
         guard (legal || member != nil),
               Routes.allowed(url) else { issue = APIError.rejected.localizedDescription; return }
+        if Routes.primary(url), url.path == "/mitteilungen", phase == .signedIn {
+            destination = nil
+            showNotices = true
+            return
+        }
         destination = Destination(url, title: title)
     }
 

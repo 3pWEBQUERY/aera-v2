@@ -165,7 +165,7 @@ struct CheckoutView: View {
     @State private var issue: String?
     @State private var busy = false
     var body: some View {
-        Form {
+        List {
             if MemberInfo.values["stripe"].string.hasPrefix("pk_test_") {
                 Label("Stripe-Testmodus", systemImage: "testtube.2").font(.footnote)
             }

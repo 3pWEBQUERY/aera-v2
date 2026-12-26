@@ -41,20 +41,20 @@ struct LibraryView: View {
                         Label(community.creators.first { $0.id == creatorID }?.name ?? "Alle Creator", systemImage: "line.3.horizontal.decrease.circle")
                             .lineLimit(1).font(.subheadline.weight(.medium))
                     }
-                }.padding(16).panel()
+                }.padding(.horizontal, 16).frame(minHeight: 44)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Filter.allCases, id: \.self) { item in
                             Chip(title: item.rawValue, selected: item == filter) { filter = item }
                         }
                     }
-                }
+                }.contentMargins(.horizontal, 16, for: .scrollContent)
                 if library.loaded && library.items.isEmpty {
                     EmptyPanel(icon: "books.vertical", title: "Keine Inhalte", detail: "Hier findest du freigeschaltete Beiträge, Produkte und Kurse. Prüfe auch deine Filter.")
                 }
                 ForEach(library.items) { item in LibraryRow(item: item) }
                 PageEnd(page: library, path: path)
-            }.padding(16).frame(maxWidth: 710).frame(maxWidth: .infinity)
+            }.padding(.vertical, 10).frame(maxWidth: .infinity)
         }.canvas().navigationTitle("Bibliothek")
         .searchable(text: $query, prompt: "Bibliothek durchsuchen")
         .toolbar {
@@ -78,24 +78,31 @@ struct LibraryRow: View {
     let item: LibraryItem
     @Environment(Session.self) private var session
     var body: some View {
-        HStack(spacing: 4) {
-            Button { session.open(item.path, item.title) } label: {
-                HStack(spacing: 13) {
-                    Picture(photo: item.cover, icon: item.kind == "course" ? "graduationcap" : item.kind == "product" ? "shippingbox" : "doc.text")
-                        .frame(width: 76, height: 84).clipShape(RoundedRectangle(cornerRadius: 13))
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(item.creator.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        VStack(alignment: .leading, spacing: 10) {
+            if let photo = item.cover {
+                Button { open() } label: { ContentPhoto(photo: photo) }
+                    .buttonStyle(.plain).accessibilityLabel(item.title)
+            }
+            HStack(spacing: 12) {
+                Button { open() } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(item.creator.name).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         Text(item.title).font(.headline).lineLimit(3)
                         if let fraction = item.fraction {
                             ProgressView(value: fraction)
-                            if let count = item.lessons { Text("\(item.lessonsDone ?? 0) von \(count) Lektionen").font(.caption2) }
+                            if let count = item.lessons { Text("\(item.lessonsDone ?? 0) von \(count) Lektionen").font(.caption) }
                         }
                     }
-                    Spacer(minLength: 0)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain).multilineTextAlignment(.leading)
-            if item.kind == "post" || item.kind == nil { BookmarkButton(id: item.id) }
-        }.padding(12).panel()
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }.buttonStyle(.plain).multilineTextAlignment(.leading)
+                if item.kind == "post" || item.kind == nil { BookmarkButton(id: item.id) }
+            }.padding(.horizontal, 16)
+            Divider()
+        }
+    }
+    private func open() {
+        session.open(item.path, item.title)
     }
 }
 
@@ -115,7 +122,6 @@ struct ReadingListView: View {
                 ForEach(community.saved) { item in
                     VStack(spacing: 0) {
                         LibraryRow(item: item)
-                        Divider()
                         if let file = shelf.article(item) {
                             NavigationLink { OfflineArticle(url: file).navigationTitle(item.title).navigationBarTitleDisplayMode(.inline) } label: {
                                 Label("Offline lesen", systemImage: "checkmark.circle")
@@ -126,9 +132,9 @@ struct ReadingListView: View {
                                 Task { await shelf.save(item, api: session.api) }
                             }.padding(14)
                         }
-                    }.font(.subheadline).panel()
+                    }.font(.subheadline)
                 }
-            }.padding(16).frame(maxWidth: 710).frame(maxWidth: .infinity)
+            }.padding(.vertical, 10).frame(maxWidth: .infinity)
         }.canvas().navigationTitle("Leseliste").problem($shelf.error)
             .refreshable { await community.reload() }
     }

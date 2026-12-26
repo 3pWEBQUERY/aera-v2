@@ -28,18 +28,35 @@ struct CallView: View {
                         }
                     }.padding()
                 }
+                .overlay {
+                    if call.remote.isEmpty && (call.local == nil || !call.camera) {
+                        Image(systemName: group ? "person.3.fill" : "video.fill")
+                            .font(.system(size: 42))
+                            .frame(width: 110, height: 110)
+                            .background(.indigo.opacity(0.45), in: Circle())
+                            .accessibilityHidden(true)
+                    }
+                }
                 if !joined {
-                    Text("Du kannst Mikrofon und Kamera vor dem Beitritt ausschalten.").multilineTextAlignment(.center)
-                    Button("Jetzt beitreten") { joined = true }.buttonStyle(.borderedProminent)
+                    Text("Du kannst Mikrofon und Kamera vor dem Beitritt ausschalten.")
+                        .multilineTextAlignment(.center).font(.subheadline).foregroundStyle(.white.opacity(0.8))
+                    Button(call.ended ? "Erneut beitreten" : "Jetzt beitreten") { joined = true }.buttonStyle(.borderedProminent)
                 }
                 HStack(spacing: 20) {
                     Button("Mikrofon", systemImage: call.audio ? "mic.fill" : "mic.slash.fill") { call.toggleAudio() }
+                        .accessibilityValue(call.audio ? "Ein" : "Aus")
                     Button("Kamera", systemImage: call.camera ? "video.fill" : "video.slash.fill") { call.toggleCamera() }
+                        .accessibilityValue(call.camera ? "Ein" : "Aus")
                     Button("Verlassen", systemImage: "phone.down.fill") { call.stop(); dismiss() }.tint(.red)
                 }.buttonStyle(.borderedProminent).buttonBorderShape(.circle).labelStyle(.iconOnly).font(.title2)
             }.foregroundStyle(.white).padding()
-        }.task(id: joined) { if joined { await call.join(route: route, group: group, api: session.api) } }
-            .onDisappear { call.stop() }
+        }
+        .task(id: joined) {
+            guard joined else { return }
+            await call.join(route: route, group: group, api: session.api)
+            if !Task.isCancelled { joined = false }
+        }
+        .onDisappear { call.stop() }
     }
 }
 
@@ -61,12 +78,33 @@ private struct VideoSurface: UIViewRepresentable {
     static func dismantleUIView(_ view: RTCMTLVideoView, coordinator: Coordinator) { coordinator.track?.remove(view) }
 }
 
+/// Serialize changes to the shared audio session away from SwiftUI. A delayed
+/// hang-up must not turn off audio for a call that has already reconnected.
+private actor CallAudio {
+    static let shared = CallAudio()
+    private var owner: String?
+
+    func activate(_ id: String) throws {
+        try Task.checkCancellation()
+        let sound = AVAudioSession.sharedInstance()
+        try sound.setCategory(.playAndRecord, mode: .videoChat, options: [.defaultToSpeaker, .allowBluetoothHFP])
+        try sound.setActive(true)
+        owner = id
+    }
+
+    func deactivate(_ id: String) {
+        guard owner == id else { return }
+        owner = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}
+
 @MainActor @Observable private final class MemberCall: NSObject, RTCPeerConnectionDelegate {
     private static let factory: RTCPeerConnectionFactory = {
         RTCInitializeSSL()
         return RTCPeerConnectionFactory(encoderFactory: RTCDefaultVideoEncoderFactory(), decoderFactory: RTCDefaultVideoDecoderFactory())
     }()
-    private let windowID = UUID().uuidString.lowercased()
+    private var windowID = UUID().uuidString.lowercased()
     private var path = ""
     private var api: API?
     private var me = ""
@@ -85,6 +123,8 @@ private struct VideoSurface: UIViewRepresentable {
     var remote = [String: RTCVideoTrack]()
     var names = [String: String]()
     var status = "Bereit für den Call"
+    private(set) var ended = false
+    private var soundActive = false
 
     func toggleAudio() {
         if mic != nil && !audio && AVCaptureDevice.authorizationStatus(for: .audio) != .authorized {
@@ -109,7 +149,33 @@ private struct VideoSurface: UIViewRepresentable {
         catch { camera = false; local?.isEnabled = false; status = "Kamera nicht verfügbar" }
     }
 
+    private func startMedia() async throws {
+        guard !ended else { throw CancellationError() }
+        if audio {
+            let allowed = await AVCaptureDevice.requestAccess(for: .audio)
+            audio = audio && allowed
+        }
+        try Task.checkCancellation()
+        let id = windowID
+        try await CallAudio.shared.activate(id)
+        guard !ended, windowID == id, !Task.isCancelled else {
+            await CallAudio.shared.deactivate(id)
+            throw CancellationError()
+        }
+        soundActive = true
+        mic = Self.factory.audioTrack(withTrackId: "ovateo-mic")
+        mic?.isEnabled = audio
+        let video = Self.factory.videoSource()
+        capture = RTCCameraVideoCapturer(delegate: video)
+        local = Self.factory.videoTrack(with: video, trackId: "ovateo-camera")
+        local?.isEnabled = camera
+        if camera { await startCamera() }
+        try Task.checkCancellation()
+    }
+
     func join(route: String, group: Bool, api: API) async {
+        ended = false
+        windowID = UUID().uuidString.lowercased()
         self.path = route; self.api = api; self.group = group
         status = "Verbindung wird aufgebaut …"
         do {
@@ -121,19 +187,7 @@ private struct VideoSurface: UIViewRepresentable {
                 return RTCIceServer(urlStrings: urls.string.isEmpty ? urls.array.map(\.string) : [urls.string],
                                     username: server["username"].string.nonempty, credential: server["credential"].string.nonempty)
             }
-            if audio { audio = await AVCaptureDevice.requestAccess(for: .audio) }
-            try Task.checkCancellation()
-            let sound = AVAudioSession.sharedInstance()
-            try sound.setCategory(.playAndRecord, mode: .videoChat, options: [.defaultToSpeaker, .allowBluetoothHFP])
-            try sound.setActive(true)
-            mic = Self.factory.audioTrack(withTrackId: "ovateo-mic")
-            mic?.isEnabled = audio
-            let video = Self.factory.videoSource()
-            capture = RTCCameraVideoCapturer(delegate: video)
-            local = Self.factory.videoTrack(with: video, trackId: "ovateo-camera")
-            local?.isEnabled = camera
-            if camera { await startCamera() }
-            try Task.checkCancellation()
+            try await startMedia()
             let ws = try transport.socket("/v1" + path + "/live?session=" + windowID)
             socket = ws
             ws.resume()
@@ -147,18 +201,26 @@ private struct VideoSurface: UIViewRepresentable {
                 }
             }
         } catch {
-            if !Task.isCancelled { status = "Verbindung beendet. Du kannst dem Call erneut beitreten." }
+            if !Task.isCancelled && !ended { status = "Verbindung beendet. Du kannst dem Call erneut beitreten." }
             stop()
         }
     }
     func stop() {
+        ended = true
         socket?.cancel(with: .normalClosure, reason: nil)
         socket = nil
         peers.values.forEach { $0.close() }
         peers.removeAll(); remote.removeAll(); participants.removeAll()
+        names.removeAll(); early.removeAll(); servers.removeAll()
+        mic?.isEnabled = false
+        local?.isEnabled = false
         capture?.stopCapture(completionHandler: nil)
         capture = nil; local = nil; mic = nil; api = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if soundActive {
+            soundActive = false
+            let id = windowID
+            Task { await CallAudio.shared.deactivate(id) }
+        }
     }
     private func send(_ who: String, _ kind: String, data: [String: Any]? = nil) async throws {
         var signal: [String: Any] = ["session":windowID, "kind":kind]
@@ -183,9 +245,11 @@ private struct VideoSurface: UIViewRepresentable {
         if participants[who] != window {
             if participants[who] != nil && kind != "join" && kind != "here" { return }
             peers.removeValue(forKey: who)?.close()
+            remote[who] = nil
             early[who] = nil
             let config = RTCConfiguration()
             config.iceServers = servers
+            if !servers.isEmpty { config.iceTransportPolicy = .relay }
             config.sdpSemantics = .unifiedPlan
             guard let pc = Self.factory.peerConnection(with: config, constraints: constraints, delegate: self) else { throw APIError.unexpected }
             peers[who] = pc; participants[who] = window; names[who] = event["name"].string.nonempty ?? "Creator"
@@ -229,12 +293,23 @@ private struct VideoSurface: UIViewRepresentable {
         Task { @MainActor in
             guard let who = peers.first(where: { $0.value === pc })?.key else { return }
             if state == .connected || state == .completed { status = "Verbunden" }
-            if state == .failed { status = "Verbindung wird erneuert …"; try? await send(who, "restart") }
+            if state == .failed {
+                status = "Verbindung wird erneuert …"
+                if group && who != "creator" && me < who {
+                    pc.restartIce()
+                    try? await offer(pc, who)
+                } else { try? await send(who, "restart") }
+            }
         }
     }
     nonisolated func peerConnection(_ pc: RTCPeerConnection, didAdd stream: RTCMediaStream) {
         Task { @MainActor in
             if let who = peers.first(where: { $0.value === pc })?.key { remote[who] = stream.videoTracks.first }
+        }
+    }
+    nonisolated func peerConnection(_ pc: RTCPeerConnection, didAdd receiver: RTCRtpReceiver, streams: [RTCMediaStream]) {
+        Task { @MainActor in
+            if let who = peers.first(where: { $0.value === pc })?.key, let video = receiver.track as? RTCVideoTrack { remote[who] = video }
         }
     }
     nonisolated func peerConnection(_ pc: RTCPeerConnection, didStartReceivingOn transceiver: RTCRtpTransceiver) {

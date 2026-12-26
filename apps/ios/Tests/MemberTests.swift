@@ -4,6 +4,7 @@ import XCTest
 @MainActor final class TestTransport: Transport {
     struct Call { let method: HTTPMethod; let path: String; let body: Data? }
     var calls: [Call] = []
+    var imageData: [String: Data] = [:]
     var marker: String? = "first"
     var erased = false
     var failures: [String: APIError] = [:]
@@ -45,6 +46,7 @@ import XCTest
         calls.append(Call(method: method, path: path, body: body))
         if let error = failures[path] { throw error }
         if method != .get { return Data((responses[path] ?? "").utf8) }
+        if let image = imageData[path] { return image }
         guard let reply = responses[path] else { throw APIError.service(404, nil) }
         return Data(reply.utf8)
     }
@@ -55,6 +57,26 @@ import XCTest
 }
 
 @MainActor final class MemberTests: XCTestCase {
+    func testNotificationLinkOpensTheTabAndPreservesCallLinks() async throws {
+        let session = TestTransport().makeSession()
+        await session.verify()
+        let device = session.push
+        XCTAssertFalse(device.foregroundNotification("/mitteilungen"))
+        device.received("/studio")
+        XCTAssertNil(device.pendingURL)
+        XCTAssertEqual(device.revision, 0)
+        device.received("/mitteilungen")
+        XCTAssertEqual(device.revision, 1)
+        session.present(try XCTUnwrap(device.pendingURL), "Ovateo")
+        XCTAssertTrue(session.showNotices)
+        XCTAssertNil(session.destination)
+        session.showNotices = false
+        let call = try XCTUnwrap(Routes.pushTarget("/calls/123"))
+        session.present(call, "Ovateo")
+        XCTAssertFalse(session.showNotices)
+        XCTAssertEqual(session.destination?.url, call)
+    }
+
     func testAccountGateAndSecondFactor() async throws {
         let transport = TestTransport()
         let session = transport.makeSession()

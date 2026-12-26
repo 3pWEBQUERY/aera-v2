@@ -86,8 +86,6 @@ struct ProfileView: View {
                         .task { await community.reload() }
                         .refreshable { await community.reload() }
                 } label: { Label("Meine Creator", systemImage: "person.2.circle") }
-                NavigationLink { NoticesView() } label: { Label("Mitteilungen", systemImage: "bell") }
-                    .badge(community.noticeCount)
                 NavigationLink {
                     List {
                         Section("Inhalte & Austausch") {

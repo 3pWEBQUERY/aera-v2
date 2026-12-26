@@ -117,7 +117,7 @@ struct ComposeView: View {
         Group {
             if let existing { ConversationView(id: existing, group: false) }
             else {
-                Form {
+                List {
                     if !creator.exists { ProgressView() }
                     else {
                         MemberRow(title: creator.name, subtitle: "@" + handle, icon: "person.circle")
@@ -249,7 +249,7 @@ struct ConversationView: View {
         }
         .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
             NavigationStack {
-                Form {
+                List {
                     TextField("Nachricht", text: $editText, axis: .vertical).lineLimit(3...12)
                     ActionButton("Änderung speichern") {
                         guard let editing else { throw ChatError.unavailable }

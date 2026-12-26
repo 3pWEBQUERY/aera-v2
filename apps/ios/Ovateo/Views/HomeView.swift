@@ -11,29 +11,22 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 19) {
+            LazyVStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Wordmark(size: 26).fixedSize()
                     Spacer()
-                    NavigationLink { NoticesView() } label: {
-                        Image(systemName: community.noticeCount == 0 ? "bell" : "bell.badge.fill")
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(community.noticeCount == 0 ? Color.primary : .red, Color.primary)
-                            .font(.title3)
-                            .frame(width: 44, height: 44)
-                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: Circle())
-                    }.accessibilityLabel("Mitteilungen, \(community.noticeCount) ungelesen")
-                }
+                    ProfileButton()
+                }.padding(.horizontal, 16)
                 if let error = community.loadError { Retry(error: error) { await community.reload() } }
-                if !community.creators.isEmpty { CreatorStrip(creators: community.creators) }
+                if !community.creators.isEmpty { CreatorStrip(creators: community.creators).contentMargins(.horizontal, 16, for: .scrollContent) }
                 if feed.loaded && feed.items.isEmpty {
                     VStack {
                         EmptyPanel(icon: "sparkles", title: community.creators.isEmpty ? "Dein Feed beginnt hier" : "Du bist auf dem Laufenden",
                                    detail: "Hier erscheinen neue Beiträge der Creator, denen du folgst.")
                         Button("Creator entdecken", action: discover).buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
-                    }.padding(.bottom, 24).panel()
+                    }.padding(.bottom, 24)
                 } else if !feed.items.isEmpty {
-                    Text("Neue Beiträge").font(.title2.bold())
+                    Text("Neue Beiträge").font(.title2.bold()).padding(.horizontal, 16)
                 }
                 ForEach(feed.items) { item in PostCard(creator: item.creator, post: item.post) }
                 PageEnd(page: feed, path: feedPath)
@@ -42,12 +35,12 @@ struct HomeView: View {
                         Text("Für dich").font(.title2.bold())
                         Spacer()
                         Button("Alle entdecken", action: discover).font(.subheadline.weight(.medium))
-                    }
+                    }.padding(.horizontal, 16)
                     ForEach(suggested.items) { creator in CreatorCard(creator: creator) }
                 }
                 if let error = suggested.error { Retry(error: error) { await suggested.fetch(session.api, path: discoverPath) } }
             }
-            .padding(16).frame(maxWidth: 710).frame(maxWidth: .infinity)
+            .padding(.vertical, 10).frame(maxWidth: .infinity)
         }
         .canvas().toolbar(.hidden, for: .navigationBar)
         .task(id: "\(session.revision)-\(community.feedRevision)") { await load() }
@@ -81,13 +74,13 @@ struct PostCard: View {
                         }
                         Spacer()
                         Image(systemName: "chevron.right").foregroundStyle(.tertiary).font(.caption)
-                    }.padding(15)
+                    }.padding(.horizontal, 16).padding(.bottom, 12)
                 }.buttonStyle(.plain)
             }
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 11) {
                     if let cover = post.cover {
-                        Picture(photo: cover).aspectRatio(1.6, contentMode: .fit)
+                        ContentPhoto(photo: cover).accessibilityIdentifier("post-cover")
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         if !showCreator {
@@ -104,7 +97,7 @@ struct PostCard: View {
                         if !post.hasAccess {
                             Label("Zugang ansehen", systemImage: "lock.fill").font(.subheadline.bold()).foregroundStyle(Color.ovateo)
                         }
-                    }.padding(.horizontal, 16).padding(.top, post.cover == nil ? 10 : 2)
+                    }.padding(.horizontal, 16).padding(.top, post.cover == nil ? 0 : 2)
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.buttonStyle(.plain)
             if post.hasAccess, post.summary.count > 140 || (!post.bodyText.isEmpty && post.bodyText != post.summary) {
@@ -139,7 +132,8 @@ struct PostCard: View {
                         .foregroundStyle(.secondary)
                 }
             }.padding(.horizontal, 16).padding(.vertical, 5)
-        }.panel()
+            Divider()
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private func open() { session.open(creator.post(post.slug), post.title) }
 }

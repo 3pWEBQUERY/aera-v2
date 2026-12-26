@@ -13,10 +13,14 @@ struct ArticleView: View {
                 if post.hasAccess {
                     if !focusComments {
                         Section {
-                            Text(post.title).font(.title.bold())
-                            DateLabel(value: post.publishedAt)
-                            if let excerpt = post.excerpt, !excerpt.isEmpty { Text(excerpt).font(.headline) }
-                            ContentBlocks(data: row)
+                            VStack(alignment: .leading, spacing: 9) {
+                                Text(post.title).font(.title.bold())
+                                DateLabel(value: post.publishedAt)
+                                if let excerpt = post.excerpt, !excerpt.isEmpty { Text(excerpt).font(.headline) }
+                            }
+                            .padding(.vertical, 6)
+                            .listRowSeparator(.hidden)
+                            ContentBlocks(data: row).listRowSeparator(.hidden)
                             if let link = URL(string: row["link_url"].string), Routes.secure(link) {
                                 Link(destination: link) { Label(link.host ?? "Link öffnen", systemImage: "arrow.up.right.square") }
                             }
@@ -108,7 +112,7 @@ struct NativeMedia: View {
             Group {
                 if let image {
                     Button { expanded = true } label: {
-                        Image(uiImage: image).resizable().scaledToFit().accessibilityLabel(item["alt_text"].string.nonempty ?? "Bild")
+                        Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).accessibilityLabel(item["alt_text"].string.nonempty ?? "Bild")
                     }.buttonStyle(.plain)
                     .fullScreenCover(isPresented: $expanded) {
                         NavigationStack {
@@ -121,7 +125,7 @@ struct NativeMedia: View {
                     }
                 } else if let error { Retry(error: error) { await load() } }
                 else { ProgressView().frame(maxWidth: .infinity, minHeight: 110) }
-            }.task(id: item.id) { await load() }
+            }.fullWidthMediaRow().task(id: item.id) { await load() }
         case "audio", "video":
             if let player {
                 VideoPlayer(player: player).frame(minHeight: item["kind"].string == "audio" ? 105 : 225)
@@ -317,7 +321,7 @@ struct ReportView: View {
     @State private var note = ""
     @State private var done = false
     var body: some View {
-        Form {
+        List {
             if done { Label("Meldung eingegangen", systemImage: "checkmark.circle.fill") }
             else {
                 Picker("Grund", selection: $category) {

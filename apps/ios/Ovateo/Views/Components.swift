@@ -24,6 +24,41 @@ struct Picture: View {
     }
 }
 
+/// The feed reserves space while loading, then uses the photo's original proportions.
+struct ContentPhoto: View {
+    let photo: Photo
+    @Environment(Session.self) private var session
+    @State private var image: UIImage?
+    @State private var unavailable = false
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFit()
+                    .frame(maxWidth: .infinity)
+            } else if unavailable {
+                Label("Bild nicht verfügbar", systemImage: "photo")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 64)
+            } else {
+                Color.clear.aspectRatio(1.6, contentMode: .fit).overlay { ProgressView() }
+            }
+        }
+        .accessibilityLabel(photo.alt?.nonempty ?? "Bild")
+        .task(id: photo.path) {
+            image = nil
+            unavailable = false
+            guard let path = photo.path else { unavailable = true; return }
+            do {
+                let result = try await session.api.image(path)
+                if !Task.isCancelled { image = result }
+            } catch {
+                if !Task.isCancelled { unavailable = true }
+            }
+        }
+    }
+}
+
 struct FittedPhoto: View {
     let image: UIImage
     var crop: Photo.Crop?
@@ -85,7 +120,8 @@ struct Chip: View {
         Button(action: action) {
             Text(title).font(.subheadline.weight(.medium)).padding(.horizontal, 15).padding(.vertical, 9)
                 .foregroundStyle(selected ? Color(uiColor: .systemBackground) : .primary)
-                .background(selected ? Color.primary : Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+                .background(selected ? Color.primary : Color.clear, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(selected ? 0 : 0.18), lineWidth: 1))
                 .frame(minHeight: 44)
         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -117,12 +153,18 @@ struct Retry: View {
 }
 
 extension View {
-    func panel() -> some View {
-        self.background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
-            .clipShape(RoundedRectangle(cornerRadius: 22))
+    func memberSurface() -> some View {
+        listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color(uiColor: .systemBackground))
     }
     func canvas() -> some View {
-        frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(uiColor: .systemGroupedBackground))
+        frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(uiColor: .systemBackground))
+    }
+    func fullWidthMediaRow() -> some View {
+        listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
     }
 }
 
@@ -219,7 +261,8 @@ struct FollowButton: View {
                     Text(follows ? "Gefolgt" : "Folgen")
                 }
                 .font(.subheadline.bold()).padding(.horizontal, 15).padding(.vertical, 10)
-                .background(follows ? Color.secondary.opacity(0.13) : Color.ovateo, in: Capsule())
+                .background(follows ? Color.clear : Color.ovateo, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(follows ? 0.18 : 0), lineWidth: 1))
                 .foregroundStyle(follows ? Color.primary : Color(uiColor: .systemBackground))
                 .frame(minHeight: 44)
             }

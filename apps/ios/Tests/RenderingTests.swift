@@ -6,6 +6,16 @@ import XCTest
 @MainActor final class RenderingTests: XCTestCase {
     func testMemberScreens() async throws {
         let transport = TestTransport()
+        let photo = try XCTUnwrap(UIImage(named: "atelier-kobalt"))
+        let picture = "/v1/images/workshop/display"
+        transport.imageData[picture] = try XCTUnwrap(photo.jpegData(compressionQuality: 0.8))
+        transport.responses["/v1/me"] = """
+        {"id":"alice","email":"ich@example.test","display_name":"Liv Meier","mfa_required":false,"avatar":{"url":"\(picture)"}}
+        """
+        let illustrated = TestTransport.post.replacingOccurrences(of: #""media":[]"#, with: #""media":[{"id":"workshop","kind":"image","alt_text":"Atelier"}]"#)
+        transport.responses["/v1/feed?limit=10"] = "{\"items\":[{\"post\":\(illustrated),\"creator\":\(TestTransport.creator)}]}"
+        transport.responses["/v1/creators/lina/posts?limit=10"] = "{\"items\":[\(illustrated)]}"
+        transport.responses["/v1/community-notices"] = #"{"items":[],"unread":0}"#
         let session = transport.makeSession()
         await session.verify()
         let member = try XCTUnwrap(session.member)
@@ -18,7 +28,7 @@ import XCTest
         let previous = scene.windows.first(where: \.isKeyWindow)
         defer { window.isHidden = true; previous?.makeKeyAndVisible() }
         let creator = Creator(id: "c", handle: "lina", name: "Lina Keller")
-        transport.responses["/v1/creators/lina/posts?slug=druck"] = "{\"items\":[\(TestTransport.post)]}"
+        transport.responses["/v1/creators/lina/posts?slug=druck"] = "{\"items\":[\(illustrated)]}"
         transport.responses["/v1/orders"] = #"{"items":[{"id":"123","status":"paid","creator":{"name":"Lina Keller"},"items":[{"label":"Siebdruck"}],"total":{"amount_minor":4500,"currency":"CHF"}}]}"#
         transport.responses["/v1/library/courses/abc"] = #"{"name":"Siebdruck","lesson_count":3,"completed_count":1,"modules":[{"name":"Technik","lessons":[{"id":"lesson","title":"Material","completed":true}]}]}"#
         transport.responses["/v1/subscriptions"] = #"{"items":[]}"#
@@ -49,7 +59,7 @@ import XCTest
             return AnyView(NavigationStack { MemberDetail(url: url, title: "Ovateo") })
         }
         let cases: [(String, AnyView, String)] = [
-            ("Übersicht", AnyView(MemberTabs(user: member, api: session.api, shelf: session.shelf)), "/v1/feed?limit=10"),
+            ("Übersicht", AnyView(MemberTabs(api: session.api, shelf: session.shelf)), "/v1/feed?limit=10"),
             ("Entdecken", AnyView(NavigationStack { DiscoveryView() }), "/v1/creators?limit=24"),
             ("Creator", AnyView(NavigationStack { CreatorView(original: creator) }), "/v1/creators/lina"),
             ("Angebote", AnyView(NavigationStack { CreatorView(original:creator,initialSection:"Angebote") }), "/v1/creators/lina"),
@@ -73,10 +83,11 @@ import XCTest
             ("Sicherheit", try destination("/konto/sicherheit"), "/v1/me/passkeys"),
             ("Push", try destination("/konto/benachrichtigungen"), "/v1/me/notification-prefs"),
             ("Rechtliches", try destination("/impressum"), "/v1/me"),
+            ("Mitteilungen", AnyView(NavigationStack { NoticesView() }), "/v1/community-notices"),
             ("Profil", AnyView(NavigationStack { ProfileView(user: member) }), "/v1/me")
         ]
         for (index, page) in cases.enumerated() {
-            let controller = UIHostingController(rootView: page.1.environment(session).environment(community).tint(.ovateo))
+            let controller = UIHostingController(rootView: page.1.memberSurface().environment(session).environment(community).tint(.ovateo))
             window.rootViewController = controller
             window.overrideUserInterfaceStyle = index.isMultiple(of: 2) ? .light : .dark
             window.makeKeyAndVisible()
