@@ -1,6 +1,6 @@
 # Bildvorschläge für das Vereinsheft
 
-Öffne im [Studio](https://ovateo.com/studio/football-manager?view=photos) das gewünschte Heft und die Ausgabe. Wenn der Abgleich Treffer hat, erscheint unter **Bilder** die Schaltfläche **Bildvorschläge**. Die Zahl zählt Spielerfotos und das Vereinszeichen zusammen. Ein eigenes Bild hat Vorrang und blendet den Vorschlag aus.
+Öffne im [Studio](https://ovateo.com/studio/vereinsheft?view=photos) das gewünschte Heft und die Ausgabe. Wenn der Abgleich Treffer hat, erscheint unter **Bilder** die Schaltfläche **Bildvorschläge**. Die Zahl zählt Spielerfotos und das Vereinszeichen zusammen. Ein eigenes Bild hat Vorrang und blendet den Vorschlag aus.
 
 1. Öffne die verlinkte Originaldatei und die Lizenz. Prüfe, ob die konkrete Nutzung im Heft zulässig ist. Die [Bildlizenz](https://creativecommons.org/licenses/by-sa/4.0/deed.de) regelt das Urheberrecht am Foto. Persönlichkeitsrechte, Markenrechte und eine mögliche Einwilligung der abgebildeten Personen sind gesondert zu beachten. Der [EDÖB](https://www.edoeb.admin.ch/de/umgang-mit-fotos) erläutert den Umgang mit Personenfotos in der Schweiz.
 2. Markiere die gewünschten Fotos einzeln oder gemeinsam. Das Vereinszeichen wählst du separat aus. Verwende die Bilder nur im passenden redaktionellen Zusammenhang. Keine Werbung oder Darstellung als offizieller Partner. Die Fotos können aus anderen Spielzeiten stammen.

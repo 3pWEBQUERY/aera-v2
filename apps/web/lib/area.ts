@@ -163,7 +163,7 @@ async function loadTeamArea(user: User, path: string): Promise<AreaData> {
   if (!user.team!.roles.length) redirect('/team');
   if (!mayOpen(user, path)) redirect('/studio');
   const [editorial, inbox, finance] = [may(user, 'editorial'), may(user, 'inbox'), may(user, 'finance')];
-  const footballPath = '/studio/football-manager';
+  const footballPath = '/studio/vereinsheft';
   const [
     creator,
     theme,

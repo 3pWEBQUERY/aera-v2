@@ -6,7 +6,7 @@ Entwicklungsstand vom 26. Dezember 2026. [Bedienung, Rechte und Rückweg](README
 
 ## Vor Ort ausprobieren
 
-Die lokale Demo läuft auf der Hauptadresse `http://127.0.0.1:3000` mit dem bestehenden Anmeldeverfahren. Öffne dort `/studio/football-manager`. Lege ein separates Testheft an. Importiere nacheinander [Folge 8](beispiele/demo-folge-8.json), [Folge 21](beispiele/demo-folge-21.json) und [Folge 22](beispiele/demo-folge-22.json) mit der jeweiligen Folgennummer. Die Auswahl erzeugt zunächst nur eine lokale Vorschau. Ein privater Entwurf wird erst nach Bestätigung gespeichert. Die Dateien werden weder beim Start geladen noch in fremde Karrieren geschrieben.
+Die lokale Demo läuft auf der Hauptadresse `http://127.0.0.1:3000` mit dem bestehenden Anmeldeverfahren. Öffne dort `/studio/vereinsheft`. Lege ein separates Testheft an. Importiere nacheinander [Folge 8](beispiele/demo-folge-8.json), [Folge 21](beispiele/demo-folge-21.json) und [Folge 22](beispiele/demo-folge-22.json) mit der jeweiligen Folgennummer. Die Auswahl erzeugt zunächst nur eine lokale Vorschau. Ein privater Entwurf wird erst nach Bestätigung gespeichert. Die Dateien werden weder beim Start geladen noch in fremde Karrieren geschrieben.
 
 Für eine Scouts-Runde eignen sich die ersten drei Spieler von Folge 8. Die Mannschaft hat die Kennung `10`, die Liga heisst Liga Nord, der Spielstichtag ist der 24.12.2027. Folge 21 enthält den Beleg. Folge 22 wechselt Saison, Trainer und Verein. Für einen alternativen Karriereverlauf ein anderes Heft verwenden. Die fiktiven Hefte gehören ausschliesslich in die lokale Testumgebung. Den Verzeichnisaufruf unter `http://fm.localhost:3000/` und die Hauptadresse `/fm` getrennt prüfen. Der Gast braucht kein Spiel und keine Installation.
 

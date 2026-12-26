@@ -18,6 +18,13 @@ import {
 } from './helpers';
 import { visitor } from './shop';
 
+test('Alte Studio-Links behalten Heft, Ausgabe und Bilderansicht', async ({ request }) => {
+  const query = '?book=club&at=12&view=photos';
+  const response = await request.get('/studio/football-manager' + query, { maxRedirects: 0 });
+  expect(response.status()).toBe(308);
+  expect(response.headers().location).toBe('/studio/vereinsheft' + query);
+});
+
 test('Studio verlinkt nur veröffentlichte Hefte und trennt die private Vorschau vom öffentlichen Link', async ({
   page,
   browser,
@@ -34,7 +41,7 @@ test('Studio verlinkt nur veröffentlichte Hefte und trennt die private Vorschau
   const ui = page.locator('.fm');
   const publicLink = ui.getByRole('link', { name: 'Vereinsheft ↗' });
   const preview = ui.getByRole('link', { name: 'Vorschau · Gast ↗' });
-  const setup = '/studio/football-manager?book=' + book;
+  const setup = '/studio/vereinsheft?book=' + book;
   const checkPrivate = async () => {
     await page.goto(setup);
     await expect(ui.getByText(/Der öffentliche Link erscheint/)).toBeVisible();
@@ -94,10 +101,12 @@ test('Vereinsheft · lokal prüfen, freigeben, Partie und Spielerakte öffnen', 
       animations: 'disabled',
     });
   };
-  await page.goto('/studio/football-manager');
+  await page.goto('/studio/vereinsheft');
+  await expect(page).toHaveTitle('Vereinsheft · Ovateo');
+  await expect(page.getByRole('heading', { level: 1, name: 'Vereinsheft' })).toBeVisible();
   const ui = page.locator('.fm');
-  await expect(ui.getByRole('button', { name: 'Football Manager aktivieren' })).toBeVisible();
-  await ui.getByRole('button', { name: 'Football Manager aktivieren' }).click();
+  await expect(ui.getByRole('button', { name: 'Vereinsheft aktivieren' })).toBeVisible();
+  await ui.getByRole('button', { name: 'Vereinsheft aktivieren' }).click();
   await ui.getByLabel('Titel', { exact: true }).fill('Flutlicht am Fluss');
   await ui.locator('input[name=slug]').fill('flutlicht');
   await ui
@@ -931,7 +940,7 @@ test('Ordner liest nur stabile Dateien, hält beim Stoppen an und überträgt ke
       return interval(cb, ms, ...args);
     }) as typeof window.setInterval;
   });
-  await page.goto('/studio/football-manager?book=' + id);
+  await page.goto('/studio/vereinsheft?book=' + id);
   const ui = page.locator('.fm');
   const tab = ui.getByRole('button', { name: 'Spielstände', exact: true });
   await tab.focus();
@@ -1175,7 +1184,7 @@ test('FM27 ordnet Bilder lokal zu und überträgt erst die bestätigte Auswahl',
   packet.clubs[0]!.stadiumId = '73';
   packet.players[2]!.identity = '92';
   await edit({ op: 'import', book, episode: 8, packet, confirm: true });
-  await page.goto('/studio/football-manager?book=' + book);
+  await page.goto('/studio/vereinsheft?book=' + book);
   const ui = page.locator('.fm');
   await ui.getByRole('button', { name: 'Redaktion' }).click();
   const desk = ui.locator('.fm-desk');
@@ -1249,7 +1258,7 @@ test('Bilder im Studio, Stadionpaket und eigene Uploads bleiben bei der richtige
   const edit = (body: object) => send(page, 'POST', '/fm/studio', body);
   await edit({ op: 'enable', enabled: true });
   const { id: book } = await edit({ op: 'book', input: { title: 'Tribüne', slug: 'tribuene' } });
-  const href = '/studio/football-manager?view=photos&book=' + book;
+  const href = '/studio/vereinsheft?view=photos&book=' + book;
   const ui = page.locator('.fm');
   await page.goto(href);
   await expect(ui.getByRole('button', { name: 'Bilder', exact: true })).toHaveAttribute(
@@ -1396,7 +1405,7 @@ test('FM27-Bildvorschläge, Bildnachweise und die getrennte Auswahl für Verein 
     generated: true,
   });
   const { id: stand } = await edit({ op: 'import', book, packet, episode: 8, confirm: true });
-  await page.goto('/studio/football-manager?book=' + book + '&view=photos');
+  await page.goto('/studio/vereinsheft?book=' + book + '&view=photos');
   const ui = page.locator('.fm'),
     desk = ui.locator('.fm-desk');
   await desk.getByRole('button', { name: 'Bildvorschläge · 2' }).click();

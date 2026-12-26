@@ -1,18 +1,23 @@
 import type { Studio } from '@aera/core/fm';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AreaProvider } from '@/components/area/area';
 import { FootballStudio } from '@/components/fm/studio';
 import { loadArea } from '@/lib/area';
-import { serverApi } from '@/lib/server';
 import { webOrigin } from '@/lib/config';
-export const metadata = { title: 'Football Manager' };
+import { getMessages, serverApi } from '@/lib/server';
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getMessages()).fm.title };
+}
+
 export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<{ book?: string; at?: string; view?: string }>;
 }) {
   const { book, at, view } = await searchParams;
-  const data = await loadArea('/studio/football-manager');
+  const data = await loadArea('/studio/vereinsheft');
   if (!data.football) notFound();
   const studio = await serverApi<Studio>(
     '/fm/studio' +

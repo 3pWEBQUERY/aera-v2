@@ -50,6 +50,30 @@
 .nav-name {
   min-width: 0;
 }
+.beta-badge {
+  flex: none;
+  color: light-dark(#2447d0, #acbfff);
+  vertical-align: middle;
+}
+.beta-badge rect {
+  fill: var(--accent-soft);
+  stroke: light-dark(#c8d4ff, #405389);
+}
+.studio h1:has(> .beta-badge) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+:is(.nav-item, .flyout a) > .beta-badge {
+  margin-inline-start: auto;
+}
+.nav-item:has(> .beta-badge) {
+  overflow-wrap: anywhere;
+}
+.nav-item.sub:has(> .beta-badge) {
+  gap: 6px;
+}
 .nav-group {
   width: 100%;
   text-align: left;
@@ -1398,6 +1422,12 @@ strong > .icon {
     right: 9px;
     margin: 0;
   }
+  [data-rail] .side .nav-item > .beta-badge {
+    display: none;
+  }
+  .side-tip .beta-badge {
+    margin-inline-start: 8px;
+  }
   .side-foot .notice-bell {
     flex: none;
     margin-left: auto;
@@ -1543,6 +1573,9 @@ strong > .icon {
   }
   .dock .nav-item:is([aria-current], .here) {
     background: none;
+  }
+  .dock .nav-item > .beta-badge {
+    margin: 0;
   }
   .studio ~ .toast {
     bottom: 88px;

@@ -317,7 +317,7 @@ const strings = {
   publish: 'Veröffentlichen|Publish|Publicar|Publier|Pubblica|Publiceren|Publicar',
   draft: 'Entwurf|Draft|Borrador|Brouillon|Bozza|Concept|Rascunho',
   enable:
-    'Football Manager aktivieren|Enable Football Manager|Activar Football Manager|Activer Football Manager|Attiva Football Manager|Football Manager inschakelen|Ativar Football Manager',
+    'Vereinsheft aktivieren|Enable club magazine|Activar la revista del club|Activer le magazine du club|Attiva la rivista del club|Clubblad inschakelen|Ativar a revista do clube',
   disable:
     'Modul deaktivieren|Disable module|Desactivar módulo|Désactiver le module|Disattiva modulo|Module uitschakelen|Desativar módulo',
   plan: 'Planen|Schedule|Programar|Planifier|Programma|Plannen|Agendar',

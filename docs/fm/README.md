@@ -4,7 +4,7 @@ Das optionale Football-Manager-Modul verbindet eine Karriere mit den Folgen eine
 
 ## Für Creator
 
-1. Öffne **Studio → Football Manager** unter `/studio/football-manager`. Aktiviere das Modul und lege ein Heft an. Wähle Karriere oder Simulation, eine dauerhafte Adresse, Cover, Farbe und Titel. Die Angaben der Einrichtung sind in allen Episoden öffentlich. Verwende ein neutrales Bild und eine Beschreibung ohne spätere Erfolge. Ein Stern markiert das Hauptheft.
+1. Öffne **Studio → Vereinsheft** unter `/studio/vereinsheft`. Aktiviere das Modul und lege ein Heft an. Wähle Karriere oder Simulation, eine dauerhafte Adresse, Cover, Farbe und Titel. Die Angaben der Einrichtung sind in allen Episoden öffentlich. Verwende ein neutrales Bild und eine Beschreibung ohne spätere Erfolge. Ein Stern markiert das Hauptheft.
 2. Öffne **Spielstände**. Wähle eine oder mehrere Dateien, ziehe sie in die Ablage oder erteile dem Browser ausdrücklich Lesezugriff auf einen Ordner. Der Ordner wird nur bei geöffneter Importansicht geprüft. Zwei identische Prüfungen von Dateigrösse und Änderungszeit sowie zehn Sekunden Dateialter schützen vor einem laufenden Speichervorgang. Stoppe die Beobachtung mit demselben Knopf. Die manuelle Auswahl bleibt verfügbar.
 3. Prüfe vor dem Übertragen Manager, Verein, Spielwelt, Saison, erste Mannschaft, Wettbewerbe, Spieltag und Datenlücken. Eine Spielwelt ohne belegte Kennung erhält eine eigene stabile Kennung. Bei mehreren Managern wähle gezielt den richtigen Verein. Benenne die Saison bei jahresübergreifenden Wettbewerben einheitlich. Eine Rückkehr zum selben Verein bekommt eine neue Stationskennung.
 4. Unter **Für die Übertragung freigeben** siehst du alle Datenarten. Gehälter, Attribute, Marktwerte und Finanzen sind anfangs abgewählt. Prüfe auch das aufklappbare Paket. Bei einem Namenswechsel prüfe Geburtsdatum und Kennung. Eine neu vergebene ID kannst du vor der Übernahme manuell zuordnen. Unter **Kennungen manuell zuordnen** kannst du auch Vereine, Teams, Wettbewerbe und Partien samt Verweisen anpassen. Zur Kontrolle stehen die Kennungen des früheren Stands zur Auswahl. Für einen alternativen Verlauf nach Neuladen legst du ein zweites Heft mit eigener Adresse an. Die Tipps und Verkäufe verbleiben beim ursprünglichen Heft.
@@ -39,7 +39,7 @@ Die [Illustrationen der Demo](BILDER.md) sind für die fiktive Karriere von Game
 
 ### Bilder im Studio
 
-Öffne [Studio → Football Manager → Bilder](https://ovateo.com/studio/football-manager?view=photos). Wähle oben das Heft und die Ausgabe. Ohne Spielstand kannst du bereits die Galerie durchsuchen. Für eigene Bilder brauchst du einen Entwurf oder eine bearbeitbare Ausgabe und die Berechtigung für die Redaktion.
+Öffne [Studio → Vereinsheft → Bilder](https://ovateo.com/studio/vereinsheft?view=photos). Wähle oben das Heft und die Ausgabe. Ohne Spielstand kannst du bereits die Galerie durchsuchen. Für eigene Bilder brauchst du einen Entwurf oder eine bearbeitbare Ausgabe und die Berechtigung für die Redaktion.
 
 - **Verein / Stadion** zeigt das Wappen, das Heimstadion und das Trainingsgelände. Unter **Spielorte** kannst du jedem Eintrag ein Foto zuweisen. Eigene Bilder haben Vorrang. Nach dem Entfernen erscheint wieder das passende Foto aus dem Stadionpaket, wenn es eingeschaltet ist.
 - **Spielerbilder** bietet eine Suche nach Namen, Position, Spielstand- und FM-Kennung. Mit **Ohne Bild** findest du Lücken. Du kannst einzeln hochladen oder mehrere Dateien mit der FM-Kennung als Namen auswählen. PNG, JPEG und WebP bis 15 MB je Datei sind möglich.
@@ -103,7 +103,7 @@ Unter **Redaktion → Analyse · Managerspiel** kannst du Datencenter, Entwicklu
 
 | Zweck | Adresse |
 |---|---|
-| Creator | `/studio/football-manager` |
+| Creator | `/studio/vereinsheft` |
 | Profil und Direktlink | `/c/<handle>/vereinsheft/<slug>` |
 | FM-Verzeichnis | `/fm` und `fm.<WEB_ORIGIN-Host>/` |
 | Eigene FM-Adresse | `https://fm.ovateo.com/<handle>/<slug>` bei entsprechender Konfiguration |
