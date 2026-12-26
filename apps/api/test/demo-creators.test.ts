@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { DEMO_CREATORS } from '@aera/core/demo';
 import { FEATURES } from '@aera/core/onboarding';
 import { seedDemo } from '../src/demo/seed';
 import { code, createFakeBilling, createHarness, type Harness } from './harness';
@@ -25,6 +26,9 @@ it('zeigt Live-Demos ohne freigeschaltete Logins oder Auszahlungen und lehnt Kä
     expect(site.creator.name).toBe('Mira Vale · Demo');
     expect(site.messages_enabled).toBe(true);
     expect(site.products).toHaveLength(5);
+    expect(site.wishlist).toMatchObject({ enabled: true, mode: 'off', suggestions: false });
+    expect(site.wishlist.items).toHaveLength(3);
+    expect(site.wishlist.items[0].title).toBe('Kompakter Synthesizer');
     const base = {
       creator_id: site.creator.id,
       currency: 'CHF',
@@ -35,6 +39,7 @@ it('zeigt Live-Demos ohne freigeschaltete Logins oder Auszahlungen und lehnt Kä
       { kind: 'product', id: site.products[0].id },
       { kind: 'tier', id: site.tiers[0].id, price_id: site.tiers[0].prices[0].id },
       { kind: 'tip', amount_minor: 500 },
+      { kind: 'wish', id: site.wishlist.items[0].id, amount_minor: 1000 },
       { kind: 'booking', id: site.call_offers[0].id, start: new Date().toISOString() },
     ]) {
       const body = { ...base, item };
@@ -46,6 +51,27 @@ it('zeigt Live-Demos ohne freigeschaltete Logins oder Auszahlungen und lehnt Kä
     expect(await live.db.orders.count()).toBe(0);
     expect(await live.db.bookings.count()).toBe(0);
     expect(await live.db.subscriptions.count()).toBe(0);
+
+    // Stand vor der Einführung der Listen für ein Profil nachstellen.
+    const creator_id = DEMO_CREATORS['demo-zimmer'];
+    await live.db.wishes.deleteMany({ where: { creator_id } });
+    await live.db.wishlist_settings.delete({ where: { creator_id } });
+    await live.db.wishlist_settings.update({
+      where: { creator_id: site.creator.id },
+      data: { enabled: false },
+    });
+    const oldId = site.wishlist.items[0].id;
+    await live.db.wishes.update({ where: { id: oldId }, data: { title: 'Selbst geändert' } });
+    expect(await seedDemo(live.db, storage, production)).toBe(0);
+    expect(await live.db.wishes.count()).toBe(30);
+    expect(await live.db.wishes.count({ where: { creator_id } })).toBe(3);
+    expect(await live.db.wishes.findUnique({ where: { id: oldId } })).toMatchObject({
+      title: 'Selbst geändert',
+    });
+    expect(
+      await live.db.wishlist_settings.findUnique({ where: { creator_id: site.creator.id } }),
+    ).toMatchObject({ enabled: false });
+    expect(await live.db.wishlist_settings.count({ where: { enabled: true } })).toBe(9);
   } finally {
     await live.close();
   }
@@ -83,6 +109,7 @@ it('veröffentlicht zehn Demo-Seiten mit nutzbaren Angeboten und schützt die Mi
   };
   const found = await get('/creators?query=demo-&limit=24');
   expect(found.items).toHaveLength(10);
+  const pictures = new Set<string>();
   for (const { handle } of found.items) {
     const site = await get('/creators/' + handle);
     expect(site).toMatchObject({
@@ -95,6 +122,17 @@ it('veröffentlicht zehn Demo-Seiten mit nutzbaren Angeboten und schützt die Mi
       courses: [{ lesson_count: 3 }],
       group_offers: [{ seats_left: 3 }],
     });
+    expect(site.wishlist.items).toHaveLength(3);
+    expect(site.wishlist.items.some((w: { collective: boolean }) => w.collective)).toBe(true);
+    for (const wish of site.wishlist.items) {
+      expect(wish).toMatchObject({ currency: 'CHF', raised_minor: 0, reserved_minor: 0, archived: false });
+      expect(wish.target_minor).toBeGreaterThanOrEqual(1000);
+      expect(wish.description.length).toBeGreaterThan(30);
+      pictures.add(wish.image.media_id);
+      expect(
+        (await visitor.request('GET', '/v1/images/' + wish.image.media_id + '/display')).statusCode,
+      ).toBe(200);
+    }
     expect(site.tiers).toHaveLength(3);
     expect(site.passes).toHaveLength(2);
     expect(site.bundles).toHaveLength(1);
@@ -111,6 +149,7 @@ it('veröffentlicht zehn Demo-Seiten mit nutzbaren Angeboten und schützt die Mi
     expect((await get('/creators/' + handle + '/posts')).items).toHaveLength(6);
   }
 
+  expect(pictures.size).toBe(30);
   const { items } = await get('/creators/demo-mira/posts');
   expect(items[0]).toMatchObject({ pinned: true, has_access: true, comment_count: 1 });
   expect(items[0].media).toMatchObject([{ kind: 'image' }, { kind: 'audio' }]);

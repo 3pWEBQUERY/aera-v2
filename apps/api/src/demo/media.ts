@@ -6,20 +6,19 @@ import type { DbLike } from '@aera/db';
 import { imageFiles, variantRows } from '../../../worker/src/image';
 import type { Profile } from './profiles';
 
-async function photoSource(file_name: string) {
+export async function photoSource(file_name: string, album: 'wishes/' | '' = '') {
   const example = file_name.endsWith('.jpg');
   const folder = example ? '../../../web/public/beispiele/' : './photos/';
-  const original = await readFile(new URL(folder + file_name, import.meta.url));
+  const original = await readFile(new URL(folder + album + file_name, import.meta.url));
   return { file_name, original, mime_type: example ? 'image/jpeg' : 'image/webp' };
 }
 
-export async function demoMedia(
+export function demoUploads(
   tx: DbLike,
   storage: Storage,
   uploaded: string[],
   creator_id: string,
   uploaded_by: string,
-  p: Profile,
 ) {
   const owner = { creator_id, uploaded_by, status: 'ready' };
   const put = async (key: string, data: Buffer, mime: string) => {
@@ -76,6 +75,18 @@ export async function demoMedia(
     });
     return id;
   };
+  return { photo, file };
+}
+
+export async function demoMedia(
+  tx: DbLike,
+  storage: Storage,
+  uploaded: string[],
+  creator_id: string,
+  uploaded_by: string,
+  p: Profile,
+) {
+  const { photo, file } = demoUploads(tx, storage, uploaded, creator_id, uploaded_by);
   const sheet = (title: string, text: string) => ({
     file_name: toSlug(title) + '.md',
     mime_type: 'text/markdown',

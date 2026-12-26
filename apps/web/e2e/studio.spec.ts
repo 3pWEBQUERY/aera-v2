@@ -52,7 +52,7 @@ test('führt durch Beiträge, Zeitplan, Kalender und Einstellungen', async ({ pa
   const toast = page.locator('.toast');
 
   // Vor dem Veröffentlichen zeigt die Startseite den Weg zum Livegang.
-  await page.getByRole('link', { name: 'Studio' }).click();
+  await page.getByRole('link', { name: 'Studio', exact: true }).click();
   await expect(page).toHaveURL('/studio');
   await expect(page.getByRole('heading', { name: /Schritte bis zum Livegang/ })).toBeVisible();
   await expect(page.getByText('Noch nichts veröffentlicht.')).toBeVisible();
