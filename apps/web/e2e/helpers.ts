@@ -123,8 +123,8 @@ export async function expectAccessible(page: Page) {
   expect(width).toBeLessThanOrEqual(page.viewportSize()!.width);
 }
 
-/** Die sichtbaren Kanten der Kopfzeile geben die Breite des Inhalts und des Footers vor. */
-export async function expectCreatorWidth(page: Page, ...parts: string[]) {
+/** Gemeinsame Aussenkanten und ein Seitenfuss, der auch bei wenig Inhalt bis unten reicht. */
+export async function expectCreatorLayout(page: Page, ...parts: string[]) {
   const brand = (await page.locator('.cp-header .cp-brand').boundingBox())!;
   const member = (await page.locator('.cp-header .cp-member').boundingBox())!;
   for (const part of [...parts, '.cp-foot']) {
@@ -132,6 +132,17 @@ export async function expectCreatorWidth(page: Page, ...parts: string[]) {
     expect(box.x, part).toBeCloseTo(brand.x, 0);
     expect(box.x + box.width, part).toBeCloseTo(member.x + member.width, 0);
   }
+  const footer = page.getByRole('contentinfo');
+  await expect(footer.locator('.cp-foot')).toHaveCount(1);
+  const { gap, overlap } = await footer.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      gap: document.documentElement.scrollHeight - scrollY - rect.bottom,
+      overlap: document.querySelector('main')!.getBoundingClientRect().bottom - rect.top,
+    };
+  });
+  expect(Math.abs(gap)).toBeLessThan(1);
+  expect(overlap).toBeLessThanOrEqual(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     page.viewportSize()!.width,
   );

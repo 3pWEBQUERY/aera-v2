@@ -410,7 +410,7 @@ const Courses = ({
   </div>
 );
 
-/** Die öffentliche Navigation liegt vor dem Hauptinhalt. In der Vorschau hat das Studio seinen eigenen Kopf. */
+/** Auf öffentlichen Seiten stehen Kopf und Fuss ausserhalb des jeweiligen Inhaltslayouts. */
 export function SiteFrame({
   page,
   links,
@@ -420,6 +420,7 @@ export function SiteFrame({
   active,
   look = pageLook(page.theme),
   hideHome,
+  footer,
   children,
 }: Pick<Shared, 'links' | 't' | 'signedIn'> & {
   page: PageHead;
@@ -427,11 +428,12 @@ export function SiteFrame({
   active?: SiteSection;
   look?: ReturnType<typeof pageLook>;
   hideHome?: boolean;
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   if (signedIn === undefined) return <div {...look}>{children}</div>;
   return (
-    <div {...look}>
+    <div {...look} className={`${look.className} cp-public`}>
       <header className="cp-header">
         <nav className="cp-nav" aria-label={t.home.nav.label}>
           <a className="cp-brand" href={hideHome ? undefined : links.home}>
@@ -448,6 +450,11 @@ export function SiteFrame({
         )}
       </header>
       <main id="inhalt">{children}</main>
+      {footer ?? (
+        <footer>
+          <Foot page={page} t={t} links={links} path={path} />
+        </footer>
+      )}
     </div>
   );
 }
@@ -835,7 +842,6 @@ export function Site({
   };
   const joinable =
     tiers.length > 0 && !creator.membership_tier_id && sections.some(({ kind }) => kind === 'offers');
-  const footer = <Foot page={page} t={t} links={links} />;
   return (
     <SiteFrame page={page} {...shared}>
       <div className="cp">
@@ -884,9 +890,8 @@ export function Site({
               <p className="cp-text">{t.site.emptyText(creator.name)}</p>
             </section>
           )}
-          {preview && footer}
+          {preview && <Foot page={page} t={t} links={links} />}
         </div>
-        {!preview && footer}
       </div>
     </SiteFrame>
   );
@@ -927,7 +932,7 @@ export function SiteList({
         ) : (
           <p className="cp-text">{t.site.nothing}</p>
         )}
-        <Foot page={page} t={t} links={links} />
+        {shared.preview && <Foot page={page} t={t} links={links} />}
       </div>
     </SiteFrame>
   );
@@ -1211,7 +1216,7 @@ export function SitePost({
             platform={links.platform}
           />
         )}
-        <Foot page={page} t={t} links={links} path={`/beitrag/${post.slug}`} />
+        {preview && <Foot page={page} t={t} links={links} path={`/beitrag/${post.slug}`} />}
       </article>
     </SiteFrame>
   );
@@ -1261,7 +1266,7 @@ export function SiteProduct({
     </footer>
   );
   return (
-    <SiteFrame page={page} path={path} active="shop" {...shared}>
+    <SiteFrame page={page} path={path} active="shop" footer={footer} {...shared}>
       <div className="cp cp-product">
         <SiteProfile page={page} path={path} {...shared} />
         <div className="cp-main">
@@ -1366,7 +1371,6 @@ export function SiteProduct({
           </article>
           {preview && footer}
         </div>
-        {!preview && footer}
       </div>
     </SiteFrame>
   );
@@ -1488,7 +1492,7 @@ export function SiteCourse({
             </details>
           ))}
         </div>
-        <Foot page={page} t={t} links={links} path={path} />
+        {preview && <Foot page={page} t={t} links={links} path={path} />}
       </article>
     </SiteFrame>
   );
@@ -1581,7 +1585,7 @@ export function SiteBundle({
             <p className="sub">{t.packs.jointNote(bundle.seller.name)}</p>
           )}
         </div>
-        <Foot page={page} t={t} links={links} path={path} />
+        {preview && <Foot page={page} t={t} links={links} path={path} />}
       </article>
     </SiteFrame>
   );

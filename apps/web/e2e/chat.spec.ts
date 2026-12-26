@@ -2,6 +2,7 @@ import {
   clickUntil,
   expect,
   expectAccessible,
+  expectCreatorLayout,
   newEmail,
   openArea,
   openFan,
@@ -58,10 +59,12 @@ test('schreibt in Echtzeit in einem Kanal, antwortet und moderiert', async ({
   await expect(fan).toHaveURL('/uebersicht');
   await send(fan, 'POST', `/creators/${handle}/follow`, { email_opt_in: false });
   await fan.goto(site);
+  await expectCreatorLayout(fan, '.article.forum');
   await expectAccessible(fan);
   await fan.goto(`${site}/${news.slug}`);
   await expect(fan.getByRole('log')).toBeAttached();
   await fan.goto(`${site}/allgemein`);
+  await expectCreatorLayout(fan, '.chat');
   const hers = fan.getByRole('textbox', { name: 'Nachricht an Allgemein' });
   // Das Textfeld steht erst da, wenn die Seite bereit ist.
   await expect(hers).toBeVisible();

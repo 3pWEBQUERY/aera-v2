@@ -371,7 +371,7 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
             )
           );
         })}
-        <Foot page={page} t={t} links={links} path={path} />
+        {preview && <Foot page={page} t={t} links={links} path={path} />}
       </div>
       {!preview && <LinkClicks />}
     </SiteFrame>

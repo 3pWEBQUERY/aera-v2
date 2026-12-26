@@ -4,7 +4,7 @@ import {
   clickUntil,
   expect,
   expectAccessible,
-  expectCreatorWidth,
+  expectCreatorLayout,
   expectFullScreen,
   film,
   newEmail,
@@ -81,7 +81,7 @@ test('behält die Creator-Navigation bei Kursen, Beiträgen, Treffern und Links'
   const { page: fan } = await visitor(page);
   await fan.goto(shop.home);
   const tabs = fan.getByRole('navigation', { name: 'Abschnitte' });
-  await expectCreatorWidth(fan, '.cp-hero', '.cp-tabs', '.cp-main');
+  await expectCreatorLayout(fan, '.cp-hero', '.cp-tabs', '.cp-main');
   const labels = await tabs.getByRole('link').allTextContents();
   expect(labels).toContain('Kurse');
   expect(labels).toContain('Beiträge');
@@ -100,7 +100,7 @@ test('behält die Creator-Navigation bei Kursen, Beiträgen, Treffern und Links'
     expect(new URL(login!).searchParams.get('weiter')).toBe(`/c/${shop.handle}${path}`);
     await expect(fan.getByRole('main')).toHaveAttribute('id', 'inhalt');
     await expect(tabs.getByRole('link')).toHaveText(labels);
-    await expectCreatorWidth(fan, '.cp-tabs', path === '/links' ? '.link-in' : '.article');
+    await expectCreatorLayout(fan, '.cp-tabs', path === '/links' ? '.link-in' : '.article');
     if (section) {
       await expect(tabs.locator('[aria-current]')).toBeInViewport();
       await expect(tabs.locator('[aria-current]')).toHaveAttribute(

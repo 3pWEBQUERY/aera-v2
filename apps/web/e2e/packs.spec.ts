@@ -1,5 +1,15 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, newEmail, openCheckout, openFan, send, shot, test } from './helpers';
+import {
+  expect,
+  expectAccessible,
+  expectCreatorLayout,
+  newEmail,
+  openCheckout,
+  openFan,
+  send,
+  shot,
+  test,
+} from './helpers';
 import { openShop, visitor } from './shop';
 
 /** Produkt für CHF 10 mit einem Schlüssel, denn dafür braucht es keine Datei. */
@@ -88,6 +98,7 @@ test('verkauft zwei Produkte als Bundle', async ({ page }) => {
   await fan.page.getByRole('link', { name: /Malset/ }).click();
   await expect(fan.page).toHaveURL(`${shop.home}/bundle/malset`);
   await expect(fan.page.getByText('Einzeln zusammen CHF 20')).toBeVisible();
+  await expectCreatorLayout(fan.page, '.article.product');
   await expectAccessible(fan.page);
   await shot(fan.page, '124-bundle-seite', true);
   await openCheckout(fan.page, 'Kaufen');

@@ -3,7 +3,7 @@ import {
   addAuthenticator,
   expect,
   expectAccessible,
-  expectCreatorWidth,
+  expectCreatorLayout,
   linkFor,
   mailsTo,
   newEmail,
@@ -536,7 +536,7 @@ test('ordnet Beiträge als Serie und führt Fans über Schlagworte und Suche', a
     .click();
   await expect(fan.getByRole('heading', { level: 1, name: 'Aus dem Studio' })).toBeVisible();
   await expect(fan.getByText('Serie, 2 Teile')).toBeVisible();
-  await expectCreatorWidth(fan, '.article h1', '.cp-posts');
+  await expectCreatorLayout(fan, '.article h1', '.cp-posts');
   await expect(fan.locator('.post strong')).toHaveText(['Zweite Folge', 'Hallo']);
   await expectAccessible(fan);
   await shot(fan, '74-serie', true);

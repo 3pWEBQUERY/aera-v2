@@ -7,7 +7,7 @@ import type { Locale, Messages } from '@/messages';
 import { Badges } from '../badges';
 import { initials } from '../creator-page';
 import { Icon, type IconName } from '../icons';
-import { Foot, SiteFrame, type SiteLinks } from '../site';
+import { SiteFrame, type SiteLinks } from '../site';
 
 export interface ForumShared {
   page: PublicPage;
@@ -50,7 +50,6 @@ export function ForumFrame({
           </nav>
         )}
         {children}
-        <Foot page={page} t={t} links={links} path={path} />
       </div>
     </SiteFrame>
   );

@@ -1,6 +1,7 @@
 import {
   expect,
   expectAccessible,
+  expectCreatorLayout,
   expectFullScreen,
   mailsTo,
   newEmail,
@@ -42,6 +43,7 @@ test('kündigt ein Angebot mit Countdown und Warteliste an', async ({ page }) =>
   const fan = await visitor(page);
   const address = `/c/${shop.handle}/aktion/neues-album-zuerst-hoeren`;
   await fan.page.goto(address);
+  await expectCreatorLayout(fan.page, '.campaign');
   await expect(fan.page.getByRole('heading', { level: 1, name: 'Neues Album zuerst hören' })).toBeVisible();
   // Was es gibt, bleibt bis zum Start verborgen.
   await expect(fan.page.getByText('Hinter den Kulissen')).toHaveCount(0);

@@ -443,8 +443,23 @@
   }
 }
 
-/* Kopfzeile, Reiter und Seiteninhalt haben dieselben Aussenkanten. Die Studio-Vorschau
-   hat keinen öffentlichen Kopf und behält ihre eigenen Abstände. */
+/* Nur der Hauptbereich wächst bei kurzen Seiten. Der Fuss folgt dem Inhalt und
+   bleibt auch bei mehrzeiliger Navigation oder umgebrochenen Links am Seitenende. */
+.cp-public {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.cp-public > main {
+  flex: 1 0 auto;
+  scroll-margin-top: var(--top);
+}
+.cp-public > footer {
+  margin-inline: var(--cp-inset);
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+/* Kopf, Inhalt und Fuss haben dieselben Aussenkanten. */
 .layout-split {
   --cp-inset: var(--pad);
 }
@@ -457,6 +472,12 @@
   width: auto;
   margin-inline: var(--cp-inset);
   padding-inline: 0;
+}
+.cp-header + main > :is(.cp, .link-in) {
+  padding-bottom: 24px;
+}
+.cp-header + main > .article {
+  padding-bottom: 18px;
 }
 .cp-header .cp-tabs,
 .cp-header + main > .cp > .cp-tabs {
@@ -471,15 +492,6 @@
   .layout-split .cp-header + main > .cp > .cp-main {
     padding-left: 40px;
   }
-}
-.cp > :is(.cp-foot, .product-footer) {
-  grid-column: 1 / -1;
-}
-.layout-banner .cp > :is(.cp-foot, .product-footer) {
-  margin-top: 46px;
-}
-.layout-split .cp > :is(.cp-foot, .product-footer) {
-  margin-block: 24px 32px;
 }
 
 /* Öffentliche Kopfzeile. Bild und Profil folgen im Hauptinhalt. */
@@ -567,16 +579,11 @@
 .cp-header .cp-member a:last-child:hover {
   background: color-mix(in srgb, var(--brand) 92%, var(--on-brand));
 }
-.cp-header + main {
-  min-height: calc(100dvh - var(--top));
-  scroll-margin-top: var(--top);
-}
 .layout-split .cp-header + main section[id] {
   scroll-margin-top: calc(var(--top) + 16px);
 }
 @container (width < 600px) {
-  .cp-header,
-  .cp-header + main {
+  .cp-public > :is(header, main, footer) {
     --cp-inset: 16px;
     --nav-height: 60px;
   }
@@ -605,8 +612,7 @@
   }
 }
 @container (width < 360px) {
-  .cp-header,
-  .cp-header + main {
+  .cp-public > :is(header, main, footer) {
     --cp-inset: 10px;
   }
   .cp-header:has(.cp-member a + a) .cp-logo {

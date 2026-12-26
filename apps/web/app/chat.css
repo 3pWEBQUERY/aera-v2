@@ -1,7 +1,6 @@
 /* Kanäle auf der Seite eines Creators */
 .article.forum.wide {
   gap: 10px;
-  padding-bottom: 32px;
 }
 .article.wide h1 {
   font-size: 24px;

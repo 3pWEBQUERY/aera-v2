@@ -5,7 +5,7 @@ import { CampaignClock } from './campaign-clock';
 import { BuyButton, type BuyItem } from './checkout/context';
 import { Icon } from './icons';
 import { Amount, priceIn, PriceLine } from './page-parts';
-import { Foot, SiteFrame, type SiteLinks } from './site';
+import { SiteFrame, type SiteLinks } from './site';
 import { WaitlistForm } from './waitlist-form';
 
 /** Aktionsseite: vor dem Start Countdown und Warteliste, danach das Angebot (W-6). */
@@ -101,7 +101,6 @@ export function SiteCampaign({
             </a>
           </section>
         )}
-        <Foot page={page} t={messages} links={links} path={path} />
       </article>
     </SiteFrame>
   );

@@ -129,6 +129,11 @@
   margin-bottom: calc(var(--top, 0px) - 100dvh);
   overflow: hidden;
 }
+.cp-public .link-ground {
+  position: fixed;
+  inset-inline: 0;
+  margin-bottom: 0;
+}
 .design-page .link-ground {
   height: min(718px, calc(80dvh - 2px));
   margin-bottom: calc(-1 * min(718px, calc(80dvh - 2px)));

@@ -1,7 +1,7 @@
 import {
   expect,
   expectAccessible,
-  expectCreatorWidth,
+  expectCreatorLayout,
   expectFullScreen,
   openArea,
   openVisitor,
@@ -177,7 +177,7 @@ test('stellt die Link-Seite in jeder Ansicht der Creator-Seite in die Mitte', as
       await visitor.setViewportSize({ width, height: 800 });
       await visitor.goto(`http://kurz.test:${new URL(baseURL!).port}/${handle}`);
       await expect(visitor.locator(`.layout-${layout}`)).toBeVisible();
-      await expectCreatorWidth(visitor, '.link-in');
+      await expectCreatorLayout(visitor, '.link-in');
       let below = 0;
       for (const part of ['.cp-ava', '.cp-name', '.cp-act']) {
         const { x, y, width: size, height } = (await visitor.locator(part).boundingBox())!;
