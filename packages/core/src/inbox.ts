@@ -22,3 +22,8 @@ export type InboxFilter = (typeof INBOX_FILTERS)[number];
 
 /** Ab so vielen Stunden vor Ablauf der Antwortfrist zählt eine bezahlte Nachricht als dringend. */
 export const DUE_SOON_HOURS = 48;
+
+export const GROUP_SIZE = 100;
+export const GROUP_NAME_MAX = 80;
+export const GROUP_DESCRIPTION_MAX = 400;
+export const GROUP_ICONS = ['💬', '🎧', '🎮', '🎨', '📷', '🎵', '🌿', '⚽', '❤️', '⭐', '🚀', '📚'] as const;

@@ -238,6 +238,7 @@ async function seed() {
       source_id: subscription.id,
     },
   });
+  const inboxGroup = await db.inbox_groups.create({ data: { creator_id, name: SECRET } });
   const talk = await db.conversations.create({ data: { creator_id, user_id, last_message_at: new Date() } });
   const message = await db.messages.create({
     data: {
@@ -648,6 +649,7 @@ async function seed() {
     payment_id: payment.id,
     subscription_id: subscription.id,
     entitlement_id: entitlement.id,
+    group_id: inboxGroup.id,
     conversation_id: talk.id,
     message_id: message.id,
     loyalty_rule_id: loyalty.id,
@@ -806,6 +808,9 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     saveShopSettings: { rates: [], origin: null, returns: '', member_free: false, pickup_info: '' },
     watchStock: { product_id: ids.product_id, variant: randomUUID(), active: true },
     updateMyCreator: { post_defaults: { access } },
+    createInboxGroup: { name: 'Team', users: [ids.user_id] },
+    sendInboxGroupPost: { body: 'Hallo' },
+    changeInboxGroup: { action: 'settings', name: 'Team' },
     sendMessage: { body: 'Hallo' },
     createBroadcast: { body: 'Hallo', filter },
     updateBroadcast: { body: 'Hallo', filter },

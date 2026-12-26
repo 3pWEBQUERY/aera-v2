@@ -6,12 +6,13 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { imagePath } from '@/lib/images';
-import { inboxPath, type Side } from '@/lib/inbox';
+import { inboxPath, type InboxPage, type Side } from '@/lib/inbox';
 import { postDate, shortDay } from '@/lib/post-time';
 import { useRealtime } from '@/lib/realtime';
 import type { Conversation, Page } from '@/lib/types';
 import { initials } from '../creator-page';
 import { useLocale, useMessages } from '../i18n';
+import { NewGroup } from './group-editor';
 import { Icon } from '../icons';
 
 /** Die letzten beiden braucht nur, wer bezahlte Nachrichten annimmt. */
@@ -51,12 +52,14 @@ export function Inbox({
   zone,
   tools,
   paid,
+  canCreate,
   empty,
   children,
 }: {
   side: Side;
   /** Erste Seite aller Gespräche. */
-  initial: Page<Conversation>;
+  initial: InboxPage;
+  canCreate?: boolean;
   zone: string;
   tools?: React.ReactNode;
   /** Nimmt bezahlte Nachrichten an. */
@@ -67,10 +70,11 @@ export function Inbox({
 }) {
   const t = useMessages().inbox;
   const { id } = useParams<{ id?: string[] }>();
-  const chosen = id?.[0];
+  const chosen = id?.join('/');
   const search = useSearchParams().get('filter');
+  const groupsOnly = search === 'groups';
   const filter: InboxFilter = INBOX_FILTERS.find((key) => key === search) ?? 'all';
-  const [list, setList] = useState<{ filter: InboxFilter; page: Page<Conversation> }>({
+  const [list, setList] = useState<{ filter: InboxFilter; page: InboxPage }>({
     filter: 'all',
     page: initial,
   });
@@ -86,9 +90,9 @@ export function Inbox({
     async (wanted: InboxFilter, limit: number) => {
       const turn = ++latest.current;
       try {
-        const page = await api<Page<Conversation>>(
+        const page = await api<InboxPage>(
           'GET',
-          `/conversations?as=${side}&filter=${wanted}&limit=${limit}`,
+          `/conversations?as=${side}&filter=${wanted}&limit=${limit}&groups=1`,
         );
         // Nur die jüngste Anfrage zählt, sonst überholt eine alte Antwort die neue.
         if (turn !== latest.current) return;
@@ -130,31 +134,38 @@ export function Inbox({
       if (turn !== latest.current) return;
       setList((old) => ({
         filter,
-        page: { items: [...old.page.items, ...page.items], next_cursor: page.next_cursor },
+        page: { ...old.page, items: [...old.page.items, ...page.items], next_cursor: page.next_cursor },
       }));
     } catch {
       setFailed(true);
     }
   };
 
-  const query = filter === 'all' ? '' : `?filter=${filter}`;
+  const groups = shown?.groups ?? [];
+  const query = groupsOnly ? '?filter=groups' : filter === 'all' ? '' : `?filter=${filter}`;
   return (
     <div className={chosen ? 'inbox chosen' : 'inbox'}>
       <section className="inbox-list" aria-label={t.list}>
-        {side === 'creator' && (
+        {(side === 'creator' || groups.length > 0 || groupsOnly) && (
           <div className="inbox-top">
+            {canCreate && <NewGroup />}
             <nav className="segments scroll" aria-label={t.filter}>
-              {INBOX_FILTERS.filter((key) => paid || key === filter || !PAID_FILTERS.includes(key)).map(
-                (key) => (
+              {(['all', 'groups', ...INBOX_FILTERS.slice(1)] as const)
+                .filter(
+                  (key) =>
+                    key === 'all' ||
+                    key === 'groups' ||
+                    (side === 'creator' && (paid || key === filter || !PAID_FILTERS.includes(key))),
+                )
+                .map((key) => (
                   <Link
                     key={key}
                     href={`${path}${chosen ? `/${chosen}` : ''}${key === 'all' ? '' : `?filter=${key}`}`}
-                    aria-current={key === filter ? 'page' : undefined}
+                    aria-current={key === (groupsOnly ? 'groups' : filter) ? 'page' : undefined}
                   >
-                    {t.filters[key]}
+                    {key === 'groups' ? t.groups.title : t.filters[key]}
                   </Link>
-                ),
-              )}
+                ))}
             </nav>
             {tools}
           </div>
@@ -168,7 +179,53 @@ export function Inbox({
               </button>
             </div>
           )}
-          {shown && shown.items.length > 0 && (
+          {groups.length > 0 && (
+            <ul className="group-rows" aria-label={t.groups.title}>
+              {groups.map((group) => {
+                const url = 'gruppe/' + group.id;
+                const unread = group.unread > 0 && !group.muted;
+                return (
+                  <li key={group.id}>
+                    <Link
+                      className={unread ? 'talk new' : 'talk'}
+                      aria-current={chosen === url ? 'page' : undefined}
+                      href={path + '/' + url + query}
+                      prefetch={false}
+                    >
+                      <span className="group-icon" aria-hidden="true">
+                        {group.icon}
+                      </span>
+                      <span className="talk-text">
+                        <strong>{group.name}</strong>
+                        <small>
+                          {group.invited
+                            ? t.groups.pending + ' · ' + group.creator
+                            : group.deleted
+                              ? t.groups.deleted
+                              : (group.body ?? (group.seq ? t.onlyFiles : group.creator))}
+                        </small>
+                      </span>
+                      <span className="talk-side">
+                        <time suppressHydrationWarning dateTime={group.updated_at}>
+                          {dayOf(group.updated_at, false)}
+                        </time>
+                        {group.muted ? (
+                          <small>{t.groups.muted}</small>
+                        ) : unread ? (
+                          <span className="group-count">
+                            <span className="vh">{t.unread} </span>
+                            {group.unread}
+                          </span>
+                        ) : null}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {groupsOnly && shown && !groups.length && <p className="nothing">{t.groups.empty}</p>}
+          {!groupsOnly && shown && shown.items.length > 0 && (
             <ul>
               {shown.items.map((item) => {
                 const { name, image } = other(item);
@@ -219,12 +276,12 @@ export function Inbox({
               })}
             </ul>
           )}
-          {shown?.next_cursor && (
+          {!groupsOnly && shown?.next_cursor && (
             <button type="button" className="btn small more" onClick={() => void more(shown.next_cursor!)}>
               {t.more}
             </button>
           )}
-          {shown && !shown.items.length && !failed && (
+          {!groupsOnly && shown && !groups.length && !shown.items.length && !failed && (
             <div className="nothing">
               <p>{side === 'fan' ? t.fanNone : t.none[filter]}</p>
               {filter === 'all' && empty}

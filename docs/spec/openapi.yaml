@@ -9346,6 +9346,280 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/inbox/contacts:
+    get:
+      operationId: inboxContacts
+      tags:
+      - Postfach
+      summary: Einladbare Kontakte der aktuellen Seite
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+      - name: group
+        in: query
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InboxContact'
+                required:
+                - items
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/inbox/groups:
+    post:
+      operationId: createInboxGroup
+      tags:
+      - Postfach
+      summary: Private Gruppe erstellen und Kontakte einladen
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewInboxGroup'
+      responses:
+        '201':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                - id
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/inbox/groups/{groupId}:
+    get:
+      operationId: getInboxGroup
+      tags:
+      - Postfach
+      summary: Einladung oder Gruppenverlauf ab dem eigenen Beitritt
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - name: before
+        in: query
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxGroupDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: changeInboxGroup
+      tags:
+      - Postfach
+      summary: Gruppe, Mitgliedschaft oder Nachricht ändern
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeInboxGroup'
+      responses:
+        '204':
+          description: Gespeichert
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteInboxGroup
+      tags:
+      - Postfach
+      summary: Gruppe samt Verlauf auflösen
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Gespeichert
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/inbox/groups/{groupId}/messages:
+    post:
+      operationId: sendInboxGroupPost
+      tags:
+      - Postfach
+      summary: Nachricht an die Gruppe senden
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewInboxGroupPost'
+      responses:
+        '204':
+          description: Gespeichert
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/conversations:
     get:
       operationId: listConversations
@@ -9369,6 +9643,12 @@ paths:
           enum:
           - fan
           - creator
+      - name: groups
+        in: query
+        schema:
+          type: string
+          enum:
+          - "1"
       - name: filter
         in: query
         required: false
@@ -9397,6 +9677,10 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Conversation'
+                  groups:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/InboxGroup"
                   next_cursor:
                     type:
                     - string
@@ -30398,6 +30682,420 @@ components:
       - paid_messages_enabled
       - prices
       - reply_deadline_days
+    InboxContact:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+        avatar:
+          anyOf:
+          - $ref: '#/components/schemas/MemberImage'
+          - type: 'null'
+      required:
+      - id
+      - name
+      - avatar
+      additionalProperties: false
+    InboxGroup:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        icon:
+          type: string
+        creator:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+        invited:
+          type: boolean
+        muted:
+          type: boolean
+        unread:
+          type: integer
+        body:
+          anyOf:
+          - type: string
+          - type: 'null'
+        seq:
+          anyOf:
+          - type: integer
+          - type: 'null'
+        deleted:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+      required:
+      - id
+      - name
+      - icon
+      - creator
+      - updated_at
+      - invited
+      - muted
+      - unread
+      - body
+      - seq
+      - deleted
+      additionalProperties: false
+    InboxGroupPost:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+        author:
+          anyOf:
+          - type: string
+          - type: 'null'
+        mine:
+          type: boolean
+        from_creator:
+          type: boolean
+        edited:
+          type: boolean
+        deleted:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        body:
+          anyOf:
+          - type: string
+          - type: 'null'
+        reply:
+          anyOf:
+          - type: object
+            properties:
+              body:
+                anyOf:
+                - type: string
+                - type: 'null'
+              seq:
+                type: integer
+            required:
+            - body
+            - seq
+            additionalProperties: false
+          - type: 'null'
+        reactions:
+          type: array
+          items:
+            type: object
+            properties:
+              emoji:
+                type: string
+              mine:
+                type: boolean
+            required:
+            - emoji
+            - mine
+            additionalProperties: false
+        attachments:
+          type: array
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+              locked:
+                const: false
+              media:
+                $ref: '#/components/schemas/Media'
+              blurred:
+                type: 'null'
+            required:
+            - kind
+            - locked
+            - media
+            - blurred
+            additionalProperties: false
+      required:
+      - id
+      - seq
+      - author
+      - mine
+      - from_creator
+      - edited
+      - deleted
+      - created_at
+      - body
+      - reply
+      - reactions
+      - attachments
+      additionalProperties: false
+    InboxGroupDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 400
+        icon:
+          type: string
+        only_admins:
+          type: boolean
+        admin:
+          type: boolean
+        creator:
+          type: string
+        invited:
+          type: boolean
+        muted:
+          type: boolean
+        enabled:
+          type: boolean
+        last:
+          type: integer
+        more:
+          type: boolean
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                anyOf:
+                - type: string
+                  format: uuid
+                - type: 'null'
+              name:
+                anyOf:
+                - type: string
+                - type: 'null'
+              avatar:
+                anyOf:
+                - $ref: '#/components/schemas/MemberImage'
+                - type: 'null'
+              me:
+                type: boolean
+              pending:
+                type: boolean
+            required:
+            - id
+            - name
+            - avatar
+            - me
+            - pending
+            additionalProperties: false
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InboxGroupPost'
+      required:
+      - id
+      - name
+      - description
+      - icon
+      - only_admins
+      - admin
+      - creator
+      - invited
+      - muted
+      - enabled
+      - last
+      - more
+      - members
+      - items
+      additionalProperties: false
+    NewInboxGroup:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 400
+        icon:
+          type: string
+        only_admins:
+          type: boolean
+        users:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+      required:
+      - name
+      - users
+      additionalProperties: false
+    ChangeInboxGroup:
+      oneOf:
+      - type: object
+        properties:
+          action:
+            type: string
+            const: accept
+        required:
+        - action
+        additionalProperties: false
+      - type: object
+        properties:
+          action:
+            type: string
+            const: leave
+        required:
+        - action
+        additionalProperties: false
+      - type: object
+        properties:
+          action:
+            type: string
+            const: mute
+          muted:
+            type: boolean
+        required:
+        - action
+        - muted
+        additionalProperties: false
+      - type: object
+        properties:
+          action:
+            type: string
+            const: read
+          seq:
+            type: integer
+        required:
+        - action
+        - seq
+        additionalProperties: false
+      - type: object
+        properties:
+          action:
+            type: string
+            const: invite
+          users:
+            type: array
+            items:
+              type: string
+              format: uuid
+            minItems: 1
+            maxItems: 100
+            uniqueItems: true
+        required:
+        - action
+        - users
+        additionalProperties: false
+      - type: object
+        properties:
+          action:
+            type: string
+            const: remove
+          user_id:
+            type: string
+            format: uuid
+        required:
+        - action
+        - user_id
+        additionalProperties: false
+      - type: object
+        properties:
+          action:
+            const: settings
+          name:
+            type: string
+            minLength: 1
+            maxLength: 80
+          description:
+            type: string
+            maxLength: 400
+          icon:
+            type: string
+          only_admins:
+            type: boolean
+        required:
+        - action
+        - name
+        additionalProperties: false
+      - type: object
+        properties:
+          action:
+            type: string
+            const: edit
+          seq:
+            type: integer
+          body:
+            type: string
+        required:
+        - action
+        - seq
+        - body
+        additionalProperties: false
+      - type: object
+        properties:
+          action:
+            type: string
+            const: delete
+          seq:
+            type: integer
+        required:
+        - action
+        - seq
+        additionalProperties: false
+      - type: object
+        properties:
+          action:
+            type: string
+            const: react
+          seq:
+            type: integer
+          emoji:
+            anyOf:
+            - type: string
+            - type: 'null'
+        required:
+        - action
+        - seq
+        - emoji
+        additionalProperties: false
+    NewInboxGroupPost:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        reply_seq:
+          type: integer
+        media_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 10
+          uniqueItems: true
+      required: []
+      additionalProperties: false
+      anyOf:
+      - required:
+        - body
+      - required:
+        - media_ids
+        properties:
+          media_ids:
+            minItems: 1
     Conversation:
       type: object
       properties:

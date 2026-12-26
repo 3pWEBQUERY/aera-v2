@@ -46,6 +46,7 @@ import { exportRoutes } from './routes/exports';
 import { guardianRoutes } from './routes/guardian';
 import { healthRoutes } from './routes/health';
 import { alertRoutes } from './routes/alerts';
+import { inboxGroupRoutes } from './routes/inbox-groups';
 import { inboxRoutes } from './routes/inbox';
 import { meRoutes } from './routes/me';
 import { discoverRoutes } from './routes/discover';
@@ -220,6 +221,7 @@ export async function buildApp(ctx: Context) {
       publicPageRoutes,
       conversationRoutes,
       inboxRoutes,
+      inboxGroupRoutes,
       broadcastRoutes,
       callRoutes,
       callRoomRoutes,

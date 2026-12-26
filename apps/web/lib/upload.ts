@@ -13,6 +13,7 @@ export interface UploadOptions {
   kind: UploadKind;
   /** Gespräch, in das ein Fan die Datei schickt. */
   conversationId?: string;
+  waitForVideo?: boolean;
   /** Forum, in dem die Datei erscheinen soll. */
   forumId?: string;
   /** Beitrag, unter dem die Datei in einem Kommentar erscheinen soll. */
@@ -155,7 +156,7 @@ async function transfer(file: File, options: UploadOptions): Promise<UploadedMed
   await patiently(() => send(upload.upload_url, upload.headers, file, options), signal);
 
   let media = await patiently(() => api<UploadedMedia>('POST', `/media/${upload.media_id}/complete`), signal);
-  if (kind === 'video') return media;
+  if (kind === 'video' && !options.waitForVideo) return media;
   const deadline = Date.now() + (kind === 'image' ? 60_000 : CHECK_MS);
   for (
     let pause = 300;

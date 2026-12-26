@@ -22,6 +22,7 @@ import {
   isFanUpload,
   requirePlayable,
 } from '../lib/access';
+import { openGroup, requireGroupWriter } from '../lib/inbox-groups';
 import { attachmentsNotAllowed, fanMayAttach, openConversation } from '../lib/inbox';
 import { openPost, requireTalk } from '../lib/comments';
 import { forumRights, openForum } from '../lib/forum';
@@ -114,6 +115,11 @@ export async function mediaRoutes(app: App) {
   async function fanUpload(auth: Auth, { conversation_id, purpose }: z.infer<typeof uploadBody>) {
     if (!conversation_id) return false;
     if (purpose !== 'message') throw invalidField('conversation_id', 'unsupported', 'Gehört zu Nachrichten');
+    if (await db.inbox_groups.count({ where: { id: conversation_id } })) {
+      const open = await openGroup(db, auth, conversation_id);
+      await requireGroupWriter(db, open);
+      return !open.admin;
+    }
     const { conversation, creator, side } = await openConversation(db, auth, conversation_id);
     if (side === 'creator') return false;
     if (!(await fanMayAttach(db, creator, conversation.id, auth.userId))) throw attachmentsNotAllowed();

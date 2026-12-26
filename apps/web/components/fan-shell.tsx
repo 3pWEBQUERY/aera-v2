@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { imagePath } from '@/lib/images';
-import { unreadPath } from '@/lib/inbox';
+import { unreadPath, hasUnread, type InboxPage } from '@/lib/inbox';
 import { MEMBER_HOME } from '@/lib/paths';
 import { getMessages, serverApi } from '@/lib/server';
 import type { NoticePage } from '@/lib/community';
-import type { Conversation, Page, User } from '@/lib/types';
+import type { User } from '@/lib/types';
 import { Brand } from './brand';
 import { LanguageSwitch } from './i18n';
 import { initials } from './creator-page';
@@ -64,7 +64,7 @@ export async function FanShell({
 }) {
   const [messages, unread, notices, football] = await Promise.all([
     getMessages(),
-    serverApi<Page<Conversation>>(unreadPath('fan')),
+    serverApi<InboxPage>(unreadPath('fan')),
     serverApi<NoticePage>('/community-notices?limit=1'),
     serverApi<{ enabled: boolean }>('/fm/index?status=1', 'null'),
   ]);
@@ -74,7 +74,7 @@ export async function FanShell({
     <Link key={item.key} href={item.href} className="nav-item" aria-current={here ? 'page' : undefined}>
       <Icon name={item.icon} />
       {t[item.key]}
-      {item.key === 'inbox' && <FanUnread initial={Boolean(unread?.items.length)} />}
+      {item.key === 'inbox' && <FanUnread initial={hasUnread(unread)} />}
     </Link>
   );
   const heading = title ?? (view === 'notices' ? messages.forum.notices.title : t[view]);

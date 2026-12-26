@@ -304,6 +304,7 @@ model creator_statements {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model creators {
+  inbox_groups                                                         inbox_groups[]
   id                                                                   String                    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   owner_user_id                                                        String                    @unique @db.Uuid
   handle                                                               String                    @unique @db.Citext
@@ -862,6 +863,7 @@ model login_tokens {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model media_assets {
+  inbox_files                                                     inbox_files[]
   id                                                              String                  @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   creator_id                                                      String?                 @db.Uuid
   uploaded_by                                                     String                  @db.Uuid
@@ -2161,6 +2163,9 @@ model transfers {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model users {
+  inbox_participants                                                     inbox_participants[]
+  inbox_posts                                                            inbox_posts[]
+  inbox_emojis                                                           inbox_emojis[]
   id                                                                     String                    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   email                                                                  String?                   @unique @db.Citext
   email_verified_at                                                      DateTime?                 @db.Timestamptz(6)
@@ -4551,4 +4556,76 @@ model fm_joins {
   subscriptions   subscriptions @relation(fields: [subscription_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([book_id, episode], map: "fm_joins_by_book")
+}
+
+model inbox_groups {
+  id           String               @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id   String               @db.Uuid
+  name         String
+  description  String               @default("")
+  icon         String               @default("💬")
+  only_admins  Boolean              @default(false)
+  last_seq     Int                  @default(0)
+  creator_read Int                  @default(0)
+  updated_at   DateTime             @default(now()) @db.Timestamptz(6)
+  creator      creators             @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  participants inbox_participants[]
+  posts        inbox_posts[]
+
+  @@index([creator_id])
+}
+
+model inbox_participants {
+  group_id  String       @db.Uuid
+  user_id   String       @db.Uuid
+  start_seq Int?
+  read_seq  Int          @default(0)
+  muted     Boolean      @default(false)
+  group     inbox_groups @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user      users        @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([group_id, user_id])
+  @@index([user_id])
+}
+
+model inbox_posts {
+  id           String         @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  group_id     String         @db.Uuid
+  seq          Int
+  author_id    String         @db.Uuid
+  from_creator Boolean
+  body         String?
+  reply_seq    Int?
+  created_at   DateTime       @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  edited_at    DateTime?      @db.Timestamptz(6)
+  deleted      Boolean        @default(false)
+  group        inbox_groups   @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  author       users          @relation(fields: [author_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  files        inbox_files[]
+  reactions    inbox_emojis[]
+
+  @@unique([group_id, seq])
+  @@index([author_id])
+}
+
+model inbox_files {
+  post_id  String       @db.Uuid
+  media_id String       @db.Uuid
+  position Int
+  post     inbox_posts  @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  media    media_assets @relation(fields: [media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([post_id, media_id])
+  @@index([media_id])
+}
+
+model inbox_emojis {
+  post_id String      @db.Uuid
+  user_id String      @db.Uuid
+  emoji   String
+  post    inbox_posts @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user    users       @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([post_id, user_id])
+  @@index([user_id])
 }

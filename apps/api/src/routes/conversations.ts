@@ -29,6 +29,7 @@ import {
   writingRules,
   type Side,
 } from '../lib/inbox';
+import { groupList } from '../lib/inbox-groups';
 import { pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { chatRelay } from '../lib/chat';
@@ -132,6 +133,7 @@ export async function conversationRoutes(app: App) {
         querystring: pageQuery.extend({
           as: z.enum(['fan', 'creator']).default('fan'),
           filter: inboxFilter.default('all'),
+          groups: z.literal('1').optional(),
         }),
       },
     },
@@ -147,6 +149,11 @@ export async function conversationRoutes(app: App) {
       const last = rows.length > limit ? shown.at(-1) : undefined;
       return {
         items: await conversationViews(db, env, auth, as, shown),
+        ...(request.query.groups &&
+          !cursor &&
+          (filter === 'all' || filter === 'unread') && {
+            groups: await groupList(db, auth, as, filter === 'unread', limit === 1 ? 1 : undefined),
+          }),
         next_cursor: last ? timeCursorOf(last.last_message_at!, last.id) : null,
       };
     },
@@ -445,11 +452,34 @@ export async function conversationRoutes(app: App) {
       config: { access: 'user', team: ['inbox'] },
       schema: { params },
       handler: async (request, reply) => {
-        const { count } = await db.conversations.updateMany({
-          where: { id: request.params.conversationId, creator_id: requireCreator(request).creatorId },
-          data: { blocked_at: blocked ? new Date() : null },
+        const creator_id = requireCreator(request).creatorId;
+        const affected = await db.$transaction(async (tx) => {
+          const conversation = await tx.conversations.findFirst({
+            where: { id: request.params.conversationId, creator_id },
+          });
+          if (!conversation) throw notFound();
+          await tx.conversations.update({
+            where: { id: conversation.id },
+            data: { blocked_at: blocked ? new Date() : null },
+          });
+          if (!blocked) return [];
+          const where = { user_id: conversation.user_id, group: { creator_id } };
+          const groups = await tx.inbox_participants.findMany({
+            where,
+            include: { group: { include: { creator: true, participants: true } } },
+          });
+          await tx.inbox_participants.deleteMany({ where });
+          return groups;
         });
-        if (!count) throw notFound();
+        for (const { group } of affected)
+          await notifyUsers(
+            redis,
+            [
+              ...(await creatorUsers(db, group.creator, 'inbox')),
+              ...group.participants.map((p) => p.user_id),
+            ],
+            { type: 'message', conversation_id: group.id },
+          ).catch((err) => request.log.error(err));
         return reply.code(204).send();
       },
     });

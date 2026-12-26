@@ -4,14 +4,13 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { NoticePage } from './community';
 import { helpOrigin } from './config';
-import { unreadPath } from './inbox';
+import { unreadPath, hasUnread, type InboxPage } from './inbox';
 import { requireUser, serverApi } from './server';
 import { allowsStudioPath, may, mayOpen } from './team';
 import type {
   Bundle,
   Collection,
   Course,
-  Conversation,
   Creator,
   FeatureState,
   GuardianStatus,
@@ -129,7 +128,7 @@ async function areaData(path: string): Promise<AreaData> {
     load<Page<PricingTemplate>>('/pricing-templates?limit=100'),
     load<Page<{ name: string }>>('/tags?limit=100'),
     load<StudioHome>('/studio/home'),
-    load<Page<Conversation>>(unreadPath('creator')),
+    load<InboxPage>(unreadPath('creator')),
     load<NoticePage>('/community-notices?limit=1'),
   ]);
   return {
@@ -152,7 +151,7 @@ async function areaData(path: string): Promise<AreaData> {
     templates: templates.items,
     tags: tags.items.map((tag) => tag.name),
     payout,
-    unread: unread.items.length > 0,
+    unread: hasUnread(unread),
     notices: notices.unread,
     home: creator.status === 'published' ? home : null,
   };
@@ -190,7 +189,7 @@ async function loadTeamArea(user: User, path: string): Promise<AreaData> {
     editorial ? load<Page<Collection>>('/collections?limit=100') : NONE,
     editorial ? load<Page<PricingTemplate>>('/pricing-templates?limit=100') : NONE,
     editorial ? load<Page<{ name: string }>>('/tags?limit=100') : NONE,
-    inbox ? load<Page<Conversation>>(unreadPath('creator')) : NONE,
+    inbox ? load<InboxPage>(unreadPath('creator')) : NONE,
     finance ? load<PayoutAccount>('/payout-account') : null,
     mayOpen(user, footballPath) ? serverApi<{ enabled: boolean }>('/fm/studio?status=1', 'null') : null,
   ]);
@@ -225,7 +224,7 @@ async function loadTeamArea(user: User, path: string): Promise<AreaData> {
       review_status: 'pending',
       review_reason: null,
     },
-    unread: unread.items.length > 0,
+    unread: hasUnread(unread),
     notices: 0,
     home: creator.status === 'published' ? home : null,
   };

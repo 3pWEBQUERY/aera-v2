@@ -27,9 +27,10 @@ export default async function Layout({ children }: { children: ReactNode }) {
       <Shell view="inbox">
         <FeatureOff feature="inbox" />
         {/* Ausgeschaltet bleiben bestehende Gespräche lesbar. */}
-        {(on || talks.items.length > 0) && (
+        {(on || talks.items.length > 0 || Boolean(talks.groups?.length)) && (
           <Inbox
             side="creator"
+            canCreate={on && data.creator.status === 'published'}
             initial={talks}
             zone={user.time_zone}
             paid={settings?.paid_messages_enabled}

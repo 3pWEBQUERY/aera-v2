@@ -12,6 +12,7 @@ export function useUpload(
   conversationId?: string,
   forumId?: string,
   postId?: string,
+  waitForVideo = false,
 ) {
   const t = useMessages();
   const [busy, setBusy] = useState(false);
@@ -38,6 +39,7 @@ export function useUpload(
           kind,
           purpose,
           conversationId,
+          waitForVideo,
           forumId,
           postId,
           signal: controller.signal,

@@ -24,7 +24,15 @@ import { useUpload } from '../use-upload';
 import { VideoPlayer } from '../video-player';
 
 /** Anhänge einer Nachricht. Gesperrte zeigen dem Fan nur ihre Art und den Weg zur Kasse (D-3). */
-export function Attachments({ message, mine, artist }: { message: Message; mine: boolean; artist: string }) {
+export function Attachments({
+  message,
+  mine,
+  artist,
+}: {
+  message: Pick<Message, 'attachments' | 'unlock'>;
+  mine: boolean;
+  artist: string;
+}) {
   const t = useMessages().inbox;
   const { attachments, unlock } = message;
   if (!attachments.length) return null;
@@ -111,6 +119,7 @@ export interface AttachOptions {
   sale: 'open' | 'payout' | 'none';
   /** Gespräch, in das ein Fan schickt. */
   conversationId?: string;
+  group?: boolean;
   /** Warum es gerade noch nicht geht. */
   wait?: string;
   /** Schaltfläche mit Text statt nur mit Zeichen. */
@@ -121,10 +130,10 @@ export interface AttachOptions {
 export function useAttach(
   value: Attached,
   change: (update: (old: Attached) => Attached) => void,
-  { currency, sale, conversationId, wait, named }: AttachOptions,
+  { currency, sale, conversationId, wait, named, group }: AttachOptions,
 ) {
   const { inbox: t, onboarding } = useMessages();
-  const upload = useUpload('message', conversationId);
+  const upload = useUpload('message', conversationId, undefined, undefined, group);
   const input = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [invalid, setInvalid] = useState(false);

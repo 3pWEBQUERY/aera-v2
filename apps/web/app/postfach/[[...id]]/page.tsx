@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation';
 import { FanThread } from '@/components/inbox/fan-inbox';
 import { NoTalk } from '@/components/inbox/inbox';
 import { stripeKey, webOrigin } from '@/lib/config';
-import { loadTalk } from '@/lib/inbox-server';
+import { GroupThread } from '@/components/inbox/group-thread';
+import { loadGroup, loadTalk } from '@/lib/inbox-server';
 import { getMessages, requireUser, serverApi } from '@/lib/server';
 import { siteLinks } from '@/lib/site';
 import type { ContactOptions } from '@/lib/types';
@@ -19,6 +20,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Page({ params }: Props) {
   const { id } = await params;
   const user = await requireUser(['/postfach', ...(id ?? [])].join('/'));
+  if (id?.[0] === 'gruppe') {
+    const group = await loadGroup(id, 'fan');
+    return <GroupThread key={group.id} initial={group} zone={user.time_zone} />;
+  }
   const talk = await loadTalk(id);
   if (!talk) return <NoTalk />;
   const { creator } = talk.conversation;

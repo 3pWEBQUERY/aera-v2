@@ -41,7 +41,16 @@ export async function attachmentAccess(db: DbLike, auth: Auth | null, mediaId: s
     where a.media_id = ${mediaId}::uuid and (c.user_id = ${auth.userId}::uuid or c.creator_id = any(${sides}::uuid[]))
       and m.status = 'sent' and m.deleted_at is null
     having count(*) > 0`;
-  return row;
+  if (row?.readable) return row;
+  const [group] = await db.$queryRaw<{ readable: boolean; blur: string }[]>`
+    select true as readable, 'medium' as blur from inbox_files f
+    join inbox_posts m on m.id=f.post_id and not m.deleted
+    join inbox_groups g on g.id=m.group_id
+    join creators cr on cr.id=g.creator_id and cr.status not in ('deleted','suspended')
+    left join inbox_participants p on p.group_id=g.id and p.user_id=${auth.userId}::uuid
+    where f.media_id=${mediaId}::uuid and (g.creator_id=any(${sides}::uuid[])
+      or (m.seq>=p.start_seq and not exists(select from conversations c where c.creator_id=g.creator_id and c.user_id=p.user_id and c.blocked_at is not null))) limit 1`;
+  return group ?? row;
 }
 
 /** Bild oder Video aus einem Forum, einem Kanal oder einem Kommentar unter einem Beitrag. */

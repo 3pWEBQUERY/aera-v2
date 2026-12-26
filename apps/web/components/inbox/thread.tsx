@@ -318,7 +318,7 @@ interface ComposerProps {
 /** Gewählte Anhänge je Gespräch, wie die angefangenen Texte in `drafts`. */
 const waiting = new Map<string, Attached>();
 
-function Writer({ attach, ...props }: ComposerProps & { attach: AttachOptions }) {
+export function Writer({ attach, ...props }: ComposerProps & { attach: AttachOptions }) {
   const { id, send, pay } = props;
   const [value, setValue] = useState(() => waiting.get(id) ?? nothingAttached);
   const files = useAttach(
