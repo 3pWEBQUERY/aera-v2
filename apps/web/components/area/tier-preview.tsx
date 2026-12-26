@@ -58,8 +58,13 @@ export function TierPreview({
   useLayoutEffect(() => {
     const cell = slot.current!;
     const target = preview.current!;
+    const sample = target.parentElement!;
     const measure = () => {
       const { width, height } = cell.getBoundingClientRect();
+      const available = sample.getBoundingClientRect().width;
+      if (!width || !available) return;
+      // Ist der Dialog schmaler als die Karte, beide Achsen im selben Verhältnis verkleinern.
+      target.style.zoom = String(Math.min(1, available / width));
       target.style.width = width + 'px';
       target.style.minHeight = height + 'px';
       target.style.setProperty('--tier-pad', getComputedStyle(cell).paddingTop);
@@ -67,6 +72,7 @@ export function TierPreview({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(cell);
+    observer.observe(sample);
     return () => observer.disconnect();
   }, [others.length, data.theme.layout]);
 

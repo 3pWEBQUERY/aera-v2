@@ -459,7 +459,7 @@
   padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
 
-/* Kopf, Inhalt und Fuss haben dieselben Aussenkanten. */
+/* Das Messraster für den Bildzuschnitt braucht genau die Breite der öffentlichen Seite. */
 .layout-split {
   --cp-inset: var(--pad);
 }
@@ -468,6 +468,7 @@
 }
 .cp-nav,
 .cp-header .cp-tabs,
+.tier-measure > .cpage > .cp,
 .cp-header + main > :is(.cp, .article, .link-in) {
   width: auto;
   margin-inline: var(--cp-inset);
@@ -483,13 +484,13 @@
 .cp-header + main > .cp > .cp-tabs {
   gap: 20px;
 }
-.layout-split .cp-header + main > .cp > .cp-main {
+:is(.layout-split .cp-header + main, .tier-measure > .layout-split) > .cp > .cp-main {
   max-width: none;
   padding-inline: 0;
   padding-bottom: 0;
 }
 @container (min-width: 840px) {
-  .layout-split .cp-header + main > .cp > .cp-main {
+  :is(.layout-split .cp-header + main, .tier-measure > .layout-split) > .cp > .cp-main {
     padding-left: 40px;
   }
 }
@@ -583,6 +584,7 @@
   scroll-margin-top: calc(var(--top) + 16px);
 }
 @container (width < 600px) {
+  .tier-measure > .cpage > .cp,
   .cp-public > :is(header, main, footer) {
     --cp-inset: 16px;
     --nav-height: 60px;
@@ -612,6 +614,7 @@
   }
 }
 @container (width < 360px) {
+  .tier-measure > .cpage > .cp,
   .cp-public > :is(header, main, footer) {
     --cp-inset: 10px;
   }

@@ -706,6 +706,9 @@
   z-index: 3;
   width: min(100%, 348px);
 }
+.post-dock[data-inline] {
+  position: static;
+}
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .feed-actions {
     background:

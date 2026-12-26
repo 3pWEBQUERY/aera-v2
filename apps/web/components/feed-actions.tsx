@@ -69,6 +69,45 @@ export function FeedText({
   );
 }
 
+/** Über Bedienelementen bleibt die Leiste im Textfluss. Gemessen wird ihr Platz am Fensterrand,
+ * unabhängig davon, ob sie dort gerade schwebt oder bereits am Beitragsende steht. */
+function usePostDock(detail: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = ref.current;
+    if (!detail || !bar) return;
+    const controls = bar
+      .closest('.article')
+      ?.querySelectorAll(':scope > :is(.attached, .poll, .choices), :scope > .player .player-panel');
+    if (!controls?.length) return;
+    let observer: IntersectionObserver;
+    const watch = () => {
+      observer?.disconnect();
+      const inset = parseFloat(getComputedStyle(bar).bottom);
+      const top = Math.max(0, window.innerHeight - inset - bar.offsetHeight - 4);
+      const overlaps = new Set<Element>();
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) overlaps.add(entry.target);
+            else overlaps.delete(entry.target);
+          }
+          bar.toggleAttribute('data-inline', overlaps.size > 0);
+        },
+        { rootMargin: `-${top}px 0px -${Math.max(0, inset - 4)}px` },
+      );
+      controls.forEach((element) => observer.observe(element));
+    };
+    watch();
+    window.addEventListener('resize', watch);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', watch);
+    };
+  }, [detail]);
+  return ref;
+}
+
 /** Gefällt mir, Kommentare, Teilen und weitere Aktionen. Ohne Anmeldung führt der Weg zuerst dorthin. */
 export function FeedActions({
   post,
@@ -97,6 +136,7 @@ export function FeedActions({
 }) {
   const messages = useMessages();
   const t = messages.postDisplay.feed;
+  const dock = usePostDock(!!list);
   const locale = useLocale();
   const { counts, toggle, pending, error: reactionError } = useReactions(`/posts/${post.id}`, post.reactions);
   const liked = counts.some((r) => r.emoji === HEART && r.mine);
@@ -165,6 +205,7 @@ export function FeedActions({
   return (
     <>
       <div
+        ref={dock}
         className={list ? 'feed-actions post-dock' : 'feed-actions'}
         role="group"
         aria-label={messages.comments.reactions}
