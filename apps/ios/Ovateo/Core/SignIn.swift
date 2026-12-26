@@ -1,5 +1,5 @@
 import Foundation
-import WebKit
+import CryptoKit
 
 enum SignInError: LocalizedError {
     case checkEmail
@@ -59,19 +59,24 @@ enum AuthAction {
         return request
     }
 
-    // Der bestehende Ovateo-Client für den Spam-Schutz läuft lokal ohne Seite, Adresse oder Sitzungsdaten.
-    @MainActor private static func emailProof() async throws -> String {
-        guard let file = Bundle.main.url(forResource: "EmailProof", withExtension: "js") else { throw APIError.unexpected }
-        let script = try String(contentsOf: file, encoding: .utf8)
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        let executor = WKWebView(frame: .zero, configuration: config)
-        let result = try await executor.callAsyncJavaScript(
-            script + "\nreturn await OvateoProof.solveProof('/auth/email-link')", arguments: [:],
-            in: nil, contentWorld: .defaultClient
-        )
-        guard let proof = result as? String, !proof.isEmpty else { throw APIError.unexpected }
-        return proof
+    // Gemeinsames Anmeldeprotokoll aus packages/core/src/proof.ts.
+    // Die Berechnung erhält weder die E-Mail-Adresse noch Anmeldedaten.
+    private static func emailProof() async throws -> String {
+        try Task.checkCancellation()
+        let task = Task.detached(priority: .userInitiated) {
+            let timestamp = Int64(Date().timeIntervalSince1970 * 1000)
+            let random = String(UInt32.random(in: .min ... .max)) + String(UInt32.random(in: .min ... .max))
+            let prefix = String(timestamp) + "." + random + "."
+            var count = 0
+            while true {
+                try Task.checkCancellation()
+                let proof = prefix + String(count)
+                let digest = SHA256.hash(data: Data(("/auth/email-link." + proof).utf8))
+                if digest.withUnsafeBytes({ $0[0] == 0 && $0[1] < 2 }) { return proof }
+                count += 1
+            }
+        }
+        return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
     }
 }
 

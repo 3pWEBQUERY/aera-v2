@@ -8,31 +8,47 @@
 
 /* Begin PBXBuildFile section */
 		06DEE51101F801EF631D8AA0 /* DiscoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99CF0CA8DA87A7A83705368C /* DiscoveryView.swift */; };
+		077CDDC1BEDCD8461E332FD9 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 8BD7622EFE3CB457A9E1D656 /* WebRTC */; };
+		0AF1D259E9C33D7042BD4A2A /* ActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 823E07A8C79391BD65C55E94 /* ActivityView.swift */; };
 		0E2090662F623F6E414D90B8 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33EE0D2302A567B27A9BDF25 /* LibraryView.swift */; };
+		0E30E34A63E92DD1FE88AA29 /* Payments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96E11332CD429A626CB64E0F /* Payments.swift */; };
 		0F0C72F0FA5BAF3C75AFE773 /* RenderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD8822A469748A70B47141BB /* RenderingTests.swift */; };
 		1114E909F26D6007386C537B /* Routes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DB0837FA559B07631C6E24F /* Routes.swift */; };
+		199B1A0A6D38C4B7C5B58957 /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF778C499EF2135C630675E7 /* Keychain.swift */; };
+		1ADD46DF428CDF6A49128AF4 /* StoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEB0804CAF54761E1AE922F9 /* StoreView.swift */; };
 		25980D0E479A93607E94988A /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = D196D8F759500048C6374C54 /* Notifications.swift */; };
-		321FB87224E8202469027669 /* Browser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AAAFBF08086B3BD6ED9B68A /* Browser.swift */; };
+		2CA266C981BAD2DF208CE2CC /* StripePaymentSheet in Frameworks */ = {isa = PBXBuildFile; productRef = E13FB17AE747E57B734F6937 /* StripePaymentSheet */; };
+		3071DC03718D4E8D3BCDCF33 /* Learning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FEF20C2C730D31485B2E4D6 /* Learning.swift */; };
 		337F741317323C68830A07A7 /* OvateoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCCFAD5B0A3D436379C3284F /* OvateoApp.swift */; };
 		3F8A25E5B6FC2444B6838714 /* LoginAndPushTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 275C7006AC545268010A44D7 /* LoginAndPushTests.swift */; };
 		4D3853B04392B9A7B618E984 /* SocialLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CEB7F45EE1B8D931A0ECFF7 /* SocialLogin.swift */; };
 		4F215FCD73098EEF1B0806C7 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB6257DE7A3CF53C46CE36A7 /* ProfileView.swift */; };
 		5831C3CA60834AB6DD3873F8 /* SignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = F683E39768057E217BDDF61F /* SignIn.swift */; };
+		5EECD697800B930E0C49C723 /* MemberInfo.json in Resources */ = {isa = PBXBuildFile; fileRef = 8578D9241DE5023C3E80DC9F /* MemberInfo.json */; };
 		60BF6EA961ADD2848A468796 /* NotificationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58153069B7C7B8EEC3419628 /* NotificationSettings.swift */; };
 		662673D2B1C0B90D9DE861DA /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0001F3BF4E63561B8581F3BF /* WelcomeView.swift */; };
 		6913F8BD3C840E2DD072750D /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE9CBC946BF0858CED05C5F5 /* Components.swift */; };
 		717D759EFE2650BB1AD9B2BB /* MemberTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6331517A923B7C84960351F0 /* MemberTests.swift */; };
+		72BBC89DA15DCFB23F5B6641 /* MemberSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AEA3697DA3FD3EDD0E1C20B /* MemberSheet.swift */; };
 		764C0B86C39CC259178AAC3A /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54FCB89E577C1E6D7EEB0C8F /* Models.swift */; };
+		7A068A816198432866CDBCB4 /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE0DD3D0ADE73D5018630233 /* Account.swift */; };
 		7A413C7F922CC0FC5E814808 /* API.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A1580D9643719224AC2578 /* API.swift */; };
+		7FB898170270D874CBBDD147 /* NativeMemberTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7C1BC2F55B6CCF1C1503DD5 /* NativeMemberTests.swift */; };
 		8250DD7C6AD6ED7BDAD1B497 /* OfflineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5EEF0C3480754B36B2AB027 /* OfflineView.swift */; };
+		8266C3E8D8DAF3AABB0E405D /* CallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AAFE6DA65A69CE3684C732E /* CallView.swift */; };
 		833D67D9E3115B0819C85B8B /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B86D58A319B83AD25B1A07 /* HomeView.swift */; };
-		8AB7B4B8465E4BEFBBA43C6F /* EmailProof.js in Resources */ = {isa = PBXBuildFile; fileRef = D500B82B2DCE506939E7E208 /* EmailProof.js */; };
+		884BB6BC3D63C4DCFB92D0CF /* Conversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21B5283E57EDBB576573227A /* Conversation.swift */; };
 		8C82BD1251EB626271E9FE72 /* InboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 960594F58946F3F4E0AAF0A7 /* InboxView.swift */; };
 		8D1187499779E66A46791101 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = 748E5322D3CBD119EEF1DC7D /* Session.swift */; };
 		9088F1768A81302575D05C58 /* OfflineShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 624CB35ECEB597DC6A1436CF /* OfflineShelf.swift */; };
+		9F34A8139BBB7514B630F1C8 /* CommunityViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A565C73AE92A238E18BB82D6 /* CommunityViews.swift */; };
 		B010CE659F64FEC661AAB0FA /* MemberTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DCD16767E8919B345308777 /* MemberTabs.swift */; };
+		BC3D046FE0678537DCFF4732 /* ContentViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 740D53AA087E230BEF70CD0C /* ContentViews.swift */; };
+		C57E62344B545F4E34058AF2 /* MemberData.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1A214C67F858C02772E344 /* MemberData.swift */; };
 		CE5A77C0AC029FE7C3EA8342 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A876F6229E0F5C564F2FC4 /* SignInView.swift */; };
+		DC2D53C6E46543A8A3FDB7FA /* InboxIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0935976445ED6CCFC789173 /* InboxIdentity.swift */; };
 		F1F13F37D9925ED92290FE96 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CA3CADC81E34D795118E3811 /* Assets.xcassets */; };
+		FB1437B36DE025F9A913AB30 /* CreatorLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031D8DD60C1542ED1A0D23C7 /* CreatorLinks.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -47,35 +63,61 @@
 
 /* Begin PBXFileReference section */
 		0001F3BF4E63561B8581F3BF /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
+		031D8DD60C1542ED1A0D23C7 /* CreatorLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreatorLinks.swift; sourceTree = "<group>"; };
 		11D62900F139556213F65546 /* OvateoTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OvateoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1CEB7F45EE1B8D931A0ECFF7 /* SocialLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialLogin.swift; sourceTree = "<group>"; };
+		21B5283E57EDBB576573227A /* Conversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Conversation.swift; sourceTree = "<group>"; };
 		275C7006AC545268010A44D7 /* LoginAndPushTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginAndPushTests.swift; sourceTree = "<group>"; };
 		33EE0D2302A567B27A9BDF25 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		3AEA3697DA3FD3EDD0E1C20B /* MemberSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberSheet.swift; sourceTree = "<group>"; };
+		3FEF20C2C730D31485B2E4D6 /* Learning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Learning.swift; sourceTree = "<group>"; };
+		4AAFE6DA65A69CE3684C732E /* CallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallView.swift; sourceTree = "<group>"; };
 		51A1580D9643719224AC2578 /* API.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = API.swift; sourceTree = "<group>"; };
 		54FCB89E577C1E6D7EEB0C8F /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		58153069B7C7B8EEC3419628 /* NotificationSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationSettings.swift; sourceTree = "<group>"; };
 		5DB0837FA559B07631C6E24F /* Routes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Routes.swift; sourceTree = "<group>"; };
 		624CB35ECEB597DC6A1436CF /* OfflineShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineShelf.swift; sourceTree = "<group>"; };
 		6331517A923B7C84960351F0 /* MemberTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberTests.swift; sourceTree = "<group>"; };
+		740D53AA087E230BEF70CD0C /* ContentViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentViews.swift; sourceTree = "<group>"; };
 		748E5322D3CBD119EEF1DC7D /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
-		8AAAFBF08086B3BD6ED9B68A /* Browser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Browser.swift; sourceTree = "<group>"; };
+		823E07A8C79391BD65C55E94 /* ActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityView.swift; sourceTree = "<group>"; };
+		8578D9241DE5023C3E80DC9F /* MemberInfo.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = MemberInfo.json; sourceTree = "<group>"; };
 		960594F58946F3F4E0AAF0A7 /* InboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxView.swift; sourceTree = "<group>"; };
+		96E11332CD429A626CB64E0F /* Payments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Payments.swift; sourceTree = "<group>"; };
 		99CF0CA8DA87A7A83705368C /* DiscoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoveryView.swift; sourceTree = "<group>"; };
 		9A75CBDF18F565EF4EC1D956 /* Ovateo.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Ovateo.entitlements; sourceTree = "<group>"; };
 		9DCD16767E8919B345308777 /* MemberTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberTabs.swift; sourceTree = "<group>"; };
+		A565C73AE92A238E18BB82D6 /* CommunityViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityViews.swift; sourceTree = "<group>"; };
+		AA1A214C67F858C02772E344 /* MemberData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberData.swift; sourceTree = "<group>"; };
 		AD8822A469748A70B47141BB /* RenderingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderingTests.swift; sourceTree = "<group>"; };
+		BE0DD3D0ADE73D5018630233 /* Account.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Account.swift; sourceTree = "<group>"; };
 		C4B86D58A319B83AD25B1A07 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		CA3CADC81E34D795118E3811 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		CEB0804CAF54761E1AE922F9 /* StoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreView.swift; sourceTree = "<group>"; };
+		CF778C499EF2135C630675E7 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
 		D196D8F759500048C6374C54 /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
-		D500B82B2DCE506939E7E208 /* EmailProof.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = EmailProof.js; sourceTree = "<group>"; };
+		E0935976445ED6CCFC789173 /* InboxIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxIdentity.swift; sourceTree = "<group>"; };
 		E5EEF0C3480754B36B2AB027 /* OfflineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineView.swift; sourceTree = "<group>"; };
 		EB6257DE7A3CF53C46CE36A7 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		ECC4F89932C35389453A7EB4 /* Ovateo.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Ovateo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F2A876F6229E0F5C564F2FC4 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		F683E39768057E217BDDF61F /* SignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignIn.swift; sourceTree = "<group>"; };
+		F7C1BC2F55B6CCF1C1503DD5 /* NativeMemberTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeMemberTests.swift; sourceTree = "<group>"; };
 		FCCFAD5B0A3D436379C3284F /* OvateoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OvateoApp.swift; sourceTree = "<group>"; };
 		FE9CBC946BF0858CED05C5F5 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		1C1B6868CBB9DA6AEE7DAEEA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				077CDDC1BEDCD8461E332FD9 /* WebRTC in Frameworks */,
+				2CA266C981BAD2DF208CE2CC /* StripePaymentSheet in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		03BFF4C1DBCA979ABF51B7E0 /* App */ = {
@@ -97,6 +139,24 @@
 			);
 			sourceTree = "<group>";
 		};
+		1944DF603BF618FA49520FFF /* Member */ = {
+			isa = PBXGroup;
+			children = (
+				BE0DD3D0ADE73D5018630233 /* Account.swift */,
+				823E07A8C79391BD65C55E94 /* ActivityView.swift */,
+				4AAFE6DA65A69CE3684C732E /* CallView.swift */,
+				A565C73AE92A238E18BB82D6 /* CommunityViews.swift */,
+				740D53AA087E230BEF70CD0C /* ContentViews.swift */,
+				21B5283E57EDBB576573227A /* Conversation.swift */,
+				031D8DD60C1542ED1A0D23C7 /* CreatorLinks.swift */,
+				3FEF20C2C730D31485B2E4D6 /* Learning.swift */,
+				3AEA3697DA3FD3EDD0E1C20B /* MemberSheet.swift */,
+				96E11332CD429A626CB64E0F /* Payments.swift */,
+				CEB0804CAF54761E1AE922F9 /* StoreView.swift */,
+			);
+			path = Member;
+			sourceTree = "<group>";
+		};
 		2C74892AD55C0D441786BC3E /* Products */ = {
 			isa = PBXGroup;
 			children = (
@@ -104,14 +164,6 @@
 				11D62900F139556213F65546 /* OvateoTests.xctest */,
 			);
 			name = Products;
-			sourceTree = "<group>";
-		};
-		3A18E5E00A322ED960E052BE /* Web */ = {
-			isa = PBXGroup;
-			children = (
-				8AAAFBF08086B3BD6ED9B68A /* Browser.swift */,
-			);
-			path = Web;
 			sourceTree = "<group>";
 		};
 		45ECD4E7836FF441144EB227 /* Views */ = {
@@ -136,6 +188,7 @@
 			children = (
 				275C7006AC545268010A44D7 /* LoginAndPushTests.swift */,
 				6331517A923B7C84960351F0 /* MemberTests.swift */,
+				F7C1BC2F55B6CCF1C1503DD5 /* NativeMemberTests.swift */,
 				AD8822A469748A70B47141BB /* RenderingTests.swift */,
 			);
 			path = Tests;
@@ -145,12 +198,12 @@
 			isa = PBXGroup;
 			children = (
 				CA3CADC81E34D795118E3811 /* Assets.xcassets */,
-				D500B82B2DCE506939E7E208 /* EmailProof.js */,
+				8578D9241DE5023C3E80DC9F /* MemberInfo.json */,
 				9A75CBDF18F565EF4EC1D956 /* Ovateo.entitlements */,
 				03BFF4C1DBCA979ABF51B7E0 /* App */,
 				F6057B301B5B8560EBABC0C3 /* Core */,
+				1944DF603BF618FA49520FFF /* Member */,
 				45ECD4E7836FF441144EB227 /* Views */,
-				3A18E5E00A322ED960E052BE /* Web */,
 			);
 			path = Ovateo;
 			sourceTree = "<group>";
@@ -159,6 +212,9 @@
 			isa = PBXGroup;
 			children = (
 				51A1580D9643719224AC2578 /* API.swift */,
+				E0935976445ED6CCFC789173 /* InboxIdentity.swift */,
+				CF778C499EF2135C630675E7 /* Keychain.swift */,
+				AA1A214C67F858C02772E344 /* MemberData.swift */,
 				54FCB89E577C1E6D7EEB0C8F /* Models.swift */,
 				D196D8F759500048C6374C54 /* Notifications.swift */,
 				624CB35ECEB597DC6A1436CF /* OfflineShelf.swift */,
@@ -178,6 +234,7 @@
 			buildPhases = (
 				D7D1E397E626BD03FE8FDB6F /* Sources */,
 				7C5BCB95AF482AB0C997FCF3 /* Resources */,
+				1C1B6868CBB9DA6AEE7DAEEA /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -185,6 +242,8 @@
 			);
 			name = Ovateo;
 			packageProductDependencies = (
+				8BD7622EFE3CB457A9E1D656 /* WebRTC */,
+				E13FB17AE747E57B734F6937 /* StripePaymentSheet */,
 			);
 			productName = Ovateo;
 			productReference = ECC4F89932C35389453A7EB4 /* Ovateo.app */;
@@ -236,6 +295,10 @@
 			);
 			mainGroup = 0BDDB389F599CEE80DD10E9C;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F15AF44FA7CE69D28857E025 /* XCRemoteSwiftPackageReference "stripe-ios" */,
+				7815B5DED0B786DD6B0387A3 /* XCRemoteSwiftPackageReference "WebRTC" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 2C74892AD55C0D441786BC3E /* Products */;
 			projectDirPath = "";
@@ -253,7 +316,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F1F13F37D9925ED92290FE96 /* Assets.xcassets in Resources */,
-				8AB7B4B8465E4BEFBBA43C6F /* EmailProof.js in Resources */,
+				5EECD697800B930E0C49C723 /* MemberInfo.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -266,6 +329,7 @@
 			files = (
 				3F8A25E5B6FC2444B6838714 /* LoginAndPushTests.swift in Sources */,
 				717D759EFE2650BB1AD9B2BB /* MemberTests.swift in Sources */,
+				7FB898170270D874CBBDD147 /* NativeMemberTests.swift in Sources */,
 				0F0C72F0FA5BAF3C75AFE773 /* RenderingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -275,12 +339,23 @@
 			buildActionMask = 2147483647;
 			files = (
 				7A413C7F922CC0FC5E814808 /* API.swift in Sources */,
-				321FB87224E8202469027669 /* Browser.swift in Sources */,
+				7A068A816198432866CDBCB4 /* Account.swift in Sources */,
+				0AF1D259E9C33D7042BD4A2A /* ActivityView.swift in Sources */,
+				8266C3E8D8DAF3AABB0E405D /* CallView.swift in Sources */,
+				9F34A8139BBB7514B630F1C8 /* CommunityViews.swift in Sources */,
 				6913F8BD3C840E2DD072750D /* Components.swift in Sources */,
+				BC3D046FE0678537DCFF4732 /* ContentViews.swift in Sources */,
+				884BB6BC3D63C4DCFB92D0CF /* Conversation.swift in Sources */,
+				FB1437B36DE025F9A913AB30 /* CreatorLinks.swift in Sources */,
 				06DEE51101F801EF631D8AA0 /* DiscoveryView.swift in Sources */,
 				833D67D9E3115B0819C85B8B /* HomeView.swift in Sources */,
+				DC2D53C6E46543A8A3FDB7FA /* InboxIdentity.swift in Sources */,
 				8C82BD1251EB626271E9FE72 /* InboxView.swift in Sources */,
+				199B1A0A6D38C4B7C5B58957 /* Keychain.swift in Sources */,
+				3071DC03718D4E8D3BCDCF33 /* Learning.swift in Sources */,
 				0E2090662F623F6E414D90B8 /* LibraryView.swift in Sources */,
+				C57E62344B545F4E34058AF2 /* MemberData.swift in Sources */,
+				72BBC89DA15DCFB23F5B6641 /* MemberSheet.swift in Sources */,
 				B010CE659F64FEC661AAB0FA /* MemberTabs.swift in Sources */,
 				764C0B86C39CC259178AAC3A /* Models.swift in Sources */,
 				60BF6EA961ADD2848A468796 /* NotificationSettings.swift in Sources */,
@@ -288,12 +363,14 @@
 				9088F1768A81302575D05C58 /* OfflineShelf.swift in Sources */,
 				8250DD7C6AD6ED7BDAD1B497 /* OfflineView.swift in Sources */,
 				337F741317323C68830A07A7 /* OvateoApp.swift in Sources */,
+				0E30E34A63E92DD1FE88AA29 /* Payments.swift in Sources */,
 				4F215FCD73098EEF1B0806C7 /* ProfileView.swift in Sources */,
 				1114E909F26D6007386C537B /* Routes.swift in Sources */,
 				8D1187499779E66A46791101 /* Session.swift in Sources */,
 				5831C3CA60834AB6DD3873F8 /* SignIn.swift in Sources */,
 				CE5A77C0AC029FE7C3EA8342 /* SignInView.swift in Sources */,
 				4D3853B04392B9A7B618E984 /* SocialLogin.swift in Sources */,
+				1ADD46DF428CDF6A49128AF4 /* StoreView.swift in Sources */,
 				662673D2B1C0B90D9DE861DA /* WelcomeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -559,6 +636,38 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		7815B5DED0B786DD6B0387A3 /* XCRemoteSwiftPackageReference "WebRTC" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/stasel/WebRTC.git";
+			requirement = {
+				kind = exactVersion;
+				version = 159.0.0;
+			};
+		};
+		F15AF44FA7CE69D28857E025 /* XCRemoteSwiftPackageReference "stripe-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/stripe/stripe-ios.git";
+			requirement = {
+				kind = exactVersion;
+				version = 27.2.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		8BD7622EFE3CB457A9E1D656 /* WebRTC */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7815B5DED0B786DD6B0387A3 /* XCRemoteSwiftPackageReference "WebRTC" */;
+			productName = WebRTC;
+		};
+		E13FB17AE747E57B734F6937 /* StripePaymentSheet */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F15AF44FA7CE69D28857E025 /* XCRemoteSwiftPackageReference "stripe-ios" */;
+			productName = StripePaymentSheet;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 4002BC4DFAB779C0EBCDE0F3 /* Project object */;
 }

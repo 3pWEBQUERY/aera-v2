@@ -51,8 +51,22 @@ struct SignInView: View {
                         TextField("E-Mail-Adresse", text: $address).keyboardType(.emailAddress)
                             .textContentType(.emailAddress).field().focused($focused).privacySensitive()
                         if page == .register {
-                            Text("Mit der Registrierung akzeptierst du die [Nutzungsbedingungen](https://ovateo.com/nutzungsbedingungen). Wie wir deine Daten verwenden, erfährst du in der [Datenschutzerklärung](https://ovateo.com/datenschutz).")
-                                .font(.footnote).foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Mit der Registrierung akzeptierst du die Nutzungsbedingungen. Hier erfährst du auch, wie wir deine Daten verwenden.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                                ForEach(["nutzungsbedingungen", "datenschutz"], id: \.self) { name in
+                                    NavigationLink {
+                                        LegalView(name: name)
+                                    } label: {
+                                        HStack {
+                                            Text(MemberInfo.values["pages"][name].name)
+                                            Spacer()
+                                            Image(systemName: "chevron.right").font(.caption.bold())
+                                        }
+                                        .font(.subheadline.weight(.medium)).frame(minHeight: 44).contentShape(Rectangle())
+                                    }
+                                }
+                            }
                         }
                     }
                     if let error { Text(error).foregroundStyle(.red).font(.callout) }

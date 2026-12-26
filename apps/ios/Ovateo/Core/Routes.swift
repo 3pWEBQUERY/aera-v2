@@ -8,7 +8,7 @@ enum Routes {
         "uebersicht", "entdecken", "bibliothek", "leseliste", "postfach", "nachricht",
         "mitteilungen", "anfragen", "calls", "termin", "mitgliedschaften", "kaeufe",
         "bestellungen", "empfehlen", "konto", "folgen", "melden", "geschenk", "einladung",
-        "warteliste", "mein-heft", "fm", "hilfe", "einwilligung", "e", "w", "l", "abmelden"
+        "warteliste", "mein-heft", "fm", "hilfe", "einwilligung"
     ]
     private static let creatorSections: Set<String> = [
         "beitrag", "produkt", "bundle", "kurs", "aktion", "kaufen", "chat", "forum", "links", "vereinsheft"
@@ -35,7 +35,7 @@ enum Routes {
         guard !path.contains("\\"), !parts.contains(".."), !parts.contains(".") else { return false }
         let root = parts.first ?? ""
         if primary(url) {
-            if legal.contains(root) { return true }
+            if legal.contains(root) { return parts.count == 1 }
             if root == "konto" && parts.dropFirst().first == "seite" { return false }
             if root == "c" {
                 return parts.count == 2 || (parts.count >= 3 && creatorSections.contains(parts[2]))
@@ -46,6 +46,10 @@ enum Routes {
         if ["help.ovateo.com", "fm.ovateo.com"].contains(hostName) { return true }
         guard hostName.split(separator: ".").count == 3, hostName != "hilfe.ovateo.com" else { return false }
         return root.isEmpty || creatorSections.contains(root) || downloadable(path)
+    }
+    static func document(_ url: URL) -> String? {
+        guard primary(url), allowed(url), legal.contains(url.lastPathComponent) else { return nil }
+        return url.lastPathComponent
     }
     static func downloadable(_ path: String) -> Bool {
         ["/v1/downloads/", "/v1/media/", "/v1/images/", "/v1/files/", "/v1/library/", "/v1/me/export", "/v1/orders/", "/v1/purchases/", "/v1/me/payments/", "/v1/fm/pdf", "/v1/discord/join/"].contains { path.hasPrefix($0) }

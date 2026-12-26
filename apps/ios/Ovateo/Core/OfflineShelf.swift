@@ -27,7 +27,7 @@ import Observation
            list.session == marker {
             stored = list.items.filter { item in
                 guard let folder = directory(item) else { return false }
-                return files.fileExists(atPath: folder.appending(path: "index.html").path)
+                return files.fileExists(atPath: folder.appending(path: "article.json").path)
             }
         } else { clear() }
         self.marker = marker
@@ -48,7 +48,7 @@ import Observation
 
     func article(_ item: LibraryItem) -> URL? {
         guard stored.contains(where: { $0.id == item.id && $0.updatedAt == item.updatedAt }) else { return nil }
-        return directory(item)?.appending(path: "index.html")
+        return directory(item)?.appending(path: "article.json")
     }
 
     private func persist() throws {
@@ -74,16 +74,24 @@ import Observation
         defer { downloading.remove(item.id) }
         let version = generation
         do {
-            let stamp = item.updatedAt?.apiDate.map { String(Int($0.timeIntervalSince1970 * 1000)) }
-            let bytes = try await api.data(Routes.query("/leseliste/offline/" + item.id, [("stand", stamp)]))
-            guard var html = String(data: bytes, encoding: .utf8), html.contains("<main id=\"inhalt\">") else {
-                throw APIError.unexpected
+            let endpoint = Routes.query("/creators/" + item.creator.handle.segment + "/posts", [("slug", item.slug)])
+            let page = try await api.record(endpoint)
+            guard generation == version else { throw CancellationError() }
+            guard let record = page.items.first(where: { $0.id == item.id }), record["has_access"].bool,
+                  !record["blocks"].array.contains(where: { $0["is_locked"].bool }) else { throw APIError.rejected }
+            let paths = record["media"].array.filter { $0["kind"].string == "image" }.map {
+                "/v1/images/" + $0.id.segment + "/display"
             }
-            let pattern = try NSRegularExpression(pattern: #"<img src="(/v1/images/[A-Za-z0-9-]+/display)""#)
-            let text = html as NSString
-            let paths = pattern.matches(in: html, range: NSRange(location: 0, length: text.length)).map {
-                text.substring(with: $0.range(at: 1))
+            var article = OfflineContent(title: record.name, author: item.creator.name,
+                paragraphs: record["blocks"].array.compactMap { block in
+                    guard let text = block["content"]["text"].string.nonempty else { return nil }
+                    return .init(kind: block["kind"].string, text: text,
+                                 spoiler: block["content"]["styles"].array.contains { $0["type"].string == "spoiler" })
+                }, images: [])
+            if article.paragraphs.isEmpty, let excerpt = record["excerpt"].string.nonempty {
+                article.paragraphs.append(.init(kind: "paragraph", text: excerpt, spoiler: false))
             }
+            guard !article.paragraphs.isEmpty || !paths.isEmpty else { throw APIError.unexpected }
             var cache = root
             try files.createDirectory(at: cache, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
             var flags = URLResourceValues()
@@ -95,12 +103,10 @@ import Observation
                 guard generation == version else { throw CancellationError() }
                 let name = "bild-\(index).jpg"
                 try data.write(to: folder.appending(path: name), options: [.atomic, .completeFileProtection])
-                html = html.replacingOccurrences(of: "src=\"\(path)\"", with: "src=\"\(name)\"")
+                article.images.append(name)
             }
             guard generation == version else { throw CancellationError() }
-            // Nur die statische Leseansicht bleibt offline verfügbar.
-            html = html.replacingOccurrences(of: "</head>", with: "<style>main>a,main>p:has(>a[href^='/c/']){display:none}</style></head>")
-            try Data(html.utf8).write(to: folder.appending(path: "index.html"), options: [.atomic, .completeFileProtection])
+            try JSONEncoder().encode(article).write(to: folder.appending(path: "article.json"), options: [.atomic, .completeFileProtection])
             stored.removeAll { $0.id == item.id }
             stored.insert(item, at: 0)
             try persist()

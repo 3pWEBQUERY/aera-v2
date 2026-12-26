@@ -7,6 +7,7 @@ struct Member: Decodable, Identifiable {
     let avatar: Photo?
     let creatorId: String?
     let mfaRequired: Bool
+    let mfaMethods: [String]?
     let colorMode: String?
     let locale: String?
     var name: String { displayName ?? email }

@@ -1,6 +1,6 @@
 import Foundation
 import CryptoKit
-import WebKit
+import UIKit
 
 enum APIError: LocalizedError, Equatable {
     case expired, secondFactor, rejected, unexpected, service(Int, String?)
@@ -26,12 +26,12 @@ enum APIError: LocalizedError, Equatable {
     }
 }
 
-enum HTTPMethod: String { case get = "GET", post = "POST", put = "PUT", delete = "DELETE" }
+enum HTTPMethod: String { case get = "GET", post = "POST", patch = "PATCH", put = "PUT", delete = "DELETE" }
 
 @MainActor protocol Transport {
     func sessionMarker() async -> String?
     func authenticate(_ action: AuthAction) async throws -> Data
-    func request(_ path: String, method: HTTPMethod, body: Data?) async throws -> Data
+    func request(_ path: String, method: HTTPMethod, body: Data?, key: String?) async throws -> Data
     func erase() async
 }
 
@@ -46,7 +46,7 @@ private final class DirectOnly: NSObject, URLSessionTaskDelegate {
 }
 
 @MainActor final class OvateoTransport: Transport {
-    private let store = WKWebsiteDataStore.default()
+    private var cookies = NativeSession.load()
     private let session: URLSession
 
     init() {
@@ -66,14 +66,14 @@ private final class DirectOnly: NSObject, URLSessionTaskDelegate {
     }
 
     func sessionMarker() async -> String? {
-        guard let cookie = Self.siteCookies(await store.httpCookieStore.allCookies()).first(where: { $0.name == "session" }) else { return nil }
+        guard let cookie = Self.siteCookies(cookies).first(where: { $0.name == "session" }) else { return nil }
         // Bindet den Offline-Speicher an diese Sitzung, ohne das Anmelde-Cookie zu kopieren.
         return Data(SHA256.hash(data: Data(cookie.value.utf8))).base64EncodedString()
     }
 
     static func makeRequest(_ path: String, method: HTTPMethod, body: Data?, cookies: [HTTPCookie]) throws -> URLRequest {
         guard let url = Routes.url(path), Routes.primary(url),
-              ["/v1/", "/avatare/", "/leseliste/offline/"].contains(where: { url.path.hasPrefix($0) }),
+              ["/v1/", "/avatare/"].contains(where: { url.path.hasPrefix($0) }),
               !url.path(percentEncoded: false).split(separator: "/").contains("..") else { throw APIError.rejected }
         var request = URLRequest(url: url)
         request.httpMethod = method.rawValue
@@ -89,15 +89,20 @@ private final class DirectOnly: NSObject, URLSessionTaskDelegate {
         return request
     }
 
-    func request(_ path: String, method: HTTPMethod, body: Data?) async throws -> Data {
-        let cookies = await store.httpCookieStore.allCookies()
-        let request = try Self.makeRequest(path, method: method, body: body, cookies: cookies)
+    func request(_ path: String, method: HTTPMethod, body: Data?, key: String?) async throws -> Data {
+        var request = try Self.makeRequest(path, method: method, body: body, cookies: cookies)
+        if method != .get { request.setValue(key ?? UUID().uuidString, forHTTPHeaderField: "Idempotency-Key") }
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw APIError.unexpected }
         guard (200..<300).contains(http.statusCode) else {
             struct Problem: Decodable { let code: String? }
             let code = (try? JSONDecoder().decode(Problem.self, from: data))?.code
-            if http.statusCode == 401 || code == "csrf_token_invalid" { throw APIError.expired }
+            if http.statusCode == 401 || code == "csrf_token_invalid" {
+                if request.value(forHTTPHeaderField: "Cookie") == HTTPCookie.requestHeaderFields(with: cookies)["Cookie"] {
+                    await erase()
+                }
+                throw APIError.expired
+            }
             if code == "mfa_required" { throw APIError.secondFactor }
             throw APIError.service(http.statusCode, code)
         }
@@ -122,20 +127,28 @@ private final class DirectOnly: NSObject, URLSessionTaskDelegate {
         if http.statusCode == 202 { throw SignInError.checkEmail }
         guard let url = request.url else { throw APIError.unexpected }
         let received = Self.siteCookies(cookies?.cookies(for: url) ?? [])
-        guard let session = received.first(where: { $0.name == "session" && $0.isSecure && $0.isHTTPOnly }),
-              let csrf = received.first(where: { $0.name == "csrf" && $0.isSecure }) else { throw APIError.expired }
+        let credentials = try NativeSession(cookies: received)
         try Task.checkCancellation()
-        await store.httpCookieStore.setCookie(csrf)
-        await store.httpCookieStore.setCookie(session)
+        try SecureStorage.save(JSONEncoder().encode(credentials), as: NativeSession.key)
+        self.cookies = credentials.cookies
         return data
     }
 
     func erase() async {
-        // Der Webclient bewahrt die gerätegebundenen Chat-Schlüssel in IndexedDB auf.
-        // Ein normales Abmelden darf diesen Gerätespeicher nicht unwiderruflich löschen.
-        let transient = WKWebsiteDataStore.allWebsiteDataTypes().subtracting([WKWebsiteDataTypeIndexedDBDatabases])
-        await store.removeData(ofTypes: transient, modifiedSince: .distantPast)
+        cookies = []
+        SecureStorage.remove(NativeSession.key)
     }
+
+    func socket(_ path: String) throws -> URLSessionWebSocketTask {
+        var request = try Self.makeRequest(path, method: .get, body: nil, cookies: cookies)
+        guard let url = request.url, Routes.primary(url),
+              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw APIError.rejected }
+        parts.scheme = "wss"
+        request.url = parts.url
+        request.setValue(Routes.origin, forHTTPHeaderField: "Origin")
+        return session.webSocketTask(with: request)
+    }
+
 }
 
 @MainActor final class API {
@@ -154,10 +167,10 @@ private final class DirectOnly: NSObject, URLSessionTaskDelegate {
         images.removeAllObjects()
     }
 
-    func data(_ path: String, method: HTTPMethod = .get, body: Data? = nil) async throws -> Data {
+    func data(_ path: String, method: HTTPMethod = .get, body: Data? = nil, key: String? = nil) async throws -> Data {
         let current = generation
         do {
-            let data = try await transport.request(path, method: method, body: body)
+            let data = try await transport.request(path, method: method, body: body, key: key)
             try Task.checkCancellation()
             guard current == generation else { throw CancellationError() }
             return data

@@ -1,41 +1,29 @@
 # Ovateo für iPhone und iPad
 
-Die App verwendet SwiftUI und WebKit ab iOS 17. Die native Oberfläche ist auf Deutsch. Die eingebundenen Ovateo-Seiten verwenden die Sprache und die Einstellungen der Website. Die Bundle-ID ist `com.ovateo.members`. Die App greift auf das laufende Ovateo-System unter `https://ovateo.com` zu.
+Die Mitglieder-App läuft ab iOS 17 auf Deutsch. Sie stellt Daten der Ovateo-API in SwiftUI und UIKit dar. Die App-ID lautet `com.ovateo.members`. Das Projekt richtet sich an `https://ovateo.com`. Auch die Entwicklungsversion arbeitet mit diesem System.
 
-## Starten
+## Start und Tests
 
-1. Öffne `Ovateo.xcodeproj` in Xcode und wähle das Schema **Ovateo**.
-2. Wähle ein iPhone oder iPad als Simulator und drücke ⌘R. Es gibt keine zusätzlichen Paketabhängigkeiten.
-3. **Mit Apple fortfahren** öffnet Apples Systemdialog für die App-ID `com.ovateo.members`. Der Server prüft die einmalige Anfrage, den von Apple bestätigten Empfänger und das zugehörige Konto. Bei Google übernimmt eine `ASWebAuthenticationSession` die Kontoauswahl. Die App löst einen kurzlebigen Einmalcode mit dem lokalen PKCE-Verifier ein.
-4. Alternativ gibt es den Passkey-Dialog und die native E-Mail-Anmeldung. Öffne den E-Mail-Link auf dem Gerät oder kopiere ihn in der App unter **Link einfügen**. Falls nötig, bestätige die Anmeldung mit einem Authenticator-Code, einem Wiederherstellungscode oder einem Passkey.
-5. Nach der Anmeldung lässt sich unter **Profil → Benachrichtigungen → Push-Mitteilungen** die Zustellung für das Gerät aktivieren. Bestätige die Berechtigung in iOS. Die einzelnen Kanäle pro Creator werden mit der Web-App synchronisiert.
+Öffne `Ovateo.xcodeproj` in Xcode, wähle das Schema **Ovateo** und starte die App mit ⌘R. Swift Package Manager lädt Stripe PaymentSheet und WebRTC in den festgelegten Versionen. Die Projektdefinition liegt in `project.yml`. Erzeuge das Projekt nach Änderungen an Dateien oder Einstellungen mit `xcodegen generate` im Ordner `apps/ios` neu.
 
-Auch mit einem Konto mit eigener Creator-Seite öffnet die App die persönliche Mitgliederansicht. Das Studio, das Anlegen einer Creator-Seite, Team- und Verwaltungsbereiche sind ausgeschlossen. Welche Angebote und Inhalte ein Konto nutzen darf, bestimmt der Server.
+Mit ⌘U laufen die Tests. Sie verwenden isolierte Testdaten und erzeugen keine Buchungen, Zahlungen oder Nachrichten auf Ovateo. Die Bildschirmaufnahmen der Ansichten sind im Testbericht unter `RenderingTests` verfügbar. Die Tests für die Sitzungsverwaltung und das Postfach verwenden temporäre Sitzungen und neu erzeugte Schlüssel.
 
-## Funktionsumfang
+## Anmeldung und Daten
 
-- **Übersicht** zeigt neue Beiträge, eigene Creator, Vorschläge und Mitteilungen. Beiträge lassen sich aufklappen, mit einer Reaktion versehen und in der Leseliste speichern. Umfragen zeigen die vom Server gelieferten Antworten und Abstimmungsergebnisse.
-- **Entdecken** bietet Suche, Themen, Profile und Beiträge. Folgen und E-Mail-Updates lassen sich getrennt ändern. Die Creator-Seite führt zu den verfügbaren Angeboten, Mitgliedschaften, Foren und Chats.
-- **Bibliothek** enthält eine Suche, Filter nach Creator und Inhaltsart, Fortschritt, Leseliste, Podcasts und Bestellungen. Unter **Leseliste → Offline speichern** lassen sich Text und Bilder auf dem Gerät sichern. Entfernen aus der Leseliste, Abmelden und ein Sitzungswechsel entfernen die zugehörigen lokalen Kopien. Medienwiedergabe und Interaktionen benötigen eine Verbindung.
-- **Postfach** zeigt Einzelgespräche, Gruppen und ungelesene Nachrichten. Der Stift öffnet die Creator-Auswahl für eine neue Nachricht. Die App kennzeichnet verschlüsselte Gespräche in der Vorschau.
-- **Profil** bündelt Mitgliedschaften, Käufe und Belege, Bestellungen, Anfragen, Calls, Empfehlungen, Einladungen, Geschenke, Kontoeinstellungen, Datenexport und Kontolöschung. Wenn der Server **Mein Heft** freischaltet, erscheint es ebenfalls hier.
+- Apple und Passkeys verwenden `ASAuthorizationController`. Google öffnet den von iOS verwalteten Anmeldedialog über `ASWebAuthenticationSession`. Die Rückgabe ist an den jeweiligen Anmeldeversuch gebunden. Die App übernimmt daraus keine fremden Weiterleitungsziele.
+- Die E-Mail-Anmeldung unterstützt Universal Links und das Einfügen eines selbst angeforderten Links. Den Spam-Schutz implementiert `Core/SignIn.swift` mit CryptoKit nach dem Protokoll aus `packages/core/src/proof.ts`.
+- Die App lädt das eigene Konto über `/v1/me`. Bei aktiviertem zweiten Faktor folgt die Bestätigung vor der Freigabe. Sitzung und CSRF-Wert liegen gerätegebunden im Schlüsselbund. Anfragen mit Sitzungsdaten bleiben auf der Hauptdomain und folgen keinen Weiterleitungen.
+- Nach dem Wechsel von einer älteren Version ist eine erneute Anmeldung nötig. Bereits gemerkte Beiträge bleiben im Konto. Für den Offlinezugriff müssen sie erneut gespeichert werden. Der Offline-Speicher verwendet strukturierte Beitragsdaten und Bilder mit iOS-Dateischutz.
+- Für verschlüsselte Nachrichten muss ein bereits registrierter Schlüssel über eine passwortgeschützte `.ovkey`-Sicherung vom bisherigen Gerät importiert werden. Die App speichert private Schlüssel im Schlüsselbund. Sie ersetzt bestehende Schlüssel nicht automatisch. Bei einer Änderung der Empfänger ist eine Bestätigung erforderlich.
 
-Über **Profil → Alle Mitgliederbereiche** sind auch die vollständigen Mitgliederansichten der Website erreichbar. Die App nutzt für erweiterte Beitragsdetails, Kommentare, Gesprächsverläufe, Käufe, Kurse, Medien, Calls und Kontoverwaltung die bestehenden Ovateo-Seiten in WebKit. Externe Links werden erst nach Bestätigung an iOS übergeben. Der gemeinsame WebKit-Cookiespeicher hält die Sitzung. Die native API sendet Änderungen mit dem CSRF-Merkmal an die Ovateo-Hauptdomain. Beim Abmelden bleibt der vom Webclient benutzte IndexedDB-Gerätespeicher für verschlüsselte Chats erhalten.
+## Integration und Betrieb
 
-## Entwicklung und Tests
+- Die Freigaben für Universal Links und Passkeys liegen unter `https://ovateo.com/.well-known/apple-app-site-association`. Für die Signierung ist das Entwicklungsteam CY2659G6Q3 eingestellt.
+- Debug nutzt die APNs-Sandbox. Der Release-Build benötigt ein Produktionsprofil. Der Server verwendet `APNS_ENABLED=1`, der Worker `APNS_TEAM_ID`, `APNS_SANDBOX_KEY_ID`, `APNS_PRODUCTION_KEY_ID` und `APNS_KEY_DIR`. Die beiden privaten Schlüssel liegen ausschliesslich auf dem Server.
+- Audio und Video verwenden AVKit. Anrufe nutzen WebRTC. Kamera und Mikrofon werden beim Beitritt angefragt. Verweise auf externe Angebote können auf Wunsch des Mitglieds die zuständige iOS-App öffnen.
+- Stripe PaymentSheet übernimmt die Karteneingabe. Das SDK kann bei einer Zahlung eine separate Bankbestätigung anfordern. Die aktuelle Konfiguration verwendet den Stripe-Testmodus. Vor einer Verteilung müssen der Vertriebsweg für digitale Inhalte, der Zahlungsmodus und echte Geräteabläufe geprüft werden.
+- Die vier Rechtstexte werden für die Anzeige mit SwiftUI aus den veröffentlichten deutschen Texten erzeugt. Bei Änderungen der Texte, Betreiberdaten oder des öffentlichen Stripe-Schlüssels im Repository-Stamm `pnpm exec tsx apps/ios/Scripts/member-resources.ts /pfad/zur/konfiguration.json` ausführen. Die Eingabe enthält nur die öffentlichen Felder `operator` für die rechtlichen Angaben und `key` für den veröffentlichbaren Stripe-Schlüssel. Anschliessend die App neu bauen.
 
-Das Projekt lässt sich direkt öffnen. Die Projektstruktur wird über `project.yml` gepflegt. Nach Änderungen an der Dateistruktur oder den Build-Einstellungen im Ordner `apps/ios` mit `xcodegen generate` neu erzeugen. Das Modul für den Spam-Schutz der E-Mail-Anmeldung stammt aus dem gemeinsamen Webclient. Bei Änderungen an `packages/core/src/proof.ts` nach der Installation der Workspace-Abhängigkeiten `bash Scripts/refresh-email-proof.sh` ausführen. Es läuft lokal ohne Zugriff auf E-Mail-Adresse oder Cookies.
+## Prüfung mit einem Mitgliedskonto
 
-Tests mit ⌘U ausführen. Die Testdaten und die dafür verwendete Netzwerkimplementierung liegen ausschliesslich im Testtarget. Die sechs gerenderten Ansichten hängen im Testbericht unter `RenderingTests`. Der Test erzeugt weder Live-Konten noch Buchungen, Käufe oder Nachrichten. Ohne eigene Zugangsdaten lassen sich Anmeldung und Registrierung bis zum E-Mail-Versand prüfen.
-
-## Betrieb
-
-- Automatische Signierung im Team CY2659G6Q3, Apple-Anmeldung mit der bestehenden Haupt-App gruppiert. Die Apple-Entwicklerdaten liegen nur auf dem Server. Die API verwendet die App-ID als Empfänger für native Codes und die Services-ID für die Web-Anmeldung.
-- Für Universal Links und Passkeys liefert `https://ovateo.com/.well-known/apple-app-site-association` die Zuordnung. Die App akzeptiert für die Anmeldung nur gültige Links der Hauptdomain und ignoriert externe Rücksprungziele.
-- Die API benötigt `APNS_ENABLED=1`. Der Worker verwendet `APNS_TEAM_ID`, `APNS_SANDBOX_KEY_ID`, `APNS_PRODUCTION_KEY_ID` und `APNS_KEY_DIR`. Darin müssen die beiden Schlüssel als `<Key-ID>.p8` schreibgeschützt verfügbar sein. Private Schlüssel gehören weder in die App noch ins Repository.
-- Debug nutzt die APNs-Sandbox und ein Entwicklungsprofil. Für die Verteilung ist eine mit dem Produktionsprofil signierte Release-Version erforderlich. Die Registrierung gilt für die aktive Sitzung, private Nachrichten enthalten im Push keine Nachrichtenvorschau.
-
-## Vor der Verteilung
-
-- Auf dem Gerät mit einem autorisierten Konto die Anmeldung und den zweiten Faktor abschliessen, Push aktivieren und Zustellung sowie Öffnen einer echten Mitteilung prüfen. Geschützte Inhalte, verschlüsselte Gespräche, Downloads, Kamera und Mikrofon in einem Call mit Testkonten prüfen.
-- Digitale Käufe führen zu den bestehenden Webabläufen. StoreKit ist nicht integriert. Vor einer Einreichung das Kaufmodell für die vorgesehenen Vertriebsregionen anhand der [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) prüfen. Zahlungs- und Rückkehrabläufe in der vorgesehenen Testumgebung testen.
+Vor der Verteilung die tatsächliche Anmeldung, zweiten Faktor, Push-Zustellung und Navigation nach dem Antippen einer Mitteilung prüfen. Mit dafür vorgesehenen Konten zusätzlich Mitgliedschaften, Zugriff auf gesperrte Inhalte, Downloads, Schlüsselimport, Gruppenchat, Anrufe und den vollständigen Bezahlvorgang im Testmodus durchspielen. Die automatisierten Tests decken diese externen Dienste nur über ihre Schnittstellen ab.

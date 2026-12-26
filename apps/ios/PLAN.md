@@ -1,31 +1,29 @@
 # Ovateo für Mitglieder
 
-## Ziel und Grenzen
+## Ziel
 
-Die App öffnet den persönlichen Mitgliederbereich eines Ovateo-Kontos. Ein kostenpflichtiges Abo ist dafür wie im Web keine Voraussetzung. Bei Konten mit eigener Creator-Seite bleibt ausschliesslich die Mitgliederansicht erreichbar. Es gibt keinen Wechsel ins Studio, ins Team, in die Moderation oder in die Administration. Die API entscheidet über jeden geschützten Inhalt.
+Eine eigenständige App für den Mitgliederbereich ab iOS 17. Ein kostenloses Konto reicht für den Einstieg. Die API entscheidet über Zugriffsrechte, Freischaltungen und geschützte Medien. Das Creator-Studio, Teamverwaltung und Administration gehören nicht zum Navigationsumfang.
 
-## Umsetzung in Reihenfolge
+## Umsetzung
 
-1. Ein eigenständiges SwiftUI-Projekt für iOS ab 17 mit dem Ovateo-Logo und den vorhandenen Bildmotiven anlegen.
-2. Anmeldung und Registrierung als native Ansichten mit Apple-Systemdialog, Google-Anmeldung, E-Mail und Passkeys umsetzen. Universal Links, zweiten Faktor, Sitzungsverlust und Abmeldung berücksichtigen. Erst nach erfolgreichem Abruf des eigenen Kontos wird der Mitgliederbereich sichtbar. Keine Zugangsdaten in Einstellungen, Protokollen oder im Build.
-3. Die fünf Tabs mit eigenen Navigationsverläufen an die bestehende v1-API anbinden. Suchen, Filter, Ladezustände, leere Listen, erneute Versuche, Aktualisieren und weitere Ergebnisse berücksichtigen. Bei Änderungen den Zustand zwischen Tabs und Webansichten abgleichen.
-4. Vertiefende Abläufe innerhalb der App mit dem bestehenden Webclient umsetzen, einschliesslich Medien, verschlüsselter Gruppen und Live-Terminen. Ziele auf Mitgliederfunktionen einschränken. Externe Seiten getrennt öffnen.
-5. Routen, Anmeldung, API-Verträge und Änderungen mit isolierten Tests prüfen. Einen Debug- und Release-Build erstellen. Die App im iPhone-Simulator starten, die Darstellung kontrollieren und die Grenzen der geprüften Abläufe dokumentieren.
+1. Alle Einstiege über Tabs, Apple-Anmeldung, E-Mail, Universal Links und Push erfassen. Die Anmeldung vor dem ersten Zugriff auf persönliche Daten prüfen.
+2. Sitzung, Datenabruf, Schlüsselbund und Offline-Speicher vom Browser entkoppeln. Erlaubte Links auf native Ziele abbilden.
+3. Die fünf Tabs und Detailansichten in SwiftUI umsetzen. Für Medien, Anrufe, Anmeldungen und Zahlungen die vorgesehenen iOS-Schnittstellen und SDKs verwenden.
+4. Interoperabilität der Nachrichten und Schlüsselsicherungen prüfen, die Ansichten im Simulator aufrufen und das signierte Entwicklungsprofil auf dem iPhone testen.
 
-## Funktionszuordnung
+## Mitgliederfunktionen
 
-| Tab | Nativ | Integrierte Ovateo-Seiten |
-| --- | --- | --- |
-| Übersicht | Eigene Creator, Feed, Vorschläge, Reaktionen, Umfragen, Leseliste, Mitteilungen | Beitragsdetails, Medien, Kommentare, Melden |
-| Entdecken | Suche, Themen, Creator-Profil, Folgen und Entfolgen, E-Mail-Einwilligung | Creator-Seite, Angebote, Forum, Chat, Mitgliedschaft und Kontakt |
-| Bibliothek | Inhalte, Suche, Filter, Fortschritt und Leseliste | Kurse, Produkte, Podcasts, Downloads und Bestellungen |
-| Postfach | Übersicht über Gespräche und Gruppen | Einzelgespräche, Gruppen, Anhänge und neue Nachrichten |
-| Profil | Kontoübersicht, Push, Einstellungen pro Creator, Zugänge und Abmeldung | Mitgliedschaften, Käufe, Anfragen, Calls, Empfehlungen, optional Mein Heft, Profil, Darstellung, Sicherheit, Geräte, Zahlungsarten, Datenschutz inklusive Export und Kontolöschung, Hilfe und Rechtliches |
+| Tab | Funktionen |
+| --- | --- |
+| Übersicht | Persönlicher Feed, Vorschläge, Beiträge, Medien, Reaktionen, Umfragen, Kommentare, Leseliste und Mitteilungen |
+| Entdecken | Suche, Themen, Creator-Profile, Folgen, E-Mail-Updates, Angebote, Link-Seiten, Forum, Wiki und Chat |
+| Bibliothek | Filter, Fortschritt, Leseliste, Offline-Beiträge, Kurse, Quiz, Produkte, Downloads und Podcasts |
+| Postfach | Gespräche, Gruppen, Schlüsselübertragung, verschlüsselte Nachrichten, Reaktionen und Anhänge |
+| Profil | Mitgliedschaften, Käufe, Belege, Bestellungen, Anfragen, Calls, Einladungen, Geschenke, Mein Heft, Einstellungen, Push, Sicherheit, Zahlungsarten, Export, Kontolöschung, Hilfe und Rechtliches |
 
 ## Abnahme
 
-- Start ohne gültige Sitzung zeigt ausschliesslich die Anmeldung mit Registrierung und Rechtstexten.
-- Nur vertrauenswürdige Ovateo-Ziele erhalten Sitzung und CSRF-Schutz. Ein abgelaufener Zugang sperrt die Mitgliederansicht.
-- Folgeaktionen und Leseliste übernehmen den vom Server bestätigten Zustand. Gesperrte Inhalte bleiben geschützt.
-- Tests lösen weder Zahlungen noch Nachrichten oder Anmeldungen an fremde Adressen aus.
-- Die Auslieferung über den App Store ist ein eigener Schritt. Vor der Einreichung sind der echte Kontotest, die Push-Zustellung auf dem Gerät und der Vertriebsweg für digitale Käufe zu prüfen.
+- Die Ovateo-Oberfläche verwendet keine eingebetteten Webseiten. Der Apple-Button ruft die iOS-Autorisierung auf. Nach abgeschlossener Anmeldung öffnet sich die Tab-Ansicht.
+- Bei einer abgelaufenen Sitzung sperrt die App den Mitgliederbereich. Beim Abmelden entfernt sie die Sitzung und lokale Lesekopien.
+- Tests verwenden eigene Daten. Ein persönlicher Apple- oder Google-Zugang, die Push-Erlaubnis und ein Zahlungsauftrag werden dabei nicht vorausgesetzt.
+- Geräteprüfungen mit echten Mitgliedsdaten, Push-Zustellung, Audio und Video sowie Testzahlungen ergänzen die automatisierten Tests vor der Verteilung.

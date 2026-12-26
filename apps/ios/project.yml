@@ -14,11 +14,22 @@ settings:
     TARGETED_DEVICE_FAMILY: '1,2'
     SUPPORTS_MACCATALYST: NO
     GENERATE_INFOPLIST_FILE: YES
+packages:
+  WebRTC:
+    url: https://github.com/stasel/WebRTC.git
+    exactVersion: 159.0.0
+  Stripe:
+    url: https://github.com/stripe/stripe-ios.git
+    exactVersion: 27.2.0
 targets:
   Ovateo:
     type: application
     platform: iOS
     sources: [Ovateo]
+    dependencies:
+      - package: WebRTC
+      - package: Stripe
+        product: StripePaymentSheet
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ovateo.members

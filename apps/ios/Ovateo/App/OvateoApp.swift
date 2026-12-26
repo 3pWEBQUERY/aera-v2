@@ -85,11 +85,17 @@ struct RootView: View {
             deliverPending()
             if session.phase == .signedIn { Task { await session.verify() } }
         }) { page in
-            Browser(page: page)
+            MemberSheet(page: page, session: session)
                 .id(page.id)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.hidden)
         }
+        .environment(\.openURL, OpenURLAction { url in
+            guard Routes.belongsToOvateo(url) else { return .systemAction }
+            guard Routes.allowed(url), session.phase == .signedIn else { return .discarded }
+            session.present(url, "Ovateo")
+            return .handled
+        })
         .problem($session.issue)
     }
 

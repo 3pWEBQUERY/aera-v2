@@ -18,12 +18,43 @@ import XCTest
         let previous = scene.windows.first(where: \.isKeyWindow)
         defer { window.isHidden = true; previous?.makeKeyAndVisible() }
         let creator = Creator(id: "c", handle: "lina", name: "Lina Keller")
+        transport.responses["/v1/creators/lina/posts?slug=druck"] = "{\"items\":[\(TestTransport.post)]}"
+        transport.responses["/v1/orders"] = #"{"items":[{"id":"123","status":"paid","creator":{"name":"Lina Keller"},"items":[{"label":"Siebdruck"}],"total":{"amount_minor":4500,"currency":"CHF"}}]}"#
+        transport.responses["/v1/library/courses/abc"] = #"{"name":"Siebdruck","lesson_count":3,"completed_count":1,"modules":[{"name":"Technik","lessons":[{"id":"lesson","title":"Material","completed":true}]}]}"#
+        transport.responses["/v1/subscriptions"] = #"{"items":[]}"#
+        transport.responses["/v1/me/sessions"] = #"{"items":[{"id":"device","current":true,"user_agent":"iPhone"}]}"#
+        transport.responses["/v1/creators/lina/forums"] = #"{"items":[{"id":"community","name":"Atelier","can_read":true,"kind":"forum"}]}"#
+        transport.responses["/v1/bookings?as=fan"] = #"{"items":[]}"#
+        transport.responses["/v1/me/payment-methods"] = #"{"items":[]}"#
+        transport.responses["/v1/me/passkeys"] = #"{"items":[]}"#
+        transport.responses["/v1/me/notification-prefs"] = #"{"creators":[],"prefs":[]}"#
+        transport.responses["/v1/creators/lina?page=links"] = #"{"creator":{"id":"c","handle":"lina","name":"Lina Keller"},"page":{"settings":{"intro":"Mein Atelier"},"sections":[{"kind":"link","content":{"url":"https://example.test","title":"Atelier"}}]}}"#
+        transport.responses["/v1/link-bookings/view"] = #"{"status":"booked","title":"Atelierbesuch","creator_name":"Lina Keller","starts_at":"2027-01-04T15:00:00Z"}"#
+        transport.responses["/v1/creators/lina/forums/atelier/wiki"] = #"{"wiki":{"blocks":[{"kind":"heading","content":{"text":"Regeln"}}]}}"#
+        func destination(_ path: String) throws -> AnyView {
+            let url = try XCTUnwrap(Routes.url(path))
+            return AnyView(NavigationStack { MemberDetail(url: url, title: "Ovateo") })
+        }
         let cases: [(String, AnyView, String)] = [
             ("Übersicht", AnyView(MemberTabs(user: member, api: session.api, shelf: session.shelf)), "/v1/feed?limit=10"),
             ("Entdecken", AnyView(NavigationStack { DiscoveryView() }), "/v1/creators?limit=24"),
             ("Creator", AnyView(NavigationStack { CreatorView(original: creator) }), "/v1/creators/lina"),
             ("Bibliothek", AnyView(NavigationStack { LibraryView() }), "/v1/library?limit=24"),
             ("Postfach", AnyView(NavigationStack { InboxView() }.environment(\.scenePhase, .active)), "/v1/conversations?as=fan&filter=all&groups=1&limit=24"),
+            ("Beitrag", try destination("/c/lina/beitrag/druck"), "/v1/creators/lina/posts?slug=druck"),
+            ("Geräte", try destination("/konto/geraete"), "/v1/me/sessions"),
+            ("Einkäufe", try destination("/bestellungen"), "/v1/orders"),
+            ("Kurs", try destination("/bibliothek/kurs/abc"), "/v1/library/courses/abc"),
+            ("Mitgliedschaften", try destination("/mitgliedschaften"), "/v1/subscriptions"),
+            ("Community", try destination("/c/lina/forum"), "/v1/creators/lina/forums"),
+            ("Links", try destination("/c/lina/links"), "/v1/creators/lina?page=links"),
+            ("Wiki", try destination("/c/lina/forum/atelier/wiki"), "/v1/creators/lina/forums/atelier/wiki"),
+            ("Termin", try destination("/termin#test"), "/v1/link-bookings/view"),
+            ("Calls", try destination("/calls"), "/v1/bookings?as=fan"),
+            ("Zahlungsarten", try destination("/konto/zahlungsarten"), "/v1/me/payment-methods"),
+            ("Sicherheit", try destination("/konto/sicherheit"), "/v1/me/passkeys"),
+            ("Push", try destination("/konto/benachrichtigungen"), "/v1/me/notification-prefs"),
+            ("Rechtliches", try destination("/impressum"), "/v1/me"),
             ("Profil", AnyView(NavigationStack { ProfileView(user: member) }), "/v1/me")
         ]
         for (index, page) in cases.enumerated() {

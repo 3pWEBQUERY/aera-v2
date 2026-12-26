@@ -1,5 +1,5 @@
 import SwiftUI
-import WebKit
+
 
 struct OfflineView: View {
     @Environment(Session.self) private var session
@@ -23,23 +23,45 @@ struct OfflineView: View {
     }
 }
 
-struct OfflineArticle: UIViewRepresentable {
-    let url: URL
-    func makeCoordinator() -> Coordinator { Coordinator() }
-    func makeUIView(context: Context) -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        config.defaultWebpagePreferences.allowsContentJavaScript = false
-        let view = WKWebView(frame: .zero, configuration: config)
-        view.navigationDelegate = context.coordinator
-        view.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
-        return view
+struct OfflineContent: Codable {
+    struct Paragraph: Codable {
+        let kind: String
+        let text: String
+        let spoiler: Bool
     }
-    func updateUIView(_ view: WKWebView, context: Context) {}
-    final class Coordinator: NSObject, WKNavigationDelegate {
-        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            decisionHandler(action.request.url?.isFileURL == true && action.navigationType == .other ? .allow : .cancel)
+    let title: String
+    let author: String
+    var paragraphs: [Paragraph]
+    var images: [String]
+}
+
+struct OfflineArticle: View {
+    let url: URL
+    @State private var content: OfflineContent?
+    @State private var failed = false
+    var body: some View {
+        ScrollView {
+            if let content {
+                LazyVStack(alignment: .leading, spacing: 16) {
+                    Text(content.author).font(.subheadline).foregroundStyle(.secondary)
+                    Text(content.title).font(.largeTitle.bold())
+                    ForEach(content.images.indices, id: \.self) { i in
+                        if content.images[i] == "bild-\(i).jpg",
+                           let image = UIImage(contentsOfFile: url.deletingLastPathComponent().appending(path: content.images[i]).path) {
+                            Image(uiImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 14))
+                        }
+                    }
+                    ForEach(content.paragraphs.indices, id: \.self) { i in
+                        let block = content.paragraphs[i]
+                        if block.spoiler { DisclosureGroup("Spoiler anzeigen") { Text(block.text) } }
+                        else { Text(block.text).font(block.kind == "heading" ? .title2.bold() : .body).lineSpacing(4) }
+                    }
+                }.textSelection(.enabled).padding(22).frame(maxWidth: 720)
+            } else if failed { ContentUnavailableView("Download nicht verfügbar", systemImage: "doc.badge.ellipsis") }
+            else { ProgressView() }
+        }.task {
+            do { content = try JSONDecoder().decode(OfflineContent.self, from: Data(contentsOf: url)) }
+            catch { failed = true }
         }
     }
 }

@@ -129,7 +129,7 @@ struct PostCard: View {
     private func open() { session.open(creator.post(post.slug), post.title) }
 }
 
-private struct ReactionPicker: View {
+struct ReactionPicker: View {
     let post: Post
     @Environment(Community.self) private var community
     private let choices = ["❤️", "👏", "🔥", "😂", "😮"]
@@ -161,7 +161,7 @@ private struct ReactionPicker: View {
     }
 }
 
-private struct PollCard: View {
+struct PollCard: View {
     let post: Post
     let poll: Post.Poll
     @Environment(Community.self) private var community

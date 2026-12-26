@@ -49,7 +49,7 @@ struct LoginAttempt {
     }
 }
 
-private extension Data {
+extension Data {
     var base64URL: String {
         base64EncodedString().replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")

@@ -41,7 +41,7 @@ import XCTest
     }
     func sessionMarker() async -> String? { marker }
     func erase() async { erased = true; marker = nil }
-    func request(_ path: String, method: HTTPMethod, body: Data?) async throws -> Data {
+    func request(_ path: String, method: HTTPMethod, body: Data?, key: String?) async throws -> Data {
         calls.append(Call(method: method, path: path, body: body))
         if let error = failures[path] { throw error }
         if method != .get { return Data((responses[path] ?? "").utf8) }
@@ -257,7 +257,9 @@ import XCTest
         await members.toggleBookmark(TestTransport.id)
         XCTAssertTrue(transport.calls.contains { $0.method == .put && $0.path.hasSuffix(TestTransport.id) })
         let item = try XCTUnwrap(members.saved.first)
-        transport.responses["/leseliste/offline/" + item.id + "?stand=1793786400000"] = #"<main id="inhalt"><img src="/v1/images/test/display"></main>"#
+        transport.responses["/v1/creators/lina/posts?slug=druck"] = """
+        {"items":[{"id":"\(item.id)","title":"Ein Motiv","has_access":true,"media":[{"kind":"image","id":"test"}],"blocks":[{"kind":"paragraph","content":{"text":"Einleitung"}}]}]}
+        """
         transport.responses["/v1/images/test/display"] = "picture"
         await shelf.save(item, api: session.api)
         let path = try XCTUnwrap(shelf.article(item), shelf.error ?? "Download")
