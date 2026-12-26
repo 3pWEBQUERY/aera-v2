@@ -126,6 +126,28 @@
 .cp-tabs a:focus-visible {
   outline-offset: -2px;
 }
+.cp-tabs a[target] {
+  display: flex;
+  gap: 5px;
+}
+.cp-tabs-edit {
+  position: sticky;
+  right: 0;
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+  padding: 4px 0 5px 12px;
+  background: linear-gradient(90deg, transparent, var(--canvas) 12px);
+}
+.layout-split .cp-main > .cp-tabs {
+  margin-top: 0;
+  min-width: 0;
+  background: var(--surface);
+}
+.layout-split .cp-main:has(> .cp-tabs) > section {
+  scroll-margin-top: calc(var(--head, var(--top, 0px)) + 70px);
+}
 .layout-banner .cp-main {
   gap: 46px;
   padding: 32px 0 0;

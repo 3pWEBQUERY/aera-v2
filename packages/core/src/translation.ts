@@ -59,7 +59,7 @@ export function mapTexts<T extends object>(content: T, change: (text: string) =>
     // Die Datenbank ordnet Felder nach ihrer Länge.
     sorted(content).map(([key, value]) => {
       if (typeof value === 'string' && KEYS.includes(key)) return [key, change(value)];
-      if (key === 'items' && Array.isArray(value))
+      if ((key === 'items' || key === 'menu') && Array.isArray(value))
         return [
           key,
           value.map((item: unknown) =>
