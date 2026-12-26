@@ -1,5 +1,33 @@
 import { expect, expectAccessible, openArea, shot, test } from './helpers';
 
+test('markiert die fünf Beta-Bereiche in Navigation und Seitentitel', async ({ page, isMobile }) => {
+  test.setTimeout(90_000);
+  await openArea(page);
+  const heading = page.getByRole('heading', { level: 1 });
+  const status = heading.getByRole('img', { name: 'Beta' });
+  const studio = ['/studio/vereinsheft', '/studio/links', '/studio/domain'];
+  const fan = ['/mein-heft', '/calls'];
+  for (const path of [...studio, ...fan]) {
+    await page.goto(path);
+    await expect(status).toBeVisible();
+    await expect(status).toHaveCSS('width', '54px');
+    await expect(status).toHaveCSS('height', '20px');
+    await shot(page, 'beta-' + path.split('/').pop());
+  }
+
+  const fanMenu = page.locator(isMobile ? '.owned' : '.side-nav');
+  for (const href of fan) await expect(fanMenu.locator(`a[href="${href}"] .beta-badge`)).toBeVisible();
+  await expect(fanMenu.locator('.beta-badge')).toHaveCount(fan.length);
+
+  await page.goto('/studio');
+  await expect(status).toHaveCount(0);
+  if (isMobile) await page.getByRole('button', { name: 'Mehr', exact: true }).click();
+  const nav = page.locator(isMobile ? '.more-list' : '.side-nav');
+  await nav.getByRole('button', { name: 'Deine Seite' }).click();
+  for (const href of studio) await expect(nav.locator(`a[href="${href}"] .beta-badge`)).toBeVisible();
+  await expect(nav.locator('.beta-badge')).toHaveCount(studio.length);
+});
+
 test('klappt die Seitenleiste und ihre Kategorien ein und merkt es sich', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Auf dem Handy gibt es unten eine Leiste.');
   test.setTimeout(90_000);
@@ -58,6 +86,9 @@ test('klappt die Seitenleiste und ihre Kategorien ein und merkt es sich', async 
   await nav.getByRole('link', { name: 'Start' }).focus();
   await page.keyboard.press('Tab');
   await expect(tip).toHaveText('Inhalte');
+  await group('Deine Seite').click();
+  await expect(nav.locator('a[href="/studio/links"] .beta-badge')).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // Eine Kategorie öffnet ihre Punkte daneben, die unterste ganz im Fenster.
   await page.setViewportSize({ width: 1280, height: 620 });

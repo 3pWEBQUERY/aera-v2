@@ -84,7 +84,7 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 | Funktion | Code | Test | Stand |
 |---|---|---|---|
 | Repository, Vorgaben, Design, API, Worker, Medien, Zahlungen, Rollen, laufende Änderungen | README, Web-AGENTS, area, team, checkout, admin-platform | Sichtung, Build | Geprüft |
-| Studio-Bereich, Opt-in, Hauptheft, Heftwechsel, Titel, Farben, Cover | studio, app/studio/football-manager | B | Heft angelegt, Feldgrafik über den bestehenden Upload gespeichert und in der Vorschau geladen. |
+| Studio-Bereich, Opt-in, Hauptheft, Heftwechsel, Titel, Farben, Cover | studio, app/studio/vereinsheft | B | Heft angelegt, Feldgrafik über den bestehenden Upload gespeichert und in der Vorschau geladen. |
 | Teambefugnisse für Redaktion, Finanzen und Moderation, Freigabe durch Inhaber | studio, lib/area, lib/team, API/studio | I, A15, [Teamtest](../../apps/web/e2e/team.spec.ts) | Inhaber, Redaktion, Moderation und Finanzen mit erlaubten und untersagten Aktionen geprüft. Teammenü und Direktzugriff vor, während und nach der Freigabe auf Desktop und Handy geprüft. |
 | Öffentliche Seite, Profil, FM-Subdomain, Hauptdomain | proxy, components/site, app/fm, app/c | B und lokale HTTP-Aufrufe | Geprüft lokal. Öffentliche Domain nicht geändert |
 | Bestehende eigene Domains und geteilte Adresse je Karriere | proxy, studio, reader | B, Sichtung | Eigener Testhost und FM-Subdomain mit derselben Ausgabe und Rückzug auf Desktop und Mobil geprüft. [Web-App-Routen](../../packages/core/src/page.test.ts) mit Folge und Sprungziel getestet. [nginx-Vorlage](../../deploy/vps/ovateo-fm.conf) vorbereitet. Öffentliches TLS offen. |

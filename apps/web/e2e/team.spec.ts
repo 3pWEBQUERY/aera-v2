@@ -118,7 +118,7 @@ test('lädt ins Team ein, und jede Rolle sieht nur ihren Teil', async ({ page, b
     '/studio/rundnachrichten',
     '/studio/empfehlungen',
     '/studio/aktionsseiten',
-    '/studio/football-manager',
+    '/studio/vereinsheft',
   ]) {
     await helper.goto(path);
     await expect(helper).toHaveURL('/studio');
@@ -128,9 +128,9 @@ test('lädt ins Team ein, und jede Rolle sieht nur ihren Teil', async ({ page, b
   await send(page, 'POST', '/fm/studio', { op: 'enable', enabled: true });
   await send(page, 'POST', '/fm/studio', { op: 'book', input: { title: 'Heimspiel', slug: 'heimspiel' } });
   await helper.reload();
-  const football = menu.getByRole('link', { name: 'Football Manager', exact: true });
+  const football = menu.getByRole('link', { name: 'Vereinsheft', exact: true });
   await football.click();
-  await expect(helper).toHaveURL('/studio/football-manager');
+  await expect(helper).toHaveURL('/studio/vereinsheft');
   await expect(helper.locator('.fm-tabs').getByRole('button')).toHaveText(['Moderation']);
   await send(page, 'POST', '/fm/studio', { op: 'enable', enabled: false });
   await helper.reload();

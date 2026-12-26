@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { AreaData } from '@/lib/area';
 import { useArea } from '../area/area';
 import { AccountMenu, CreateMenu, ViewLinks, Views } from '../area/head';
+import { BetaBadge } from '../beta-badge';
 import { Dialog } from '../dialog';
 import { NoticeBell } from '../fan-notices';
 import { useMessages } from '../i18n';
@@ -63,6 +64,7 @@ interface Item {
   key: StudioView;
   href: string;
   icon: IconName;
+  beta?: boolean;
 }
 const ITEMS: Record<StudioView, Item> = {
   start: { key: 'start', href: '/studio', icon: 'home' },
@@ -70,7 +72,7 @@ const ITEMS: Record<StudioView, Item> = {
   comments: { key: 'comments', href: '/studio/kommentare', icon: 'text' },
   calendar: { key: 'calendar', href: '/studio/kalender', icon: 'calendar' },
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
-  football: { key: 'football', href: '/studio/football-manager', icon: 'target' },
+  football: { key: 'football', href: '/studio/vereinsheft', icon: 'target', beta: true },
   highlights: { key: 'highlights', href: '/studio/highlights', icon: 'video' },
   courses: { key: 'courses', href: '/studio/kurse', icon: 'education' },
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
@@ -96,11 +98,11 @@ const ITEMS: Record<StudioView, Item> = {
   design: { key: 'design', href: '/studio/design', icon: 'art' },
   postDisplay: { key: 'postDisplay', href: '/studio/beitragsansicht', icon: 'posts' },
   avatars: { key: 'avatars', href: '/studio/avatare', icon: 'smile' },
-  links: { key: 'links', href: '/studio/links', icon: 'link' },
+  links: { key: 'links', href: '/studio/links', icon: 'link', beta: true },
   seo: { key: 'seo', href: '/studio/suche', icon: 'search' },
   languages: { key: 'languages', href: '/studio/sprachen', icon: 'globe' },
   tracking: { key: 'tracking', href: '/studio/kurzlinks', icon: 'external' },
-  domain: { key: 'domain', href: '/studio/domain', icon: 'page' },
+  domain: { key: 'domain', href: '/studio/domain', icon: 'page', beta: true },
   referral: { key: 'referral', href: '/studio/werben', icon: 'community' },
   recommend: { key: 'recommend', href: '/studio/empfehlungen', icon: 'share' },
   collab: { key: 'collab', href: '/studio/kooperationen', icon: 'community' },
@@ -234,6 +236,7 @@ export function Shell({
   const {
     studio: t,
     area,
+    fm,
     promos,
     goals,
     highlights,
@@ -273,7 +276,7 @@ export function Shell({
   const status = user.team ? t.inTeam : t.pageStatus[creator.status];
   const nameOf = (key: StudioView) =>
     key === 'football'
-      ? 'Football Manager'
+      ? fm.title
       : key === 'tariff'
         ? t.tariff.title
         : key === 'promos'
@@ -289,12 +292,10 @@ export function Shell({
                   : t[key];
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
-  const item = ({ key, href, icon }: Item): NavItem => ({
-    key,
-    href,
-    icon,
-    name: nameOf(key),
-    news: key === 'inbox' && unread ? t.unread : undefined,
+  const item = (entry: Item): NavItem => ({
+    ...entry,
+    name: nameOf(entry.key),
+    news: entry.key === 'inbox' && unread ? t.unread : undefined,
   });
   const parts = groups.flatMap(({ group, items }): NavPart[] =>
     // Für einen einzigen Punkt lohnt sich keine Kategorie.
@@ -369,7 +370,10 @@ export function Shell({
           </Link>
         )}
         <div className="heading">
-          <h1>{title ?? nameOf(view)}</h1>
+          <h1>
+            {title ?? nameOf(view)}
+            {ITEMS[view].beta && <BetaBadge />}
+          </h1>
           {beside}
           <div className="heading-actions">
             {actions}

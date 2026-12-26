@@ -6,6 +6,7 @@ import { MEMBER_HOME } from '@/lib/paths';
 import { getMessages, serverApi } from '@/lib/server';
 import type { NoticePage } from '@/lib/community';
 import type { User } from '@/lib/types';
+import { BetaBadge } from './beta-badge';
 import { Brand } from './brand';
 import { LanguageSwitch } from './i18n';
 import { initials } from './creator-page';
@@ -44,6 +45,7 @@ const ITEMS: { key: Exclude<FanView, 'notices'>; href: string; icon: IconName }[
 
 /** Auf dem Handy teilen sich diese sechs einen Platz in der unteren Leiste und haben oben eine Auswahl. */
 const OWNED: FanView[] = ['football', 'library', 'memberships', 'purchases', 'requests', 'calls', 'refer'];
+const isBeta = (view: FanView) => view === 'football' || view === 'calls';
 
 /** Rahmen des Fan-Bereichs: Seitenleiste wie im Studio, auf dem Handy eine untere Leiste. */
 export async function FanShell({
@@ -74,10 +76,16 @@ export async function FanShell({
     <Link key={item.key} href={item.href} className="nav-item" aria-current={here ? 'page' : undefined}>
       <Icon name={item.icon} />
       {t[item.key]}
+      {isBeta(item.key) && <BetaBadge decorative />}
       {item.key === 'inbox' && <FanUnread initial={hasUnread(unread)} />}
     </Link>
   );
-  const heading = title ?? (view === 'notices' ? messages.forum.notices.title : t[view]);
+  const heading = title ?? (
+    <>
+      {view === 'notices' ? messages.forum.notices.title : t[view]}
+      {isBeta(view) && <BetaBadge />}
+    </>
+  );
   const bell = <NoticeBell initial={notices?.unread ?? 0} here={view === 'notices'} />;
   const name = user.display_name ?? user.email;
   /** Dorthin, wo diese Person arbeitet. Wer eine Seite und ein Team hat, wechselt im Studio. */
@@ -118,6 +126,7 @@ export async function FanShell({
               .map((item) => (
                 <Link key={item.key} href={item.href} aria-current={item.key === view ? 'page' : undefined}>
                   {t[item.key]}
+                  {isBeta(item.key) && <BetaBadge decorative />}
                 </Link>
               ))}
           </nav>

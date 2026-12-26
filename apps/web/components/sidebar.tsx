@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { readSidebar, SIDEBAR_COOKIE, writeSidebar, type SidebarState } from '@/lib/sidebar';
 import { Menu } from './area/menu';
+import { BetaBadge } from './beta-badge';
 import { Brand } from './brand';
 import { useMessages } from './i18n';
 import { Icon, type IconName } from './icons';
@@ -12,6 +13,7 @@ export interface NavItem {
   href: string;
   icon: IconName;
   name: string;
+  beta?: boolean;
   /** Punkt für Neues, mit diesem Text für Hilfsmittel. */
   news?: string;
 }
@@ -46,9 +48,11 @@ export function NavLink({ item, view, sub }: { item: NavItem; view: string; sub?
       className={sub ? 'nav-item sub' : 'nav-item'}
       aria-current={item.key === view ? 'page' : undefined}
       data-tip={item.name}
+      data-beta={item.beta}
     >
       {!sub && <Icon name={item.icon} />}
       <span className="nav-name">{item.name}</span>
+      {item.beta && <BetaBadge decorative />}
       <News text={item.news} />
     </Link>
   );
@@ -181,7 +185,7 @@ export function Side({
 }) {
   const t = useMessages().sidebar;
   const { state, change } = useSidebar();
-  const [tip, setTip] = useState<{ text: string; top: number } | null>(null);
+  const [tip, setTip] = useState<{ text: string; top: number; beta: boolean } | null>(null);
   const nav = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const list = nav.current!;
@@ -201,7 +205,7 @@ export function Side({
     // Neben einer offenen Liste steht der Name schon darin.
     if (!state.rail || !owner || owner.querySelector('[aria-expanded="true"]')) return setTip(null);
     const { top, height } = owner.getBoundingClientRect();
-    setTip({ text: owner.dataset.tip!, top: top + height / 2 });
+    setTip({ text: owner.dataset.tip!, top: top + height / 2, beta: !!owner.dataset.beta });
   };
   const toggle = state.rail ? t.expand : t.collapse;
   return (
@@ -251,6 +255,7 @@ export function Side({
                 {part.items.map((item) => (
                   <Link key={item.key} href={item.href} aria-current={item.key === view ? 'page' : undefined}>
                     {item.name}
+                    {item.beta && <BetaBadge decorative />}
                     <News text={item.news} />
                   </Link>
                 ))}
@@ -267,6 +272,7 @@ export function Side({
       {tip && (
         <span className="side-tip" aria-hidden="true" style={{ top: tip.top }}>
           {tip.text}
+          {tip.beta && <BetaBadge decorative />}
         </span>
       )}
     </header>
