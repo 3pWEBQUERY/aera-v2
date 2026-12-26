@@ -15,6 +15,7 @@ import { useMessages } from '../i18n';
 import { BuyButton } from '../checkout/context';
 import { keepsake } from './lineup';
 import { questions } from './quiz';
+import { ManagerPractice } from './manager-practice';
 import { AskForm } from '../forum/ask';
 import { api } from '@/lib/api';
 import type { ForumComment } from '@/lib/community';
@@ -28,6 +29,7 @@ type Props = {
   route: (section: string, id?: string, f?: Frame) => string;
   section: string;
   player: string;
+  gameKind?: 'manager' | 'quiz';
 };
 export function Offers({
   v,
@@ -655,7 +657,7 @@ export function Community(p: Props) {
         .includes(query.toLowerCase()),
   );
   const practice =
-    section === 'community'
+    section === 'community' && p.gameKind !== 'manager'
       ? questions(f, t).filter(
           (item) =>
             !v.rounds.some((r) => r.rules.kind === 'quiz' && !r.result && r.rules.title === item.question),
@@ -668,6 +670,7 @@ export function Community(p: Props) {
       : sponsor
         ? r.rules.kind === 'sponsor'
         : !market &&
+          (!p.gameKind || r.rules.kind === p.gameKind) &&
           !['board', 'sponsor'].includes(r.rules.kind) &&
           (!player || r.rules.players.includes(player)),
   );
@@ -680,7 +683,10 @@ export function Community(p: Props) {
     }, 10000);
     return () => window.clearInterval(timer);
   }, [live, router]);
-  const scores = section === 'community' ? seasonStandings(v.rounds, v.frames) : [];
+  const scores =
+    section === 'community'
+      ? seasonStandings(v.rounds, v.frames).filter((g) => !p.gameKind || g.kind === p.gameKind)
+      : [];
   return (
     <div className="fm-stack">
       {(market || board) && (
@@ -750,10 +756,29 @@ export function Community(p: Props) {
           )}
         </>
       )}
+      {section === 'community' && (
+        <div className="fm-row">
+          {p.gameKind && <h2>{t[p.gameKind]}</h2>}
+          {(['community', 'manager', 'quiz'] as const)
+            .filter((k) => k !== (p.gameKind ?? 'community'))
+            .map((k) => (
+              <a className="btn small" key={k} href={p.route(k)}>
+                {t[k]}
+              </a>
+            ))}
+        </div>
+      )}
       {rounds.map((r) =>
         r.rules.kind === 'sponsor' ? <Sponsor {...p} key={r.id} r={r} /> : <Game {...p} key={r.id} r={r} />,
       )}
-      {!rounds.length && !market && <p className="fm-card">{t.labelNoRoundsPublishedForThis}</p>}
+      {!rounds.length &&
+        !market &&
+        !game &&
+        (p.gameKind === 'manager' && !v.rounds.some((r) => r.rules.kind === 'manager') ? (
+          <ManagerPractice key={f.id} frames={v.frames} />
+        ) : (
+          <p className="fm-card">{t.labelNoRoundsPublishedForThis}</p>
+        ))}
       {scores.map((group) => (
         <article key={group.key} className="fm-card fm-stack">
           <h2>
@@ -780,7 +805,7 @@ export function Community(p: Props) {
       ))}
       {section === 'community' && (
         <>
-          {v.question && <Questions key={v.question.id} q={v.question} creator={v.creator} />}
+          {!p.gameKind && v.question && <Questions key={v.question.id} q={v.question} creator={v.creator} />}
           {game && (
             <article className="fm-card fm-stack">
               <h2>{t.labelPracticeQuizUnranked}</h2>
@@ -828,19 +853,20 @@ export function Community(p: Props) {
               )}
             </article>
           )}
-          {v.challenges.map((c) => (
-            <section key={c.id} className="fm-card fm-stack">
-              <h2>{c.rules.title}</h2>
-              <p>
-                {c.rules.terms} · {c.rules.day}
-              </p>
-              {c.results?.map((row) => (
-                <a href={row.url} key={row.url}>
-                  {row.name} · {row.score ?? '–'}
-                </a>
-              ))}
-            </section>
-          ))}
+          {!p.gameKind &&
+            v.challenges.map((c) => (
+              <section key={c.id} className="fm-card fm-stack">
+                <h2>{c.rules.title}</h2>
+                <p>
+                  {c.rules.terms} · {c.rules.day}
+                </p>
+                {c.results?.map((row) => (
+                  <a href={row.url} key={row.url}>
+                    {row.name} · {row.score ?? '–'}
+                  </a>
+                ))}
+              </section>
+            ))}
           <div className="fm-row">
             <BuyButton className="btn" item={{ kind: 'tip', currency: v.creator.currency }}>
               {t.tip}

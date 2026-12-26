@@ -15780,7 +15780,7 @@ paths:
         - {name: season, in: query, required: false, schema: {type: string, maxLength: 140}}
         - {name: q, in: query, required: false, schema: {type: string, maxLength: 100}}
         - {name: vs, in: query, required: false, schema: {type: string, format: uuid}}
-        - {name: history, in: query, required: false, schema: {type: string, enum: [profiles, season, world, honours, journey, sponsors, community, board, market, lineup, squad]}}
+        - {name: history, in: query, required: false, schema: {type: string, enum: [profiles, season, world, honours, journey, sponsors, community, board, market, lineup, squad, datacenter, development]}}
         - {name: player, in: query, required: false, schema: {type: string, maxLength: 64}}
         - {name: share, in: query, required: false, schema: {type: string}}
         - {name: preview, in: query, required: false, schema: {type: string, enum: [guest, fan, member]}}

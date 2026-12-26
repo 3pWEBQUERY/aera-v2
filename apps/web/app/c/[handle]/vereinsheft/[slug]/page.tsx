@@ -34,9 +34,12 @@ export default async function Page({
       'market',
       'lineup',
       'squad',
+      'datacenter',
+      'development',
     ].includes(section)
   )
     q.set('history', section);
+  if (section === 'quiz' || section === 'manager') q.set('history', 'community');
   if (section === 'profiles' && detail && /^[a-zA-Z0-9._-]{1,64}$/.test(detail)) {
     q.set('history', 'profiles');
     q.set('player', detail);

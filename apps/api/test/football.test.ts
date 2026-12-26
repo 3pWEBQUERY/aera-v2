@@ -1592,3 +1592,49 @@ it('ordnet Verkäufe und Verlängerungen genau einem Heft zu und berücksichtigt
   expect(sales).toContainEqual({ episode: 8, sales: 2, previews: 1, converted: 1 });
   expect(await report(other)).toHaveLength(1);
 }, 30000);
+
+it('blättert ohne Vorschau auf spätere Daten und begrenzt die Analyse auf freigegebene Rubriken', async () => {
+  const { edit, book, stand, url } = await setup();
+  const guest = h.browser(),
+    fanReader = await fan(h);
+  const second = (await edit({ op: 'import', book, episode: 21, confirm: true, packet: season(21) })).json()
+    .id;
+  await edit({ op: 'release', book, stand: second });
+  const first = (await guest.request('GET', url + '&stand=' + stand + '&history=datacenter')).json();
+  expect(first.index).toHaveLength(1);
+  expect(first.frames.at(-1).episode).toBe(8);
+  expect(first.nextLineage).toBe((await guest.request('GET', url)).json().frames.at(-1).lineage);
+  expect(JSON.stringify(first)).not.toContain('Winterrekord');
+  await fanReader.request('POST', '/v1/fm/fan', { op: 'progress', book, episode: 8 });
+  for (const history of ['datacenter', 'development', 'journey']) {
+    const view = await fanReader.request('GET', url + '&history=' + history + '&stand=' + stand);
+    expect(view.statusCode).toBe(200);
+    expect(view.json().nextLineage).toBeUndefined();
+    expect(view.body).not.toMatch(/Winterrekord|"wage"|"value":820000/);
+  }
+  // Force the compact projection, even with the small fixture.
+  await h.db.fm_snapshots.update({ where: { id: second }, data: { packet_bytes: 4000000 } });
+  await h.db.fm_snapshots.update({ where: { id: stand }, data: { packet_bytes: 4000000 } });
+  const earlier = async (history: string) =>
+    (await guest.request('GET', url + '&history=' + history)).json().earlier[0].data;
+  const growth = await earlier('development');
+  expect(growth.players[1].attributes.pace).toBe(13);
+  expect(growth.players[1].wage).toBeUndefined();
+  expect(growth.players[1].value).toBeUndefined();
+  expect(growth.matches).toHaveLength(0);
+  const stats = await earlier('datacenter');
+  expect(stats.matches[0].xg).toEqual([1.6, 0.7]);
+  expect(stats.players[1].attributes).toBeUndefined();
+  expect(stats.stats[1].minutes).toBe(45);
+  expect(
+    (await edit({ op: 'rule', book, input: { section: 'profiles', audience: 'follow' } })).statusCode,
+  ).toBe(200);
+  const gated = await guest.request('GET', url + '&history=development');
+  expect(gated.json().earlier).toBeUndefined();
+  expect(gated.body).not.toContain('"attributes"');
+  expect(
+    (await edit({ op: 'rule', book, input: { section: 'book', episode: 21, audience: 'follow' } }))
+      .statusCode,
+  ).toBe(200);
+  expect((await guest.request('GET', url + '&stand=' + stand)).json().nextLineage).toBeUndefined();
+});

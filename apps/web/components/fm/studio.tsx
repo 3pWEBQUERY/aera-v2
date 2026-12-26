@@ -5,6 +5,8 @@ import { api } from '@/lib/api';
 import { formatPrice } from '@/lib/money';
 import {
   sections,
+  readerViews,
+  viewEnabled,
   type PressMaterial,
   type Book,
   type Studio,
@@ -487,6 +489,7 @@ function Editor({ b, s, send }: { b: Book; s: Studio; send: Send }) {
       paperQuotes: user.team ? e.paperQuotes : formData.getAll('paperQuotes'),
       question: s.questions ? field(formData, 'question') || undefined : e.question,
       sections: formData.getAll('section'),
+      views: formData.getAll('readerView'),
       intermediate: formData.has('intermediate'),
       ...Object.fromEntries(
         ['headline', 'teaser', 'story', 'source', 'video', 'paper', 'correction'].map((k) => [
@@ -550,6 +553,23 @@ function Editor({ b, s, send }: { b: Book; s: Studio; send: Send }) {
               {sections.map((k) => (
                 <Check key={k} name="section" value={k} label={t[k]} initial={e.sections.includes(k)} />
               ))}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>
+              {t.analysisFM} · {t.manager}
+            </legend>
+            <div className="fm-stack">
+              {readerViews.map((k) => (
+                <Check
+                  key={k}
+                  name="readerView"
+                  value={k}
+                  label={t[k]}
+                  initial={(e.views ?? readerViews).includes(k)}
+                />
+              ))}
+              <small>{t.viewPermissions}</small>
             </div>
           </fieldset>
           <h3>{t.paper}</h3>
@@ -643,6 +663,22 @@ function Editor({ b, s, send }: { b: Book; s: Studio; send: Send }) {
                   {[t.issueGuest, t.labelFan, t.issueMember][i]} ↗
                 </a>
               ))}
+            </div>
+            <div className="fm-row">
+              {readerViews
+                .filter((k) => viewEnabled(e, k))
+                .map((k) => (
+                  <a
+                    key={k}
+                    target="_blank"
+                    rel="noreferrer"
+                    href={
+                      previewPath(b, stand, 'guest') + '&section=' + (k === 'practiceManager' ? 'manager' : k)
+                    }
+                  >
+                    {t[k]} · {t.issueGuest} ↗
+                  </a>
+                ))}
             </div>
             <PreviewCard frame={f} book={b} />
             <p>{t.issuePreviewShowsTheSavedVersion}</p>

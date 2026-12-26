@@ -202,6 +202,8 @@ test('Vereinsheft · lokal prüfen, freigeben, Partie und Spielerakte öffnen', 
     404,
   );
   await ui.getByRole('button', { name: 'Redaktion' }).click();
+  await expect(ui.locator('input[name=readerView]:checked')).toHaveCount(3);
+  await ui.getByRole('checkbox', { name: 'Entwicklungscenter', exact: true }).uncheck();
   await ui.locator('input[name=headline]').fill('Später Sieg im Auenpark');
   await ui
     .locator('textarea[name=story]')
@@ -253,6 +255,8 @@ test('Vereinsheft · lokal prüfen, freigeben, Partie und Spielerakte öffnen', 
     else document.documentElement.removeAttribute('data-theme');
   }, originalTheme);
   await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
+  await expect(ui.locator('.fm-reader-tabs')).not.toContainText('Entwicklungscenter');
+  await expect(ui.locator('.fm-reader-tabs')).toContainText('Datencenter');
   const report = ui.getByRole('link', { name: /Zum Spielbericht/ });
   await report.focus();
   await expect(report).toBeFocused();
@@ -973,4 +977,110 @@ test('FM-Subdomain und eigene Domain öffnen dieselbe Folge und respektieren den
     await db.query("delete from custom_domains where hostname=$1 and verification_token='local'", [domain]);
     await db.end();
   }
+});
+
+test('Vereinsheft · Karriere, Spielersuche, Datencenter und Entwicklungscenter', async ({ page }, info) => {
+  test.setTimeout(90000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const sendEdit = (data: object) => send(page, 'POST', '/fm/studio', data);
+  await sendEdit({ op: 'enable', enabled: true });
+  const { id: book } = await sendEdit({ op: 'book', input: { title: 'Am Auenpark', slug: 'am-auenpark' } });
+  const first = season(8),
+    second = season(21);
+  second.players[1]!.attributes!.pace = 16;
+  second.matches.unshift(first.matches[0]!);
+  for (const [episode, packet] of [
+    [8, first],
+    [21, second],
+  ] as const) {
+    const { id } = await sendEdit({ op: 'import', book, episode, packet, confirm: true });
+    await sendEdit({ op: 'release', book, stand: id });
+  }
+  const path = '/c/' + handle + '/vereinsheft/am-auenpark';
+  const ui = page.locator('main.fm');
+  const tabs = ui.locator('.fm-reader-tabs');
+  const ready = () => expect(ui.getByRole('button', { name: 'Spieler suchen', exact: true })).toBeEnabled();
+  page.setDefaultTimeout(12000);
+  const shot = async (name: string) => {
+    const dir = process.env.FM_SCREENSHOTS;
+    if (!dir) return;
+    await mkdir(dir, { recursive: true });
+    await page.screenshot({
+      path: join(dir, info.project.name + '-' + name + '.png'),
+      fullPage: true,
+      animations: 'disabled',
+    });
+  };
+  await page.goto(path + '?section=journey');
+  await expect(ui.locator('.fm-career')).toContainText('4 : 2');
+  await ui.getByRole('link', { name: 'Vorherige Ausgabe' }).click();
+  await expect(ui.locator('.fm-career')).toContainText('2 : 1');
+  await expect(ui.locator('.fm-progress summary')).toContainText('Folge 8');
+  await ui.getByRole('link', { name: 'Nächste Ausgabe' }).click();
+  await expect(ui.locator('.fm-progress summary')).toContainText('Folge 21');
+  await ready();
+  await page.keyboard.press('/');
+  const finder = ui.getByRole('dialog', { name: 'Spieler suchen' });
+  await expect(finder.getByRole('searchbox')).toBeFocused();
+  await finder.getByRole('searchbox').fill('luca');
+  await expect(finder.getByRole('link', { name: /Luca Kern/ })).toHaveCount(2);
+  await finder.getByRole('searchbox').fill('nico');
+  await finder.getByRole('button', { name: /Nico Blum/ }).click();
+  await finder.getByRole('link', { name: /Nico Blum/ }).click();
+  await expect(ui.getByRole('heading', { name: 'Nico Blum' })).toBeVisible();
+  await expect(ui.locator('.fm-profile .fm-star')).toHaveAttribute('aria-pressed', 'true');
+  await tabs.getByRole('link', { name: 'Datencenter' }).click();
+  await expect(ui.locator('.fm-score')).toHaveCount(2);
+  await ready();
+  await ui.getByRole('combobox', { name: 'Zeitraum' }).selectOption('episode');
+  await ui.getByRole('combobox', { name: 'Y-Achse' }).selectOption('goals90');
+  await expect(ui.locator('.fm-score')).toHaveCount(1);
+  await ui.getByLabel('Spieler', { exact: true }).selectOption('p1');
+  await expect(ui.locator('.fm-plot-grid')).toContainText('Nico Blum');
+  await expectAccessible(page);
+  await shot('datencenter');
+  await ui.locator('.fm-score').click();
+  await expect(ui.getByRole('heading', { name: /FC Flussstadt 2 : 1/ })).toBeVisible();
+  await page.goBack();
+  await expect(ui.getByRole('combobox', { name: 'Y-Achse' })).toHaveValue('goals90');
+  await tabs.getByRole('link', { name: 'Entwicklungscenter' }).click();
+  await ready();
+  await ui.getByRole('combobox', { name: 'Kennzahl' }).selectOption('pace');
+  await ui
+    .getByLabel(/Meine Spieler auf diesem Gerät/)
+    .filter({ visible: true })
+    .and(ui.getByRole('checkbox'))
+    .check();
+  await expect(ui.locator('tbody tr')).toHaveCount(1);
+  await expect(ui.locator('tbody tr')).toContainText('+3');
+  await expect(ui.locator('.fm-race svg')).toBeVisible();
+  await ui.getByRole('slider').press('Home');
+  await expect(ui.getByRole('slider')).toHaveAttribute('aria-valuetext', first.day);
+  await ui.getByRole('slider').press('End');
+  await expectAccessible(page);
+  await shot('entwicklung');
+  await ui.getByRole('combobox', { name: 'Kennzahl' }).selectOption('minutes');
+  await expect(ui.locator('tbody tr')).toContainText('+812');
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+  await ui.getByRole('combobox', { name: 'Farben' }).selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expectAccessible(page);
+  await tabs.getByRole('button', { name: /Inhalt/ }).click();
+  const menu = ui.getByRole('dialog', { name: 'Inhalt' });
+  await expect(menu.getByRole('link', { name: 'Managerspiel' })).toBeVisible();
+  await menu.getByRole('link', { name: 'Quiz' }).click();
+  await expect(ui.getByRole('heading', { name: /Übungsquiz|Quiz.*Wertung/i })).toBeVisible();
+  await ui.getByRole('link', { name: 'Managerspiel', exact: true }).click();
+  await ready();
+  await expect(ui.getByRole('heading', { name: 'Proberunde ohne Rangliste' })).toBeVisible();
+  const players = ui.locator('.fm-choices input');
+  for (let i = 0; i < 5; i++) await players.nth(i).check();
+  await expect(players.nth(5)).toBeDisabled();
+  await ui.getByRole('combobox', { name: /Kapitän/ }).selectOption('p1');
+  await ui.getByRole('button', { name: 'Zur Auswertung' }).click();
+  await expect(ui.getByRole('heading', { name: '195 Punkte' })).toBeVisible();
+  await page.goto(path + '?section=development&episode=8');
+  await expect(ui.getByRole('link', { name: 'Nächste Ausgabe' })).toHaveCount(0);
+  await expect(ui.getByRole('slider')).toHaveCount(0);
 });

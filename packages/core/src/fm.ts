@@ -353,7 +353,9 @@ export function cupTree(games: Match[]) {
 }
 
 export type Player = Snapshot['players'][number];
+export const readerViews = ['datacenter', 'development', 'practiceManager'] as const;
 export const edition = z.strictObject({
+  views: z.array(z.enum(readerViews)).max(readerViews.length).refine(unique).optional(),
   question: z.uuid().optional(),
   cover: z.uuid().nullable().optional(),
   thumbnail: z.uuid().nullable().optional(),
@@ -372,6 +374,13 @@ export const edition = z.strictObject({
   correction: text(500).default(''),
 });
 export type Edition = z.infer<typeof edition>;
+// Presentation controls only. The normal per-section rules still decide which data may be read.
+export function viewEnabled(edition: Edition, view: (typeof readerViews)[number]) {
+  if (edition.views && !edition.views.includes(view)) return false;
+  const has = (k: Section) => edition.sections.includes(k);
+  if (view === 'development') return has('profiles');
+  return has('squad') && (view !== 'practiceManager' || has('community'));
+}
 export const bookInput = z.strictObject({
   title: label,
   slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,58}$/),
@@ -940,6 +949,8 @@ export type Magazine = {
   earlier?: Frame[];
   historyLimited?: boolean;
   index: Issue[];
+  /** The next accessible issue only. No future editorial or game data. */
+  nextLineage?: string;
   archive: (Issue & {
     headline: string;
     correction: string;

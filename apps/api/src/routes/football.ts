@@ -36,6 +36,8 @@ const read = z.object({
       'market',
       'lineup',
       'squad',
+      'datacenter',
+      'development',
     ])
     .optional(),
   player: z

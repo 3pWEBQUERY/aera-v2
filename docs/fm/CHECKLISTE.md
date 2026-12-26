@@ -12,12 +12,25 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 | P | [Python-Adapter mit kontrolliertem Datenmodell](../../apps/web/scripts/test-fm-reader.ts) |
 | A1–A13 | [API-Integration](../../apps/api/test/football.test.ts) in Dateireihenfolge. A1 Lesestand, A2 Platz und Wahl, A3 Gastkauf, A4 Spätzahlung, A5 Korrektur, A6 Widerruf und Admin, A7 Transfer, A8 Quiz und Challenge, A9 Pass und Wahlberechtigung, A10 Live-Abstimmung, A11 Zeitplanung und Benachrichtigungen, A12 bezahlte Fragerunde, A13 Mitgliedschaft mit reserviertem Platz |
 | A14–A27 | A14 geplante Korrektur, A15 Teamrollen, A16 Aufrufe, A17 Zitate und PDF, A18 Bündelung und Transferakte, A19 Käuferrechte nach Löschung, A20 Blättern, A21 Jahresmitgliedschaft und Gründer, A22 Portalname, A23 Zeitungsquellen, A24 Rückzug, A25 Manager- und Quizkorrektur, A26 Einblendungen, A27 Kaufzuordnung und Rückbuchungen |
+| A28 | [Blättern, Lesestand, Liga, Entwicklung, Feldfreigaben und Sperren](../../apps/api/test/football.test.ts) |
 | B | [Browserablauf](../../apps/web/e2e/football.spec.ts) auf Desktop und Handy mit [Konfiguration](../../apps/web/playwright.football.config.ts) |
 | L | [Grosse Karriere](../../apps/api/test/football-large.test.ts) mit FM_MEASURE=1 |
 | I | [Rollenisolation](../../apps/api/test/isolation.test.ts) und [Plattformschalter](../../apps/api/test/platform.test.ts) |
 | D | [Persönlicher Export und Kontolöschung](../../apps/worker/test/personal-data.test.ts) mit zwei Konten |
 | S | [Sprachen](../../apps/web/lib/football.test.ts) und [Meldungen](../../apps/web/messages/fm.ts) |
 | Sichtung | Gegen den Code geprüft. Kein automatisierter Ende-zu-Ende-Nachweis für diese Funktion |
+
+## Leserfunktionen nach der Sichtung in Safari
+
+- [x] Karriere, Saisonheft, Datencenter und Entwicklungscenter mit dem vorhandenen Vereinsheft abgeglichen.
+- [x] Ausgaben vor und zurück, Inhaltsverzeichnis, Spielersuche, persönliche Merkliste und Darstellung.
+- [x] Stationen und Wege, Bilanz, Saisonlinks, Titel und ehemalige Spieler.
+- [x] Saisonbeste, Spielauswahl, Tabelle, Transfers und direkter Einstieg ins Managerspiel und Quiz.
+- [x] Datencenter mit Achsenwahl, Mannschaften, Zeiträumen, Vergleichsgruppe und xG.
+- [x] Entwicklungscenter mit Attributen, Marktwert, Ligaleistungen, Jahrgängen und Einzelverläufen.
+- [x] Schalter in der Redaktion für Datencenter, Entwicklungscenter und die lokale Proberunde. Die Freigaben von Kader, Spielerakten und Mitmachen bleiben erforderlich.
+- [x] [Rechentests](../../apps/web/lib/fm-analysis.test.ts) prüfen Rückkehr, Dubletten, Gruppen, fehlende Werte, Freigaben und Zählerrücksetzungen.
+- [x] Freigaben, Lücken, alle sieben Sprachen und Tastaturwege geprüft. Die Browserabläufe liefen auf Desktop und in der mobilen Pixel-7-Ansicht mit Testdaten.
 
 ## Nacharbeit ohne Originalspielstände
 
@@ -140,7 +153,7 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 | Moderation, Meldung, Sperre, Ausblenden, Widerruf und freiwillige Namen | API/fan, API/studio, studio-community | A5, A6, A21, A22 | Frühe Leser und Gründungsmitglieder konfigurierbar. Mitgliedsabzeichen nur mit zusätzlicher Zustimmung. Freigabe und Widerruf geprüft. |
 | Designsystem, helle und dunkle Ansicht, Fokus, Bewegung, Tabellen und alternative Texte | football.css, reader, lineup | B | Axe, Breitenprüfung, dunkle Ansicht, reduzierte Bewegung und Tastaturpfade im Browser. Kein Nachweis mit physischem Screenreader. |
 | Filter, Kalender, Vergleich, Saisonwahl, bisherige Position bei Rücknavigation | reader/useReadingFilter | B, Sichtung | Kaderfilter und Zurücknavigation geprüft. Scrollposition über Browserverlauf, keine allgemeine Wiederherstellung über Geräte |
-| Sieben Sprachen für Navigation, Formulare, Hinweise, Fehler und Freigaben | messages/fm, fm-labels, Sprachpakete | S, B | 653 Schlüssel in sieben Sprachen geprüft. Lokale Uhrzeiten mit Zeitzone, sprachabhängige Zahlenformate und englische Ansicht geprüft. Stichtage im Spiel verwenden das ISO-Datum. |
+| Sieben Sprachen für Navigation, Formulare, Hinweise, Fehler und Freigaben | messages/fm, fm-labels, Sprachpakete | S, B | 708 Schlüssel in sieben Sprachen geprüft. Lokale Uhrzeiten mit Zeitzone, sprachabhängige Zahlenformate und englische Ansicht geprüft. Stichtage im Spiel verwenden das ISO-Datum. |
 | Kontodaten, getrennte Rechte, unzuverlässige Eingaben, minimale Aktionsprotokolle | Core, API/access, API/studio/audit, routes/football | A1, A5, A6, I | Geprüft für zentrale Rechte und ausgewählte Eingaben |
 | Kontoexport, persönliche Pakete, Anonymisierung, Löschen und Kaufhistorie | worker/personal-data, db/deletion, fm_private | D, A3, A19, A20, A24 | Datenexport, Löschfrist, verbleibendes Kaufrecht, Erstattung und Blättern über 305 eigene Beiträge geprüft. |
 | Begrenztes Lesen, Archivsuche, Deduplizierung und Auswertungen | API/access/windowIds, API/reader, API/studio | A1, A5, L | 36 Stände, zwölf Spielzeiten, sechs parallele Lesestände, Profil, Archivvergleich und frühere Kader geprüft. Messung im Bericht. |
@@ -150,7 +163,7 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 
 | Funktion | Code oder Dokument | Test | Stand |
 |---|---|---|---|
-| Getrennte Creator, Fans, Mitgliedschaften, gleichnamige Spieler, Leihe, Trainerwechsel und zwei Saisons | [Testfixture](../../packages/core/test/fm-fixture.ts), [Paketgenerator](../../packages/core/test/fm-demo.ts) | A1–A27, K, B | Geprüft. Keine automatischen Demoergebnisse in echten Heften |
+| Getrennte Creator, Fans, Mitgliedschaften, gleichnamige Spieler, Leihe, Trainerwechsel und zwei Saisons | [Testfixture](../../packages/core/test/fm-fixture.ts), [Paketgenerator](../../packages/core/test/fm-demo.ts) | A1–A28, K, B | Geprüft. Keine automatischen Demoergebnisse in echten Heften |
 | Alle zehn Abnahmegruppen aus Kapitel 12 | Tabellen oben und [Bericht](ABNAHME.md) | K, P, A, B, D, I, L, S | Teilweise. Ergebnisse und fehlende Einzelprüfungen sind pro Funktion vermerkt |
 | Tatsächliche FM26- und FM27-Stände, Abschnitte je Build gegen Spielansicht | [Buildmatrix](ABNAHME.md#buildmatrix) und [Prüfblatt](ABNAHME.md#prüfblatt-für-originalstände) | P nur Modelltest | Offen, Originalstände mit Vergleichsansichten fehlen |
 | Bedienung für Creator und Fans, Datenfluss, Zahlungen, Lizenz, Fehler und Rückabwicklung | [Anleitung](README.md), [Abnahme](ABNAHME.md) | Sichtung | Dokumentiert |

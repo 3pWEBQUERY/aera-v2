@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   type Magazine,
+  viewEnabled,
   type Section,
   type Frame,
   type Snapshot,
@@ -12,6 +13,19 @@ import {
   cupTree,
   managerIntervals,
 } from '@aera/core/fm';
+import { distinctions, foldName, sideOf, type Route } from '@/lib/fm-analysis';
+import {
+  Contents,
+  FlipSection,
+  PlayerMarks,
+  ReaderTools,
+  Star,
+  TurnPage,
+  usePlayerMarks,
+} from './navigation';
+import { filterKeys, useReadingFilter } from './reading';
+import { DataCenter, Development, Leaders } from './analysis';
+import { CareerSummary, StationSeasons, Alumni } from './career';
 import { mediaPath } from '@/lib/images';
 import { Brand } from '../brand';
 import { useMessages, LanguageSwitch } from '../i18n';
@@ -20,29 +34,6 @@ import { Lineup, Pitch, PreviewCard } from './lineup';
 import { Community, Offers } from './community';
 
 type Match = Snapshot['matches'][number];
-type Route = (section: string, detail?: string, f?: Pick<Frame, 'lineage'>) => string;
-const filterKeys = [
-  'teamFilter',
-  'findPlayer',
-  'findMatch',
-  'leagueFilter',
-  'allTime',
-  'byClub',
-  'comparePlayers',
-] as const;
-function useReadingFilter(key: (typeof filterKeys)[number]) {
-  const query = useSearchParams();
-  const [value, setValue] = useState(query.get(key) ?? '');
-  function update(next: string) {
-    setValue(next);
-    const url = new URL(location.href);
-    if (next) url.searchParams.set(key, next);
-    else url.searchParams.delete(key);
-    // Keep this entry and its native scroll position when readers open a detail page.
-    window.history.replaceState(null, '', url);
-  }
-  return [value, update] as const;
-}
 function URLLink({
   href,
   children,
@@ -131,17 +122,20 @@ function MatchList({ matches, route }: { matches: Match[]; route: Route }) {
     <p>{t.missing}</p>
   );
 }
-export function Reader({
-  v,
-  origin,
-  signed,
-  preview,
-}: {
+type ReaderProps = {
   v: Magazine;
   origin: string;
   signed: boolean;
   preview: string;
-}) {
+};
+export function Reader(props: ReaderProps) {
+  return (
+    <PlayerMarks key={props.v.book.id} book={props.v.book.id}>
+      <IssueReader {...props} />
+    </PlayerMarks>
+  );
+}
+function IssueReader({ v, origin, signed, preview }: ReaderProps) {
   const { fm: t } = useMessages(),
     q = useSearchParams(),
     { send, message } = useSend();
@@ -178,12 +172,14 @@ export function Reader({
   const tabs = (
     [
       'cover',
+      'journey',
       'season',
       'matches',
       'squad',
       'profiles',
+      'datacenter',
+      'development',
       'club',
-      'journey',
       'transfers',
       'world',
       'honours',
@@ -194,10 +190,14 @@ export function Reader({
       'board',
       'market',
       'community',
+      'manager',
+      'quiz',
     ] as const
   ).filter(
     (k) =>
-      has(k) &&
+      (k === 'datacenter' || k === 'development'
+        ? !!e && viewEnabled(e, k)
+        : has(k === 'manager' || k === 'quiz' ? 'community' : k)) &&
       !(k === 'lineup' && !signed && !b.guest_lineup && !v.shared) &&
       !(k === 'profiles' && has('squad') && section !== 'profiles'),
   );
@@ -210,8 +210,9 @@ export function Reader({
         .flatMap((h) => h.data.matches.map((m) => [m.id, m] as const)),
     ).values(),
   ].sort((a, b) => a.day.localeCompare(b.day));
-  const played = fixtures.filter((m) => m.homeGoals !== undefined),
-    future = fixtures.filter((m) => m.homeGoals === undefined);
+  const clubFixtures = fixtures.filter((m) => s && sideOf(m, s) != null);
+  const played = clubFixtures.filter((m) => m.homeGoals !== undefined),
+    future = clubFixtures.filter((m) => m.homeGoals === undefined);
   const chosen = fixtures.find((m) => m.id === id);
   const game = (m: Match) =>
     frames.find((h) => h.data.matches.some((g) => g.id === m.id && g.homeGoals !== undefined)) ?? f;
@@ -231,15 +232,7 @@ export function Reader({
     const label = at ? (at.data.players.find((p) => p.id === id)?.name ?? '–') : name(id);
     return has('profiles') ? <a href={route('profiles', id, at)}>{label}</a> : label;
   };
-  const sections = (
-    <nav className="fm-tabs" aria-label={t.title}>
-      {tabs.map((k) => (
-        <a key={k} aria-current={selected === k ? 'page' : undefined} href={route(k)}>
-          {t[k]}
-        </a>
-      ))}
-    </nav>
-  );
+  const navigation = { tabs, selected, route };
   return (
     <main
       id="inhalt"
@@ -257,6 +250,7 @@ export function Reader({
           <a href={origin + '/c/' + b.handle}>@{b.handle}</a>
         )}
         <div className="fm-row">
+          {f && <ReaderTools frames={frames} route={route} />}
           <LanguageSwitch />
           <a className="btn small" href={signed ? origin + '/mein-heft' : login}>
             {signed ? t.mine : t.login}
@@ -277,100 +271,109 @@ export function Reader({
           <h1>{b.title}</h1>
         </div>
         {f && (
-          <details className="fm-progress">
-            <summary>
-              {t.episode} {f.episode} · {f.day} ⌄
-            </summary>
-            <div className="fm-card fm-stack">
-              <label>
-                {t.episode}
-                <select value={f.lineage} onChange={(e) => location.assign('?stand=' + e.target.value)}>
-                  {v.index.map((i) => (
-                    <option key={i.id} value={i.lineage}>
-                      #{i.episode} · {i.day}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {signed ? (
-                <>
-                  <form
-                    className="fm-stack"
-                    onSubmit={form(async (d) => {
-                      const episode = Number(d.get('episode'));
-                      const r = await progress({
-                        episode,
-                        ...(v.retained ? {} : { favorite: d.has('favorite'), topics: d.getAll('topics') }),
-                      });
-                      if (r) location.assign(home);
-                    })}
+          <TurnPage v={v} f={f} route={route} selected={selected} detail={id}>
+            <details className="fm-progress">
+              <summary>
+                {t.episode} {f.episode} · {f.day} ⌄
+              </summary>
+              <div className="fm-card fm-stack">
+                <label>
+                  {t.episode}
+                  <select
+                    value={f.lineage}
+                    onChange={(e) =>
+                      location.assign(
+                        route(selected, selected === 'profiles' ? id : '', { lineage: e.target.value }),
+                      )
+                    }
                   >
-                    <label>
-                      {t.progress}
-                      <input name="episode" type="number" min={1} defaultValue={f.episode} required />
-                    </label>
-                    {!v.retained && (
-                      <>
-                        <Check name="favorite" label={t.favorite} initial={reader?.favorite} />
-                        <Check
-                          name="topics"
-                          value="edition"
-                          label={t.newIssues}
-                          initial={reader?.topics.includes('edition')}
-                        />
-                        <Check
-                          name="topics"
-                          value="result"
-                          label={t.results}
-                          initial={reader?.topics.includes('result')}
-                        />
-                        <Check
-                          name="topics"
-                          value="sponsor"
-                          label={t.labelSponsorships}
-                          initial={reader?.topics.includes('sponsor')}
-                        />
-                        <Check
-                          name="topics"
-                          value="digest"
-                          label={t.digest}
-                          initial={reader?.topics.includes('digest')}
-                        />
-                        <Check
-                          name="topics"
-                          value="push"
-                          label={t.fmPush}
-                          initial={reader?.topics.includes('push')}
-                        />
-                      </>
-                    )}
-                    <button className="btn primary">{t.save}</button>
-                  </form>
-                  {!v.retained && (
-                    <button
-                      className="btn"
-                      onClick={() =>
-                        progress({
-                          saved: saved.includes(f.lineage)
-                            ? saved.filter((x) => x !== f.lineage)
-                            : [...saved, f.lineage],
-                        })
-                      }
+                    {v.index.map((i) => (
+                      <option key={i.id} value={i.lineage}>
+                        #{i.episode} · {i.day}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {signed ? (
+                  <>
+                    <form
+                      className="fm-stack"
+                      onSubmit={form(async (d) => {
+                        const episode = Number(d.get('episode'));
+                        const r = await progress({
+                          episode,
+                          ...(v.retained ? {} : { favorite: d.has('favorite'), topics: d.getAll('topics') }),
+                        });
+                        if (r) location.assign(home);
+                      })}
                     >
-                      {saved.includes(f.lineage) ? t.unmark : t.bookmark}
-                    </button>
-                  )}
-                </>
-              ) : (
-                <a href={login}>{t.login}</a>
-              )}
-            </div>
-          </details>
+                      <label>
+                        {t.progress}
+                        <input name="episode" type="number" min={1} defaultValue={f.episode} required />
+                      </label>
+                      {!v.retained && (
+                        <>
+                          <Check name="favorite" label={t.favorite} initial={reader?.favorite} />
+                          <Check
+                            name="topics"
+                            value="edition"
+                            label={t.newIssues}
+                            initial={reader?.topics.includes('edition')}
+                          />
+                          <Check
+                            name="topics"
+                            value="result"
+                            label={t.results}
+                            initial={reader?.topics.includes('result')}
+                          />
+                          <Check
+                            name="topics"
+                            value="sponsor"
+                            label={t.labelSponsorships}
+                            initial={reader?.topics.includes('sponsor')}
+                          />
+                          <Check
+                            name="topics"
+                            value="digest"
+                            label={t.digest}
+                            initial={reader?.topics.includes('digest')}
+                          />
+                          <Check
+                            name="topics"
+                            value="push"
+                            label={t.fmPush}
+                            initial={reader?.topics.includes('push')}
+                          />
+                        </>
+                      )}
+                      <button className="btn primary">{t.save}</button>
+                    </form>
+                    {!v.retained && (
+                      <button
+                        className="btn"
+                        onClick={() =>
+                          progress({
+                            saved: saved.includes(f.lineage)
+                              ? saved.filter((x) => x !== f.lineage)
+                              : [...saved, f.lineage],
+                          })
+                        }
+                      >
+                        {saved.includes(f.lineage) ? t.unmark : t.bookmark}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <a href={login}>{t.login}</a>
+                )}
+              </div>
+            </details>
+          </TurnPage>
         )}
       </div>
       {f && s && e && (
         <>
-          {sections}
+          <Contents {...navigation} />
           {(v.historyLimited || v.index.length > v.frames.length) && (
             <div className="fm-inset fm-row">
               <span>
@@ -425,7 +428,7 @@ export function Reader({
                   </p>
                   <div className="fm-form" aria-label={t.labelForm}>
                     {played.slice(-5).map((m) => {
-                      const home = m.homeId === s.team || m.home === clubName(s);
+                      const home = sideOf(m, s) === 0;
                       const margin = (m.homeGoals! - m.awayGoals!) * (home ? 1 : -1);
                       return (
                         <a
@@ -445,8 +448,19 @@ export function Reader({
               </div>
               {e.story && <article className="fm-card fm-story">{e.story}</article>}
               <div className="fm-grid">
-                {(['season', 'squad', 'community', 'archive'] as const)
-                  .filter((k) => has(k))
+                {(
+                  [
+                    'journey',
+                    'season',
+                    'squad',
+                    'datacenter',
+                    'development',
+                    'community',
+                    'archive',
+                    'paper',
+                  ] as const
+                )
+                  .filter((k) => tabs.includes(k))
                   .map((k) => (
                     <a className="fm-card fm-link" key={k} href={route(k)}>
                       {t[k]} <span>↗</span>
@@ -527,9 +541,11 @@ export function Reader({
                 <a href={route('matches')}>← {t.matches}</a>
               </article>
             ) : (
-              <Calendar matches={fixtures} route={nav} />
+              <Calendar matches={fixtures} s={s} route={nav} />
             ))}
           {selected === 'season' && <Season frames={frames} route={nav} />}
+          {selected === 'datacenter' && <DataCenter frames={frames} route={route} />}
+          {selected === 'development' && <Development frames={frames} route={route} />}
           {selected === 'journey' && <Journey frames={frames} route={route} />}
           {(selected === 'squad' || selected === 'profiles') &&
             (id ? (
@@ -662,8 +678,9 @@ export function Reader({
                     </article>
                   );
                 })}
-              {frames.flatMap((a) =>
-                a.data.honours.map((h, i) => (
+              {distinctions(frames)
+                .toReversed()
+                .map(({ f: a, h }, i) => (
                   <article className="fm-card fm-stack" key={a.id + i}>
                     <small>
                       {a.season} ·{' '}
@@ -704,8 +721,7 @@ export function Reader({
                         ))}
                     <URLLink href={h.video || a.editorial.video}>Video</URLLink>
                   </article>
-                )),
-              )}
+                ))}
               {!frames.some((h) => h.data.honours.length) &&
                 !v.rounds.some((r) => r.ranking?.some((x) => x.winner)) && <p>{t.missing}</p>}
             </div>
@@ -834,11 +850,21 @@ export function Reader({
             </article>
           )}
           {selected === 'lineup' && <Lineup v={v} signed={signed} send={send} />}
-          {['community', 'sponsors', 'market', 'board'].includes(selected) && (
+          {['community', 'sponsors', 'market', 'board', 'manager', 'quiz'].includes(selected) && (
             <Community
-              {...{ v: { ...v, frames }, send, login, signed, route, section: selected, player: id }}
+              {...{
+                v: { ...v, frames },
+                send,
+                login,
+                signed,
+                route,
+                section: selected === 'manager' || selected === 'quiz' ? 'community' : selected,
+                gameKind: selected === 'manager' || selected === 'quiz' ? selected : undefined,
+                player: id,
+              }}
             />
           )}
+          <FlipSection {...navigation} />
           <footer className="fm-note">
             {s.game} · {s.build} · {s.day} · {s.parser} · {t.episode} {f.episode} / v{f.revision}{' '}
             {e.correction}
@@ -869,18 +895,51 @@ export function Reader({
     </main>
   );
 }
-function Calendar({ matches, route }: { matches: Match[]; route: Route }) {
+function Calendar({ matches, s, route }: { matches: Match[]; s: Snapshot; route: Route }) {
   const { fm: t } = useMessages(),
-    [q, set] = useReadingFilter('findMatch');
+    [q, set] = useReadingFilter('findMatch'),
+    [competition, change] = useReadingFilter('leagueFilter'),
+    [place, choose] = useReadingFilter('place'),
+    [status, switchStatus] = useReadingFilter('matchState');
+  const filtered = matches.filter(
+    (m) =>
+      (!competition || m.competition === competition) &&
+      (!place || sideOf(m, s) === Number(place)) &&
+      (!status || (status === 'played') === (m.homeGoals != null)) &&
+      foldName([matchLabel(m), m.competition, m.day, m.stage, m.stadium].join(' ')).includes(foldName(q)),
+  );
   return (
     <div className="fm-card fm-stack">
-      <input aria-label={t.search} placeholder={t.search} value={q} onChange={(e) => set(e.target.value)} />
-      <MatchList
-        matches={matches.filter((m) =>
-          (matchLabel(m) + m.competition + m.day + m.stage).toLowerCase().includes(q.toLowerCase()),
-        )}
-        route={route}
-      />
+      <h2>
+        {t.matches} · {s.season}
+      </h2>
+      <div className="fm-row">
+        <input aria-label={t.search} placeholder={t.search} value={q} onChange={(e) => set(e.target.value)} />
+        <select aria-label={t.competition} value={competition} onChange={(e) => change(e.target.value)}>
+          <option value="">
+            {t.competition} · {t.all}
+          </option>
+          {[...new Set(matches.map((m) => m.competition))].map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+        <select aria-label={t.venue} value={place} onChange={(e) => choose(e.target.value)}>
+          <option value="">
+            {t.venue} · {t.all}
+          </option>
+          <option value="0">{t.atHome}</option>
+          <option value="1">{t.onRoad}</option>
+        </select>
+        <select aria-label={t.labelStatus} value={status} onChange={(e) => switchStatus(e.target.value)}>
+          <option value="">{t.all}</option>
+          <option value="played">{t.playedFM}</option>
+          <option value="upcoming">{t.upcoming}</option>
+        </select>
+      </div>
+      <small role="status">
+        {filtered.length} {t.labelOf} {matches.length}
+      </small>
+      <MatchList matches={filtered} route={route} />
     </div>
   );
 }
@@ -925,6 +984,10 @@ function Season({ frames, route }: { frames: Frame[]; route: Route }) {
     .sort((a, b) => (total ? b.points - a.points : a.position - b.position));
   return (
     <section className="fm-card fm-stack">
+      <h2>
+        {clubName(s)} · {s.season}
+      </h2>
+      <Leaders frame={f} route={route} />
       <div className="fm-row">
         <select
           aria-label={t.date}
@@ -971,6 +1034,15 @@ function Season({ frames, route }: { frames: Frame[]; route: Route }) {
           <strong key="points">{r.points}</strong>,
         ])}
       />
+      <div className="fm-row">
+        {f.editorial.sections.includes('transfers') && (
+          <a href={route('transfers')}>
+            {t.transfers} · {s.transfers.length} →
+          </a>
+        )}
+        {f.editorial.sections.includes('community') && <a href={route('manager')}>{t.manager} →</a>}
+        {viewEnabled(f.editorial, 'datacenter') && <a href={route('datacenter')}>{t.datacenter} →</a>}
+      </div>
       <CupTree games={games} route={route} />
       {rounds.length > 0 && (
         <div className="fm-bracket" tabIndex={0} role="region" aria-label={t.labelRoundsAndGroups}>
@@ -995,7 +1067,8 @@ function Journey({ frames, route }: { frames: Frame[]; route: Route }) {
   let index = 0,
     previous = '';
   for (const f of frames) {
-    const k = f.data.station ?? f.data.club + '-' + f.data.manager;
+    if (!f.editorial.sections.includes('journey')) continue;
+    const k = JSON.stringify([f.data.station, f.data.club, f.data.team, f.data.manager]);
     if (k !== previous) index++;
     previous = k;
     const key = group ? f.data.club : String(index);
@@ -1024,6 +1097,11 @@ function Journey({ frames, route }: { frames: Frame[]; route: Route }) {
   });
   return (
     <section className="fm-card fm-stack">
+      <CareerSummary
+        frames={frames.filter((f) => f.editorial.sections.includes('journey'))}
+        stations={index}
+        route={route}
+      />
       <label className="fm-check">
         <input type="checkbox" checked={group} onChange={() => set(group ? '' : '1')} />
         {t.labelGroupSpellsByClub}{' '}
@@ -1076,8 +1154,9 @@ function Journey({ frames, route }: { frames: Frame[]; route: Route }) {
               {i + 1} · {c?.name}
             </h2>
             <p>{[c?.country, c?.stadium, c?.lat, c?.lon].filter((v) => v != null).join(' · ')}</p>
+            <StationSeasons frames={fs} route={route} />
             <Balance
-              matches={fs.flatMap((a) => a.data.matches.filter((m) => m.day >= fs[0]!.day))}
+              matches={fs.flatMap((a) => a.data.matches.filter((m) => i === 0 || m.day >= fs[0]!.day))}
               s={h.data}
               route={(k, d) =>
                 route(
@@ -1098,13 +1177,18 @@ function Journey({ frames, route }: { frames: Frame[]; route: Route }) {
                   {t.club} · {c?.stadium || t.stadium}
                 </a>
               )}
-              <a href={route('season', '', h)}>{t.labelTable}</a>
-              <a href={route('transfers', '', h)}>{t.labelTransfers}</a>
-              <a href={route('honours', '', h)}>{t.heading} →</a>
+              {h.editorial.sections.includes('season') && <a href={route('season', '', h)}>{t.labelTable}</a>}
+              {h.editorial.sections.includes('transfers') && (
+                <a href={route('transfers', '', h)}>{t.labelTransfers}</a>
+              )}
+              {h.editorial.sections.includes('honours') && (
+                <a href={route('honours', '', h)}>{t.heading} →</a>
+              )}
             </div>
           </article>
         );
       })}
+      <Alumni frames={frames.filter((f) => f.editorial.sections.includes('journey'))} route={route} />
     </section>
   );
 }
@@ -1119,7 +1203,10 @@ function Roster({
 }) {
   const { fm: t } = useMessages(),
     [q, set] = useReadingFilter('findPlayer'),
-    [group, choose] = useReadingFilter('teamFilter');
+    [group, choose] = useReadingFilter('teamFilter'),
+    [watched, toggle] = useReadingFilter('watchlist'),
+    [order, sort] = useReadingFilter('rosterOrder');
+  const { marked } = usePlayerMarks();
   const s = frames.at(-1)!.data;
   const list =
     group === 'old'
@@ -1130,8 +1217,28 @@ function Roster({
   const players = list.filter(
     (p) =>
       (group === 'old' || !group || (group === 'loan' ? p.loan : p.group === group)) &&
-      [p.name, p.position, p.role, p.id].join(' ').toLowerCase().includes(q.toLowerCase()),
+      (!watched || marked.has(p.id)) &&
+      foldName([p.name, p.position, p.role, p.id].join(' ')).includes(foldName(q)),
   );
+  const values = new Map(
+    s.stats.filter((r) => r.kind === 'league' && r.team === s.team).map((r) => [r.player, r]),
+  );
+  const metric = (id: string) => {
+    const r = values.get(id);
+    return (
+      (order === 'goals'
+        ? r?.goals
+        : order === 'assists'
+          ? r?.assists
+          : order === 'rating'
+            ? r?.rating
+            : r?.minutes) ?? -1
+    );
+  };
+  if (order)
+    players.sort(
+      (a, b) => (order === 'name' ? 0 : metric(b.id) - metric(a.id)) || a.name.localeCompare(b.name, t.intl),
+    );
   const [savedIds, select] = useReadingFilter('comparePlayers');
   const selection = savedIds
     .split(',')
@@ -1175,6 +1282,19 @@ function Roster({
             <option key={k}>{k}</option>
           ))}
         </select>
+        <select aria-label={t.metric} value={order} onChange={(e) => sort(e.target.value)}>
+          <option value="">{t.metric}</option>
+          <option value="name">{t.player}</option>
+          {(['minutes', 'rating', 'goals', 'assists'] as const).map((k) => (
+            <option key={k} value={k}>
+              {t[k]}
+            </option>
+          ))}
+        </select>
+        <label className="fm-check">
+          <input type="checkbox" checked={!!watched} onChange={() => toggle(watched ? '' : '1')} />★{' '}
+          {t.watchPlayers}
+        </label>
       </div>
       <Table
         caption={s.league ?? t.squad}
@@ -1192,7 +1312,7 @@ function Roster({
           t.labelStatus,
         ]}
         rows={players.map((p) => {
-          const r = league(s, p.id);
+          const r = values.get(p.id);
           return [
             <input
               type="checkbox"
@@ -1209,7 +1329,10 @@ function Roster({
                 )
               }
             />,
-            person(p.id),
+            <span className="fm-row" key={p.id}>
+              <Star player={p} />
+              {person(p.id)}
+            </span>,
             p.position,
             p.group,
             r?.starts,
@@ -1301,7 +1424,10 @@ function Profile({
           <small>
             {p.position} · #{p.id} · {f.day}
           </small>
-          <h2>{p.name}</h2>
+          <div className="fm-row">
+            <h2>{p.name}</h2>
+            <Star player={p} />
+          </div>
           <p>
             {[
               p.role,
@@ -1548,13 +1674,11 @@ function Balance({ matches, s, route }: { matches: Match[]; s: Snapshot; route: 
   const { fm: t } = useMessages();
   const games = [
     ...new Map(
-      matches
-        .filter((m) => m.homeGoals != null && [m.homeId, m.awayId].includes(s.team))
-        .map((m) => [m.id, m]),
+      matches.filter((m) => m.homeGoals != null && sideOf(m, s) != null).map((m) => [m.id, m]),
     ).values(),
   ].sort((a, b) => a.day.localeCompare(b.day));
   if (!games.length) return null;
-  const diff = (m: Match) => (m.homeGoals! - m.awayGoals!) * (m.homeId === s.team ? 1 : -1);
+  const diff = (m: Match) => (m.homeGoals! - m.awayGoals!) * (sideOf(m, s) === 0 ? 1 : -1);
   let streak = 0,
     best = 0;
   for (const g of games) {

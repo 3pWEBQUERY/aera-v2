@@ -1,6 +1,7 @@
 import { hashToken } from '@aera/core/tokens';
 import {
   points,
+  viewEnabled,
   type Challenge,
   type Entry,
   type PublicEntry,
@@ -226,7 +227,7 @@ export async function magazine(
     draft?: string;
     season?: string;
     vs?: string;
-    history?: Section;
+    history?: Section | 'development' | 'datacenter';
     player?: string;
   } = {},
 ): Promise<Magazine> {
@@ -275,6 +276,15 @@ export async function magazine(
     : list.length - 1;
   if (stop < 0) throw notFound();
   const last = list[stop]!;
+  // The query already respects both episode limits. Never add later titles, dates
+  // or results to the archive when the reader is looking at an earlier issue.
+  const nextLineage =
+    query.stand && !query.share
+      ? list.slice(stop + 1).find((s) => {
+          const gate = gates(rules, access, s);
+          return (s.editorial as Edition).sections.some((k) => !gate(k).length);
+        })?.lineage
+      : undefined;
   const scope = list.slice(0, stop + 1).filter((s) => !query.stand || s.episode <= last.episode);
   const locked: Magazine['locked'] = [];
   const ids: string[] = [];
@@ -369,17 +379,27 @@ export async function magazine(
   }
   const earlier: Frame[] = [];
   let historyLimited = false;
-  const area = query.history;
+  const analysis =
+    query.history === 'development' || query.history === 'datacenter' ? query.history : undefined;
+  const area =
+    query.history === 'development' ? 'profiles' : query.history === 'datacenter' ? 'squad' : query.history;
   if (
     area &&
     area !== 'lineup' &&
     !query.share &&
-    (area !== 'profiles' || query.player) &&
-    current.at(-1)?.editorial.sections.includes(area)
+    (area !== 'profiles' || query.player || analysis === 'development') &&
+    current.at(-1)?.editorial.sections.includes(area) &&
+    (!analysis || viewEnabled(current.at(-1)!.editorial, analysis))
   ) {
     // Walk backwards in bounded batches. Retain just the section in use.
     const loaded = new Set(current.map((f) => f.id));
-    const rest = scope.filter((s) => chosen.has(s.id) && !loaded.has(s.id));
+    const rest = scope.filter(
+      (s) =>
+        chosen.has(s.id) &&
+        !loaded.has(s.id) &&
+        (analysis !== 'datacenter' || s.season === current.at(-1)?.season) &&
+        (!analysis || viewEnabled(s.editorial as Edition, analysis)),
+    );
     const tracked = new Set<string>();
     if (area === 'community' || area === 'sponsors') {
       const subjects = await db.fm_rounds.findMany({
@@ -408,7 +428,7 @@ export async function magazine(
     const matches = new Set<string>();
     const tables = new Set<string>();
     const trim = (f: Frame) => {
-      if (area === 'squad') {
+      if (area === 'squad' && !analysis) {
         const starting = new Set(
           f.data.matches.flatMap((m) => m.events.filter((e) => e.type === 'start').map((e) => e.player)),
         );
@@ -427,7 +447,8 @@ export async function magazine(
         });
       }
       f.data.matches = f.data.matches.filter((m) => {
-        if (area === 'season' && f.season !== current.at(-1)?.season) return false;
+        if ((area === 'season' || analysis === 'datacenter') && f.season !== current.at(-1)?.season)
+          return false;
         const k = JSON.stringify([f.season, m.id]);
         if (matches.has(k)) return false;
         matches.add(k);
@@ -449,7 +470,8 @@ export async function magazine(
       const rows = await db.fm_snapshots.findMany({ where: { ...where, id: { in: batch } } });
       for (const row of rows.sort((a, b) => batch.indexOf(b.id) - batch.indexOf(a.id))) {
         const visible = filterFrame(row, rules, access);
-        const f = visible && historySlice(visible, area, query.player, tracked, worldSeen);
+        if (analysis && visible && !viewEnabled(visible.editorial, analysis)) continue;
+        const f = visible && historySlice(visible, area, query.player, tracked, worldSeen, analysis);
         if (!f) continue;
         trim(f);
         bytes += Buffer.byteLength(JSON.stringify(f));
@@ -499,6 +521,7 @@ export async function magazine(
       historyLimited,
       comparison,
       lineupPool: pool?.view(),
+      nextLineage,
       index,
       archive: term ? archive.filter((a) => hits.has(a.id)) : archive,
       locked: [],
@@ -752,6 +775,7 @@ export async function magazine(
     lineupPool: pool?.view(),
     earlier: earlier.length ? earlier : undefined,
     historyLimited: historyLimited || undefined,
+    nextLineage,
     index,
     archive: term ? archive.filter((a) => hits.has(a.id)) : archive,
     locked,
