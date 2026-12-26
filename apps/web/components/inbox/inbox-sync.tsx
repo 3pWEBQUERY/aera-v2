@@ -8,9 +8,9 @@ import {
   sendIdentity,
   type Identity,
   type InboxPairing,
-  type PublicPart,
 } from '@aera/core/group-seal';
 import { api, ApiError } from '@/lib/api';
+import { inboxAccount as account, prepareInbox, syncEvent } from '@/lib/inbox-identity';
 import { loadIdentity, saveIdentity } from '@/lib/group-vault';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -22,9 +22,7 @@ type Status =
   | { kind: 'expired' | 'busy' | 'failed' | 'cancelled'; stale?: string };
 type Response = { pending: Pending | null };
 const path = '/inbox/sync';
-const account = () => api<{ owner: string; key: PublicPart | null }>('GET', '/inbox/key');
 export const InboxSyncContext = createContext(false);
-export const syncEvent = 'ovateo-inbox-synced';
 
 async function close(id: string) {
   try {
@@ -67,6 +65,7 @@ export function InboxSync() {
     let nextAccountCheck = 0;
     let trusted = false;
     let running = false;
+    let checked: string | undefined;
     const poll = async () => {
       if (running || acting.current || !alive || document.hidden) return;
       running = true;
@@ -75,18 +74,36 @@ export function InboxSync() {
         let { pending } = await api<Response>('GET', path);
         if (!alive || acting.current) return;
         if (!trusted || pending || Date.now() >= nextAccountCheck) {
-          const { owner, key } = await account();
+          const { owner, key: initial } = await account();
           if (!alive || acting.current) return;
-          if (!key) return; // Registration is done by useUnread / useChatIdentity.
-          if (pending && (pending.owner !== owner || pending.kid !== key.kid)) throw Error('account');
+          if (pending && pending.owner !== owner) throw Error('account');
+          if (pending && pending.kid !== initial?.kid) pending = null;
+          let key = initial;
+          let local = key && (await loadIdentity(owner, key));
+          if (!alive || acting.current) return;
+          if (!local && !pending?.transfer && (!key || checked !== owner + '/' + key.kid)) {
+            await prepareInbox(owner, key);
+            if (!alive || acting.current) return;
+            // Even an ineligible response may mean another tab just finished setup.
+            // Resolve the active key before opening any device request.
+            const current = await account();
+            if (!alive || acting.current) return;
+            if (current.owner !== owner) throw Error('account');
+            key = current.key;
+            if (!key) return;
+            checked = owner + '/' + key.kid;
+            local = await loadIdentity(owner, key);
+            if (!alive || acting.current) return;
+          }
+          if (!key) return;
           const slot = owner + '/' + key.kid;
-          if (identity.current && identity.current !== slot) {
+          if ((identity.current && identity.current !== slot) || initial?.kid !== key.kid) {
             request.current = null;
             device.current = null;
+            if (pending?.kid !== key.kid) pending = null;
+            window.dispatchEvent(new Event(syncEvent));
           }
           identity.current = slot;
-          const local = await loadIdentity(owner, key);
-          if (!alive || acting.current) return;
           trusted = !!local;
           setConnected(trusted);
           nextAccountCheck = Date.now() + 30000;

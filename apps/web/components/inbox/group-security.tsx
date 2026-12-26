@@ -16,7 +16,8 @@ import type { Group, GroupPost } from '@/lib/inbox';
 import { saveIdentity, loadIdentity, loadTrust, saveTrust, type Trust } from '@/lib/group-vault';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
-import { StandaloneSync, syncEvent } from './inbox-sync';
+import { inboxAccount, prepareInbox, syncEvent } from '@/lib/inbox-identity';
+import { StandaloneSync } from './inbox-sync';
 import { Dialog } from '../dialog';
 
 const fingerprint = (kid: string) => kid.match(/.{1,5}/g)?.join(' ');
@@ -78,16 +79,7 @@ async function reveal(
 }
 
 type Local = { slot: string; key: Identity | null; pins: Trust };
-const pending = new Map<string, Promise<void>>();
-export async function ensureIdentity(owner: string, group = 'dm:') {
-  let promise = pending.get(owner);
-  if (!promise) {
-    promise = register(group, owner, null).finally(() => pending.delete(owner));
-    pending.set(owner, promise);
-  }
-  await promise;
-}
-async function register(group: string, owner: string, previous: string | null) {
+async function resetIdentity(group: string, owner: string, previous: string) {
   const key = await newIdentity();
   await saveIdentity(owner, key);
   await api(
@@ -156,13 +148,22 @@ export function useChatIdentity(
       if (!window.isSecureContext || !crypto.subtle) throw Error('secure context');
       if (!current || !selfSign || !selfEnc) {
         try {
-          await ensureIdentity(actor, id);
+          await prepareInbox(actor, null, id);
         } finally {
           if (alive) await refresh();
         }
         return;
       }
       const found = await loadIdentity(actor, { kid: current, enc: selfEnc, sign: selfSign });
+      if (!found && alive) {
+        // An older directory response can arrive after the setup event in this or another tab.
+        const latest = await inboxAccount();
+        if (latest.owner !== actor) throw Error('account');
+        if (latest.key?.kid !== current) {
+          if (alive) await refresh();
+          return;
+        }
+      }
       let pins = await loadTrust(slot);
       // Beim ersten Direktkontakt die beiden bekannten Seiten lokal merken. Änderungen und weitere Teamkonten erfordern den Codevergleich.
       if (
@@ -178,7 +179,11 @@ export function useChatIdentity(
       }
       if (alive) setLocal({ slot, key: found, pins });
     }
-    const reload = () => tryAgain((n) => n + 1);
+    const reload = () => {
+      // A new key changes the recipient directory as well as our local identity.
+      void refresh();
+      tryAgain((n) => n + 1);
+    };
     window.addEventListener(syncEvent, reload);
     load(owner).catch(() => {
       if (alive) setFailed(true);
@@ -235,7 +240,7 @@ export function useChatIdentity(
       await saveIdentity(owner, restored);
       window.dispatchEvent(new Event(syncEvent));
     } else if (task === 'reset') {
-      await register(id, owner, mine.kid);
+      await resetIdentity(id, owner, mine.kid);
       await refresh();
     }
   };
