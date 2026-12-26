@@ -15650,6 +15650,7 @@ paths:
       security: [{session: []}]
       x-team-roles: [editorial, moderation, finance]
       parameters:
+        - {name: status, in: query, required: false, description: Nur Aktivierung im aktuellen Creator-Arbeitsbereich abrufen, schema: {type: string, enum: ['1']}}
         - {name: book, in: query, required: false, schema: {type: string, format: uuid}}
         - {name: at, in: query, required: false, schema: {type: string, format: uuid}}
         - {name: press, in: query, required: false, schema: {type: string, enum: [month, season]}}

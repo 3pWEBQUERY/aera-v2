@@ -12,7 +12,7 @@ import { createSheet, BOLD, FONT } from '../lib/pdf';
 import { active, bookView, published } from '../lib/fm/access';
 import { magazine } from '../lib/fm/reader';
 import { action, fanAction, library } from '../lib/fm/fan';
-import { command, design, runCommand, studio, team } from '../lib/fm/studio';
+import { command, design, runCommand, studio, studioQuery, team } from '../lib/fm/studio';
 
 const handle = z.string().regex(/^[a-z0-9-]{2,60}$/);
 const read = z.object({
@@ -108,19 +108,8 @@ export async function footballRoutes(app: App) {
       return { enabled, items: books.map((b) => bookView(b, b.fm_studios.creators.handle)) };
     },
   );
-  app.get(
-    '/fm/studio',
-    {
-      config: staff,
-      schema: {
-        querystring: z.object({
-          book: z.uuid().optional(),
-          at: z.uuid().optional(),
-          press: z.enum(['month', 'season']).optional(),
-        }),
-      },
-    },
-    (req) => studio(req, req.query.book, req.query.at, req.query.press),
+  app.get('/fm/studio', { config: staff, schema: { querystring: studioQuery } }, (req) =>
+    studio(req, req.query),
   );
   app.post(
     '/fm/studio',

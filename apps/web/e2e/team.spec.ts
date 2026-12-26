@@ -118,10 +118,24 @@ test('lädt ins Team ein, und jede Rolle sieht nur ihren Teil', async ({ page, b
     '/studio/rundnachrichten',
     '/studio/empfehlungen',
     '/studio/aktionsseiten',
+    '/studio/football-manager',
   ]) {
     await helper.goto(path);
     await expect(helper).toHaveURL('/studio');
   }
+
+  // Auch bei passender Rolle schaltet erst der Inhaber das Vereinsheft für dieses Team frei.
+  await send(page, 'POST', '/fm/studio', { op: 'enable', enabled: true });
+  await send(page, 'POST', '/fm/studio', { op: 'book', input: { title: 'Heimspiel', slug: 'heimspiel' } });
+  await helper.reload();
+  const football = menu.getByRole('link', { name: 'Football Manager', exact: true });
+  await football.click();
+  await expect(helper).toHaveURL('/studio/football-manager');
+  await expect(helper.locator('.fm-tabs').getByRole('button')).toHaveText(['Moderation']);
+  await send(page, 'POST', '/fm/studio', { op: 'enable', enabled: false });
+  await helper.reload();
+  await expect(helper).toHaveURL('/studio');
+  await expect(football).toHaveCount(0);
 
   await menu.getByRole('link', { name: 'Kommentare' }).click();
   await expect(helper.getByText('Kommt bald mehr?')).toBeVisible();

@@ -979,11 +979,14 @@ it('trennt Teamrollen für Entwürfe, Veröffentlichung, Moderation, Stream und 
     });
     expect((await member.request('PUT', '/v1/me/workspace', { creator_id: c.id })).statusCode).toBe(200);
     const info = await member.request('GET', '/v1/fm/studio?book=' + book);
+    const status = () => member.request('GET', '/v1/fm/studio?status=1');
     const post = (data: object) => member.request('POST', '/v1/fm/studio', data);
     if (role === 'inbox') {
       expect(info.statusCode).toBe(403);
+      expect((await status()).statusCode).toBe(403);
       continue;
     }
+    expect((await status()).json()).toEqual({ enabled: true });
     expect(info.statusCode).toBe(200);
     const view = info.json();
     expect(view.frames.length > 0).toBe(role === 'editorial');
@@ -1006,6 +1009,10 @@ it('trennt Teamrollen für Entwürfe, Veröffentlichung, Moderation, Stream und 
     expect(
       (await post({ op: 'rule', book, input: { section: 'budget', audience: 'member' } })).statusCode,
     ).toBe(role === 'finance' ? 200 : 403);
+    expect((await c.request('POST', '/v1/fm/studio', { op: 'enable', enabled: false })).statusCode).toBe(200);
+    expect((await status()).json()).toEqual({ enabled: false });
+    expect((await member.request('GET', '/v1/fm/studio?book=' + book)).statusCode).toBe(404);
+    expect((await c.request('POST', '/v1/fm/studio', { op: 'enable', enabled: true })).statusCode).toBe(200);
   }
 });
 

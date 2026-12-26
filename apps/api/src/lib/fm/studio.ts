@@ -166,16 +166,25 @@ type Cmd = z.infer<typeof command>;
 const defaultOverlay = { color: '#16483c', position: 'bottom', duration: 8 };
 export const design = (raw: unknown): Overlay => overlay.safeParse(raw).data ?? defaultOverlay;
 export const team = ['editorial', 'moderation', 'finance'] as const;
+export const studioQuery = z.object({
+  status: z.literal('1').optional(),
+  book: z.uuid().optional(),
+  at: z.uuid().optional(),
+  press: z.enum(['month', 'season']).optional(),
+});
 
 export async function studio(
   request: FastifyRequest,
-  book?: string,
-  at?: string,
-  press?: 'month' | 'season',
+  { status, book, at, press }: z.infer<typeof studioQuery>,
 ) {
   const db = request.server.ctx.db,
     auth = requireCreator(request),
     creator_id = auth.creatorId;
+  // The plugin guard checks the platform switch. The team menu also needs the current creator's opt-in.
+  if (status) {
+    const config = await db.fm_studios.findUnique({ where: { creator_id }, select: { enabled: true } });
+    return { enabled: config?.enabled ?? false };
+  }
   const can = (role: (typeof team)[number]) => !auth.team || auth.team.roles.includes(role);
   const on = await active(db);
   const config = await db.fm_studios.findUnique({
@@ -183,6 +192,7 @@ export async function studio(
     include: { creators: { select: { handle: true } } },
   });
   const available = !!(on && config?.enabled);
+  if (auth.team && !available) throw notFound();
   const books = available
     ? await db.fm_books.findMany({
         where: { creator_id },

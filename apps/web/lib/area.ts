@@ -164,26 +164,42 @@ async function loadTeamArea(user: User, path: string): Promise<AreaData> {
   if (!user.team!.roles.length) redirect('/team');
   if (!mayOpen(user, path)) redirect('/studio');
   const [editorial, inbox, finance] = [may(user, 'editorial'), may(user, 'inbox'), may(user, 'finance')];
-  const [creator, theme, state, features, tiers, home, posts, collections, templates, tags, unread, payout] =
-    await Promise.all([
-      load<Creator>('/creators/me'),
-      load<Theme>('/creators/me/theme'),
-      load<PublishState>('/creators/me/publish-state'),
-      load<Page<FeatureState>>('/creators/me/features'),
-      load<Page<Tier>>('/tiers?limit=100'),
-      load<StudioHome>('/studio/home'),
-      editorial ? load<Page<PostDraft>>('/posts?limit=50') : NONE,
-      editorial ? load<Page<Collection>>('/collections?limit=100') : NONE,
-      editorial ? load<Page<PricingTemplate>>('/pricing-templates?limit=100') : NONE,
-      editorial ? load<Page<{ name: string }>>('/tags?limit=100') : NONE,
-      inbox ? load<Page<Conversation>>(unreadPath('creator')) : NONE,
-      finance ? load<PayoutAccount>('/payout-account') : null,
-    ]);
+  const footballPath = '/studio/football-manager';
+  const [
+    creator,
+    theme,
+    state,
+    features,
+    tiers,
+    home,
+    posts,
+    collections,
+    templates,
+    tags,
+    unread,
+    payout,
+    football,
+  ] = await Promise.all([
+    load<Creator>('/creators/me'),
+    load<Theme>('/creators/me/theme'),
+    load<PublishState>('/creators/me/publish-state'),
+    load<Page<FeatureState>>('/creators/me/features'),
+    load<Page<Tier>>('/tiers?limit=100'),
+    load<StudioHome>('/studio/home'),
+    editorial ? load<Page<PostDraft>>('/posts?limit=50') : NONE,
+    editorial ? load<Page<Collection>>('/collections?limit=100') : NONE,
+    editorial ? load<Page<PricingTemplate>>('/pricing-templates?limit=100') : NONE,
+    editorial ? load<Page<{ name: string }>>('/tags?limit=100') : NONE,
+    inbox ? load<Page<Conversation>>(unreadPath('creator')) : NONE,
+    finance ? load<PayoutAccount>('/payout-account') : null,
+    mayOpen(user, footballPath) ? serverApi<{ enabled: boolean }>('/fm/studio?status=1', 'null') : null,
+  ]);
+  if (path === footballPath && !football?.enabled) redirect('/studio');
   const step = (key: string) => state.checklist.find((item) => item.key === key);
   const consent = step('guardian_consent');
   return {
     helpUrl: await helpUrl(),
-    football: !!(await serverApi<{ enabled: boolean }>('/fm/index?status=1', 'null'))?.enabled,
+    football: !!football?.enabled,
     user,
     creator,
     theme,
