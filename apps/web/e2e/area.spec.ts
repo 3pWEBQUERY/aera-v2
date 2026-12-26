@@ -253,7 +253,7 @@ test('lässt einen Fan folgen und wieder aufhören', async ({ page, browser }) =
   await expect(fan.getByRole('button', { name: 'Kostenlos folgen' })).toBeVisible();
 
   // Zurück auf Entwurf: Die Seite verschwindet wieder.
-  await page.getByRole('button', { name: 'Menü' }).click();
+  await page.getByRole('button', { name: /(?:^|, )Menü$/ }).click();
   await page.getByRole('button', { name: 'Wieder auf Entwurf stellen' }).click();
   await expect(page.getByText('Entwurf, noch nicht öffentlich')).toBeVisible();
   expect((await fan.goto(`/c/${handle}`))?.status()).toBe(404);
