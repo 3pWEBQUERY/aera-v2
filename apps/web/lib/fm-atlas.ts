@@ -20,7 +20,7 @@ export function itinerary(legs: Frame[][], focus = '') {
     const name = last.data.clubs.find((c) => c.id === last.data.club)?.name ?? '–';
     const titles = distinctions(leg).filter(({ h }) => h.kind === 'title').length;
     const period = [...new Set([leg[0]!.season, last.season])].join(' – ');
-    return { point, name, number: i + 1, firstDay: leg[0]!.day, titles, period };
+    return { point, name, number: i + 1, firstDay: leg[0]!.day, last, titles, period };
   });
   const selected = stops.find((s) => String(s.number) === focus);
   const frames = selected ? legs[selected.number - 1]! : legs.flat();
