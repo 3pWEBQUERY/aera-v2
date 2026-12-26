@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 import CryptoKit
 @testable import Ovateo
 
@@ -188,11 +189,54 @@ final class NativeMemberTests: XCTestCase {
         XCTAssertEqual(PaymentMethods.choices("USD"),["card"])
     }
 
+    func testCreatorChannelDestinationsAndLabels() {
+        let url = "https://www.twitch.tv/atelier"
+        let page = Record([
+            "channels": [["platform": "twitch", "channel": "Atelier", "url": url]],
+            "theme": ["social_links": [
+                ["network": "twitch", "url": url],
+                ["network": "instagram", "url": "https://www.instagram.com/atelier/"],
+                ["network": "youtube", "url": "javascript:alert(1)"],
+                ["network": "x", "url": "https://"],
+                ["network": "tiktok"],
+            ]],
+        ])
+        let links = CreatorChannel.profile(page)
+        XCTAssertEqual(links.map(\.network), ["twitch", "instagram"])
+        XCTAssertEqual(links.map(\.label), ["Atelier auf Twitch", "Instagram"])
+        XCTAssertEqual(links.first?.url.absoluteString, url)
+        XCTAssertEqual(CreatorChannel(Record(["network": "email", "url": "mailto:a@example.test"]))?.network, "email")
+        XCTAssertNil(CreatorChannel(Record(["network": "email", "url": "mailto:a@example.test?body=data"])))
+    }
+
+    @MainActor func testAllChannelLogosAreBundled() throws {
+        for network in CreatorChannel.names.keys where !["email", "website"].contains(network) {
+            for style in [UIUserInterfaceStyle.light, .dark] {
+                let traits = UITraitCollection(userInterfaceStyle: style)
+                let icon = try XCTUnwrap(UIImage(named: "channel-" + network, in: .main, compatibleWith: traits), network)
+                XCTAssertEqual(icon.size, CGSize(width: 24, height: 24), network)
+                // Rasterize template and full-color assets into the same RGBA format.
+                let context = try XCTUnwrap(CGContext(data: nil, width: 72, height: 72, bitsPerComponent: 8,
+                    bytesPerRow: 288, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
+                context.scaleBy(x: 3, y: 3)
+                UIGraphicsPushContext(context)
+                icon.draw(at: .zero)
+                UIGraphicsPopContext()
+                let pixels = try XCTUnwrap(context.makeImage()?.dataProvider?.data) as Data
+                let opacity = stride(from: 3, to: pixels.count, by: 4).map { pixels[$0] }
+                let corners = [opacity[0], opacity[71], opacity[71 * 72], opacity[72 * 72 - 1]]
+                XCTAssertGreaterThanOrEqual(corners.filter { $0 == 0 }.count, 2, "Hintergrund bei \(network)")
+                XCTAssertTrue(opacity.contains { $0 > 0 }, "Leeres Logo bei \(network)")
+            }
+        }
+    }
+
     func testPublishedProfileSections() throws {
         let data = Record(["creator":["id":"a","name":"Lina","handle":"lina"],
                            "page":["sections":[["kind":"about","is_visible":true],["kind":"events","is_visible":false]]],
                            "theme":["social_links":[["network":"instagram","url":"https://www.instagram.com/"]]],
-                           "channels":[["platform":"youtube"]],"tiers":[["name":"Atelier"]],"courses":[["name":"Siebdruck"]]])
+                           "channels":[["platform":"youtube","url":"https://www.youtube.com/@lina"]],"tiers":[["name":"Atelier"]],"courses":[["name":"Siebdruck"]]])
         let profile = try CreatorProfile.read(data,fallback:nil)
         XCTAssertEqual(profile.sections.count,1)
         XCTAssertEqual(profile.networks.count,2)

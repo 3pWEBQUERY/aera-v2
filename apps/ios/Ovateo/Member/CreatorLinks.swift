@@ -25,6 +25,9 @@ struct CreatorLinks: View {
                     let kind = block["kind"].string
                     switch kind {
                     case "header", "follow": EmptyView()
+                    case "socials":
+                        CreatorChannels(channels: CreatorChannel.links(content["items"].array))
+                            .listRowSeparator(.hidden)
                     case "posts": NavigationLink(content.name.nonempty ?? "Beiträge", value: creator)
                     case "offers":
                         if let source = Routes.url(creator.site) {

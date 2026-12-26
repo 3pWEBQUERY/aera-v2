@@ -32,6 +32,8 @@ Vor der Verteilung die tatsächliche Anmeldung, zweiten Faktor, Push-Zustellung 
 
 Die Tab-Leiste enthält Übersicht, Entdecken, Bibliothek, Postfach und Mitteilungen. Der Avatar oben rechts öffnet das Profil aus allen fünf Bereichen. Ohne Foto zeigt die App Initialen. Beitragstitel und Bedienelemente behalten einen seitlichen Abstand. Inhaltsbilder nutzen die volle verfügbare Breite im ursprünglichen Seitenverhältnis. Avatar und Titelbild eines Creators verwenden weiterhin den festgelegten Bildausschnitt.
 
+Creator-Profile und Link-Seiten verwenden lokale Vektorlogos ohne zusätzliche Hintergrundfläche. Die Dateien entstehen aus den Pfaden der Webversion in `apps/web/components/social-icons.tsx` (Simple Icons, CC0). Nach Änderungen an den Marken im Repository-Stamm `node apps/ios/Scripts/channel-logos.mjs` ausführen. Bei neuen Netzwerken auch den VoiceOver-Namen in `CreatorChannels.swift` ergänzen.
+
 Gesperrte Beiträge zeigen nur die von der API freigegebene Vorschau. Die App liest das erste Bild aus `locked.blurred_images` oder das freigegebene Cover und lädt dafür ausschliesslich die Variante `/blur`. Fehlt beides, bleibt die Bildfläche ausgeblendet. Die Freischaltung verwendet den Preis aus `locked.cheapest_offer`. Ein Angebot öffnet zunächst die Details oder die Bestellprüfung.
 
 Der Kommentarbereich öffnet sich direkt über das Sprechblasensymbol. Das Eingabefeld richtet sich nach den Schreibrechten des Mitglieds. Bis zu vier ausgewählte Fotos werden erst beim Senden hochgeladen. Für Antworten übermittelt die App die ID des ausgewählten Kommentars. Der Server ordnet die Antwort dem Gespräch zu und gibt den Namen der angesprochenen Person zurück.

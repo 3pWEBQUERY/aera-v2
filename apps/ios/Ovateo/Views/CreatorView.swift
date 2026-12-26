@@ -9,7 +9,7 @@ struct CreatorProfile {
   }
   var offers: [OfferKind] { OfferKind.allCases.filter { !page[$0.rawValue].array.isEmpty } }
   var hasOffers: Bool { !offers.isEmpty || page["tips_enabled"].bool }
-  var networks: [Record] { page["theme"]["social_links"].array + page["channels"].array }
+  var networks: [CreatorChannel] { CreatorChannel.profile(page) }
   var accent: Color {
     let hex = page["theme"]["accent_color"].string.nonempty ?? creator.accentColor ?? ""
     let raw = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
@@ -252,20 +252,7 @@ private struct CreatorHeader: View {
         if let bio = creator.bio?.nonempty {
           Text(bio).font(.subheadline).lineSpacing(2).textSelection(.enabled)
         }
-        if !profile.networks.isEmpty {
-          ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 15) {
-              Records(profile.networks) { row in
-                if let url = row.mediaURL {
-                  Link(destination: url) {
-                    Label(
-                      row.text("network", "platform").capitalized, systemImage: "arrow.up.right")
-                  }.font(.footnote.weight(.medium)).frame(minHeight: 32)
-                }
-              }
-            }
-          }
-        }
+        CreatorChannels(channels: profile.networks)
       }.padding(.horizontal, 18)
       ViewThatFits(in: .horizontal) {
         actions(compact: false).fixedSize(horizontal: true, vertical: false)
@@ -289,10 +276,10 @@ private struct CreatorHeader: View {
       if !creator.id.isEmpty { FollowButton(creator: creator) }
       if data["messages_enabled"].bool {
         NavigationLink {
-          ComposeView(handle: creator.handle)
+          ComposeView(handle: creator.handle, initialRecipient: creator)
         } label: {
           Label("Nachricht", systemImage: "paperplane.fill")
-        }
+        }.accessibilityIdentifier("creator-message")
       }
       if data["forum_enabled"].bool {
         NavigationLink {

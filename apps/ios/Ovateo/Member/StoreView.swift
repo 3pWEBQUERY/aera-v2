@@ -17,7 +17,7 @@ struct StoreView: View {
                     }
                 }
                 if info["messages_enabled"].bool {
-                    NavigationLink { ComposeView(handle: handle) } label: { Label("Nachricht schreiben", systemImage: "paperplane") }
+                    NavigationLink { ComposeView(handle: handle, initialRecipient: try? publisher.decode(Creator.self)) } label: { Label("Nachricht schreiben", systemImage: "paperplane") }
                 }
                 if info["forum_enabled"].bool || info["chat_enabled"].bool {
                     NavigationLink { ForumView(handle: handle, path: ["forum"]) } label: { Label("Community", systemImage: "bubble.left.and.bubble.right") }
@@ -54,13 +54,8 @@ struct StoreView: View {
                 CheckoutLink(creatorID: publisher.id, kind: "tip", item: Record(["title": "Trinkgeld"]),
                              price: Record(["currency": publisher["default_currency"].string]))
             }
-            if !info["channels"].array.isEmpty {
-                Section("Kanäle") {
-                    Records(info["channels"].array) { channel in
-                        if let url = channel.mediaURL { Link(channel.name.nonempty ?? url.host ?? "Kanal", destination: url) }
-                    }
-                }
-            }
+            CreatorChannels(channels: CreatorChannel.profile(info))
+                .listRowSeparator(.hidden)
             if !info["recommendations"].array.isEmpty {
                 Section("Empfehlungen") {
                     Records(info["recommendations"].array) { row in

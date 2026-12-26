@@ -37,7 +37,7 @@ import XCTest
         transport.responses["/v1/me/payment-methods"] = #"{"items":[]}"#
         transport.responses["/v1/me/passkeys"] = #"{"items":[]}"#
         transport.responses["/v1/me/notification-prefs"] = #"{"creators":[],"prefs":[]}"#
-        transport.responses["/v1/creators/lina?page=links"] = #"{"creator":{"id":"c","handle":"lina","name":"Lina Keller"},"page":{"settings":{"intro":"Mein Atelier"},"sections":[{"kind":"link","content":{"url":"https://example.test","title":"Atelier"}}]}}"#
+        transport.responses["/v1/creators/lina?page=links"] = #"{"creator":{"id":"c","handle":"lina","name":"Lina Keller"},"page":{"settings":{"intro":"Mein Atelier"},"sections":[{"kind":"socials","content":{"items":[{"network":"discord","url":"https://discord.gg/atelier"},{"network":"instagram","url":"https://www.instagram.com/atelier/"},{"network":"x","url":"https://x.com/atelier"}]}},{"kind":"link","content":{"url":"https://example.test","title":"Atelier"}}]}}"#
         transport.responses["/v1/link-bookings/view"] = #"{"status":"booked","title":"Atelierbesuch","creator_name":"Lina Keller","starts_at":"2027-01-04T15:00:00Z"}"#
         transport.responses["/v1/creators/lina/forums/atelier/wiki"] = #"{"wiki":{"blocks":[{"kind":"heading","content":{"text":"Regeln"}}]}}"#
         transport.responses["/v1/me/sessions?limit=10"] = transport.responses["/v1/me/sessions"]
@@ -46,9 +46,19 @@ import XCTest
         {"creators":[\(TestTransport.creator)],"prefs":[{"creator_id":"c","kind":"new_post","email_enabled":true,"push_enabled":true},{"creator_id":"c","kind":"live","email_enabled":false,"push_enabled":true},{"creator_id":"c","kind":"comment_reply","email_enabled":true,"push_enabled":false}]}
         """
         transport.responses["/v1/creators/lina/collections"] = #"{"items":[{"id":"atelier","title":"Werkstatt","kind":"collection"}]}"#
+        let portrait = "/v1/images/lina/avatar"
+        let headshot = try XCTUnwrap(UIImage(named: "mira-vale"))
+        transport.imageData[portrait] = try XCTUnwrap(headshot.jpegData(compressionQuality: 0.9))
+        let author = TestTransport.creator.replacingOccurrences(of: #""id":"c""#, with: #""id":"c","avatar":{"url":"\#(portrait)"}"#)
+        transport.responses["/v1/creators/lina/contact"] = #"{"can_write_free":true}"#
+        transport.responses["/v1/inbox/directory?creator_id=c"] = #"{"owner":"test-compose","peers":[]}"#
+        transport.responses["/v1/inbox/key"] = #"{"owner":"test-compose","key":{"kid":"unavailable-on-this-device"}}"#
         transport.responses["/v1/creators/lina"] = """
-        {"creator":\(TestTransport.creator),"member_count":843,"post_count":24,"messages_enabled":true,"chat_enabled":true,"forum_enabled":true,
-        "theme":{"social_links":[{"network":"instagram","url":"https://www.instagram.com/"}],"accent_color":"#944C94"},
+        {"creator":\(author),"member_count":843,"post_count":24,"messages_enabled":true,"chat_enabled":true,"forum_enabled":true,
+        "channels":[{"platform":"twitch","channel":"Atelier","url":"https://www.twitch.tv/atelier"},
+        {"platform":"youtube","url":"https://www.youtube.com/@atelier"},{"platform":"kick","url":"https://kick.com/atelier"}],
+        "theme":{"social_links":[{"network":"instagram","url":"https://www.instagram.com/atelier/"},{"network":"tiktok","url":"https://www.tiktok.com/@atelier"},
+        {"network":"x","url":"https://x.com/atelier"},{"network":"facebook","url":"https://www.facebook.com/atelier"}],"accent_color":"#944C94"},
         "tiers":[{"id":"tier","name":"Im Atelier","description":"Jeden Monat eine neue Druckvorlage.","benefits":["Blick hinter die Kulissen","Live im Atelier"],"giftable":true,"trial_days":7,
         "image":{"media_id":"\(TestTransport.id)","crop":{"x":50,"y":50,"zoom":106}},"image_placement":"top","prices":[{"currency":"CHF","amount_minor":950,"billing_interval":"month"}]},
         {"id":"plus","name":"Stammgast","description":"Eigene Motive entwerfen und gemeinsam drucken.","benefits":["Alle Druckvorlagen","Monatlicher Workshop"],
@@ -101,6 +111,10 @@ import XCTest
         let cases: [(String, AnyView, String)] = [
             ("Übersicht", AnyView(MemberTabs(api: session.api, shelf: session.shelf)), "/v1/feed?limit=10"),
             ("Entdecken", AnyView(NavigationStack { DiscoveryView() }), "/v1/creators?limit=24"),
+            ("Nachricht", AnyView(NavigationStack { ComposeView(handle: "lina") }), portrait),
+            ("Kanäle", AnyView(CreatorChannels(channels: CreatorChannel.links(CreatorChannel.names.keys.sorted().map {
+                Record(["network": $0, "url": $0 == "email" ? "mailto:a@example.test" : "https://example.test/" + $0])
+            })).padding(.horizontal, 16)), "/v1/me"),
             ("Creator", AnyView(NavigationStack { CreatorView(original: creator) }), "/v1/creators/lina"),
             ("Angebote", AnyView(NavigationStack { CreatorView(original:creator,initialSection:"Angebote") }), "/v1/creators/lina"),
             ("Mitgliedschaft", AnyView(NavigationStack { ScrollView { VStack(alignment: .leading, spacing: 16) {

@@ -105,6 +105,7 @@ struct IdentityControls: View {
 
 struct ComposeView: View {
     let handle: String
+    var initialRecipient: Creator?
     @Environment(Session.self) private var session
     @State private var chat = PrivateChat()
     @State private var creator = Record()
@@ -118,9 +119,15 @@ struct ComposeView: View {
             if let existing { ConversationView(id: existing, group: false) }
             else {
                 List {
-                    if !creator.exists { ProgressView() }
-                    else {
-                        MemberRow(title: creator.name, subtitle: "@" + handle, icon: "person.circle")
+                    if let recipient = (try? creator.decode(Creator.self)) ?? initialRecipient {
+                        HStack(spacing: 12) {
+                            Avatar(creator: recipient, size: 52)
+                            MemberRow(title: recipient.name, subtitle: "@" + recipient.handle)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("message-recipient")
+                    } else { ProgressView() }
+                    if creator.exists {
                         IdentityControls(chat: chat, refresh: load)
                         if let needs = contact["needs"].string.nonempty {
                             Text(needs == "follow" ? "Folge dem Creator, um kostenlos zu schreiben." : "Eine Mitgliedschaft ist für kostenlose Nachrichten erforderlich.")
