@@ -1717,6 +1717,47 @@ it('bindet nur eigene freigegebene Bilder an gültige Spieler und schützt Stati
   }
 });
 
+it('liefert freigegebene Teamfotos und Nachweise erst nach Auswahl und nur an berechtigte Leser', async () => {
+  const c = await creator(h),
+    guest = h.browser();
+  const edit = (body: object) => c.request('POST', '/v1/fm/studio', body);
+  await edit({ op: 'enable', enabled: true });
+  const { id: book } = (await edit({ op: 'book', input: { title: 'Teamfotos', slug: 'teamfotos' } })).json();
+  const packet = season();
+  packet.game = 'FM27';
+  packet.build = '27.2.1+2536568';
+  Object.assign(packet.players[0]!, { name: 'Christian Mathenia', identity: '92021439', born: '1992-03-31' });
+  Object.assign(packet.clubs[0]!, { name: '1. FC Nürnberg', identity: '899' });
+  const { id: stand } = (await edit({ op: 'import', book, packet, episode: 8, confirm: true })).json();
+  const studio = (await c.request('GET', '/v1/fm/studio?book=' + book)).json();
+  const [logo, player] = studio.frames[0].teamMatches;
+  expect(studio.teamImages[player.image].credit).toBe('Granada');
+  expect(studio.teamImages[logo.image].rights.license).toBe('Public domain');
+  const url = '/v1/fm/read?handle=' + c.handle + '&slug=teamfotos';
+  const preview = () => c.request('GET', url + '&preview=guest&draft=' + stand + '&stand=' + stand);
+  expect((await preview()).body).not.toMatch(/teamMatches|teamImages|data:image/);
+  const save = (photoSelection: string[]) =>
+    edit({ op: 'edit', stand, book, episode: 8, input: { photoSelection } });
+  expect((await save(['wre-monogram-1'])).statusCode).toBe(404);
+  expect((await save([logo.image, logo.image])).statusCode).toBe(422);
+  expect((await save([logo.image, player.image])).statusCode).toBe(200);
+  expect((await preview()).json().teamImages).toEqual(studio.teamImages);
+  expect((await guest.request('GET', url)).statusCode).toBe(404);
+  expect((await edit({ op: 'release', book, stand })).statusCode).toBe(200);
+  const read = () => guest.request('GET', url);
+  const visible = await read();
+  expect(visible.json().teamImages).toEqual(studio.teamImages);
+  expect(visible.body).not.toMatch(/"identity"|photoSelection|92021439/);
+  for (const section of ['profiles', 'squad'])
+    await edit({ op: 'rule', book, input: { section, audience: 'follow' } });
+  const partial = await read();
+  expect(partial.body).not.toContain(player.image);
+  expect(partial.body).not.toContain('Granada');
+  expect(Object.keys(partial.json().teamImages)).toEqual([logo.image]);
+  await edit({ op: 'rule', book, input: { section: 'club', audience: 'follow' } });
+  expect((await read()).body).not.toMatch(/teamMatches|teamImages|data:image/);
+});
+
 it('zeigt das FM27-Stadionpaket nur für freigegebene Bereiche und respektiert die Bildauswahl', async () => {
   const c = await creator(h),
     guest = h.browser();

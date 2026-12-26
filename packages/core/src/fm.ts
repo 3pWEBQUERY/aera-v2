@@ -390,6 +390,8 @@ const ground = z.strictObject({
 export type Ground = z.infer<typeof ground>;
 export const edition = z.strictObject({
   ground: ground.optional(),
+  /** Only the exact images reviewed by the editor, never future catalogue additions. */
+  photoSelection: z.array(key).max(121).refine(unique).optional(),
   afterword: text(3000).optional(),
   venues: z
     .array(z.strictObject({ stadium: text(), home: label, image: z.uuid() }))
@@ -564,7 +566,17 @@ export const contribution = z.strictObject({
   choice: count.optional(),
 });
 export type Entry = z.infer<typeof contribution> & { used?: number };
+export type TeamImage = {
+  name: string;
+  src: string;
+  credit: string;
+  year?: number;
+  rights?: { file: string; license: string; link: string };
+};
+export type TeamImages = Record<string, TeamImage>;
+export type TeamMatch = { image: string; player?: string };
 export type Frame = {
+  teamMatches?: TeamMatch[];
   id: string;
   lineage: string;
   episode: number;
@@ -1020,6 +1032,7 @@ export type LineupPool = {
   teams: { id: string; day: string; name: string; players: string[] }[];
 };
 export type Magazine = {
+  teamImages?: TeamImages;
   retained?: boolean;
   quotations?: { text: string; name?: string; lineage: string; episode: number; section: Section }[];
   sources?: Issue[];
@@ -1088,6 +1101,7 @@ export type PressMaterial = {
   >[];
 };
 export type Studio = {
+  teamImages?: TeamImages;
   questions?: { id: string; title: string }[];
   index: {
     id: string;

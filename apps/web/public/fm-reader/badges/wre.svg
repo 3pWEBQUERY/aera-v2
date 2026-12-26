@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>WRE · Ovateo</title>
+  <circle cx="64" cy="64" r="63" fill="#fff7e6"/>
+  <circle cx="64" cy="64" r="60" fill="#971f37" stroke="#241f39" stroke-width="3"/>
+  <circle cx="64" cy="64" r="53" fill="none" stroke="#efb869" stroke-width="1.5"/>
+  <path fill="#fff7e6" d="M19 44h12l3 21 5-14h5l5 14 3-21h10l-8 39h-9l-4-13-5 13h-9zM65 44h15q10 0 10 11 0 9-6 12l7 16H80l-6-15v15h-9zm9 8v9h3q4 0 4-5t-4-4zM92 44h18v8h-9v7h8v8h-8v8h9v8H92z" fill-rule="evenodd" transform="translate(-2 0)"/>
+  <path d="M43 31h14l7-7 7 7h14m-48 63q7-6 14 0t14 0 14 0 14 0m-48 6q6-4 12 0t12 0 12 0" stroke="#efb869" stroke-width="3" fill="none"/>
+</svg>
