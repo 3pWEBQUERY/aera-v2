@@ -10,12 +10,46 @@ struct FootballRoster {
         let number: Int
         let highlights: [(String, Int)]
         let portrait: String?
+        let backgroundPath: String?
         let art: Record
         let illustration: Int?
         let performance: Record
+        let seasonDetails: [Competition]
         var initials: String {
             name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
         }
+    }
+    struct Competition: Identifiable {
+        let id: String
+        let name: String
+        let metrics: [(label: String, value: Double)]
+        private static let fields = [
+            ("expectedGoals", "xG"), ("expectedAssists", "xA"), ("shots", "Schüsse"),
+            ("onTarget", "Schüsse aufs Tor"), ("passes", "Pässe"), ("completed", "Angekommene Pässe"),
+            ("keyPasses", "Schlüsselpässe"), ("interceptions", "Abgefangene Bälle"),
+            ("tacklesWon", "Gewonnene Tacklings"), ("cleanSheets", "Zu null"),
+            ("playerOfMatch", "Spieler des Spiels"), ("distanceKm", "Laufdistanz (km)"),
+            ("sprints", "Intensive Sprints"), ("yellowCards", "Gelbe Karten"), ("redCards", "Rote Karten"),
+        ]
+        init?(_ row: Record) {
+            let kind = row["kind"].string
+            guard let title = FootballRoster.competitions[kind] else { return nil }
+            id = kind
+            name = title
+            metrics = Self.fields.compactMap { key, label in
+                guard let value = row[key].raw as? NSNumber else { return nil }
+                return (label, value.doubleValue)
+            }
+            if metrics.isEmpty { return nil }
+        }
+    }
+    // Use only the resolved background for the released issue. The Studio rules stay private.
+    static func backgroundPath(_ value: String) -> String? {
+        if ["blue", "bronze", "silver", "gold", "red"].contains(value) {
+            return "/avatare/vereinsheft/\(value).webp"
+        }
+        guard UUID(uuidString: value) != nil else { return nil }
+        return "/v1/images/\(value)/display"
     }
     static func available(in frame: Record) -> Bool {
         frame["editorial"]["sections"].array.contains { $0.string == "squad" }
@@ -70,8 +104,10 @@ struct FootballRoster {
             return Card(
                 id: id, name: player.name, position: player["position"].string, number: offset + 1,
                 highlights: Array(skills.prefix(3)), portrait: photo,
+                backgroundPath: Self.backgroundPath(frame["portraitBackgrounds"][id].string),
                 art: photo == nil ? issue["teamImages"][image] : Record(),
-                illustration: demoIndex, performance: row ?? rows.first ?? Record())
+                illustration: demoIndex, performance: row ?? rows.first ?? Record(),
+                seasonDetails: rows.compactMap(Competition.init))
         }
     }
 }
@@ -265,13 +301,56 @@ private struct AlbumContents: View {
     }
 }
 
+struct FootballPortrait<Placeholder: View>: View {
+    let card: FootballRoster.Card?
+    @ViewBuilder let placeholder: () -> Placeholder
+    @Environment(Session.self) private var session
+    @State private var image: UIImage?
+    @State private var texture: UIImage?
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                if let texture {
+                    Image(uiImage: texture).resizable().scaledToFill()
+                }
+            }
+            .overlay {
+                if let image {
+                    Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }
+                        .mask {
+                            if texture != nil {
+                                EllipticalGradient(colors: [.black, .black, .clear], center: UnitPoint(x: 0.5, y: 0.62),
+                                    startRadiusFraction: 0.21, endRadiusFraction: 0.57)
+                            } else { Color.black }
+                        }
+                } else {
+                    placeholder()
+                }
+            }
+            .clipped()
+            .accessibilityHidden(true)
+            .task(id: [card?.id, card?.portrait, card?.art.name]) {
+                image = nil
+                let value = await card?.thumbnail(session)
+                if !Task.isCancelled { image = value }
+            }
+            .task(id: card?.backgroundPath) {
+                texture = nil
+                guard let path = card?.backgroundPath else { return }
+                let value = try? await session.api.image(path)
+                if !Task.isCancelled { texture = value }
+            }
+    }
+}
+
 private struct FootballCard: View {
     let card: FootballRoster.Card
     let club: String
     let collection: FootballCollection
     @Environment(Session.self) private var session
     @State private var back = false
-    @State private var image: UIImage?
+    @State private var showDetails = false
     private var owned: Bool { collection.owned.contains(card.id) }
     private let gold = Color(red: 1, green: 0.87, blue: 0.59)
     private var ink: Color {
@@ -329,7 +408,6 @@ private struct FootballCard: View {
                 startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14)
         )
         .shadow(color: .black.opacity(0.16), radius: 5, y: 3)
-        .task(id: card.portrait ?? card.art.name + card.id) { await loadPortrait() }
     }
 
     private var front: some View {
@@ -339,11 +417,9 @@ private struct FootballCard: View {
             )
             .aspectRatio(1.18, contentMode: .fit)
             .overlay {
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFill()
-                } else {
+                FootballPortrait(card: card) {
                     Image(systemName: "tshirt.fill").resizable().scaledToFit().foregroundStyle(.white.opacity(0.2))
-                        .overlay { Text(card.initials).font(.title.bold()) }.padding(12)
+                        .overlay { Text(card.initials).font(.title.bold()).shadow(radius: 3) }.padding(12)
                 }
             }
             .clipped()
@@ -389,6 +465,36 @@ private struct FootballCard: View {
             } else {
                 Text("Keine Einsatzdaten").font(.caption)
             }
+            if !card.seasonDetails.isEmpty {
+                Button {
+                    showDetails = true
+                } label: {
+                    Label("Saisonwerte", systemImage: "chart.bar").font(.caption.bold())
+                        .frame(minHeight: 44)
+                }
+                .accessibilityLabel("Erweiterte Saisonwerte · \(card.name)")
+                .sheet(isPresented: $showDetails) {
+                    NavigationStack {
+                        List(card.seasonDetails) { competition in
+                            Section(competition.name) {
+                                ForEach(competition.metrics.indices, id: \.self) { index in
+                                    let stat = competition.metrics[index]
+                                    LabeledContent(stat.label) {
+                                        Text(stat.value, format: .number.precision(.fractionLength(0...2)))
+                                            .monospacedDigit()
+                                    }
+                                }
+                            }
+                        }
+                        .navigationTitle(card.name).navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Fertig") { showDetails = false }
+                            }
+                        }
+                    }
+                }
+            }
             if !card.highlights.isEmpty {
                 Divider()
                 ForEach(card.highlights.indices, id: \.self) { i in
@@ -419,12 +525,6 @@ private struct FootballCard: View {
         }
         .frame(maxWidth: .infinity, minHeight: 210, alignment: .topLeading)
         .padding(10).background(Color(red: 1, green: 0.98, blue: 0.91)).foregroundStyle(ink).tint(ink)
-    }
-
-    private func loadPortrait() async {
-        image = nil
-        let value = await card.thumbnail(session)
-        if !Task.isCancelled { image = value }
     }
 }
 

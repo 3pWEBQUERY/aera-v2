@@ -9,13 +9,15 @@ import XCTest
     private let issue = """
         {"book":{"id":"demo","handle":"gamex","slug":"demo","title":"Heimspiel"},
          "frames":[{"id":"issue","lineage":"history","season":"2027/28","editorial":{"sections":["squad"]},
+         "portraitBackgrounds":{"p1":"gold","p2":"33333333-3333-4333-8333-333333333333","p3":"https://other.invalid/image"},
          "data":{"team":"A","club":"club","clubs":[{"id":"club","name":"FC Flussstadt"}],
          "players":[{"id":"p1","name":"Luca Kern","position":"GK","attributes":{"passing":10,"reflexes":16,"stamina":12}},
                     {"id":"p2","name":"Ben Meier","position":"DR","team":"U21","attributes":{"tackling":15,"pace":14}},
                     {"id":"p3","name":"Nico Blum","position":"DC","attributes":{"heading":14,"tackling":13}},
                     {"id":"p7","name":"Juri Held","position":"MC","attributes":{"passing":17,"pace":14}}],
-         "stats":[{"player":"p2","team":"A","kind":"league","appearances":9},
-                  {"player":"p2","team":"U21","kind":"non_competitive","appearances":1,"goals":0,"minutes":90,"rating":7.3}]}}]}
+         "stats":[{"player":"p2","team":"A","kind":"league","appearances":9,"keyPasses":20},
+                  {"player":"p2","team":"U21","kind":"non_competitive","appearances":1,"goals":0,"minutes":90,"rating":7.3,
+                   "expectedGoals":0.55,"expectedAssists":0,"keyPasses":3}]}}]}
         """
     private let status = #"{"owner":"alice","editable":true,"players":["p1","p3","hidden"]}"#
 
@@ -24,8 +26,15 @@ import XCTest
         let roster = try FootballRoster(source, requested: "history")
         XCTAssertEqual(roster.club, "FC Flussstadt")
         XCTAssertEqual(roster.cards.first?.illustration, 0)
+        XCTAssertEqual(roster.cards.first?.backgroundPath, "/avatare/vereinsheft/gold.webp")
+        XCTAssertEqual(roster.cards[1].backgroundPath, "/v1/images/33333333-3333-4333-8333-333333333333/display")
+        XCTAssertNil(roster.cards[2].backgroundPath)
+        XCTAssertNil(roster.cards[3].backgroundPath)
         XCTAssertEqual(roster.cards.first?.highlights.first?.0, "Reflexe")
         XCTAssertEqual(roster.cards[1].performance["minutes"].number, 90)
+        XCTAssertTrue(roster.cards[0].seasonDetails.isEmpty)
+        XCTAssertEqual(roster.cards[1].seasonDetails.map(\.name), ["Testspiele"])
+        XCTAssertEqual(roster.cards[1].seasonDetails[0].metrics.map { $0.value }, [0.55, 0, 3])
         XCTAssertThrowsError(try FootballRoster(source, requested: "different"))
         let hidden = try Record(data: Data(issue.replacingOccurrences(of: "squad", with: "cover").utf8))
         XCTAssertThrowsError(try FootballRoster(hidden, requested: nil))
