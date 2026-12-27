@@ -1384,6 +1384,7 @@ export function SiteProduct({
               {product.goods ? (
                 <GoodsBuy
                   product={product}
+                  showBrand={page.show_platform_badge}
                   currency={currency}
                   preview={preview}
                   intro={intro}
@@ -1391,7 +1392,7 @@ export function SiteProduct({
                 />
               ) : (
                 <>
-                  <ProductGallery product={product} />
+                  <ProductGallery product={product} showBrand={page.show_platform_badge} />
                   <div className="product-info">
                     <div className="product-heading">
                       <h1>{product.name}</h1>

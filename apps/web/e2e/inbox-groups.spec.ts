@@ -1,6 +1,7 @@
 import {
   expect,
   expectAccessible,
+  expectFullScreen,
   newEmail,
   openArea,
   isolateRequests,
@@ -14,6 +15,7 @@ import {
 test('lädt im Studio in eine private Gruppe ein und aktualisiert beide Postfächer', async ({
   page,
   browser,
+  isMobile,
 }) => {
   test.setTimeout(180_000);
   const handle = await openArea(page);
@@ -32,14 +34,27 @@ test('lädt im Studio in eine private Gruppe ein und aktualisiert beide Postfäc
   await fan.getByLabel('Nachricht', { exact: true }).fill('Privat');
   await fan.getByRole('button', { name: 'Folgen und senden' }).click();
   await expect(fan).toHaveURL(/\/postfach\/[0-9a-f-]{36}$/);
+  if (!isMobile) await page.goto('/studio' + new URL(fan.url()).pathname);
   await fan.goto('/postfach');
   await page.getByRole('button', { name: 'Neue Gruppe' }).click();
   const dialog = page.getByRole('dialog');
+  await expectFullScreen(dialog);
+  await expect(dialog).toHaveAccessibleName('Neue Gruppe');
+  await expect(dialog.getByRole('button', { name: 'Gruppe erstellen' })).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Neue Gruppe' })).toBeFocused();
+  await page.getByRole('button', { name: 'Neue Gruppe' }).click();
   await dialog.getByLabel('Gruppenname').fill('Atelier am Freitag');
   await dialog.getByLabel('Beschreibung').fill('Ideen, Fragen und Fotos aus dem Atelier');
   await dialog.getByRole('button', { name: '🎨' }).click();
+  await dialog.getByRole('button', { name: 'Gruppe erstellen' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Wähle mindestens einen Kontakt aus.');
   await dialog.getByLabel('Kontakte suchen').fill('Mia');
   await dialog.getByLabel('Mia Blum').check();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Gruppe erstellen' })).toBeInViewport();
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expectAccessible(page);
   await shot(page, 'gruppe-neu');
   await dialog.getByRole('button', { name: 'Gruppe erstellen' }).click();

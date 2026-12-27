@@ -586,8 +586,20 @@ body:has(.shop-dialog[open]) {
   place-items: center;
   gap: 10px;
 }
-.product-viewer > button:first-child {
-  justify-self: end;
+.product-viewer > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+.product-viewer > header button {
+  flex: none;
+}
+.product-viewer .dialog-title h2 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .product-zoom {
   display: block;

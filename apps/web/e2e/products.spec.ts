@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, openArea, PHOTO, send, shot, test } from './helpers';
+import { expect, expectAccessible, expectFullScreen, openArea, PHOTO, send, shot, test } from './helpers';
 
 const pdf = (name: string) => ({
   name,
@@ -136,6 +136,7 @@ test('verkauft Dateien und Lizenzschlüssel', async ({ page }) => {
   const cover = page.getByRole('button', { name: /Vergrössern.*Zeichenheft/ });
   await cover.click();
   const viewer = page.getByRole('dialog', { name: 'Zeichenheft' });
+  await expectFullScreen(viewer);
   await expect(viewer.getByRole('img')).toBeVisible();
   await viewer.getByRole('button', { name: 'Vergrössern' }).click();
   await expect(viewer.getByRole('button', { name: 'Verkleinern' })).toBeVisible();

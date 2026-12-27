@@ -162,6 +162,10 @@ export async function expectPageFooter(page: Page) {
 export async function expectFullScreen(editor: Locator) {
   const { width, height } = editor.page().viewportSize()!;
   await expect.poll(() => editor.boundingBox()).toEqual({ x: 0, y: 0, width, height });
+  const title = editor.locator('.dialog-title').first();
+  await expect(title.locator('.brand[aria-hidden="true"] .bars')).toBeVisible();
+  await expect(title.locator('.brand + h2')).toBeVisible();
+  await expect(title.locator('.brand > span:last-child')).toBeVisible({ visible: width > 640 });
 }
 
 /** Bilder für die Sichtprüfung: SHOTS=ordner pnpm test:e2e */

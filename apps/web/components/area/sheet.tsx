@@ -1,5 +1,6 @@
 'use client';
-import { useContext, useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { DialogTitle } from '../brand';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -31,7 +32,8 @@ export function Sheet({
   const [asking, setAsking] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  useEffect(() => {
+  // Vor dem Entfernen schliessen, damit der Browser den Fokus zum Auslöser zurückgeben kann.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
     // Mit Tastatur gleich losschreiben. Auf dem Handy würde sonst die Bildschirmtastatur aufspringen.
@@ -74,7 +76,7 @@ export function Sheet({
         }}
       >
         <header>
-          <h2 id={id}>{title}</h2>
+          <DialogTitle id={id} title={title} />
           <button type="button" className="icon-btn" aria-label={t.close} onClick={leave}>
             <Icon name="close" />
           </button>

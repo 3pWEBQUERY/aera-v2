@@ -3,12 +3,21 @@
 import { useRef, useState } from 'react';
 import { imagePath, mediaPath } from '@/lib/images';
 import type { ProductView } from '@/lib/types';
+import { DialogTitle } from '../brand';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useHydrated } from '../use-hydrated';
 
 /** Das Variantenbild kommt zuerst. Auch das Titelbild lässt sich in voller Grösse öffnen. */
-export function ProductGallery({ product, variant }: { product: ProductView; variant?: string | null }) {
+export function ProductGallery({
+  product,
+  variant,
+  showBrand,
+}: {
+  product: ProductView;
+  variant?: string | null;
+  showBrand: boolean;
+}) {
   const { area, shop } = useMessages();
   const ready = useHydrated();
   const modal = useRef<HTMLDialogElement>(null);
@@ -91,9 +100,12 @@ export function ProductGallery({ product, variant }: { product: ProductView; var
           if (e.key === 'ArrowRight') move(1);
         }}
       >
-        <button type="button" aria-label={shop.close} onClick={() => modal.current?.close()}>
-          <Icon name="close" />
-        </button>
+        <header>
+          <DialogTitle title={name} showBrand={showBrand} />
+          <button type="button" aria-label={shop.close} onClick={() => modal.current?.close()}>
+            <Icon name="close" />
+          </button>
+        </header>
         <button
           type="button"
           className="product-zoom"

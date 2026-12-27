@@ -2,6 +2,7 @@ import {
   clickUntil,
   expect,
   expectAccessible,
+  expectFullScreen,
   openArea,
   payingFan,
   publishPage,
@@ -34,6 +35,8 @@ test('findet Beiträge, Mitglieder, Angebote und Einstellungen im Studio', async
   // Ohne zweiten Faktor sagt die Suche, warum Mitglieder fehlen.
   await page.goto('/studio');
   await start();
+  if (page.viewportSize()!.width <= 640) await expectFullScreen(dialog);
+  else await expect(dialog.locator('.dialog-title')).toBeHidden();
   await field.fill('back');
   await expect(dialog.getByRole('option', { name: /^Backstage/ })).toBeVisible();
   await expect(dialog.getByText('Mitglieder findest du hier, sobald', { exact: false })).toBeVisible();

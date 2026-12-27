@@ -845,6 +845,30 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* In der neuen Gruppe scrollt bereits die Kontaktspalte, auf dem Handy der gesamte Inhalt. */
+.sheet-body .group-picker {
+  max-height: none;
+  overflow: visible;
+}
+.sheet-body .group-form {
+  gap: 24px;
+}
+.sheet-body .group-icons {
+  gap: 8px;
+}
+.sheet-body .group-icons button {
+  min-height: 44px;
+  min-width: min(44px, 100%);
+  font-size: 22px;
+}
+.sheet-body .group-form textarea.area {
+  min-height: 112px;
+}
+@media (min-width: 861px) {
+  .sheet-body.split:has(.group-contacts) {
+    grid-template-columns: minmax(0, 1fr) calc(var(--side) + min(38vw, 480px));
+  }
+}
 .group-person,
 .group-summary {
   display: flex;
@@ -1011,7 +1035,7 @@ label.group-person:has(:checked) {
   color: var(--danger);
 }
 @media (max-width: 520px) {
-  dialog:has(.group-form) {
+  dialog:has(form.group-form) {
     padding: 16px;
     max-height: calc(100dvh - 24px);
   }

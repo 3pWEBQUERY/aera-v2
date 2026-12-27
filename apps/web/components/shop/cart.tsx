@@ -266,12 +266,14 @@ async function photo(file: File) {
 }
 export function GoodsBuy({
   product,
+  showBrand,
   currency,
   preview,
   intro,
   material,
 }: {
   product: ProductView;
+  showBrand: boolean;
   currency: string;
   preview?: boolean;
   intro?: string;
@@ -309,7 +311,7 @@ export function GoodsBuy({
   }, [g.opens]);
   return (
     <>
-      <ProductGallery key={v.id} product={product} variant={v.image} />
+      <ProductGallery key={v.id} product={product} variant={v.image} showBrand={showBrand} />
       <div className="product-info">
         <div className="product-heading">
           {g.mode !== 'stock' && (

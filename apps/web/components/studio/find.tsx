@@ -9,6 +9,7 @@ import { may } from '@/lib/team';
 import type { Member, Page, PostDraft, Price } from '@/lib/types';
 import type { Messages } from '@/messages';
 import { useArea, type Task } from '../area/area';
+import { DialogTitle } from '../brand';
 import { initials } from '../creator-page';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
@@ -454,6 +455,7 @@ export function Find({
         if (outside.current && event.target === event.currentTarget) onClose();
       }}
     >
+      <DialogTitle title={t.title} />
       <div className="find-head" data-busy={waiting || undefined}>
         <Icon name="search" size={22} />
         <input

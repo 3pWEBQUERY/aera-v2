@@ -2029,6 +2029,9 @@ dialog.find::backdrop {
 .find > * {
   flex: none;
 }
+.find > .dialog-title {
+  display: none;
+}
 .find-head {
   position: relative;
   display: flex;
@@ -2351,8 +2354,12 @@ dialog.find::backdrop {
   dialog.find::backdrop {
     backdrop-filter: none;
   }
+  .find > .dialog-title {
+    display: flex;
+    padding: calc(16px + env(safe-area-inset-top)) 16px 0;
+  }
   .find-head {
-    padding: env(safe-area-inset-top) 16px 0;
+    padding: 0 16px;
   }
   .find-head input {
     font-size: 17px;

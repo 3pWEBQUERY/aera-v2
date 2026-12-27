@@ -2,10 +2,12 @@
 import { GROUP_DESCRIPTION_MAX, GROUP_ICONS, GROUP_NAME_MAX, GROUP_SIZE } from '@aera/core/inbox';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '@/lib/api';
 import type { Contact, Group } from '@/lib/inbox';
 import { imagePath } from '@/lib/images';
 import { announce } from '@/lib/realtime';
+import { Sheet } from '../area/sheet';
 import { initials } from '../creator-page';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
@@ -21,7 +23,8 @@ export function NewGroup() {
         <Icon name="plus" size={18} />
         {t.new}
       </button>
-      {open && <GroupEditor onClose={() => setOpen(false)} />}
+      {/* Die Gesprächsliste verschwindet auf schmalen Bildschirmen, der offene Dialog bleibt. */}
+      {open && createPortal(<GroupEditor onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
@@ -149,10 +152,17 @@ export function GroupEditor({
   const [invalid, setInvalid] = useState('');
   const { pending, error, run } = useAction();
   const title = adding ? t.invite : group ? t.manage : t.new;
-  const save = (data: FormData) => {
-    if (!adding && !name.trim()) return setInvalid(t.missing);
-    if ((adding || !group) && !selected.length) return setInvalid(t.select);
+  const save = (form: HTMLFormElement) => {
+    if (!adding && !name.trim()) {
+      form.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
+      return setInvalid(t.missing);
+    }
+    if ((adding || !group) && !selected.length) {
+      form.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+      return setInvalid(t.select);
+    }
     setInvalid('');
+    const data = new FormData(form);
     const users = selected.map((p) => p.id);
     const settings = {
       name: name.trim(),
@@ -176,71 +186,108 @@ export function GroupEditor({
       onClose();
     });
   };
+  const fields = (
+    <>
+      <label className="field">
+        {t.name}
+        <input
+          className="input"
+          name="name"
+          required
+          aria-invalid={invalid === t.missing || undefined}
+          maxLength={GROUP_NAME_MAX}
+          value={name}
+          placeholder={t.name}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (invalid === t.missing && e.target.value.trim()) setInvalid('');
+          }}
+        />
+      </label>
+      <div className="field">
+        <span>{t.icon}</span>
+        <div className="group-icons" role="group" aria-label={t.icon}>
+          {GROUP_ICONS.map((option) => (
+            <button type="button" key={option} aria-pressed={option === icon} onClick={() => setIcon(option)}>
+              {option}
+            </button>
+          ))}
+        </div>
+      </div>
+      <label className="field">
+        {t.description}
+        <textarea
+          className="area"
+          rows={2}
+          maxLength={GROUP_DESCRIPTION_MAX}
+          name="description"
+          defaultValue={group?.description}
+        />
+      </label>
+      <label className="check">
+        <input type="checkbox" name="only_admins" defaultChecked={group?.only_admins} />
+        {t.only}
+      </label>
+    </>
+  );
+  const contacts = (
+    <Contacts
+      group={group}
+      selected={selected}
+      onChange={(people) => {
+        setSelected(people);
+        if (invalid === t.select && people.length) setInvalid('');
+      }}
+    />
+  );
+  const message = (error || invalid) && (
+    <p role="alert" className="err">
+      {error || invalid}
+    </p>
+  );
+  const actions = (
+    <>
+      <button type="button" className="btn" onClick={onClose}>
+        {area.cancel}
+      </button>
+      <button type="submit" className="btn primary" disabled={!!pending}>
+        {adding ? t.invite : group ? area.save : t.create}
+      </button>
+    </>
+  );
+
+  if (!group) {
+    return (
+      <Sheet
+        title={title}
+        onClose={onClose}
+        onSubmit={save}
+        side={contacts}
+        footer={
+          <>
+            {message}
+            {actions}
+          </>
+        }
+      >
+        <div className="group-form">{fields}</div>
+      </Sheet>
+    );
+  }
+
   return (
     <Dialog title={title} onClose={onClose} style={{ width: 'min(560px,calc(100vw - 24px))' }}>
       <form
         className="group-form"
         onSubmit={(e) => {
           e.preventDefault();
-          save(new FormData(e.currentTarget));
+          save(e.currentTarget);
         }}
       >
-        {!adding && (
-          <>
-            <label className="field">
-              {t.name}
-              <input
-                className="input"
-                required
-                maxLength={GROUP_NAME_MAX}
-                value={name}
-                placeholder={t.name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <div className="group-icons" role="group" aria-label={t.icon}>
-              {GROUP_ICONS.map((option) => (
-                <button
-                  type="button"
-                  key={option}
-                  aria-pressed={option === icon}
-                  onClick={() => setIcon(option)}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-            <label className="field">
-              {t.description}
-              <textarea
-                className="area"
-                rows={2}
-                maxLength={GROUP_DESCRIPTION_MAX}
-                name="description"
-                defaultValue={group?.description}
-              />
-            </label>
-            <label className="check">
-              <input type="checkbox" name="only_admins" defaultChecked={group?.only_admins} />
-              {t.only}
-            </label>
-          </>
-        )}
-        {(adding || !group) && <Contacts group={group} selected={selected} onChange={setSelected} />}
+        {adding ? contacts : fields}
         <div className="group-submit">
-          {(error || invalid) && (
-            <p role="alert" className="err">
-              {error || invalid}
-            </p>
-          )}
-          <div className="actions">
-            <button type="button" className="btn" onClick={onClose}>
-              {area.cancel}
-            </button>
-            <button className="btn primary" disabled={!!pending}>
-              {adding ? t.invite : group ? area.save : t.create}
-            </button>
-          </div>
+          {message}
+          <div className="actions">{actions}</div>
         </div>
       </form>
     </Dialog>
