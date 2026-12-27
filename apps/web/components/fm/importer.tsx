@@ -145,7 +145,7 @@ export function Importer({
       return;
     }
     const { file, clubs } = next;
-    const w = new Worker('/fm-reader/import.js', { type: 'module' });
+    const w = new Worker('/fm-reader/import.js?v=2', { type: 'module' });
     worker.current = w;
     setProgress(1);
     const finish = () => {
@@ -169,6 +169,12 @@ export function Importer({
       if (p.error) setError(issues[p.error] ?? issues.file!);
       else if (!parsed.success && !p.packet && p.catalogue?.length)
         setJobs((list) => [...list, { source: file, catalogue: p.catalogue!, managers: [] }]);
+      else if (
+        !parsed.success &&
+        /\.fm$/i.test(file.name) &&
+        parsed.error.issues.some((issue) => issue.code === 'unrecognized_keys' && issue.path[0] === 'stats')
+      )
+        setError(t.importRefreshSeasonStats);
       else if (!parsed.success)
         setError(
           issues.schema +
@@ -185,7 +191,8 @@ export function Importer({
         ]);
       finish();
     };
-    w.postMessage({ file, builds, wanted: clubs });
+    // A Studio tab can outlive a deployment. Only request fields this snapshot schema understands.
+    w.postMessage({ file, builds, wanted: clubs, seasonDetails });
   }
   function add(files: FileList | File[], clubs?: string) {
     setError('');

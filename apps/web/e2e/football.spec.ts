@@ -1711,6 +1711,29 @@ test('Profilhintergründe kombinieren Vorlagen, FM-Werte und die Auswahl pro Spi
   await page.goto('/studio/vereinsheft?book=' + book);
   const ui = page.locator('.fm');
   await ui.getByRole('button', { name: 'Spielstände', exact: true }).click();
+  // Exercise the Studio → worker → Python contract without a real save.
+  const newer = { ...packet, stats: packet.stats.map((row) => ({ ...row, futureCounter: 1 })) };
+  await page.route(
+    '**/fm-reader/read.py',
+    (route) =>
+      route.fulfill({
+        contentType: 'text/plain',
+        body: `assert "keyPasses" in season_fields.split(",")\n${JSON.stringify(JSON.stringify({ packet: newer }))}`,
+      }),
+    { times: 1 },
+  );
+  await ui.locator('input[type=file]').setInputFiles({
+    name: 'newer.fm',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('fixture'),
+  });
+  await expect(ui.getByRole('alert')).toContainText('lade das Studio neu', { timeout: 20000 });
+  await ui.locator('input[type=file]').setInputFiles({
+    name: 'newer.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(newer)),
+  });
+  await expect(ui.getByRole('alert')).toContainText('stats.0');
   await ui.locator('input[type=file]').setInputFiles({
     name: 'season.json',
     mimeType: 'application/json',

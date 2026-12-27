@@ -1,5 +1,5 @@
 // A disposable dedicated worker per file. It never posts an exception, a path or file bytes.
-self.onmessage = async ({ data: { file, builds, wanted } }) => {
+self.onmessage = async ({ data: { file, builds, wanted, seasonDetails = [] } }) => {
   const stage = (progress) => self.postMessage({ progress });
   let phase = 'file';
   try {
@@ -27,6 +27,7 @@ self.onmessage = async ({ data: { file, builds, wanted } }) => {
     stage(24);
     py.unpackArchive(archive, 'zip', { extractDir: '/home/pyodide' });
     py.globals.set('supported', builds.join(','));
+    py.globals.set('season_fields', seasonDetails.join(','));
     py.globals.set('update', stage);
     py.globals.set('wanted', wanted || '');
     py.runPython('import fmsave');
