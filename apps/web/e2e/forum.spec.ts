@@ -294,10 +294,13 @@ test('veröffentlicht eine Ankündigung und benachrichtigt Abonnenten', async ({
   await fan.goto('/mitteilungen');
   await expect(fan.getByText(/Ankündigung.*Live am Sonntag/)).toBeVisible();
   await fan.goto('/c/' + handle + '/forum/' + forum.slug);
-  await fan
+  // Nur localhost hat im Test das Sitzungs-Cookie.
+  const href = await fan
     .getByRole('link', { name: /Live am Sonntag/ })
     .first()
-    .click();
+    .getAttribute('href');
+  await fan.goto('/c/' + handle + new URL(href!, fan.url()).pathname);
+  await expect(fan.getByRole('heading', { name: 'Live am Sonntag' })).toBeVisible();
   const report = fan.getByRole('button', { name: 'Melden', exact: true });
   await clickUntil(fan.getByRole('button', { name: 'Mehr zu diesem Thema' }), () =>
     expect(report).toBeVisible({ timeout: 1000 }),
