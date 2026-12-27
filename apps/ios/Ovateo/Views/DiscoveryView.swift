@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DiscoveryView: View {
     @Environment(Session.self) private var session
+    @Environment(Community.self) private var community
     @State private var results = Paged<Creator>()
     @State private var search = ""
     @State private var topic: Topic?
@@ -32,9 +33,16 @@ struct DiscoveryView: View {
         .canvas().navigationTitle("Entdecken")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Link(destination: Routes.sponsoring) {
-                    Label("Sponsoring im Browser öffnen", systemImage: "briefcase")
+                NavigationLink {
+                    BrandMarketView()
+                } label: {
+                    Label("Marken-Marktplatz", systemImage: "briefcase")
+                        .overlay(alignment: .topTrailing) {
+                            if community.partnerships.unread { Circle().fill(.red).frame(width: 9, height: 9) }
+                        }
                 }
+                .accessibilityValue(community.partnerships.unread ? "Neue Aktivität" : "")
+                .accessibilityIdentifier("brand-market")
             }
         }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Creator suchen")

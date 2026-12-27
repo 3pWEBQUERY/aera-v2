@@ -64,7 +64,9 @@ private struct LinkContent: View {
             ContentPhoto(photo: photo).fullWidthMediaRow()
         }
         if let url = item.mediaURL {
-            if Routes.allowed(url) {
+            if let market = Routes.marketLink(url.absoluteString) {
+                NavigationLink(item.name.nonempty ?? "Marken-Marktplatz") { PartnershipDestination(url: market) }
+            } else if Routes.allowed(url) {
                 NavigationLink(item.name.nonempty ?? "In Ovateo öffnen") { MemberDetail(url: url, title: item.name) }
             } else if Routes.sponsoringPortal(url) || !Routes.belongsToOvateo(url) {
                 Link(destination: url) {

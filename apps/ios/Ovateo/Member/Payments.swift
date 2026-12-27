@@ -147,6 +147,7 @@ struct CheckoutView: View {
     let price: Record
     var extra: [String: Any] = [:]
     var invite: String?
+    var marketBooking: MarketBooking?
     @Environment(Session.self) private var session
     @State private var age = false
     @State private var consent = false
@@ -220,19 +221,28 @@ struct CheckoutView: View {
                     }
                     if kind == "request" {
                         Records(item["fields"].array) { field in
-                            TextField(field["label"].string, text: Binding(get: { answer[field.id] ?? "" }, set: { answer[field.id] = $0 }), axis: .vertical)
+                            let label = field["label"].string + (field["required"].bool ? " (Pflichtfeld)" : "")
+                            TextField(label, text: Binding(get: { answer[field.id] ?? "" }, set: { answer[field.id] = $0 }), axis: .vertical)
+                                .keyboardType(field["type"].string == "link" ? .URL : .default)
+                                .accessibilityLabel(label)
                         }
                     }
                     if kind == "tip" || price["model"].string == "pay_what_you_want" {
                         TextField("Betrag in " + price["currency"].string, text: $amount).keyboardType(.decimalPad)
                     }
-                    TextField("Gutscheincode", text: $coupon).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    if marketBooking?.campaign == nil {
+                        TextField("Gutscheincode", text: $coupon).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    } else {
+                        Text("Für die Zuordnung muss der Gesamtbetrag dem ausgewählten Paketpreis entsprechen.").font(.footnote)
+                    }
                 }
                 ActionButton("Bestellung prüfen") {
                     let body = try payload()
-                    quote = try await session.api.record("/checkout/quote", .post, body)
+                    let value = try await session.api.record("/checkout/quote", .post, body)
+                    if marketBooking?.campaign != nil { try marketBooking?.checkTotal(value) }
+                    quote = value
                     key = UUID().uuidString
-                }.disabled(kind == "booking" && start.isEmpty)
+                }.disabled((kind == "booking" && start.isEmpty) || missingAnswers)
             }
         }
         .disabled(busy).overlay { if busy { ProgressView().padding().background(.regularMaterial, in: Capsule()) } }
@@ -241,6 +251,11 @@ struct CheckoutView: View {
             guard kind == "booking" else { return }
             do { slots = try await session.api.record("/booking-types/" + item.id.segment + "/slots")["slots"].array }
             catch { issue = error.localizedDescription }
+        }
+    }
+    private var missingAnswers: Bool {
+        kind == "request" && item["fields"].array.contains { field in
+            !(answer[field.id] ?? "").marketLength(field["required"].bool ? 1 : 0, 1000)
         }
     }
     private var waiver: String {
@@ -277,7 +292,9 @@ struct CheckoutView: View {
             do {
                 if transaction == nil {
                     let body = try payload()
+                    try await marketBooking?.recheck(session.api, creator: creatorID)
                     let latest = try await session.api.record("/checkout/quote", .post, body)
+                    if marketBooking?.campaign != nil { try marketBooking?.checkTotal(latest) }
                     guard latest["total"].money == quote?["total"].money else {
                         quote = latest; consent = false; accepted = false; throw PaymentIssue.changed
                     }

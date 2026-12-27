@@ -2,7 +2,7 @@
 
 ## Ziel
 
-Eine eigenständige App für den Mitgliederbereich ab iOS 17. Ein kostenloses Konto reicht für den Einstieg. Die API entscheidet über Zugriffsrechte, Freischaltungen und geschützte Medien. Das Creator-Studio, Teamverwaltung und Administration gehören nicht zum Navigationsumfang.
+Eine eigenständige App für den Mitgliederbereich ab iOS 17. Ein kostenloses Konto reicht für den Einstieg. Die API entscheidet über Zugriffsrechte, Freischaltungen und geschützte Medien. Der Marken-Marktplatz umfasst die für Kooperationen benötigten Creator-Funktionen und die Prüfung gemeldeter Kampagnen für berechtigte Konten. Die übrige Studio-, Team- und Plattformverwaltung bleibt im Web.
 
 ## Umsetzung
 
@@ -16,7 +16,7 @@ Eine eigenständige App für den Mitgliederbereich ab iOS 17. Ein kostenloses Ko
 | Tab | Funktionen |
 | --- | --- |
 | Übersicht | Persönlicher Feed, Vorschläge, Beiträge, Medien, Reaktionen, Umfragen, Kommentare, Leseliste und Mitteilungen |
-| Entdecken | Suche, Themen, Creator-Profile, Folgen, E-Mail-Updates, Angebote, Link-Seiten, Forum, Wiki und Chat |
+| Entdecken | Marken-Marktplatz, Media-Kits, Paketkatalog, Budgetplan, Suche, Themen, Creator-Profile, Folgen, E-Mail-Updates, Angebote, Link-Seiten, Forum, Wiki und Chat |
 | Bibliothek | Filter, Fortschritt, Leseliste, Offline-Beiträge, Kurse, Quiz, Produkte, Downloads und Podcasts |
 | Postfach | Gespräche, Gruppen, Schlüsselübertragung, verschlüsselte Nachrichten, Reaktionen und Anhänge |
 | Profil | Mitgliedschaften, Käufe, Belege, Bestellungen, Anfragen, Calls, Einladungen, Geschenke, Mein Heft, Einstellungen, Push, Sicherheit, Zahlungsarten, Export, Kontolöschung, Hilfe und Rechtliches |

@@ -116,7 +116,7 @@ private struct OrderDetail: View {
     }
 }
 
-private struct RequestDetail: View {
+struct RequestDetail: View {
     let id: String
     @Environment(Session.self) private var session
     var body: some View {
@@ -128,7 +128,9 @@ private struct RequestDetail: View {
             if let talk = data["conversation_id"].string.nonempty {
                 NavigationLink("Gespräch öffnen") { ConversationView(id: talk, group: false) }
             }
-            if data["status"].string == "open" {
+            if data["fan"].exists {
+                CreatorRequestActions(data: data, reload: reload)
+            } else if data["status"].string == "open" {
                 ActionButton("Anfrage zurückziehen", confirm: "Anfrage verbindlich zurückziehen?", destructive: true) {
                     _ = try await session.api.record("/requests/" + id.segment + "/cancel", .post)
                     await reload()

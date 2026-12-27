@@ -63,6 +63,13 @@ struct CreatorView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 16) {
         CreatorHeader(profile: profile)
+        if profile.page["sponsoring"].bool {
+          NavigationLink {
+            PublicMediaKit(handle: profile.creator.handle, own: session.member?.creatorId == profile.creator.id)
+          } label: {
+            Label("Media-Kit & Sponsoring", systemImage: "briefcase").font(.subheadline.bold())
+          }.padding(.horizontal, 16)
+        }
         if let error { Retry(error: error) { await loadProfile() } }
         if loaded == nil && error == nil { ProgressView().frame(maxWidth: .infinity) }
         Picker("Profilbereich", selection: $section) {

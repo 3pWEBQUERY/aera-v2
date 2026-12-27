@@ -18,16 +18,19 @@
 		1114E909F26D6007386C537B /* Routes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DB0837FA559B07631C6E24F /* Routes.swift */; };
 		199B1A0A6D38C4B7C5B58957 /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF778C499EF2135C630675E7 /* Keychain.swift */; };
 		1ADD46DF428CDF6A49128AF4 /* StoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEB0804CAF54761E1AE922F9 /* StoreView.swift */; };
+		2231B4CAA806A669CE1AD281 /* CampaignView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 325E70E3A18DBDFD6E9D4836 /* CampaignView.swift */; };
 		2279BCEE92120B043D805D0B /* CreatorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8625A83A515F3174828F61 /* CreatorView.swift */; };
 		25980D0E479A93607E94988A /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = D196D8F759500048C6374C54 /* Notifications.swift */; };
 		2CA266C981BAD2DF208CE2CC /* StripePaymentSheet in Frameworks */ = {isa = PBXBuildFile; productRef = E13FB17AE747E57B734F6937 /* StripePaymentSheet */; };
 		3071DC03718D4E8D3BCDCF33 /* Learning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FEF20C2C730D31485B2E4D6 /* Learning.swift */; };
 		337F741317323C68830A07A7 /* OvateoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCCFAD5B0A3D436379C3284F /* OvateoApp.swift */; };
 		3F8A25E5B6FC2444B6838714 /* LoginAndPushTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 275C7006AC545268010A44D7 /* LoginAndPushTests.swift */; };
+		4225DA73AAA7612C265FF728 /* PartnershipDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EFFD2E51138DDA9E9838A23 /* PartnershipDesk.swift */; };
 		4D3853B04392B9A7B618E984 /* SocialLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CEB7F45EE1B8D931A0ECFF7 /* SocialLogin.swift */; };
 		4F215FCD73098EEF1B0806C7 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB6257DE7A3CF53C46CE36A7 /* ProfileView.swift */; };
 		5456AD5A5BD467E081CB5AE4 /* FanPass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53159BA88898A6BB18672DE8 /* FanPass.swift */; };
 		5831C3CA60834AB6DD3873F8 /* SignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = F683E39768057E217BDDF61F /* SignIn.swift */; };
+		586F4C2069CB7FEFAE069BC4 /* MarketData.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5FDBEBE621C198F82E66668 /* MarketData.swift */; };
 		5EECD697800B930E0C49C723 /* MemberInfo.json in Resources */ = {isa = PBXBuildFile; fileRef = 8578D9241DE5023C3E80DC9F /* MemberInfo.json */; };
 		60BF6EA961ADD2848A468796 /* NotificationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58153069B7C7B8EEC3419628 /* NotificationSettings.swift */; };
 		662673D2B1C0B90D9DE861DA /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0001F3BF4E63561B8581F3BF /* WelcomeView.swift */; };
@@ -36,19 +39,24 @@
 		72BBC89DA15DCFB23F5B6641 /* MemberSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AEA3697DA3FD3EDD0E1C20B /* MemberSheet.swift */; };
 		74302E4A7169F8D27DED7784 /* Episodes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB88A4F4F45A588911E91F4 /* Episodes.swift */; };
 		764C0B86C39CC259178AAC3A /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54FCB89E577C1E6D7EEB0C8F /* Models.swift */; };
+		795066F84E4BB4CEBA009391 /* MarketTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A60C01D1BB5E8928E781447 /* MarketTests.swift */; };
 		7A068A816198432866CDBCB4 /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE0DD3D0ADE73D5018630233 /* Account.swift */; };
 		7A413C7F922CC0FC5E814808 /* API.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A1580D9643719224AC2578 /* API.swift */; };
 		7FB898170270D874CBBDD147 /* NativeMemberTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7C1BC2F55B6CCF1C1503DD5 /* NativeMemberTests.swift */; };
 		8250DD7C6AD6ED7BDAD1B497 /* OfflineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5EEF0C3480754B36B2AB027 /* OfflineView.swift */; };
 		8266C3E8D8DAF3AABB0E405D /* CallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AAFE6DA65A69CE3684C732E /* CallView.swift */; };
 		833D67D9E3115B0819C85B8B /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B86D58A319B83AD25B1A07 /* HomeView.swift */; };
+		86F16684997C9737BC65BC1D /* MarketLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FDFF5E8DDB0107517EBD943 /* MarketLoader.swift */; };
 		878C0CB520D152A2F6E08807 /* Discussion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E2ADEC75077E903575D2F6E /* Discussion.swift */; };
 		884BB6BC3D63C4DCFB92D0CF /* Conversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21B5283E57EDBB576573227A /* Conversation.swift */; };
+		89B133B60C0AB4458979E656 /* RequestPackages.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD9B1684AAABCDEFE028FB86 /* RequestPackages.swift */; };
 		8C82BD1251EB626271E9FE72 /* InboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 960594F58946F3F4E0AAF0A7 /* InboxView.swift */; };
 		8D1187499779E66A46791101 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = 748E5322D3CBD119EEF1DC7D /* Session.swift */; };
 		9088F1768A81302575D05C58 /* OfflineShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 624CB35ECEB597DC6A1436CF /* OfflineShelf.swift */; };
 		98DC31A7AA369B395E30E0D9 /* Offers.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0DE70A7A731618F67E573 /* Offers.swift */; };
+		98DF7229E5FFF5156B696A0F /* MediaKits.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51F9B80C199E51AF48C3283 /* MediaKits.swift */; };
 		9F34A8139BBB7514B630F1C8 /* CommunityViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A565C73AE92A238E18BB82D6 /* CommunityViews.swift */; };
+		9F3FD6C8A8DAC8DA0E0703AF /* PackageCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD7F688FAA305A6A2A196F1E /* PackageCatalog.swift */; };
 		A4668ACC3BF2B85C07FF7AF2 /* EpisodeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB6F36FD361AF605BA915F3A /* EpisodeTests.swift */; };
 		A69262A013E9DCFEA5D8E3FA /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C037FD68723371BBE0199E7 /* Preferences.swift */; };
 		B010CE659F64FEC661AAB0FA /* MemberTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DCD16767E8919B345308777 /* MemberTabs.swift */; };
@@ -59,7 +67,9 @@
 		D440CD52CA3E5543CC60BAD8 /* DiscussionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B319C9AF1EE3D1FFA43C40C7 /* DiscussionTests.swift */; };
 		DC2D53C6E46543A8A3FDB7FA /* InboxIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0935976445ED6CCFC789173 /* InboxIdentity.swift */; };
 		E3B6BC2F236E24F0126F498A /* InboxSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99331838F2AA362B9DC69E8C /* InboxSync.swift */; };
+		EB3401E4373BB776C889DDFB /* BrandMarketView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B13FD92FFCD63D2FD595C90B /* BrandMarketView.swift */; };
 		F1F13F37D9925ED92290FE96 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CA3CADC81E34D795118E3811 /* Assets.xcassets */; };
+		F5590AE39E55E270FC6B8DC9 /* ProposalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 788A3532BACF58DE778EA58E /* ProposalView.swift */; };
 		FB1437B36DE025F9A913AB30 /* CreatorLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031D8DD60C1542ED1A0D23C7 /* CreatorLinks.swift */; };
 /* End PBXBuildFile section */
 
@@ -87,6 +97,9 @@
 		1CEB7F45EE1B8D931A0ECFF7 /* SocialLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialLogin.swift; sourceTree = "<group>"; };
 		21B5283E57EDBB576573227A /* Conversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Conversation.swift; sourceTree = "<group>"; };
 		275C7006AC545268010A44D7 /* LoginAndPushTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginAndPushTests.swift; sourceTree = "<group>"; };
+		2EFFD2E51138DDA9E9838A23 /* PartnershipDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartnershipDesk.swift; sourceTree = "<group>"; };
+		2FDFF5E8DDB0107517EBD943 /* MarketLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketLoader.swift; sourceTree = "<group>"; };
+		325E70E3A18DBDFD6E9D4836 /* CampaignView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampaignView.swift; sourceTree = "<group>"; };
 		33EE0D2302A567B27A9BDF25 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		378EAFC5CB69EB056971FC45 /* ShoppingList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShoppingList.swift; sourceTree = "<group>"; };
 		3AEA3697DA3FD3EDD0E1C20B /* MemberSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberSheet.swift; sourceTree = "<group>"; };
@@ -104,6 +117,7 @@
 		7109B29A72866DA056D56DB3 /* OvateoDeviceTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OvateoDeviceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		740D53AA087E230BEF70CD0C /* ContentViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentViews.swift; sourceTree = "<group>"; };
 		748E5322D3CBD119EEF1DC7D /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
+		788A3532BACF58DE778EA58E /* ProposalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProposalView.swift; sourceTree = "<group>"; };
 		7E2ADEC75077E903575D2F6E /* Discussion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Discussion.swift; sourceTree = "<group>"; };
 		823E07A8C79391BD65C55E94 /* ActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityView.swift; sourceTree = "<group>"; };
 		8578D9241DE5023C3E80DC9F /* MemberInfo.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = MemberInfo.json; sourceTree = "<group>"; };
@@ -112,11 +126,15 @@
 		96E11332CD429A626CB64E0F /* Payments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Payments.swift; sourceTree = "<group>"; };
 		99331838F2AA362B9DC69E8C /* InboxSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxSync.swift; sourceTree = "<group>"; };
 		99CF0CA8DA87A7A83705368C /* DiscoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoveryView.swift; sourceTree = "<group>"; };
+		9A60C01D1BB5E8928E781447 /* MarketTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketTests.swift; sourceTree = "<group>"; };
 		9A75CBDF18F565EF4EC1D956 /* Ovateo.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Ovateo.entitlements; sourceTree = "<group>"; };
 		9DCD16767E8919B345308777 /* MemberTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberTabs.swift; sourceTree = "<group>"; };
+		A51F9B80C199E51AF48C3283 /* MediaKits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaKits.swift; sourceTree = "<group>"; };
 		A565C73AE92A238E18BB82D6 /* CommunityViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityViews.swift; sourceTree = "<group>"; };
 		AA1A214C67F858C02772E344 /* MemberData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberData.swift; sourceTree = "<group>"; };
 		AD8822A469748A70B47141BB /* RenderingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderingTests.swift; sourceTree = "<group>"; };
+		AD9B1684AAABCDEFE028FB86 /* RequestPackages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RequestPackages.swift; sourceTree = "<group>"; };
+		B13FD92FFCD63D2FD595C90B /* BrandMarketView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandMarketView.swift; sourceTree = "<group>"; };
 		B319C9AF1EE3D1FFA43C40C7 /* DiscussionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscussionTests.swift; sourceTree = "<group>"; };
 		BE0DD3D0ADE73D5018630233 /* Account.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Account.swift; sourceTree = "<group>"; };
 		C2A5DC22589EF896FE2EBFCB /* CreatorChannels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreatorChannels.swift; sourceTree = "<group>"; };
@@ -129,6 +147,7 @@
 		DE8625A83A515F3174828F61 /* CreatorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreatorView.swift; sourceTree = "<group>"; };
 		E0935976445ED6CCFC789173 /* InboxIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxIdentity.swift; sourceTree = "<group>"; };
 		E5EEF0C3480754B36B2AB027 /* OfflineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineView.swift; sourceTree = "<group>"; };
+		E5FDBEBE621C198F82E66668 /* MarketData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketData.swift; sourceTree = "<group>"; };
 		EB6257DE7A3CF53C46CE36A7 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		ECC4F89932C35389453A7EB4 /* Ovateo.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Ovateo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F2A876F6229E0F5C564F2FC4 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
@@ -136,6 +155,7 @@
 		F7C1BC2F55B6CCF1C1503DD5 /* NativeMemberTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeMemberTests.swift; sourceTree = "<group>"; };
 		FB6F36FD361AF605BA915F3A /* EpisodeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EpisodeTests.swift; sourceTree = "<group>"; };
 		FCCFAD5B0A3D436379C3284F /* OvateoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OvateoApp.swift; sourceTree = "<group>"; };
+		FD7F688FAA305A6A2A196F1E /* PackageCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackageCatalog.swift; sourceTree = "<group>"; };
 		FE9CBC946BF0858CED05C5F5 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -240,6 +260,7 @@
 				B319C9AF1EE3D1FFA43C40C7 /* DiscussionTests.swift */,
 				FB6F36FD361AF605BA915F3A /* EpisodeTests.swift */,
 				275C7006AC545268010A44D7 /* LoginAndPushTests.swift */,
+				9A60C01D1BB5E8928E781447 /* MarketTests.swift */,
 				6331517A923B7C84960351F0 /* MemberTests.swift */,
 				F7C1BC2F55B6CCF1C1503DD5 /* NativeMemberTests.swift */,
 				AD8822A469748A70B47141BB /* RenderingTests.swift */,
@@ -255,10 +276,27 @@
 				9A75CBDF18F565EF4EC1D956 /* Ovateo.entitlements */,
 				03BFF4C1DBCA979ABF51B7E0 /* App */,
 				F6057B301B5B8560EBABC0C3 /* Core */,
+				DA4F9202F0579B73C03267A5 /* Market */,
 				1944DF603BF618FA49520FFF /* Member */,
 				45ECD4E7836FF441144EB227 /* Views */,
 			);
 			path = Ovateo;
+			sourceTree = "<group>";
+		};
+		DA4F9202F0579B73C03267A5 /* Market */ = {
+			isa = PBXGroup;
+			children = (
+				B13FD92FFCD63D2FD595C90B /* BrandMarketView.swift */,
+				325E70E3A18DBDFD6E9D4836 /* CampaignView.swift */,
+				E5FDBEBE621C198F82E66668 /* MarketData.swift */,
+				2FDFF5E8DDB0107517EBD943 /* MarketLoader.swift */,
+				A51F9B80C199E51AF48C3283 /* MediaKits.swift */,
+				FD7F688FAA305A6A2A196F1E /* PackageCatalog.swift */,
+				2EFFD2E51138DDA9E9838A23 /* PartnershipDesk.swift */,
+				788A3532BACF58DE778EA58E /* ProposalView.swift */,
+				AD9B1684AAABCDEFE028FB86 /* RequestPackages.swift */,
+			);
+			path = Market;
 			sourceTree = "<group>";
 		};
 		F6057B301B5B8560EBABC0C3 /* Core */ = {
@@ -407,6 +445,7 @@
 				D440CD52CA3E5543CC60BAD8 /* DiscussionTests.swift in Sources */,
 				A4668ACC3BF2B85C07FF7AF2 /* EpisodeTests.swift in Sources */,
 				3F8A25E5B6FC2444B6838714 /* LoginAndPushTests.swift in Sources */,
+				795066F84E4BB4CEBA009391 /* MarketTests.swift in Sources */,
 				717D759EFE2650BB1AD9B2BB /* MemberTests.swift in Sources */,
 				7FB898170270D874CBBDD147 /* NativeMemberTests.swift in Sources */,
 				0F0C72F0FA5BAF3C75AFE773 /* RenderingTests.swift in Sources */,
@@ -428,7 +467,9 @@
 				7A413C7F922CC0FC5E814808 /* API.swift in Sources */,
 				7A068A816198432866CDBCB4 /* Account.swift in Sources */,
 				0AF1D259E9C33D7042BD4A2A /* ActivityView.swift in Sources */,
+				EB3401E4373BB776C889DDFB /* BrandMarketView.swift in Sources */,
 				8266C3E8D8DAF3AABB0E405D /* CallView.swift in Sources */,
+				2231B4CAA806A669CE1AD281 /* CampaignView.swift in Sources */,
 				9F34A8139BBB7514B630F1C8 /* CommunityViews.swift in Sources */,
 				6913F8BD3C840E2DD072750D /* Components.swift in Sources */,
 				BC3D046FE0678537DCFF4732 /* ContentViews.swift in Sources */,
@@ -447,6 +488,9 @@
 				199B1A0A6D38C4B7C5B58957 /* Keychain.swift in Sources */,
 				3071DC03718D4E8D3BCDCF33 /* Learning.swift in Sources */,
 				0E2090662F623F6E414D90B8 /* LibraryView.swift in Sources */,
+				586F4C2069CB7FEFAE069BC4 /* MarketData.swift in Sources */,
+				86F16684997C9737BC65BC1D /* MarketLoader.swift in Sources */,
+				98DF7229E5FFF5156B696A0F /* MediaKits.swift in Sources */,
 				C57E62344B545F4E34058AF2 /* MemberData.swift in Sources */,
 				72BBC89DA15DCFB23F5B6641 /* MemberSheet.swift in Sources */,
 				B010CE659F64FEC661AAB0FA /* MemberTabs.swift in Sources */,
@@ -457,9 +501,13 @@
 				9088F1768A81302575D05C58 /* OfflineShelf.swift in Sources */,
 				8250DD7C6AD6ED7BDAD1B497 /* OfflineView.swift in Sources */,
 				337F741317323C68830A07A7 /* OvateoApp.swift in Sources */,
+				9F3FD6C8A8DAC8DA0E0703AF /* PackageCatalog.swift in Sources */,
+				4225DA73AAA7612C265FF728 /* PartnershipDesk.swift in Sources */,
 				0E30E34A63E92DD1FE88AA29 /* Payments.swift in Sources */,
 				A69262A013E9DCFEA5D8E3FA /* Preferences.swift in Sources */,
 				4F215FCD73098EEF1B0806C7 /* ProfileView.swift in Sources */,
+				F5590AE39E55E270FC6B8DC9 /* ProposalView.swift in Sources */,
+				89B133B60C0AB4458979E656 /* RequestPackages.swift in Sources */,
 				1114E909F26D6007386C537B /* Routes.swift in Sources */,
 				8D1187499779E66A46791101 /* Session.swift in Sources */,
 				10D284E9F70DB4356CE2A841 /* ShoppingList.swift in Sources */,

@@ -5,7 +5,7 @@ enum Routes {
     static let origin = "https://" + host
     static let legal = ["impressum", "datenschutz", "nutzungsbedingungen", "inhaltsrichtlinie"]
     private static let sections: Set<String> = [
-        "uebersicht", "fan-pass", "entdecken", "bibliothek", "leseliste", "postfach", "nachricht",
+        "kooperationen", "uebersicht", "fan-pass", "entdecken", "bibliothek", "leseliste", "postfach", "nachricht",
         "mitteilungen", "anfragen", "calls", "termin", "mitgliedschaften", "kaeufe",
         "bestellungen", "empfehlen", "konto", "folgen", "melden", "geschenk", "einladung",
         "warteliste", "mein-heft", "fm", "hilfe", "einwilligung"
@@ -28,7 +28,29 @@ enum Routes {
         guard secure(url) else { return false }
         if primary(url) { return url.path == "/sponsoring" }
         guard url.host?.lowercased() == sponsoring.host else { return false }
-        return url.path.isEmpty || url.path == "/" || url.path.range(of: "^/kit/[a-z0-9-]{1,40}$", options: .regularExpression) != nil
+        return url.path.isEmpty || url.path == "/" || ["/kampagnen", "/pakete", "/plan"].contains(url.path) || url.path.range(of: "^/kit/[a-z0-9-]{1,40}$", options: .regularExpression) != nil
+    }
+    // Import only public portal identifiers. Never forward a portal URL to the authenticated transport.
+    static func marketLink(_ value: String) -> URL? {
+        guard let input = URL(string: value.trimmingCharacters(in: .whitespacesAndNewlines)),
+              sponsoringPortal(input), input.host?.lowercased() == sponsoring.host,
+              let source = URLComponents(url: input, resolvingAgainstBaseURL: false) else { return nil }
+        let items = source.queryItems ?? []
+        switch input.path {
+        case "/kampagnen":
+            if items.isEmpty { return url("/kooperationen") }
+            guard items.count == 1, items[0].name == "id", let id = items[0].value, UUID(uuidString: id) != nil else { return nil }
+            return url(query("/kooperationen", [("kampagne", id.lowercased())]))
+        case "/pakete":
+            return items.isEmpty ? url("/kooperationen?pakete=1") : nil
+        case "/plan":
+            guard items.count == 1, items[0].name == "plan", let plan = items[0].value,
+                  PackagePlan.validQuery(plan) else { return nil }
+            return url(query("/kooperationen", [("plan", plan)]))
+        default:
+            guard input.path.hasPrefix("/kit/"), items.isEmpty else { return nil }
+            return url(query("/kooperationen", [("kit", input.lastPathComponent)]))
+        }
     }
     static func belongsToOvateo(_ url: URL) -> Bool {
         guard let domain = url.host?.lowercased() else { return false }

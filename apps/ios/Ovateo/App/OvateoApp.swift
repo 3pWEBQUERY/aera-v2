@@ -93,6 +93,10 @@ struct RootView: View {
                 .presentationDragIndicator(.hidden)
         }
         .environment(\.openURL, OpenURLAction { url in
+            if session.phase == .signedIn, let market = Routes.marketLink(url.absoluteString) {
+                session.present(market, "Marken-Marktplatz")
+                return .handled
+            }
             guard Routes.belongsToOvateo(url), !Routes.sponsoringPortal(url) else { return .systemAction }
             guard Routes.allowed(url), session.phase == .signedIn else { return .discarded }
             session.present(url, "Ovateo")
@@ -108,7 +112,7 @@ struct RootView: View {
             if session.signInPage != nil { session.signInPage = nil }
             else if session.destination != nil { session.destination = nil }
             else { deliverPending() }
-        } else if let memberURL = Routes.memberLink(url.absoluteString) {
+        } else if let memberURL = Routes.memberLink(url.absoluteString) ?? Routes.marketLink(url.absoluteString) {
             session.push.pendingURL = memberURL
             deliverPending()
         }

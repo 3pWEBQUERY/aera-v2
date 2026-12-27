@@ -14,6 +14,7 @@ struct MemberLink: Identifiable {
     static let overview = [
         MemberLink("Übersicht", "house.fill", "/uebersicht"),
         MemberLink("Entdecken", "safari.fill", "/entdecken"),
+        MemberLink("Marken-Marktplatz", "briefcase.fill", "/kooperationen"),
         MemberLink("Bibliothek", "books.vertical.fill", "/bibliothek"),
         MemberLink("Leseliste", "bookmark.fill", "/leseliste"),
         MemberLink("Podcasts", "headphones", "/bibliothek/podcasts"),
@@ -112,6 +113,16 @@ struct ProfileView: View {
                         .refreshable { await community.reload() }
                 } label: { Label { Text("Meine Creator") } icon: { MemberIcon(symbol: "person.2.circle.fill") } }
                 NavigationLink {
+                    BrandMarketView()
+                } label: {
+                    Label {
+                        HStack {
+                            Text("Marken-Marktplatz")
+                            if community.partnerships.unread { Text("Neu").font(.caption.bold()).foregroundStyle(Color.ovateo) }
+                        }
+                    } icon: { MemberIcon(symbol: "briefcase.fill") }
+                }
+                NavigationLink {
                     List {
                         Section("Inhalte & Austausch") {
                             ForEach(MemberLink.overview) { link($0) }
@@ -131,7 +142,7 @@ struct ProfileView: View {
                 if community.football { link(MemberLink("Mein Heft", "soccerball", "/mein-heft")) }
                 ForEach(MemberLink.activity) { link($0) }
                 Button { insertLink = true } label: {
-                    Label { Text("Geschenk oder Einladung öffnen") } icon: { MemberIcon(symbol: "gift.fill") }
+                    Label { Text("Ovateo-Link öffnen") } icon: { MemberIcon(symbol: "gift.fill") }
                 }.foregroundStyle(.primary)
             }
             Section("Konto") {
@@ -151,10 +162,10 @@ struct ProfileView: View {
             Button("Abbrechen", role: .cancel) { address = "" }
             Button("Öffnen") {
                 defer { address = "" }
-                if let link = Routes.memberLink(address) { session.present(link, "Ovateo") }
+                if let link = Routes.memberLink(address) ?? Routes.marketLink(address) { session.present(link, "Ovateo") }
                 else { session.issue = "Füge einen gültigen Link aus dem Ovateo-Mitgliederbereich ein." }
             }
-        } message: { Text("Füge den Link zu deinem Geschenk, deiner Einladung oder einem Beitrag ein.") }
+        } message: { Text("Füge einen Link zu einer Kampagne, einem Media-Kit, einem Budgetplan, einem Beitrag, einem Geschenk oder einer Einladung ein.") }
         .confirmationDialog("Von Ovateo abmelden?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Abmelden", role: .destructive) { Task { await session.logout() } }
             Button("Abbrechen", role: .cancel) {}

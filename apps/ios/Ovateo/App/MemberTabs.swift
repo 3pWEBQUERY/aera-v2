@@ -18,7 +18,8 @@ struct MemberTabs: View {
             MemberStack { HomeView { selection = .discover } }
                 .tabItem { Label("Übersicht", systemImage: "house.fill") }.tag(Tab.home)
             MemberStack { DiscoveryView().profileAccess() }
-                .tabItem { Label("Entdecken", systemImage: "safari.fill") }.tag(Tab.discover)
+                .tabItem { Label("Entdecken", systemImage: "safari.fill") }
+                .badge(community.partnerships.unread ? Text("•") : nil).tag(Tab.discover)
             MemberStack { LibraryView().profileAccess() }
                 .tabItem { Label("Bibliothek", systemImage: "books.vertical.fill") }.tag(Tab.library)
             MemberStack { InboxView().profileAccess() }

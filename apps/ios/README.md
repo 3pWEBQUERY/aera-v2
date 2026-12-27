@@ -8,6 +8,16 @@ Die Mitglieder-App läuft ab iOS 17 auf Deutsch. Sie stellt Daten der Ovateo-API
 
 Mit ⌘U laufen die Tests. Sie verwenden isolierte Testdaten und erzeugen keine Buchungen, Zahlungen oder Nachrichten auf Ovateo. Die Bildschirmaufnahmen der Ansichten sind im Testbericht unter `RenderingTests` verfügbar. Die Tests für die Sitzungsverwaltung und das Postfach verwenden temporäre Sitzungen und neu erzeugte Schlüssel.
 
+## Marken-Marktplatz
+
+Öffne in „Entdecken“ die Aktentasche oder im Profil den „Marken-Marktplatz“. Ein Punkt am Tab weist auf neue Bewerbungen, Antworten oder Entscheidungen hin. Unter „Meine Kooperationen“ zeigt die App den Arbeitsbereich der Marke und für Creator zusätzlich die eigenen Bewerbungen. Berechtigte Konten können Meldungen im Bereich „Prüfung“ bearbeiten.
+
+- **Marken** speichern Kampagnen zunächst als privaten Entwurf. Nach der Freigabe sind die Konditionen fest. Die Auswahl eines Pakets reserviert Budget. Der separate Checkout prüft das Angebot erneut. Kehre nach der Zahlung zur Bewerbung zurück, aktualisiere die Liste und ordne den passenden bezahlten Auftrag zu. Für die Zuordnung müssen Paket, Konditionen, Währung und Betrag übereinstimmen.
+- **Creator** verwalten unter „Mein Media-Kit“ die Sichtbarkeit, Pakete, Buchungsfragen und Preise. Zum Bewerben muss ein passendes Paket öffentlich buchbar sein. Nach der Vorauswahl sind private Rückfragen möglich. Bezahlte Aufträge können angenommen, mit einer Nachricht oder einem Link geliefert oder mit Erstattung abgelehnt werden. „Werbung kennzeichnen“ ordnet einem veröffentlichten Beitrag eine Marke zu.
+- **Budgetplan** vergleicht bis zu acht Pakete. Preise werden je Währung summiert. Die Auswahl bleibt im Arbeitsspeicher bis zum Kontowechsel, zur Abmeldung oder zum Prozessende. Geteilte Links enthalten nur öffentliche Paket-IDs und Währungen. Beim Öffnen werden Preise und Verfügbarkeit neu geladen. Über „Ovateo-Link öffnen“ im Profil lassen sich auch Links zu Kampagnen und Media-Kits aus dem Sponsoring-Portal einfügen.
+
+Die Tests in `MarketTests` verwenden isolierte Antworten des Testtransports. `MarketRenderingTests` legt Ansichten im hellen und dunklen Modus sowie mit grosser Schrift als Anhänge im Testbericht ab. Prüfe vor der Verteilung mit zwei dafür vorgesehenen Konten die Zahlung, Zuordnung, Lieferung und Erstattung im Testmodus.
+
 ## Anmeldung und Daten
 
 - Apple und Passkeys verwenden `ASAuthorizationController`. Google öffnet den von iOS verwalteten Anmeldedialog über `ASWebAuthenticationSession`. Die Rückgabe ist an den jeweiligen Anmeldeversuch gebunden. Die App übernimmt daraus keine fremden Weiterleitungsziele.

@@ -8,6 +8,7 @@ import SwiftUI
     private(set) var revision = 0
     private(set) var signingOut = false
     var destination: Destination?
+    var packagePlan = PackagePlan()
     var showNotices = false
     var signInPage: SignInPage?
     var issue: String?
@@ -33,6 +34,7 @@ import SwiftUI
         shelf.clear()
         inboxSync = InboxSync()
         member = nil
+        packagePlan = PackagePlan()
         showNotices = false
         destination = nil
         signInPage = nil
@@ -51,7 +53,7 @@ import SwiftUI
             let account: Member = try await api.get("/me")
             guard id == checkID else { return }
             if account.mfaRequired { lock(.confirmation); return }
-            if account.id != member?.id { api.clear(); inboxSync = InboxSync() }
+            if account.id != member?.id { api.clear(); inboxSync = InboxSync(); packagePlan = PackagePlan() }
             member = account
             signInPage = nil
             phase = .signedIn
@@ -121,6 +123,8 @@ import SwiftUI
     private(set) var reactions = [String: [Post.Reaction]]()
     private(set) var polls = [String: Post.Poll]()
     private(set) var unread = false
+    private(set) var partnerships = PartnershipActivity()
+    private var activityRevision = 0
     var noticeCount = 0
     private(set) var football = false
     private(set) var feedRevision = 0
@@ -168,11 +172,21 @@ import SwiftUI
         if let status = await status, id == reloadID { football = status.enabled }
     }
 
+    func refreshPartnerships() async {
+        activityRevision += 1
+        let id = activityRevision
+        if let result: PartnershipActivity = try? await api.get("/me/partnerships/activity"), id == activityRevision {
+            partnerships = result
+        }
+    }
+
     func refreshBadges() async {
+        async let market: Void = refreshPartnerships()
         async let chats: Inbox? = try? api.get("/conversations?as=fan&filter=unread&limit=1&groups=1")
         async let notices: Notices? = try? api.get("/community-notices?limit=1")
         if let chats = await chats { unread = !chats.items.isEmpty || !(chats.groups ?? []).isEmpty }
         if let notices = await notices { noticeCount = notices.unread }
+        await market
     }
 
     func following(_ creator: Creator) -> Bool {
