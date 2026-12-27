@@ -254,3 +254,127 @@ it('wechselt einen Schlüssel nur einmal und erhält Namen und Rechte', async ()
   const studio = (await c.request('GET', '/v1/ecosystem/studio')).json();
   expect(studio.apps).toMatchObject([{ id: next.id, name: 'Regie', scopes: ['episodes', 'profile'] }]);
 });
+
+it('steuert öffentliche Mitmachtafeln getrennt von Stimmen, privaten Fortschritten und anderen Studios', async () => {
+  const c = await creator(h),
+    other = await creator(h),
+    viewer = await fan(h);
+  const content = {
+    ...blank('art'),
+    title: 'Im Atelier',
+    question: 'Welche Farbe?',
+    choices: ['Rot', 'Blau'],
+    steps: [{ title: 'Mischen', note: '', link: '', image: null, amount: 0, unit: '', seconds: 0 }],
+  };
+  const saved = await c.request('POST', '/v1/episodes/save', { prior: null, content, publish: true });
+  const { id } = saved.json();
+  const source = '/v1/episodes/panel?handle=' + c.handle;
+  const read = async () => (await viewer.request('GET', source)).json().panel;
+  const endpoint = '/v1/episodes/panel';
+  const send = (payload: object) => c.request('POST', endpoint, { id, version: 2, ...payload });
+  const poll = { action: 'display', revision: 0, mode: 'poll' };
+  const feature = (enabled: boolean) =>
+    c.request('PATCH', '/v1/creators/me/features/stream_tools', { enabled });
+  expect((await feature(true)).statusCode).toBe(200);
+  const ready = await c.request('GET', '/v1/episodes/studio?view=remote');
+  expect(ready.json()).toMatchObject({
+    panel: null,
+    items: [{ id, live: false, version: 1, title: content.title, votes: [] }],
+  });
+  expect(ready.headers['cache-control']).toContain('no-store');
+  expect((await send({ ...poll, version: 1 })).statusCode).toBe(409);
+  expect(
+    (await c.request('POST', '/v1/episodes/control', { id, version: 1, action: 'start' })).statusCode,
+  ).toBe(200);
+  expect(await read()).toBeNull();
+  expect((await other.request('POST', endpoint, { id, version: 2, ...poll })).statusCode).toBe(404);
+  expect((await send({ ...poll, mode: 'goal' })).statusCode).toBe(409);
+  expect((await send({ ...poll, mode: 'other' })).statusCode).toBe(422);
+  const switches = await Promise.all([send(poll), send(poll)]);
+  expect(switches.map((x) => x.statusCode).sort()).toEqual([200, 409]);
+  const vote = (version: number) => viewer.request('POST', '/v1/episodes/vote', { id, version, choice: 1 });
+  expect((await vote(2)).statusCode).toBe(200);
+  const live = await viewer.request('GET', source);
+  expect(live.headers['cache-control']).toContain('no-store');
+  expect(live.json().panel).toEqual({
+    id,
+    handle: c.handle,
+    title: content.title,
+    mode: 'poll',
+    closed: false,
+    question: content.question,
+    choices: [
+      { label: 'Rot', votes: 0 },
+      { label: 'Blau', votes: 1 },
+    ],
+    url: expect.stringContaining('/serie/' + id + '#abstimmung'),
+  });
+  expect((await send({ action: 'voting', revision: 1, closed: true })).statusCode).toBe(200);
+  expect((await vote(3)).statusCode).toBe(409);
+  expect((await read()).closed).toBe(true);
+  expect((await send({ action: 'voting', revision: 2, version: 3, closed: false })).statusCode).toBe(200);
+  expect((await vote(3)).statusCode).toBe(409);
+  expect((await vote(4)).statusCode).toBe(200);
+  expect((await c.request('PUT', '/v1/ecosystem/setup', { ...defaults, challenge_goal: 6 })).statusCode).toBe(
+    200,
+  );
+  const progress = await viewer.request('POST', '/v1/episodes/progress', {
+    id,
+    version: 4,
+    revision: 0,
+    done: [0],
+    servings: 2,
+    planned_on: null,
+    note: 'Privat',
+  });
+  expect(progress.statusCode, progress.body).toBe(200);
+  expect((await send({ ...poll, mode: 'goal', revision: 3, version: 4 })).statusCode).toBe(200);
+  expect(await read()).toEqual({
+    id,
+    handle: c.handle,
+    title: content.title,
+    mode: 'goal',
+    goal: 6,
+    count: 1,
+    url: expect.stringContaining('#mitmachen'),
+  });
+  const remote = await c.request('GET', '/v1/episodes/studio?view=remote');
+  expect(remote.statusCode).toBe(200);
+  expect(Object.keys(remote.json()).sort()).toEqual(['handle', 'items', 'online', 'panel', 'stream']);
+  expect(remote.json()).toMatchObject({
+    panel: { id, mode: 'goal', revision: 4, challenge: { goal: 6, count: 1 } },
+    items: [{ id, live: true, title: content.title, version: 4 }],
+  });
+  expect((await c.request('GET', '/v1/episodes/studio')).json().panel).toEqual({
+    id,
+    mode: 'goal',
+    revision: 4,
+    challenge: { goal: 6, count: 1 },
+  });
+  expect((await c.request('PUT', '/v1/ecosystem/setup', { ...defaults, revision: 1 })).statusCode).toBe(200);
+  expect(await read()).toBeNull();
+  expect((await send({ ...poll, mode: 'episode', revision: 4, version: 4 })).statusCode).toBe(200);
+  expect(await read()).toEqual({
+    id,
+    handle: c.handle,
+    title: content.title,
+    mode: 'episode',
+    url: expect.stringContaining('/serie/' + id),
+  });
+  expect((await feature(false)).statusCode).toBe(200);
+  expect(await read()).toBeNull();
+  expect((await send({ ...poll, revision: 5, version: 4 })).statusCode).toBe(409);
+  expect((await send({ ...poll, mode: null, revision: 5, version: 4 })).statusCode).toBe(200);
+  await feature(true);
+  expect(await read()).toBeNull();
+  expect((await send({ ...poll, revision: 6, version: 4 })).statusCode).toBe(200);
+  expect(
+    (await c.request('POST', '/v1/episodes/control', { id, version: 4, action: 'end' })).statusCode,
+  ).toBe(200);
+  expect(await read()).toBeNull();
+  expect((await h.db.creator_episodes.findUniqueOrThrow({ where: { id } })).live_panel).toBeNull();
+  expect((await c.request('GET', '/v1/episodes/studio?view=remote')).json()).toMatchObject({
+    items: [],
+    panel: null,
+  });
+});

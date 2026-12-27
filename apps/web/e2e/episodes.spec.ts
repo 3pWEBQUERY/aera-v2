@@ -21,10 +21,10 @@ test('startet die Beauty-Vorlage mit Live Shopping und lässt die Seite im Entwu
 
 // Die Mitte jedes Moduls im ausgelieferten PNG mit dem Link der Regie vergleichen.
 // So fällt auch ein veralteter QR-Code auf, wenn das Overlay selbst sichtbar bleibt.
-async function checkQr(obs: Page, handle: string) {
-  const response = await obs.request.get('/v1/episodes/signal?handle=' + handle);
+async function checkQr(obs: Page, handle: string, source: 'signal' | 'panel' = 'signal') {
+  const response = await obs.request.get('/v1/episodes/' + source + '?handle=' + handle);
   expect(response.ok()).toBe(true);
-  const url: string = (await response.json()).signal.url;
+  const url: string = (await response.json())[source].url;
   const { modules } = create(url, { errorCorrectionLevel: 'M' });
   const rendered = await obs.getByAltText('QR-Code').evaluate(async (element, size) => {
     const img = element as HTMLImageElement;
@@ -51,6 +51,10 @@ test('verkauft eine Mitgliedschaft über die OBS-Einblendung und verlinkt die Au
 }) => {
   test.setTimeout(150000);
   const { home, handle } = await openShop(page);
+  await page.goto('/studio/erweiterungen');
+  await page.getByLabel('Abschlüsse pro Folge').fill('1');
+  await page.getByRole('button', { name: 'Ziel speichern' }).click();
+  await expect(page.getByText('Gespeichert', { exact: true })).toBeVisible();
   await page.goto('/studio/serien');
   await expect(page.getByRole('link', { name: /Anleitung für OBS/ })).toHaveAttribute(
     'href',
@@ -109,6 +113,35 @@ test('verkauft eine Mitgliedschaft über die OBS-Einblendung und verlinkt die Au
   expect(qr.split('?')[0]).toBe(address);
   expect(new URL(qr).pathname).toMatch(/^\/kaufen\/tier\./);
   expect(new URL(qr).searchParams.get('utm_source')).toBe('ovateo-live');
+  const console = page.getByRole('region', { name: 'Community in OBS' });
+  await console.getByRole('button', { name: 'Abstimmung', exact: true }).click();
+  await console.getByLabel('Design in OBS').selectOption('light');
+  await console.getByLabel('Sprache in OBS').selectOption('en');
+  const source = await console.getByRole('textbox', { name: 'Community-Quelle kopieren' }).inputValue();
+  expect(source).toContain('/stream-shop/' + handle + '?view=community&lang=en&theme=light');
+  const community = await context.newPage();
+  await community.setViewportSize({ width: 960, height: 420 });
+  await community.goto(source);
+  await expect(community.getByAltText('QR-Code')).toHaveCount(0);
+  await console.getByRole('button', { name: 'Vorschau senden' }).click();
+  await expect(community.getByText('Vote now')).toBeVisible({ timeout: 12000 });
+  await expect(community.getByAltText('QR-Code')).toBeVisible();
+  const ballot = await checkQr(community, handle, 'panel');
+  expect(ballot).toMatch(/\/serie\/[a-f0-9-]+#abstimmung$/);
+  const reader = await context.newPage();
+  await reader.goto(ballot);
+  await expect(reader.locator('#abstimmung')).toBeInViewport();
+  await reader.close();
+  await console.getByRole('button', { name: 'Abstimmung schliessen' }).click();
+  await expect(community.getByText('See results')).toBeVisible({ timeout: 10000 });
+  await console.getByRole('button', { name: 'Abstimmung wieder öffnen' }).click();
+  await expect(community.getByText('Vote now')).toBeVisible({ timeout: 10000 });
+  await expect(obs.getByText(/6[.,]40.*danach.*8/)).toBeVisible();
+  await console.getByRole('button', { name: 'Community-Ziel', exact: true }).click();
+  await console.getByRole('button', { name: 'Vorschau senden' }).click();
+  await expect(community.getByText('0 / 1')).toBeVisible({ timeout: 10000 });
+  await expect(community.getByAltText('QR-Code')).toBeVisible();
+  expect(await checkQr(community, handle, 'panel')).toBe(ballot.replace('#abstimmung', '#mitmachen'));
   const guest = await visitor(page);
   try {
     await guest.page.goto(qr);
@@ -143,6 +176,8 @@ test('verkauft eine Mitgliedschaft über die OBS-Einblendung und verlinkt die Au
   await fan.getByLabel('Geplant für').fill('2028-04-10');
   await fan.getByRole('button', { name: 'Im Fan-Pass speichern' }).click();
   await expect(fan.getByText('Gespeichert', { exact: true })).toBeVisible();
+  await expect(community.getByText('Goal reached!')).toBeVisible({ timeout: 10000 });
+  await expect(community.getByText('Salbei im Garten')).toHaveCount(0);
   const pass = await context.newPage();
   await pass.goto('/fan-pass');
   await expect(pass.getByText('Salbei im Garten')).toBeVisible();
@@ -161,6 +196,8 @@ test('verkauft eine Mitgliedschaft über die OBS-Einblendung und verlinkt die Au
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Regie beenden' }).click();
   await expect(obs.getByAltText('QR-Code')).toHaveCount(0, { timeout: 12000 });
+  await expect(community.getByAltText('QR-Code')).toHaveCount(0, { timeout: 12000 });
+  await community.close();
   await fan.reload();
   await expect(fan.getByRole('link', { name: /Backstage/ })).toHaveAttribute(
     'href',

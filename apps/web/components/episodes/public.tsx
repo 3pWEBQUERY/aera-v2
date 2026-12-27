@@ -292,7 +292,7 @@ function Guide({
   const duration = remaining.reduce((sum, s) => sum + s.seconds, 0);
   const next = remaining[0];
   return (
-    <section className={styles.stack}>
+    <section id="mitmachen" className={styles.stack}>
       <div className={styles.row}>
         <h2>{recipe ? (de ? 'Einkaufsliste' : 'Shopping list') : f.series}</h2>
         <span>
@@ -578,7 +578,7 @@ export function EpisodePage({
         </a>
       )}
       {c.question && (
-        <section className={styles.card}>
+        <section id="abstimmung" className={styles.card}>
           <small>
             {c.closed ? (de ? 'Abgeschlossen' : 'Voting closed') : de ? 'Abstimmung' : 'Poll'} · {votes}{' '}
             {de ? (votes === 1 ? 'Stimme' : 'Stimmen') : votes === 1 ? 'vote' : 'votes'}

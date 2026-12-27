@@ -112,6 +112,11 @@ struct ProfileView: View {
                         .task { await community.reload() }
                         .refreshable { await community.reload() }
                 } label: { Label { Text("Meine Creator") } icon: { MemberIcon(symbol: "person.2.circle.fill") } }
+                if user.creatorId != nil {
+                    NavigationLink { LiveDirector() } label: {
+                        Label { Text("Live-Regie") } icon: { MemberIcon(symbol: "antenna.radiowaves.left.and.right") }
+                    }
+                }
                 NavigationLink {
                     BrandMarketView()
                 } label: {

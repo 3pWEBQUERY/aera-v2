@@ -522,6 +522,8 @@ it('schützt Folgen, zählt Stimmen und berechnet den Live-Preis einer Variante 
   const pin = await control(3, 'pin', { offer: p.id, minutes: 15, discount: 50 });
   expect(pin.statusCode, pin.body).toBe(200);
   const signal = () => buyer.request('GET', '/v1/episodes/signal?handle=' + c.handle);
+  const switchPanel = await send('panel', { id, action: 'display', version: 4, revision: 0, mode: 'poll' });
+  expect(switchPanel.statusCode, switchPanel.body).toBe(200);
   const { signal: live } = (await signal()).json();
   expect(live.offer).toMatchObject({ price: 750, left: 1 });
   expect(live.url).toContain('utm_source=ovateo-live');

@@ -17,6 +17,7 @@ import { catalog, tally, view, episodeRevenue } from '../lib/episodes';
 import { dataSchema } from '../lib/onboarding';
 import { notFound, Problem, invalidField } from '../lib/problem';
 import { participation } from '../lib/fan-pass';
+import { episodePanelRoutes, studioPanel } from './episode-panel';
 import { requireCreator, requireAuth, needsSecondFactor } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -62,6 +63,7 @@ async function stopSale(db: DbLike, row: creator_episodes) {
 }
 export async function episodeRoutes(app: App) {
   const { db, env } = app.ctx;
+  episodePanelRoutes(app);
   const home = (handle: string) => creatorUrl(env.WEB_ORIGIN, handle);
   app.post(
     '/episodes/template',
@@ -87,35 +89,87 @@ export async function episodeRoutes(app: App) {
         return { blueprint: plan };
       }),
   );
-  app.get('/episodes/studio', { config: owner }, async (req): Promise<Desk> => {
-    const { creatorId: creator_id } = requireCreator(req);
-    const c = await db.creators.findUniqueOrThrow({ where: { id: creator_id } });
-    const [rows, offers, on, paid, posts] = await Promise.all([
-      db.creator_episodes.findMany({ where: { creator_id }, orderBy: { updated_at: 'desc' } }),
-      catalog(db, env, c),
-      features(db, creator_id),
-      paidOffersVisible(db, creator_id),
-      db.posts.findMany({
-        where: { creator_id, status: 'published', deleted_at: null },
-        select: { id: true, title: true },
-        orderBy: { published_at: 'desc' },
-      }),
-    ]);
-    const ids = rows.map((r) => r.id);
-    const [counts, revenue] = await Promise.all([tally(db, ids), episodeRevenue(db, creator_id, ids)]);
-    return {
-      items: rows.map((r) => view(r, counts.get(r.id))),
-      offers,
-      posts: posts.map((p) => ({ ...p, title: p.title ?? '–' })),
-      url: home(c.handle),
-      handle: c.handle,
-      plan: dataSchema.parse(c.onboarding_data).blueprint ?? null,
-      stream: on.has('stream_tools'),
-      paid,
-      online: c.status === 'published',
-      revenue,
-    };
-  });
+  app.get(
+    '/episodes/studio',
+    { config: owner, schema: { querystring: z.object({ view: z.literal('remote').optional() }) } },
+    async (req, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      const { creatorId: creator_id } = requireCreator(req);
+      const c = await db.creators.findUniqueOrThrow({ where: { id: creator_id } });
+      // Mobile remotes refresh during a broadcast. Never load the catalogue, posts or revenue for them.
+      if (req.query.view === 'remote') {
+        const [live, on] = await Promise.all([
+          db.creator_episodes.findFirst({ where: { creator_id, published_at: { not: null }, ...active } }),
+          features(db, creator_id),
+        ]);
+        const [panel, counts, rows] = await Promise.all([
+          studioPanel(db, live ?? undefined),
+          live ? tally(db, [live.id]) : null,
+          live
+            ? [live]
+            : db.creator_episodes.findMany({
+                where: { creator_id, published_at: { not: null }, started_at: null, ended_at: null },
+                orderBy: { updated_at: 'desc' },
+              }),
+        ]);
+        const items = rows.map((row) => {
+          const { id, version, content, live, votes, activeUntil } = view(row, counts?.get(row.id));
+          const { title, question, choices, closed } = content;
+          return {
+            id,
+            version,
+            live,
+            title,
+            question,
+            choices,
+            closed,
+            votes: live ? votes : [],
+            activeUntil,
+          };
+        });
+        return {
+          panel,
+          items,
+          handle: c.handle,
+          stream: on.has('stream_tools'),
+          online: c.status === 'published',
+        };
+      }
+      const [rows, offers, on, paid, posts] = await Promise.all([
+        db.creator_episodes.findMany({ where: { creator_id }, orderBy: { updated_at: 'desc' } }),
+        catalog(db, env, c),
+        features(db, creator_id),
+        paidOffersVisible(db, creator_id),
+        db.posts.findMany({
+          where: { creator_id, status: 'published', deleted_at: null },
+          select: { id: true, title: true },
+          orderBy: { published_at: 'desc' },
+        }),
+      ]);
+      const ids = rows.map((r) => r.id);
+      const [counts, revenue, panel] = await Promise.all([
+        tally(db, ids),
+        episodeRevenue(db, creator_id, ids),
+        studioPanel(
+          db,
+          rows.find((r) => r.started_at && !r.ended_at),
+        ),
+      ]);
+      return {
+        panel,
+        items: rows.map((r) => view(r, counts.get(r.id))),
+        offers,
+        posts: posts.map((p) => ({ ...p, title: p.title ?? '–' })),
+        url: home(c.handle),
+        handle: c.handle,
+        plan: dataSchema.parse(c.onboarding_data).blueprint ?? null,
+        stream: on.has('stream_tools'),
+        paid,
+        online: c.status === 'published',
+        revenue,
+      } satisfies Desk;
+    },
+  );
   app.post('/episodes/save', { config: owner, schema: { body: save } }, async (req) =>
     editing(req, async (tx, c) => {
       const { content, prior, publish } = req.body;
@@ -250,7 +304,7 @@ export async function episodeRoutes(app: App) {
               ...changed,
               active_until: null,
               sale_id: null,
-              ...(action === 'end' && { ended_at: now }),
+              ...(action === 'end' && { ended_at: now, live_panel: null }),
             },
           });
       }

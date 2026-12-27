@@ -231,6 +231,9 @@ export function Ecosystem({
                   ? 'Setze ein Ziel für jede deiner Anleitungen. Ein Fan zählt pro Folge einmal, sobald alle Schritte im Fan-Pass gespeichert sind. Notizen und Termine bleiben privat.'
                   : 'Set a goal for each guide. Fans count once per episode after saving every step in their Fan Pass. Notes and dates stay private.'}
               </p>
+              <a href="/studio/serien#community-overlay">
+                {de ? 'Fortschritt in OBS zeigen' : 'Show progress in OBS'} ↗
+              </a>
               <label className={styles.field}>
                 {de ? 'Abschlüsse pro Folge' : 'Completions per episode'}
                 <input
@@ -745,6 +748,17 @@ export function Ecosystem({
               ) : (
                 <p>{de ? 'Noch keine Zugänge erstellt.' : 'No keys yet.'}</p>
               )}
+            </section>
+            <section className={styles.box}>
+              <h2>Community in OBS</h2>
+              <p>
+                {de
+                  ? 'Zeige die aktuelle Folge, die Abstimmung oder den gemeinsamen Fortschritt mit einem QR-Code im Stream. Die Browserquelle funktioniert ohne Schlüssel.'
+                  : 'Show your episode, live poll or community goal with a QR code on stream. This browser source works without a key.'}
+              </p>
+              <a href="/studio/serien#community-overlay">
+                {de ? 'Zur Community-Regie' : 'Open community controls'} ↗
+              </a>
             </section>
             <section className={styles.box}>
               <h2>{de ? 'Live-Titel für OBS' : 'Live title for OBS'}</h2>

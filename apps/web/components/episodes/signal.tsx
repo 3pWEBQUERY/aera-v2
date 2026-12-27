@@ -79,7 +79,15 @@ async function readSignal(handle: string, signal: AbortSignal): Promise<Signal |
 }
 
 export function useSignal(handle: string, enabled = true) {
-  const [last, setLast] = useState<{ handle: string; signal: Signal } | null>(null);
+  return useSource(handle, enabled, readSignal);
+}
+
+export function useSource<T>(
+  handle: string,
+  enabled: boolean,
+  read: (handle: string, signal: AbortSignal) => Promise<T | null>,
+) {
+  const [last, setLast] = useState<{ handle: string; signal: T } | null>(null);
   useEffect(() => {
     setLast(null);
     if (!enabled) return;
@@ -91,7 +99,7 @@ export function useSignal(handle: string, enabled = true) {
       pending = request;
       const timeout = setTimeout(() => request.abort(), timeoutMs);
       try {
-        const signal = await readSignal(handle, request.signal);
+        const signal = await read(handle, request.signal);
         if (!stop) setLast(signal && !request.signal.aborted ? { handle, signal } : null);
       } catch {
         if (!stop) setLast(null);
@@ -106,7 +114,7 @@ export function useSignal(handle: string, enabled = true) {
       clearTimeout(timer);
       pending?.abort();
     };
-  }, [handle, enabled]);
+  }, [handle, enabled, read]);
   return enabled && last?.handle === handle ? last.signal : null;
 }
 export function useSeconds(until: string | null) {
@@ -119,7 +127,7 @@ export function useSeconds(until: string | null) {
   }, [until]);
   return until && now ? Math.max(0, Math.ceil((Date.parse(until) - now) / 1000)) : 0;
 }
-function Qr({ url }: { url: string }) {
+export function Qr({ url, className = styles.qr }: { url: string; className?: string }) {
   const [image, setImage] = useState('');
   useEffect(() => {
     let active = true;
@@ -135,7 +143,7 @@ function Qr({ url }: { url: string }) {
       active = false;
     };
   }, [url]);
-  return image ? <img className={styles.qr} src={image} alt="QR-Code" /> : null;
+  return image ? <img className={className} src={image} alt="QR-Code" /> : null;
 }
 export function Banner({ signal }: { signal: Signal | null }) {
   const seconds = useSeconds(signal?.until ?? null);
@@ -159,13 +167,16 @@ export function OfferBanner({ offer, url, label }: { offer: Offer; url: string; 
 }
 export function Overlay({ handle }: { handle: string }) {
   const signal = useSignal(handle);
-  useEffect(() => {
-    document.documentElement.classList.add('see-through');
-    return () => document.documentElement.classList.remove('see-through');
-  }, []);
+  useTransparentPage();
   return (
     <div className={styles.obs}>
       <Banner signal={signal} />
     </div>
   );
+}
+export function useTransparentPage() {
+  useEffect(() => {
+    document.documentElement.classList.add('see-through');
+    return () => document.documentElement.classList.remove('see-through');
+  }, []);
 }

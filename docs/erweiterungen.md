@@ -106,6 +106,27 @@ HTTP 401 bedeutet, dass die Seite nicht veröffentlicht ist oder der Schlüssel 
 
 Für einen Wechsel ohne Unterbrechung zuerst einen neuen Schlüssel mit den benötigten Rechten erstellen, die Anwendung umstellen und den alten Zugang widerrufen. Bei einem offengelegten Schlüssel den Zugang sofort widerrufen.
 
+## Community in OBS und Streamlabs
+
+1. Veröffentliche deine Seite und eine Folge mit einer Abstimmung oder einer Schrittfolge. Aktiviere die Stream-Werkzeuge. Für ein gemeinsames Ziel legst du in den Erweiterungen die gewünschte Zahl abgeschlossener Fan-Pass-Anleitungen fest.
+2. Öffne [Community in OBS](https://ovateo.com/studio/serien#community-overlay) im Studio. Wähle Sprache und Design. Füge die kopierte Adresse als eigene Browserquelle mit 960 × 420 Pixeln hinzu. Die Quelle für Shop-Angebote behält ihre bisherigen 960 × 260 Pixel.
+3. Starte die Übertragung auf deinem Kanal und die Live-Regie in Ovateo. Prüfe die Vorschau und scanne den QR-Code. Erst mit «Vorschau senden» sehen Zuschauer die Anzeige. Auf dem iPhone wechselt ein Tipp unter «Profil» → «Live-Regie» die Anzeige direkt.
+4. Beim Schliessen der Abstimmung bleiben die Stimmen erhalten. Die Quelle zeigt das Ergebnis. Du kannst die Abstimmung wieder öffnen. «Community ausblenden» blendet nur diese Quelle aus. «Regie beenden» beendet auch eine laufende Verkaufsaktion.
+
+Die Adresse gilt für alle Folgen eines Creators. Die Parameter `lang=de` oder `lang=en` und `theme=dark` oder `theme=light` bestimmen die Darstellung je Browserquelle. Titel, Fragen und Antworttexte bleiben in der Sprache des Creators.
+
+### Eigene Anzeige anbinden
+
+`GET /v1/episodes/panel?handle=lina` liefert ohne Anmeldung die aktuelle öffentliche Anzeige. Prüfe `panel` alle drei Sekunden. Bei `null`, Fehler oder Zeitüberschreitung die Anzeige samt QR-Code löschen. Verwende `panel.url` unverändert als QR-Ziel. Die Quelle braucht keinen Entwicklungsschlüssel.
+
+| Modus | Inhalt zusätzlich zu Titel, Handle, ID und URL |
+| --- | --- |
+| `episode` | Keine weiteren Felder |
+| `poll` | `question`, `closed` und `choices` mit `label` und `votes` |
+| `goal` | `count` abgeschlossene Anleitungen und `goal` als Zielwert |
+
+Der angemeldete Inhaber erhält über `GET /v1/episodes/studio?view=remote` die aktive Folge oder die startbereiten Folgen. Die Steuerschnittstelle `POST /v1/episodes/panel` verlangt eine Sitzung, CSRF-Schutz sowie die aktuelle Version der Folge und Revision der Anzeige. Bei HTTP 409 den aktuellen Stand laden und die nächste Aktion manuell wählen. Details stehen in der [OpenAPI-Beschreibung](spec/openapi.yaml).
+
 ## Live-Titel für OBS
 
 Die [Beispielerweiterung](../apps/web/public/erweiterungen/ovateo-live.mjs) benötigt Node.js 22 oder neuer und das Recht `episodes`. Sie fragt die Produktionsadresse alle zehn Sekunden ab. In einem Terminal mit gesetztem `OVATEO_KEY` im Download-Ordner starten.

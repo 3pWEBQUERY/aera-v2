@@ -17419,6 +17419,11 @@ paths:
       operationId: episodeStudio
       security: [{session: []}]
       summary: Folgen und Auswertung im Studio
+      parameters:
+        - name: view
+          in: query
+          description: Mit remote nur die aktive Folge oder startbereite Folgen, ohne Shop und Umsatzdaten.
+          schema: {type: string, enum: [remote]}
       tags: [Community]
       x-requirements: [Episodes]
       responses:
@@ -17426,7 +17431,27 @@ paths:
           description: Erfolg
           content:
             application/json:
-              schema: {type: object, required: [items, offers, revenue]}
+              schema:
+                type: object
+                required: [items, panel, handle, stream, online]
+                properties:
+                  items: {type: array, items: {type: object, required: [id, version, live]}}
+                  handle: {type: string}
+                  stream: {type: boolean}
+                  online: {type: boolean}
+                  panel:
+                    type: [object, 'null']
+                    required: [id, mode, revision, challenge]
+                    properties:
+                      id: {type: string, format: uuid}
+                      mode: {enum: [episode, poll, goal, null]}
+                      revision: {type: integer, minimum: 0}
+                      challenge:
+                        type: [object, 'null']
+                        required: [goal, count]
+                        properties:
+                          goal: {type: integer, minimum: 1}
+                          count: {type: integer, minimum: 0}
         '400':
           description: Anfrage abgelehnt
           content:
@@ -17493,6 +17518,165 @@ paths:
           content:
             application/json:
               schema: {type: object, required: [id]}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /v1/episodes/panel:
+    get:
+      operationId: episodePanel
+      summary: Öffentliche Community-Einblendung für die laufende Folge
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {name: handle, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 40}}
+      responses:
+        '200':
+          description: Ohne aktive Einblendung ist panel null
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [panel]
+                properties:
+                  panel:
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [id, handle, title, url, mode]
+                    properties:
+                      id: {type: string, format: uuid}
+                      handle: {type: string}
+                      title: {type: string}
+                      url: {type: string}
+                      mode: {enum: [episode, poll, goal]}
+                      question: {type: string}
+                      closed: {type: boolean}
+                      choices:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [label, votes]
+                          properties:
+                            label: {type: string}
+                            votes: {type: integer, minimum: 0}
+                      goal: {type: integer, minimum: 1}
+                      count: {type: integer, minimum: 0}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+    post:
+      operationId: controlEpisodePanel
+      security: [{session: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      summary: Community-Quelle wechseln oder Abstimmung öffnen und schliessen
+      tags: [Community]
+      x-requirements: [Episodes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, version, revision, action]
+              additionalProperties: false
+              properties:
+                id: {type: string, format: uuid}
+                version: {type: integer, minimum: 1}
+                revision: {type: integer, minimum: 0}
+                action: {enum: [display, voting]}
+                mode: {enum: [episode, goal, poll, null]}
+                closed: {type: boolean}
+              oneOf:
+                - {properties: {action: {const: display}}, required: [mode], not: {required: [closed]}}
+                - {properties: {action: {const: voting}}, required: [closed], not: {required: [mode]}}
+      responses:
+        '200':
+          description: Aktualisierte Version und Stand der Community-Quelle
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, version, panel_revision]
+                properties:
+                  id: {type: string, format: uuid}
+                  version: {type: integer, minimum: 1}
+                  panel_revision: {type: integer, minimum: 1}
         '400':
           description: Anfrage abgelehnt
           content:

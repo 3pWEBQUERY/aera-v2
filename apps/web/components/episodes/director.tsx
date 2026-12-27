@@ -7,37 +7,13 @@ import { mediaPath } from '@/lib/images';
 import { useArea } from '../area/area';
 import { useLocale } from '../i18n';
 import { Shell } from '../studio/shell';
+import { CommunityConsole, Copy } from './community-console';
 import { Template } from './template';
 import { Editor } from './editor';
 import { formats, goalsText, nextStep } from './formats';
 import { Dialog } from '../dialog';
 import { Price, Banner, OfferBanner, useSignal } from './signal';
 import styles from './episodes.module.css';
-
-function Copy({ address, label }: { address: string; label: string }) {
-  const [state, setState] = useState('');
-  const de = useLocale() === 'de';
-  return (
-    <div className={styles.row}>
-      <input readOnly aria-label={label} value={address} onFocus={(e) => e.target.select()} />
-      <button
-        className="btn"
-        type="button"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(address);
-            setState(de ? 'Kopiert' : 'Copied');
-          } catch {
-            setState(de ? 'Bitte manuell kopieren' : 'Copy manually');
-          }
-          setTimeout(() => setState(''), 2500);
-        }}
-      >
-        {state || label}
-      </button>
-    </div>
-  );
-}
 
 /** This is a read-only rehearsal. The QR goes directly to the offer without attributing a sale to a broadcast. */
 function Rehearsal({ item, handle }: { item: Episode; handle: string }) {
@@ -205,25 +181,42 @@ export function Director({ initial, origin, welcome }: { initial: Desk; origin: 
     setDesk(initial);
   }, [initial]);
   useEffect(() => {
-    if (!live || draft || busy) return;
+    if (draft || busy || (!desk.stream && !live)) return;
     let stop = false;
-    const timer = setInterval(() => {
-      void api<Desk>('GET', '/episodes/studio')
-        .then((d) => {
-          if (!stop) setDesk(d);
-        })
-        .catch(() => {
-          if (!stop)
-            setError(
-              de ? 'Live-Daten konnten nicht aktualisiert werden.' : 'Live data could not be refreshed.',
-            );
-        });
-    }, 10000);
+    let pending = false;
+    const wasLive = !!live;
+    async function refresh() {
+      if (!wasLive) {
+        const remote = await api<Pick<Desk, 'panel'>>('GET', '/episodes/studio?view=remote');
+        if (stop || !remote.panel) return;
+      }
+      const current = await api<Desk>('GET', '/episodes/studio');
+      if (stop) return;
+      if (!wasLive && current.panel) select(current.panel.id);
+      setDesk(current);
+    }
+    const timer = setInterval(
+      () => {
+        if (pending || document.hidden) return;
+        pending = true;
+        void refresh()
+          .catch(() => {
+            if (!stop)
+              setError(
+                de ? 'Live-Daten konnten nicht aktualisiert werden.' : 'Live data could not be refreshed.',
+              );
+          })
+          .finally(() => {
+            pending = false;
+          });
+      },
+      live ? 8000 : 25000,
+    );
     return () => {
       stop = true;
       clearInterval(timer);
     };
-  }, [live?.id, draft, busy, de]);
+  }, [live?.id, desk.stream, draft, busy, de]);
   async function change(path: string, data: object) {
     if (busy) return;
     setBusy(true);
@@ -232,15 +225,23 @@ export function Director({ initial, origin, welcome }: { initial: Desk; origin: 
       const result = await api<{ id: string }>('POST', '/episodes/' + path, data);
       edit(null);
       select(result.id);
-      discount(0);
-      include('');
+      if (path !== 'panel') {
+        discount(0);
+        include('');
+      }
       setDesk(await api<Desk>('GET', '/episodes/studio'));
       if (path === 'save') say(de ? 'Folge gespeichert' : 'Episode saved');
     } catch (err) {
       const code = err instanceof ApiError ? err.code : '';
+      if (!draft && ['episode_changed', 'episode_live', 'goal_missing', 'poll_missing'].includes(code)) {
+        const current = await api<Desk>('GET', '/episodes/studio').catch(() => null);
+        if (current) setDesk(current);
+      }
       const messages: Record<string, string> = de
         ? {
-            episode_changed: 'Die Folge wurde inzwischen geändert. Lade die Seite neu.',
+            episode_changed: 'Die Folge wurde inzwischen geändert. Prüfe vor dem Senden den aktuellen Stand.',
+            goal_missing: 'Das Community-Ziel ist nicht mehr aktiv.',
+            poll_missing: 'Die Folge enthält keine Abstimmung.',
             poll_locked: 'Es wurde bereits abgestimmt. Behalte die Frage und die Antworten bei.',
             offer_unavailable:
               'Das Angebot ist aktuell nicht verfügbar. Prüfe Bestand, Preis und Auszahlung.',
@@ -250,7 +251,9 @@ export function Director({ initial, origin, welcome }: { initial: Desk; origin: 
             invalid_input: 'Prüfe die ausgewählten Angebote, Beiträge und Bilder.',
           }
         : {
-            episode_changed: 'This episode has changed. Please reload.',
+            episode_changed: 'The episode has changed. Check its current state before sending.',
+            goal_missing: 'The community goal is no longer active.',
+            poll_missing: 'This episode does not have a poll.',
             poll_locked: 'Votes have been cast. Keep the original question and choices.',
             offer_unavailable: 'Check stock, price and payouts.',
             stream_off: 'Enable stream tools and publish your page.',
@@ -656,6 +659,14 @@ export function Director({ initial, origin, welcome }: { initial: Desk; origin: 
                 </div>
               </div>
             )}
+            <CommunityConsole
+              key={item?.id}
+              desk={desk}
+              item={item}
+              origin={origin}
+              busy={busy}
+              send={(command) => void change('panel', command)}
+            />
             <section className={styles.card}>
               <h3>OBS / Streamlabs</h3>
               <p>

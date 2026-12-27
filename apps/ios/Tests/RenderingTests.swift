@@ -142,6 +142,7 @@ import XCTest
         let fanPass = try Record(data: Data(EpisodeTests.recipePass.utf8)).decode(FanPass.self)
         // Die Folge teilt die ID mit dem Beitrag. Nur ihre eigene Zeile lädt dieses Titelbild.
         let episodeCover = UUID().uuidString.lowercased()
+        transport.responses[LiveDirectorTests.endpoint] = LiveDirectorTests.fixture
         let episodeImage = "/v1/images/\(episodeCover)/display"
         transport.imageData[episodeImage] = transport.imageData[picture]
         transport.responses["/v1/episodes/index?handle=lina"] = """
@@ -196,6 +197,8 @@ import XCTest
             ("Fan-Pass", try destination("/fan-pass", title: "Fan-Pass"), "/v1/me/fan-pass"),
             ("Einkaufsliste", AnyView(NavigationStack { ShoppingListView(recipes: fanPass.recipes) }), "/v1/me/fan-pass"),
             ("Serienfolge", try destination("/c/lina/serie/" + TestTransport.id, title: "Folge"), EpisodeTests.path),
+            ("Live-Regie", AnyView(NavigationStack { LiveDirector() }), LiveDirectorTests.endpoint),
+            ("Live-Regie mit grosser Schrift", AnyView(NavigationStack { LiveDirector().dynamicTypeSize(.accessibility1) }), LiveDirectorTests.endpoint),
             ("Folgenliste", AnyView(NavigationStack { CreatorView(original: creator, initialSection: "Serien") }), episodeImage)
         ]
         for (index, page) in cases.enumerated() {

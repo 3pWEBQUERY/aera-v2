@@ -4770,6 +4770,8 @@ model creator_episodes {
   started_at       DateTime?          @db.Timestamptz(6)
   ended_at         DateTime?          @db.Timestamptz(6)
   moments          Json               @default("[]")
+  live_panel       String?
+  panel_revision   Int                @default(0)
   active_until     DateTime?          @db.Timestamptz(6)
   sale_id          String?            @db.Uuid
   updated_at       DateTime           @default(now()) @db.Timestamptz(6)

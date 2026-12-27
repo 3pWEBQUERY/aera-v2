@@ -6,6 +6,7 @@
   "exports": {
     "./market": "./src/market.ts",
     "./ecosystem": "./src/ecosystem.ts",
+    "./episode-panel": "./src/episode-panel.ts",
     "./episodes": "./src/episodes.ts",
     "./fm": "./src/fm.ts",
     "./fm-team/*.webp": "./assets/fm-team/*.webp",

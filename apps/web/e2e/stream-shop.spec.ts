@@ -64,3 +64,46 @@ test('OBS beendet eine Aktion auch bei falsch eingestellter Geräteuhr zur Serve
   await expect(page.getByText('Leinen')).toHaveCount(0);
   await expect(page.getByAltText('QR-Code')).toHaveCount(0);
 });
+
+test('Die Community-Quelle aktualisiert Zahlen, löscht alte Daten und bleibt transparent', async ({
+  page,
+}) => {
+  await page.clock.install({ time: start - 10000 });
+  await page.clock.pauseAt(start);
+  const shared = {
+    handle: 'demo-mira',
+    title: 'Live aus der Werkstatt',
+    id: 'a',
+    url: 'https://demo-mira.example/serie/a',
+  };
+  const poll = {
+    ...shared,
+    mode: 'poll',
+    question: 'Welche Farbe drucken wir als Nächstes?',
+    closed: false,
+    choices: ['Grün', 'Blau', 'Rot', 'Schwarz', 'Gelb', 'Gold'].map((label, i) => ({ label, votes: i })),
+  };
+  let calls = 0;
+  await page.route('**/v1/episodes/panel?handle=demo-mira', async (route) => {
+    calls++;
+    if (calls === 2) return route.fulfill({ status: 503 });
+    return route.fulfill({
+      json: {
+        panel: calls === 1 ? poll : calls === 3 ? { ...shared, mode: 'goal', goal: 6, count: 7 } : null,
+      },
+    });
+  });
+  await page.goto(url + '?view=community');
+  await expect(page.getByText('15 Stimmen')).toBeVisible();
+  await expect(page.getByText('33%')).toBeVisible();
+  await expect(page.getByAltText('QR-Code')).toBeVisible();
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await page.clock.fastForward(3100);
+  await expect(page.getByText('15 Stimmen')).toHaveCount(0);
+  await expect(page.getByAltText('QR-Code')).toHaveCount(0);
+  await page.clock.fastForward(3100);
+  await expect(page.getByText('Ziel erreicht!')).toBeVisible();
+  await expect(page.getByText('7 / 6')).toBeVisible();
+  await page.clock.fastForward(3100);
+  await expect(page.getByText('Ziel erreicht!')).toHaveCount(0);
+});

@@ -54,6 +54,12 @@ Ein Push mit dem Ziel `/mitteilungen` öffnet den gleichnamigen Tab. Links auf B
 
 Bei Calls verwendet die App dieselben TURN-Server wie die Webanwendung, sofern der Raum sie bereitstellt. Bei einer Unterbrechung lässt sich der Raum erneut betreten. Der Zugriff auf Kamera und Mikrofon beginnt frühestens beim Beitritt. Für einen vollständigen Test des Live-Dienstes ist ein offener Termin mit einer zweiten Testperson erforderlich.
 
+## Live-Regie auf dem iPhone
+
+Creator finden die Regie unter **Profil → Live-Regie**. Die Folgen werden im Web-Studio vorbereitet und veröffentlicht. Unter «OBS und Streamlabs» lassen sich Sprache und Design für eine eigene Browserquelle mit 960 × 420 Pixeln wählen. Die geteilte Adresse enthält keine Sitzung und keinen API-Schlüssel.
+
+Der Start und das endgültige Ende benötigen eine Bestätigung. Eine laufende Folge lässt sich direkt einblenden, ebenso ihre Abstimmung und das Community-Ziel. Die Regie aktualisiert die Zahlen im Vordergrund alle fünf Sekunden. Nach einer Änderung an einem anderen Gerät wird ein veralteter Befehl verworfen. Durch Ziehen nach unten lässt sich der Stand erneut abrufen. [Anleitung für OBS](../../docs/erweiterungen.md#community-in-obs-und-streamlabs)
+
 ## Serien auf Creator-Profilen
 
 Der Reiter **Serien** erscheint, wenn der Creator mindestens eine Folge veröffentlicht hat. Öffne eine Folge über das Profil oder einen Link wie `https://ovateo.com/c/lina/serie/<id>`. Die App prüft die ID und fragt die Folge für genau diesen Creator ab. Über das Teilen-Symbol erhältst du den Link zur Folge.

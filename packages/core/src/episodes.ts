@@ -156,6 +156,7 @@ export type Revenue = {
   count: number;
 };
 export type Desk = {
+  panel: import('./episode-panel').PanelState | null;
   items: Episode[];
   plan: Blueprint | null;
   offers: Offer[];
