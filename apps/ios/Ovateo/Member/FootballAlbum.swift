@@ -155,11 +155,12 @@ struct FootballAlbumView: View {
     let handle, slug: String
     let stand: String?
     var collectedOnly = false
+    var playerID: String?
     @Environment(Session.self) private var session
     var body: some View {
         let path = Routes.query("/fm/read", [("handle", handle), ("slug", slug), ("stand", stand)])
-        AlbumContents(path: path, stand: stand, collectedOnly: collectedOnly)
-            .id(path + (session.member?.id ?? ""))
+        AlbumContents(path: path, stand: stand, collectedOnly: collectedOnly, playerID: playerID)
+            .id([path, session.member?.id ?? "", playerID ?? ""])
             .navigationTitle("Sammelkarten").navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -173,7 +174,9 @@ private struct AlbumContents: View {
     @State private var collection = FootballCollection()
     @State private var filter: Int
     @State private var search = ""
-    init(path: String, stand: String?, collectedOnly: Bool) {
+    @State private var focus: String?
+    init(path: String, stand: String?, collectedOnly: Bool, playerID: String?) {
+        _focus = State(initialValue: playerID)
         self.path = path
         self.stand = stand
         _filter = State(initialValue: collectedOnly ? 1 : 0)
@@ -186,28 +189,35 @@ private struct AlbumContents: View {
                 }
                 if let roster = collection.roster {
                     summary(roster)
-                    Picker("Karten anzeigen", selection: $filter) {
-                        Text("Alle").tag(0)
-                        Text("Im Album").tag(1)
-                        Text("Noch offen").tag(2)
-                    }.pickerStyle(.segmented)
-                    let cards = roster.cards.filter { card in
-                        (filter == 0 || (filter == 1) == collection.owned.contains(card.id))
-                            && (search.isEmpty || card.name.localizedStandardContains(search)
-                                || card.position.localizedStandardContains(search))
-                    }
-                    if cards.isEmpty {
-                        ContentUnavailableView(
-                            filter == 1 && search.isEmpty ? "Noch keine Karten gesammelt" : "Keine passenden Karten",
-                            systemImage: "rectangle.stack", description: Text("Wähle «Alle» oder ändere die Suche."))
-                    }
-                    let columns = [
-                        GridItem(
-                            .adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 150), spacing: 14, alignment: .top)
-                    ]
-                    LazyVGrid(columns: columns, spacing: 18) {
-                        ForEach(cards) { card in
-                            FootballCard(card: card, club: roster.club, collection: collection)
+                    if let focus, let card = roster.cards.first(where: { $0.id == focus }) {
+                        FootballCard(card: card, club: roster.club, collection: collection)
+                            .frame(maxWidth: 320)
+                        Button("Gesamtes Album anzeigen") { self.focus = nil }
+                            .buttonStyle(.bordered)
+                    } else {
+                        Picker("Karten anzeigen", selection: $filter) {
+                            Text("Alle").tag(0)
+                            Text("Im Album").tag(1)
+                            Text("Noch offen").tag(2)
+                        }.pickerStyle(.segmented)
+                        let cards = roster.cards.filter { card in
+                            (filter == 0 || (filter == 1) == collection.owned.contains(card.id))
+                                && (search.isEmpty || card.name.localizedStandardContains(search)
+                                    || card.position.localizedStandardContains(search))
+                        }
+                        if cards.isEmpty {
+                            ContentUnavailableView(
+                                filter == 1 && search.isEmpty ? "Noch keine Karten gesammelt" : "Keine passenden Karten",
+                                systemImage: "rectangle.stack", description: Text("Wähle «Alle» oder ändere die Suche."))
+                        }
+                        let columns = [
+                            GridItem(
+                                .adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 150), spacing: 14, alignment: .top)
+                        ]
+                        LazyVGrid(columns: columns, spacing: 18) {
+                            ForEach(cards) { card in
+                                FootballCard(card: card, club: roster.club, collection: collection)
+                            }
                         }
                     }
                 } else if collection.error == nil {
@@ -217,6 +227,7 @@ private struct AlbumContents: View {
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .searchable(text: $search, prompt: "Spieler oder Position")
+        .onChange(of: search) { _, _ in focus = nil }
         .refreshable { await collection.refresh(session, path: path, stand: stand) }
         .task(id: phase) {
             guard phase == .active else { return }
@@ -410,24 +421,32 @@ private struct FootballCard: View {
         .padding(10).background(Color(red: 1, green: 0.98, blue: 0.91)).foregroundStyle(ink).tint(ink)
     }
 
+    private func loadPortrait() async {
+        image = nil
+        let value = await card.thumbnail(session)
+        if !Task.isCancelled { image = value }
+    }
+}
+
+extension FootballRoster.Card {
     private static let sampleImage: CGImage? = {
         guard let url = Bundle.main.url(forResource: "team", withExtension: "webp") else { return nil }
         return UIImage(contentsOfFile: url.path)?.cgImage
     }()
 
-    private func loadPortrait() async {
-        image = nil
-        if let id = card.portrait, UUID(uuidString: id) != nil {
-            image = try? await session.api.image("/v1/images/\(id)/display")
-        } else if card.art["src"].string.hasPrefix("data:image/webp;base64,"),
-            let data = Data(base64Encoded: String(card.art["src"].string.dropFirst("data:image/webp;base64,".count)))
+    @MainActor func thumbnail(_ session: Session) async -> UIImage? {
+        if let id = portrait, UUID(uuidString: id) != nil {
+            return try? await session.api.image("/v1/images/\(id)/display")
+        } else if art["src"].string.hasPrefix("data:image/webp;base64,"),
+            let data = Data(base64Encoded: String(art["src"].string.dropFirst("data:image/webp;base64,".count)))
         {
-            image = UIImage(data: data)
-        } else if let i = card.illustration, let sheet = Self.sampleImage {
+            return UIImage(data: data)
+        } else if let i = illustration, let sheet = Self.sampleImage {
             let width = CGFloat(sheet.width) / 4
             let height = CGFloat(sheet.height) / 4
             let rect = CGRect(x: CGFloat(i % 4) * width, y: CGFloat(i / 4) * height, width: width, height: height)
-            if let tile = sheet.cropping(to: rect) { image = UIImage(cgImage: tile) }
+            if let tile = sheet.cropping(to: rect) { return UIImage(cgImage: tile) }
         }
+        return nil
     }
 }

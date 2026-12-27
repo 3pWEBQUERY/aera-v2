@@ -27,6 +27,8 @@ targets:
     platform: iOS
     sources:
       - path: Ovateo
+      - path: ../web/public/fm-reader/flussstadt/auenpark.webp
+        buildPhase: resources
       - path: ../web/public/fm-reader/flussstadt/team.webp
         buildPhase: resources
     dependencies:

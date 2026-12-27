@@ -8,9 +8,17 @@ Die Mitglieder-App läuft ab iOS 17 auf Deutsch. Sie stellt Daten der Ovateo-API
 
 Mit ⌘U laufen die Tests. Sie verwenden isolierte Testdaten und erzeugen keine Buchungen, Zahlungen oder Nachrichten auf Ovateo. Die Bildschirmaufnahmen der Ansichten sind im Testbericht unter `RenderingTests` verfügbar. Die Tests für die Sitzungsverwaltung und das Postfach verwenden temporäre Sitzungen und neu erzeugte Schlüssel.
 
-## Sammelalben im Vereinsheft
+## Vereinsheft
 
-Unter **Profil → Mein Heft** öffnest du deine Alben oder findest über **Vereinshefte entdecken** ein veröffentlichtes Heft. Bei freigegebenem Kader gelangst du über **Sammelkarten** zum Album. Hier kannst du Spieler suchen, Karten umdrehen und zwischen **Alle**, **Im Album** und **Noch offen** wechseln.
+Über **Profil → Mein Heft → Vereinshefte entdecken** findest du ein Heft per Titel oder Creator. Tippe auf die Ausgabennummer, um eine frühere Folge zu lesen. Mit den Pfeilen blätterst du weiter. Das Ergebnis unter dem Titelbild öffnet den Spielbericht. Je nach Freigabe findest du auch Spielplan, Tabelle, Kader, die Vereinszeitung und das PDF.
+
+- Unter **… → Lesestand und Hinweise** speicherst du den Lesestand, Favoriten und Mitteilungen für dein Konto. Spätere Folgen bleiben ausgeblendet, bis du den Lesestand erhöhst. Zurückblättern allein ändert ihn nicht.
+- Unter **Meine Elf** wählst du die Formation und den Kapitän. Tippe auf ein Trikot, um einen Spieler einzuwechseln oder zwei Positionen zu tauschen. **Elf privat speichern** legt die Aufstellung im Konto ab. Du findest sie unter **Meine Beiträge** und im Verlauf der Ausgabe.
+- Quizfragen und Abstimmungen erscheinen im Magazin, sobald der Verein sie freigibt. Prüfe vor der Bestätigung deine Auswahl. Pro Runde zählt eine Antwort. Bei geheimen Abstimmungen siehst du die Stimmen erst nach Veröffentlichung des Ergebnisses.
+
+### Sammelalben
+
+Tippe im Kader oder im Spielbericht auf einen Spieler, um seine Sammelkarte zu öffnen. Im vollständigen Album kannst du Spieler suchen, Karten umdrehen und zwischen **Alle**, **Im Album** und **Noch offen** wechseln.
 
 Die Auswahl liegt bei deinem Ovateo-Konto. Sie gilt für dasselbe Heft, denselben Verein und dieselbe Saison in der App und im Web. Der Abgleich erfolgt beim Öffnen, bei der Rückkehr zur App und während der Nutzung. Ziehe das Album nach unten, wenn du es sofort aktualisieren möchtest. Lokale Karten aus früheren Webversionen kannst du im jeweiligen Browser über **Ins Konto übernehmen** ergänzen.
 
