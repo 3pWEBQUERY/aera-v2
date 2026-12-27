@@ -1,5 +1,8 @@
 'use client';
-import { IMAGE_TYPES, NAME_MAX, suggestedPrices } from '@aera/core/onboarding';
+import { fields, goals, industries, starter, type Blueprint } from '@aera/core/episodes';
+import { formats, goalsText } from '../episodes/formats';
+import styles from '../episodes/episodes.module.css';
+import { DEFAULT_COLOR, IMAGE_TYPES, NAME_MAX, suggestedPrices } from '@aera/core/onboarding';
 import { useRef } from 'react';
 import { formatPrice, parsePrice } from '@/lib/money';
 import type { ImageDraft } from '../area/image-editor';
@@ -7,7 +10,7 @@ import { ColorPicker } from '../color-picker';
 import { useLocale, useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 import { useUpload } from '../use-upload';
-import { TILE_NAMES, typesOf, type Form, type Picture, type SetForm } from './form';
+import { TILES, TILE_NAMES, typesOf, type Form, type Picture, type SetForm } from './form';
 
 interface Props {
   form: Form;
@@ -16,33 +19,114 @@ interface Props {
 
 export function StepTypes({ form, set }: Props) {
   const t = useMessages().onboarding;
+  const de = useLocale() === 'de';
+  const b = form.blueprint;
+  function pick(plan: Blueprint) {
+    const { types, theme, features } = starter(plan);
+    const tiles = TILE_NAMES.filter((key) => types.some((type) => TILES[key].some((x) => x === type)));
+    set({
+      blueprint: plan,
+      tiles: tiles.length ? tiles : [plan.field === 'gaming' ? 'streamer' : 'education'],
+      color: b?.field === plan.field && b.goal === plan.goal ? form.color : theme.color,
+      features: form.features.map((f) => ({ ...f, enabled: features.includes(f.key) })),
+    });
+  }
+  const goal = b?.goal ?? (form.fromPatreon ? 'patreon' : 'community');
   return (
-    <div className="tiles" role="group" aria-label={t.typeTitle}>
-      {TILE_NAMES.map((tile) => {
-        const on = form.tiles.includes(tile);
-        return (
-          <button
-            key={tile}
-            type="button"
-            className="tile"
-            aria-pressed={on}
-            onClick={() => set({ tiles: on ? form.tiles.filter((x) => x !== tile) : [...form.tiles, tile] })}
-          >
-            <Icon name={tile as IconName} />
-            <strong>{t.types[tile]}</strong>
-            <span className="tick">
-              <Icon name="ok" size={13} />
-            </span>
-          </button>
-        );
-      })}
-    </div>
+    <>
+      <div className={styles.wizard}>
+        <div className={styles.row}>
+          <strong>{de ? 'Mit Vorlage starten' : 'Start from a template'}</strong>
+          {b && (
+            <button
+              className="btn quiet"
+              type="button"
+              onClick={() => set({ blueprint: null, color: DEFAULT_COLOR, tiles: [] })}
+            >
+              {de ? 'Manuell einrichten' : 'Set up manually'}
+            </button>
+          )}
+        </div>
+        <div className={styles.fields}>
+          {fields.map((field) => (
+            <label className={styles.swatch} key={field}>
+              <input
+                type="radio"
+                name="industry"
+                value={field}
+                checked={b?.field === field}
+                onChange={() => pick({ field, goal })}
+              />
+              <i style={{ background: industries[field].color }} />
+              {formats(de)[field].name}
+            </label>
+          ))}
+        </div>
+        {b && (
+          <>
+            <label>
+              {de ? 'Was möchtest du zuerst tun?' : 'What would you like to do first?'}
+              <select
+                value={b.goal}
+                onChange={(e) => pick({ ...b, goal: e.target.value as Blueprint['goal'] })}
+              >
+                {goals.map((key) => (
+                  <option key={key} value={key}>
+                    {goalsText(de)[key]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p>
+              {formats(de)[b.field].series} ·{' '}
+              {form.features
+                .filter((f) => f.enabled)
+                .map((f) => t.features[f.key][0])
+                .join(' · ')}
+            </p>
+            <small>
+              {de
+                ? 'Weiter führt dich durch alle Einstellungen. Mit „Direkt zum Angebot“ übernimmst du die Vorlage. Beim Vorlagenwechsel werden Farben und Funktionen neu gesetzt.'
+                : 'Continue to adjust every setting or skip to the offer to accept the template. Changing templates resets colors and tools.'}
+            </small>
+          </>
+        )}
+      </div>
+      {!b && (
+        <>
+          <strong>{de ? 'Oder selbst zusammenstellen' : 'Or choose your own tools'}</strong>
+          <div className="tiles" role="group" aria-label={t.typeTitle}>
+            {TILE_NAMES.map((tile) => {
+              const on = form.tiles.includes(tile);
+              return (
+                <button
+                  key={tile}
+                  type="button"
+                  className="tile"
+                  aria-pressed={on}
+                  onClick={() =>
+                    set({ tiles: on ? form.tiles.filter((x) => x !== tile) : [...form.tiles, tile] })
+                  }
+                >
+                  <Icon name={tile as IconName} />
+                  <strong>{t.types[tile]}</strong>
+                  <span className="tick">
+                    <Icon name="ok" size={13} />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </>
   );
 }
 
 export function useTypeList(form: Form) {
   const t = useMessages().onboarding;
   const locale = useLocale();
+  if (form.blueprint) return formats(locale === 'de')[form.blueprint.field].name;
   return new Intl.ListFormat(locale, { type: 'conjunction' }).format(form.tiles.map((x) => t.types[x]));
 }
 

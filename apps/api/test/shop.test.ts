@@ -433,3 +433,98 @@ it('berücksichtigt Vorabzugang, Mitgliederrabatt, Personalisierung und Gratisve
   });
   expect((await quote()).json().total.amount_minor).toBe(1530);
 });
+
+it('schützt Folgen, zählt Stimmen und berechnet den Live-Preis einer Variante bis zur Kasse', async () => {
+  const { p, c, input, buy, item, buyer, goods, v } = await fixture();
+  // Auch bei halben Rappen muss die Rundung der regulären Aktionspreise gelten.
+  await h.db.products.update({
+    where: { id: p.id },
+    data: { goods: { ...goods, variants: [{ ...v, price: 1501 }] } },
+  });
+  const other = await creator();
+  await h.db.creator_features.upsert({
+    where: { creator_id_feature: { creator_id: c.id, feature: 'stream_tools' } },
+    create: { creator_id: c.id, feature: 'stream_tools', enabled: true },
+    update: { enabled: true },
+  });
+  const { blank } = await import('@aera/core/episodes');
+  const content = {
+    ...blank('beauty'),
+    title: 'Mein Look',
+    offers: [p.id],
+    question: 'Welche Farbe?',
+    choices: ['Rot', 'Blau'],
+  };
+  const send = (path: string, data: object) => c.request('POST', '/v1/episodes/' + path, data);
+  const saved = await send('save', { content, prior: null, publish: false });
+  expect(saved.statusCode, saved.body).toBe(200);
+  const { id } = saved.json();
+  const read = () => buyer.request('GET', '/v1/episodes/read?handle=' + c.handle + '&id=' + id);
+  expect((await read()).statusCode).toBe(404);
+  expect(
+    (await other.request('POST', '/v1/episodes/save', { content, prior: { id, version: 1 }, publish: true }))
+      .statusCode,
+  ).toBe(404);
+  expect((await send('save', { content, prior: { id, version: 1 }, publish: true })).statusCode).toBe(200);
+  for (const choice of [0, 1])
+    expect((await buyer.request('POST', '/v1/episodes/vote', { id, version: 2, choice })).statusCode).toBe(
+      200,
+    );
+  expect((await read()).json().episode.votes).toEqual([0, 1]);
+  expect(
+    (
+      await send('save', {
+        content: { ...content, question: 'Neue Frage?' },
+        prior: { id, version: 2 },
+        publish: true,
+      })
+    ).statusCode,
+  ).toBe(409);
+  expect((await buyer.request('GET', '/v1/creators/' + c.handle + '/sitemap')).json().items).toContainEqual(
+    expect.objectContaining({ path: '/serie/' + id }),
+  );
+  const control = (version: number, action: string, data: object = {}) =>
+    send('control', { id, version, action, ...data });
+  expect((await control(2, 'start')).statusCode).toBe(200);
+  expect((await control(2, 'end')).statusCode).toBe(409);
+  const pin = await control(3, 'pin', { offer: p.id, minutes: 15, discount: 50 });
+  expect(pin.statusCode, pin.body).toBe(200);
+  const signal = () => buyer.request('GET', '/v1/episodes/signal?handle=' + c.handle);
+  const { signal: live } = (await signal()).json();
+  expect(live.offer).toMatchObject({ price: 750, left: 1 });
+  expect(live.url).toContain('utm_source=ovateo-live');
+  const result = await buy({
+    ...input,
+    item: { ...item, expected: 1450 },
+    utm: Object.fromEntries(new URL(live.url).searchParams),
+  });
+  expect(result.json().order_id, result.body).toBeTruthy();
+  expect((await control(4, 'end')).statusCode).toBe(200);
+  expect((await signal()).json().signal).toBeNull();
+  expect((await read()).json()).toMatchObject({
+    episode: { ended: true, moments: [{ id: p.id }] },
+    offers: [{ price: 1501 }],
+  });
+  const desk = await c.request('GET', '/v1/episodes/studio');
+  expect(desk.statusCode, desk.body).toBe(200);
+  await h.db.payments.create({
+    data: {
+      order_id: result.json().order_id,
+      creator_id: c.id,
+      user_id: buyer.user.id,
+      gross_minor: 1450,
+      status: 'succeeded',
+      paid_at: new Date(),
+      currency: 'CHF',
+      method: 'card',
+    },
+  });
+  const totals = (await c.request('GET', '/v1/episodes/studio')).json().revenue;
+  expect(totals).toEqual([
+    { episode: id, id: p.id, source: 'ovateo-live', count: 1, currency: 'CHF', amount: 1450 },
+  ]);
+  expect((await send('save', { content, prior: { id, version: 5 }, publish: false })).statusCode).toBe(200);
+  expect((await read()).statusCode).toBe(404);
+  expect((await control(6, 'delete')).statusCode).toBe(200);
+  expect(await h.db.episode_votes.count({ where: { episode_id: id } })).toBe(0);
+});

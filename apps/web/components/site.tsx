@@ -1,3 +1,4 @@
+import { EpisodeList } from './episodes/public';
 import { LanguageSwitch } from './i18n';
 import { PlatformBadge } from './brand';
 import { GoodsBuy, AddDownload, GoodsPrice } from './shop/cart';
@@ -785,8 +786,14 @@ export function Site({
   saved,
   collections,
   football,
+  episodes,
   ...shared
-}: ListShared & { page: PublicPage; collections: Collection[]; football?: import('@aera/core/fm').Book[] }) {
+}: ListShared & {
+  page: PublicPage;
+  collections: Collection[];
+  episodes?: import('@aera/core/episodes').Summary[];
+  football?: import('@aera/core/fm').Book[];
+}) {
   const { t, locale, links, preview } = shared;
   const { creator, tiers, products, bundles } = page;
   const { post_display: display } = page.theme;
@@ -914,6 +921,9 @@ export function Site({
         {banner && navigation}
         <div className="cp-main">
           {!banner && navigation}
+          {!!episodes?.length && (
+            <EpisodeList items={episodes} handle={page.creator.handle} home={links.home} />
+          )}
           {!!football?.length && (
             <section className="fm-links">
               <h2>{t.fm.directory}</h2>

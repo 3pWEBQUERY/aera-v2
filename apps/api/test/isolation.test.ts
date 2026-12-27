@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { blank } from '@aera/core/episodes';
 import { TEAM_ROLES, type TeamRole } from '@aera/core/team';
 import { Prisma } from '@aera/db';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -619,7 +620,14 @@ async function seed() {
     data: { creator_id, user_id, kind: 'reply', thread_id: thread.id, comment_id: answerId },
   });
   await db.word_filters.create({ data: { creator_id, word: SECRET } });
+  const episode = await db.creator_episodes.create({
+    data: {
+      creator_id,
+      content: { ...blank('beauty'), title: SECRET, question: 'Look?', choices: ['A', 'B'] },
+    },
+  });
   const ids = {
+    episode_id: episode.id,
     creator_id,
     handle: c.handle,
     post_id: c.postId,
@@ -808,6 +816,13 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     requestReturn: { note: 'Defekt' },
     saveShopSettings: { rates: [], origin: null, returns: '', member_free: false, pickup_info: '' },
     watchStock: { product_id: ids.product_id, variant: randomUUID(), active: true },
+    episodeSave: {
+      prior: { id: ids.episode_id, version: 1 },
+      content: { ...blank('beauty'), title: 'Neu' },
+      publish: false,
+    },
+    episodeControl: { id: ids.episode_id, version: 1, action: 'delete' },
+    episodeVote: { id: ids.episode_id, version: 1, choice: 0 },
     updateMyCreator: { post_defaults: { access } },
     createInboxGroup: { name: 'Team', users: [ids.user_id] },
     sendInboxGroupPost: { seal: 'a.b.c' },
@@ -926,6 +941,7 @@ async function attack(
 
   /** Werte, die keine Kennung sind, aber gültig sein müssen. */
   const plain: Record<string, string> = {
+    id: randomUUID(), // Die Freigabe eines anderen Geräts hat ihre eigene kurzlebige Kennung.
     hours: '24',
     provider: 'google',
     platform: 'twitch',
@@ -958,6 +974,7 @@ async function attack(
     if (OWN_SESSION.includes(id)) continue;
     const known: Record<string, unknown> = {
       ...mira.ids,
+      ...(path.startsWith('/v1/episodes/') && { id: mira.ids.episode_id }),
       template_id: path.includes('inbox') ? mira.templates.inbox : mira.templates.pricing,
       ...(/threads|forum|community|chats/.test(path) && {
         comment_id: mira.answerId,

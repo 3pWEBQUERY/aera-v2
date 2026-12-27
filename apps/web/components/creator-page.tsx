@@ -6,6 +6,7 @@ import { PlatformBadge } from './brand';
 import { TipAmounts, TipHead } from './page-parts';
 
 export interface PageContent {
+  template?: { layout: string; mode: string; font: string };
   name: string;
   avatar: string | null;
   cover: string | null;
@@ -37,7 +38,20 @@ export function CreatorPage({ page, t, shop }: { page: PageContent; t: Messages[
   const has = (feature: Feature) => page.features.includes(feature);
   const sells = has('memberships') || has('tips');
   return (
-    <div className="cpage" style={brandColors(page.color)} inert>
+    <div
+      className={
+        page.template
+          ? 'cpage layout-' +
+            page.template.layout +
+            ' scheme-' +
+            page.template.mode +
+            ' font-' +
+            page.template.font
+          : 'cpage'
+      }
+      style={brandColors(page.color)}
+      inert
+    >
       <div className="cp">
         <div className={page.cover ? 'cp-hero' : 'cp-hero plain'}>
           {page.cover && <img src={page.cover} alt="" />}

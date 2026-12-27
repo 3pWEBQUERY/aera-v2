@@ -10,7 +10,7 @@ import { ImageEditor, type ImageDraft } from '../area/image-editor';
 import { Brand } from '../brand';
 import { CreatorPage } from '../creator-page';
 import { Dialog } from '../dialog';
-import { useMessages } from '../i18n';
+import { useMessages, useLocale } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
 import { birthDate, picture, previewOf, stepBody, suggestOffer, toForm, type Form } from './form';
@@ -37,6 +37,7 @@ export function Onboarding({
 }) {
   const t = useMessages();
   const o = t.onboarding;
+  const de = useLocale() === 'de';
   const router = useRouter();
   const asked = useSearchParams().get('schritt');
   const [data, setData] = useState(initial);
@@ -168,7 +169,7 @@ export function Onboarding({
       throw err;
     }
     if (next.completed) {
-      router.push('/seite');
+      router.push(next.blueprint ? '/studio/serien?start=1' : '/seite');
       // Bis die nächste Seite steht, bleibt die Schaltfläche gesperrt.
       return new Promise(() => {});
     }
@@ -372,6 +373,18 @@ export function Onboarding({
             </button>
           )}
           <span className="right">
+            {view === 2 && form.blueprint && (
+              <button
+                type="button"
+                className="btn"
+                disabled={pending !== null}
+                onClick={() =>
+                  run('fast', () => complete(STEPS, { ...stepBody(2, latest.current), fast: true }))
+                }
+              >
+                {de ? 'Direkt zum Angebot' : 'Skip to offer'}
+              </button>
+            )}
             {view === STEPS && (
               <button
                 type="button"

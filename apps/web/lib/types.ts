@@ -104,6 +104,7 @@ export interface Offer {
 }
 export type GuardianStatus = 'not_required' | 'required' | 'requested' | 'granted' | 'declined';
 export interface Onboarding {
+  blueprint?: import('@aera/core/episodes').Blueprint;
   step: number;
   completed: boolean;
   name: string | null;

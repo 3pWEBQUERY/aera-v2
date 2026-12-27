@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./episodes": "./src/episodes.ts",
     "./fm": "./src/fm.ts",
     "./fm-team/*.webp": "./assets/fm-team/*.webp",
     "./fm-stadiums": "./src/fm-stadiums.ts",

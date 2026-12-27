@@ -271,3 +271,53 @@ describe('Messung', () => {
     expect(await h.db.onboarding_events.count()).toBe(before);
   });
 });
+
+it('richtet eine Beauty-Seite für Live Shopping ein und behält eigene Anpassungen', async () => {
+  const c = await creator('beautyplan');
+  const blueprint = { field: 'beauty', goal: 'stream' };
+  const quick = await save(c, 2, { creator_types: [], blueprint, fast: true });
+  expect(quick.json()).toMatchObject({ step: 5, blueprint, accent_color: '#a73148' });
+  expect(quick.json().features).toContainEqual({ key: 'stream_tools', enabled: true, available: true });
+  await save(c, 4, { accent_color: '#764315' });
+  await save(c, 2, { creator_types: [], blueprint });
+  expect((await save(c, 5, { kind: 'skip' })).json().completed).toBe(true);
+  const creator_id = c.creatorId;
+  expect(await h.db.themes.findUnique({ where: { creator_id } })).toMatchObject({
+    accent_color: '#764315',
+    font: 'fraunces',
+    layout: 'split',
+  });
+  expect(
+    (
+      await h.db.page_sections.findMany({
+        where: { creator_id, pages: { kind: 'home' } },
+        orderBy: { position: 'asc' },
+      })
+    ).map((s) => s.kind),
+  ).toEqual(['header', 'shop', 'about', 'offers', 'posts']);
+});
+
+it('ergänzt eine bestehende Seite, ohne ihre Angebote oder Gestaltung ungefragt zu ersetzen', async () => {
+  const c = await creator('studioplan');
+  await save(c, 2, { creator_types: ['community'] });
+  await save(c, 3, { features: [] });
+  await save(c, 4, { accent_color: '#9a3412' });
+  await save(c, 5, { kind: 'skip' });
+  const apply = (appearance: boolean) =>
+    c.request('POST', '/v1/episodes/template', {
+      blueprint: { goal: 'stream', field: 'travel' },
+      appearance,
+    });
+  const creator_id = c.creatorId;
+  const theme = () => h.db.themes.findUniqueOrThrow({ where: { creator_id } });
+  const result = await apply(false);
+  expect(result.statusCode, result.body).toBe(200);
+  expect((await theme()).accent_color).toEqual('#9a3412');
+  expect((await apply(true)).statusCode).toEqual(200);
+  expect(await theme()).toMatchObject({ accent_color: '#00645c', layout: 'banner', font: 'newsreader' });
+  const enabled = (await h.db.creator_features.findMany({ where: { creator_id, enabled: true } })).map(
+    (f) => f.feature,
+  );
+  expect(enabled).toEqual(expect.arrayContaining(['forum', 'memberships', 'shop', 'stream_tools']));
+  expect(await h.db.page_sections.count({ where: { creator_id, kind: 'shop' } })).toBe(1);
+});
