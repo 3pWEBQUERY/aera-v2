@@ -138,6 +138,8 @@ import XCTest
             return AnyView(NavigationStack { MemberDetail(url: url, title: title) })
         }
         transport.responses[EpisodeTests.path] = EpisodeTests.sample
+        transport.responses["/v1/me/fan-pass"] = EpisodeTests.recipePass
+        let fanPass = try Record(data: Data(EpisodeTests.recipePass.utf8)).decode(FanPass.self)
         // Die Folge teilt die ID mit dem Beitrag. Nur ihre eigene Zeile lädt dieses Titelbild.
         let episodeCover = UUID().uuidString.lowercased()
         let episodeImage = "/v1/images/\(episodeCover)/display"
@@ -191,6 +193,8 @@ import XCTest
             ("Rechtliches", try destination("/impressum"), "/v1/me"),
             ("Mitteilungen", AnyView(NavigationStack { NoticesView() }), "/v1/community-notices"),
             ("Profil", AnyView(NavigationStack { ProfileView(user: member) }), "/v1/me"),
+            ("Fan-Pass", try destination("/fan-pass", title: "Fan-Pass"), "/v1/me/fan-pass"),
+            ("Einkaufsliste", AnyView(NavigationStack { ShoppingListView(recipes: fanPass.recipes) }), "/v1/me/fan-pass"),
             ("Serienfolge", try destination("/c/lina/serie/" + TestTransport.id, title: "Folge"), EpisodeTests.path),
             ("Folgenliste", AnyView(NavigationStack { CreatorView(original: creator, initialSection: "Serien") }), episodeImage)
         ]

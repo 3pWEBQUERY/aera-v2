@@ -24,6 +24,34 @@ import XCTest
         """
     private let transport = TestTransport()
 
+    static let recipePass = """
+        {
+        "saved":[
+          {"id":"a","creator":"Lina","handle":"lina","title":"Risotto","note":"Privat","planned_on":"2027-02-03",
+           "steps":3,"done":[2],"revision":2,"changed":false,"live":false,"servings":4,
+           "ingredients":[{"title":"Reis","unit":"g","amount":360},{"title":"Salz","unit":"","amount":0}]},
+          {"id":"b","creator":"Lea","handle":"lea","title":"Bowl","note":"Wichtig","planned_on":"2027-02-04",
+           "steps":3,"done":[],"revision":1,"changed":false,"live":false,"servings":2,
+           "ingredients":[{"title":"reis","unit":"g","amount":120},{"title":"Reis","unit":"kg","amount":1},
+                          {"title":"Salz","unit":"","amount":1}]},
+          {"id":"c","creator":"Lea","handle":"lea","title":"Andere Folge","note":"","steps":1,
+           "done":[],"revision":2,"changed":true,"live":false,"ingredients":[{"title":"Reis","unit":"g","amount":1}]}
+        ],"memberships":[],"library":[],"history":[],"tickets":[],"rewards":[]}
+        """
+
+    func testShoppingListCombinesOpenQuantitiesWithoutMixingUnits() throws {
+        let pass = try Record(data: Data(Self.recipePass.utf8)).decode(FanPass.self)
+        XCTAssertEqual(pass.recipes.map(\.id), ["a", "b"])
+        let all = ShoppingList(recipes: pass.recipes)
+        XCTAssertEqual(all.items.map(\.amount), [480, 0, 1, 1])
+        XCTAssertEqual(all.shareText(excluding: []), "• 480 g Reis\n• Salz\n• 1 kg Reis\n• 1 Salz")
+        let one = ShoppingList(recipes: pass.recipes, excluding: ["b"])
+        XCTAssertEqual(one.items.first?.amount, 360)
+        let first = try XCTUnwrap(one.items.first)
+        XCTAssertEqual(one.shareText(excluding: [first.id]), "• Salz")
+        XCTAssertTrue(ShoppingList(recipes: pass.recipes, excluding: ["a", "b"]).items.isEmpty)
+    }
+
     func testFanPassUsesPrivateProgressAndKeepsPlansInOrder() throws {
         let saved = """
             {"revision":4,"done":[1],"note":"Salbei","servings":4,"planned_on":"2027-05-02","changed":false}

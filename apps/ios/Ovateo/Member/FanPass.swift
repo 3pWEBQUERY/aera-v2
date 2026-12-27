@@ -19,6 +19,8 @@ struct FanPass: Decodable {
         let done: [Int]
         let steps, revision: Int
         let changed, live: Bool
+        let servings: Int?
+        let ingredients: [ShoppingList.Ingredient]?
     }
 
     struct Streak: Identifiable, Decodable {
@@ -29,6 +31,10 @@ struct FanPass: Decodable {
     let streaks: [Streak]?
     let saved: [Guide]
     let memberships, library, tickets, rewards, history: [Entry]
+
+    var recipes: [Guide] {
+        plan.filter { !$0.changed && $0.ingredients?.isEmpty == false }
+    }
 
     var plan: [Guide] {
         saved.sorted {
@@ -56,6 +62,17 @@ struct FanPassView: View {
                         completed: pass.saved.filter { $0.completedAt != nil }.count
                     )
                     .listRowInsets(EdgeInsets())
+                }
+                let recipes = pass.recipes
+                if !recipes.isEmpty {
+                    Section {
+                        NavigationLink {
+                            ShoppingListView(recipes: recipes)
+                        } label: {
+                            Label("Einkaufsliste", systemImage: "basket")
+                                .badge(recipes.count)
+                        }
+                    }
                 }
                 Section("Mein Plan") {
                     if pass.saved.isEmpty {
