@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useHydrated } from '../use-hydrated';
 import styles from './ecosystem.module.css';
 import portal from './sponsoring.module.css';
 
@@ -9,6 +10,7 @@ const fields = ['brand', 'goal', 'audience', 'deliverables', 'timing', 'budget',
 type Draft = Partial<Record<(typeof fields)[number], string>>;
 
 export function Brief({ de }: { de: boolean }) {
+  const ready = useHydrated();
   const [draft, setDraft] = useState<Draft>({});
   const [notice, setNotice] = useState('');
   const [stored, setStored] = useState(false);
@@ -108,6 +110,7 @@ export function Brief({ de }: { de: boolean }) {
         <div className={portal.form}>
           {fields.map((key, i) => {
             const props = {
+              disabled: !ready,
               value: draft[key] ?? '',
               placeholder: hints[i],
               maxLength: 1200,

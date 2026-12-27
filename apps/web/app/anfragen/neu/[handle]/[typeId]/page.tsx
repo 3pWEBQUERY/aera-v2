@@ -1,3 +1,4 @@
+import { CURRENCIES } from '@aera/core/onboarding';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Brand } from '@/components/brand';
@@ -7,6 +8,7 @@ import { getMessages, requireUser } from '@/lib/server';
 import { loadSite, siteLinks } from '@/lib/site';
 
 interface Props {
+  searchParams: Promise<{ waehrung?: string }>;
   params: Promise<{ handle: string; typeId: string }>;
 }
 
@@ -23,7 +25,11 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 /** Wunsch-Anfrage bestellen. Läuft auf der Hauptdomain, denn nur dort ist man angemeldet. */
 export default async function Page(props: Props) {
   const { handle, typeId } = await props.params;
-  const user = await requireUser(`/anfragen/neu/${handle}/${typeId}`);
+  const params = await props.searchParams;
+  const preferred = CURRENCIES.find((c) => c === params.waehrung);
+  const user = await requireUser(
+    `/anfragen/neu/${handle}/${typeId}` + (preferred ? '?waehrung=' + preferred : ''),
+  );
   const { creator, offer } = await find(props);
   if (user.creator_id === creator.id) redirect('/studio/anfragen');
   const { home } = await siteLinks(creator.handle);
@@ -34,10 +40,11 @@ export default async function Page(props: Props) {
         <Brand />
       </header>
       <main id="inhalt" className="column">
-        {offer ? (
+        {offer && (!preferred || offer.prices.some((p) => p.currency === preferred)) ? (
           <RequestOrder
             creator={creator}
             offer={offer}
+            currency={preferred}
             home={home}
             named={Boolean(user.display_name)}
             stripeKey={stripeKey()}

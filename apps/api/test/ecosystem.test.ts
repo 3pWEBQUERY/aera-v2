@@ -223,3 +223,34 @@ it('filtert nur veröffentlichte Media-Kits nach Branche und wörtlichen Suchbeg
   expect((await c.request('PUT', '/v1/ecosystem/setup', { ...defaults, revision: 1 })).statusCode).toBe(200);
   expect(await list(query)).toEqual([]);
 });
+
+it('wechselt einen Schlüssel nur einmal und erhält Namen und Rechte', async () => {
+  const c = await creator(h),
+    other = await creator(h);
+  const initial = (
+    await c.request('POST', '/v1/extensions/create', { name: 'Regie', scopes: ['episodes', 'profile'] })
+  ).json();
+  const path = '/v1/extensions/rotate';
+  const read = (token: string) =>
+    h.app.inject({
+      method: 'GET',
+      url: '/v1/extensions/feed',
+      headers: { authorization: 'Bearer ' + token },
+    });
+  expect((await other.request('POST', path, { id: initial.id })).statusCode).toBe(404);
+  expect((await read(initial.token)).statusCode).toBe(200);
+  const attempts = await Promise.all([1, 2].map(() => c.request('POST', path, { id: initial.id })));
+  expect(attempts.map((r) => r.statusCode).sort()).toEqual([200, 404]);
+  const success = attempts.find((r) => r.statusCode === 200)!;
+  expect(success.headers['cache-control']).toContain('no-store');
+  const next = success.json();
+  expect(next.id).not.toBe(initial.id);
+  expect((await read(initial.token)).statusCode).toBe(401);
+  expect((await read(next.token)).json()).toMatchObject({
+    version: 1,
+    profile: { handle: c.handle },
+    episodes: [],
+  });
+  const studio = (await c.request('GET', '/v1/ecosystem/studio')).json();
+  expect(studio.apps).toMatchObject([{ id: next.id, name: 'Regie', scopes: ['episodes', 'profile'] }]);
+});

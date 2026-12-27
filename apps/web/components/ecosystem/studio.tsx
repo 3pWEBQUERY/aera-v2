@@ -43,6 +43,13 @@ export function Ecosystem({
   const [error, fail] = useState('');
   const [message, say] = useState('');
   const [copied, copy] = useState(false);
+  const [embedNote, setEmbedNote] = useState('');
+  const widget = new URL('/einbetten/' + encodeURIComponent(handle), sponsoringUrl(origin));
+  widget.searchParams.set('lang', de ? 'de' : 'en');
+  const embedCode =
+    '<iframe src="' +
+    widget.href +
+    '" title="Ovateo Media-Kit" loading="lazy" width="100%" height="420" style="border:0" referrerpolicy="no-referrer" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>';
   const homepage = creatorUrl(origin, handle);
   const kit = sponsoringUrl(origin, handle);
   const feed = origin + '/v1/extensions/feed';
@@ -393,6 +400,39 @@ export function Ecosystem({
               </div>
             </form>
             {feedback}
+            {setup.listed && online && (
+              <section className={styles.box}>
+                <h2>{de ? 'Media-Kit auf deiner Website' : 'Media kit on your website'}</h2>
+                <p>
+                  {de
+                    ? 'Füge den HTML-Code auf deiner Website ein. Die Vorschau zeigt beim Laden das aktuelle Kurzprofil und bis zu drei Pakete. Wenn du das Media-Kit zurückziehst, bleibt nur ein Hinweis.'
+                    : 'Paste this HTML into your website. Each load shows the current pitch and up to three packages. If you unpublish the kit, visitors see an availability notice.'}
+                </p>
+                <label className={styles.field}>
+                  {de ? 'Einbettungscode' : 'Embed code'}
+                  <textarea readOnly value={embedCode} rows={4} onFocus={(e) => e.target.select()} />
+                </label>
+                <div className={styles.actions}>
+                  <button
+                    className="btn"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(embedCode);
+                        setEmbedNote(de ? 'Code kopiert.' : 'Code copied.');
+                      } catch {
+                        setEmbedNote(de ? 'Bitte Code manuell kopieren.' : 'Please copy the code manually.');
+                      }
+                    }}
+                  >
+                    {de ? 'Code kopieren' : 'Copy code'}
+                  </button>
+                  <a href={widget.href} target="_blank" rel="noopener noreferrer">
+                    {de ? 'Vorschau öffnen' : 'Preview widget'} ↗
+                  </a>
+                  <span role="status">{embedNote}</span>
+                </div>
+              </section>
+            )}
             <section className={styles.box}>
               <div className={styles.row}>
                 <h2>{de ? 'Aufträge' : 'Orders'}</h2>
@@ -555,6 +595,7 @@ export function Ecosystem({
                       type="text"
                       readOnly
                       autoComplete="off"
+                      id="issued-key"
                       value={token}
                       onFocus={(e) => e.target.select()}
                     />
@@ -625,6 +666,50 @@ export function Ecosystem({
                               : 'Not used yet'}
                         </small>
                       </div>
+                      <button
+                        className="btn"
+                        disabled={disabled || !!issued}
+                        onClick={() => {
+                          if (
+                            !window.confirm(
+                              de
+                                ? 'Schlüssel für „' +
+                                    app.name +
+                                    '“ ersetzen? Der bisherige Schlüssel wird sofort ungültig. Trage danach den neuen in der Anwendung ein.'
+                                : 'Replace the key for ' +
+                                    app.name +
+                                    '? The old key stops working immediately. Update the application with the new key.',
+                            )
+                          )
+                            return;
+                          void run(async () => {
+                            const next = await api<{ id: string; token: string }>(
+                              'POST',
+                              '/extensions/rotate',
+                              { id: app.id },
+                            );
+                            reveal({ ...next, scopes: scopes.filter((s) => app.scopes.includes(s)) });
+                            copy(false);
+                            setReport('');
+                            setCurrent({
+                              ...current,
+                              apps: apps.map((item) =>
+                                item.id === app.id
+                                  ? {
+                                      ...item,
+                                      id: next.id,
+                                      created_at: new Date().toISOString(),
+                                      last_used_at: null,
+                                    }
+                                  : item,
+                              ),
+                            });
+                            requestAnimationFrame(() => document.getElementById('issued-key')?.focus());
+                          });
+                        }}
+                      >
+                        {de ? 'Schlüssel wechseln' : 'Replace key'}
+                      </button>
                       <button
                         className="btn"
                         disabled={disabled}

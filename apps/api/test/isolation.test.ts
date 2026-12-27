@@ -847,6 +847,7 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     },
     markSponsor: { post_id: ids.post_id, name: 'Partner' },
     issueExtension: { name: 'Studio', scopes: ['episodes'] },
+    rotateExtension: { id: ids.extension_id },
     revokeExtension: { id: ids.extension_id },
     episodeVote: { id: ids.episode_id, version: 1, choice: 0 },
     updateMyCreator: { post_defaults: { access } },

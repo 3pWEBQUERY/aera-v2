@@ -13,9 +13,22 @@ Die Inhaberin oder der Inhaber öffnet `/studio/erweiterungen`. Teammitglieder k
 
 Unter [sponsoring.ovateo.com](https://sponsoring.ovateo.com/) suchst du nach Name, @Handle oder Stichwort. Der Branchenfilter lässt sich mit der Suche kombinieren. Über **Vergleichen** wählst du bis zu drei Profile. Teile die Adresse, um die Auswahl weiterzugeben. Sie enthält die Handles und Suchfilter. Preise und Sichtbarkeit werden beim Öffnen neu abgefragt.
 
+Im [Paketkatalog](https://sponsoring.ovateo.com/pakete) wählst du die Währung und kannst nach Creator, Paket, Branche, Höchstpreis und Lieferfrist filtern. Die Lieferfrist beginnt bei Zahlungseingang. Über **+ Zum Plan** stellst du bis zu acht verschiedene Pakete zusammen. Eine Auswahl reserviert keine Leistungen. Öffne für jedes Paket einzeln das Briefing und prüfe vor der Buchung den Betrag an der Kasse.
+
+Der [Kampagnenplan](https://sponsoring.ovateo.com/plan) addiert Preise je Währung. Mit einem Gesamtbudget und der Zahl weiterer Platzierungen berechnest du den verfügbaren Betrag pro Platzierung. **Budgets im Tab speichern** merkt sich deine Grenzen, bis du sie löschst oder die Sitzung beendest. **Plan-Link kopieren** teilt nur Paket-IDs und Währungen. Beim Öffnen gelten die aktuellen Preise. Nicht mehr verfügbare Pakete bleiben als Hinweis sichtbar und zählen nicht zur Summe. Die Textdatei hält die verfügbaren Positionen zum Zeitpunkt des Downloads fest. Budgetgrenzen und Briefing fehlen in beiden Exporten.
+
 Unter **Briefing vorbereiten** hältst du Ziele, Formate, Termine und Nutzungsrechte fest. Mit **Im Tab speichern** liegt der Entwurf im Sitzungsspeicher dieses Browser-Tabs. **Löschen** entfernt ihn dort. Eine heruntergeladene Textdatei bleibt auf deinem Gerät. Kopiere das Briefing und öffne beim gewünschten Paket **Briefing erstellen**, um den Text in die Anfrage zu übernehmen.
 
 Creator teilen ihr Media-Kit über `https://sponsoring.ovateo.com/kit/<handle>`. Die bisherige Adresse `https://ovateo.com/sponsoring?creator=<handle>` funktioniert weiterhin.
+
+### Einbettung und öffentlicher Katalog
+
+Öffne im Studio nach der Veröffentlichung **Erweiterungen → Sponsoring → Media-Kit auf deiner Website**. Prüfe die Vorschau und kopiere den Einbettungscode in einen HTML-Block deiner Website. Das eingebettete Dokument zeigt beim Aufruf das Kurzprofil und bis zu drei Pakete. Es verwendet weder Skripte noch einen API-Schlüssel. Wenn du das Kit zurückziehst, erscheint beim nächsten Laden nur ein Hinweis. Bei einer Änderung deines Handles musst du den Code neu kopieren.
+
+Externe Verzeichnisse können den öffentlichen Katalog über [GET /v1/sponsoring/packages](https://ovateo.com/v1/sponsoring/packages?currency=CHF&max_minor=25000&days=7) abrufen. Das Beispiel sucht Angebote bis 250 CHF mit maximal sieben Tagen Lieferfrist. Es gibt zwei Abfragearten.
+
+- **Suche** mit `currency` (CHF, EUR oder USD), `max_minor` in Rappen oder Cent, `days` (1–30), `field` für die Branche, `q` für den Suchtext und `order` (price oder time). `page` beginnt bei 1. Eine Seite enthält bis zu 18 Einträge in `items`. `more` zeigt an, ob es weitere Treffer gibt.
+- **Plan** mit dem einzigen Parameter `plan`. Er enthält bis zu acht durch Komma getrennte Paare aus Paket-UUID und Währung, etwa `823876d6-d10e-44c2-82ae-228359c5dfcf:CHF`. Jede Paket-ID darf einmal vorkommen. Die Antwort enthält die weiterhin buchbaren Positionen in Auswahlreihenfolge.
 
 ## Leseschnittstelle für externe Anwendungen
 
@@ -61,7 +74,9 @@ Beispiel für einen Zugang mit dem Recht `episodes`
 }
 ```
 
-HTTP 401 bedeutet, dass die Seite nicht veröffentlicht ist oder der Schlüssel fehlt, ungültig ist oder widerrufen wurde. Bei HTTP 429 die Abrufrate reduzieren. Den letzten Zugriff zeigt das Studio mit einer Aktualisierung höchstens einmal pro Minute. Für einen Wechsel zuerst einen neuen Schlüssel mit den benötigten Rechten erstellen, die Anwendung umstellen und den alten Zugang widerrufen. Bei einem offengelegten Schlüssel den Zugang sofort widerrufen.
+HTTP 401 bedeutet, dass die Seite nicht veröffentlicht ist oder der Schlüssel fehlt, ungültig ist oder widerrufen wurde. Bei HTTP 429 die Abrufrate reduzieren. Den letzten Zugriff zeigt das Studio mit einer Aktualisierung höchstens einmal pro Minute. Mit **Schlüssel wechseln** ersetzt das Studio den Zugang sofort. Der neue Schlüssel hat denselben Namen und dieselben Leserechte. Der bisherige Schlüssel funktioniert ab diesem Moment nicht mehr. Kopiere den einmal angezeigten Ersatz, prüfe ihn mit **Zugang testen**, aktualisiere `OVATEO_KEY` und starte die angebundene Anwendung neu. Die Studio-Route `POST /v1/extensions/rotate` erwartet die bisherige Zugangs-ID im JSON-Feld `id` und erfordert die Sitzung des Inhabers sowie den CSRF-Token.
+
+Für einen Wechsel ohne Unterbrechung zuerst einen neuen Schlüssel mit den benötigten Rechten erstellen, die Anwendung umstellen und den alten Zugang widerrufen. Bei einem offengelegten Schlüssel den Zugang sofort widerrufen.
 
 ## Live-Titel für OBS
 

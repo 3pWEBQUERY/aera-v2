@@ -9,7 +9,8 @@ export const dynamic = 'force-dynamic';
 /** Seiten von Ovateo selbst. Jeder Creator hat unter seiner Adresse eine eigene Sitemap. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const url = new URL(sponsoringUrl(webOrigin()));
-  if (url.pathname === '/' && (await headers()).get('host') === url.host) return [{ url: url.href }];
+  if (url.pathname === '/' && (await headers()).get('host') === url.host)
+    return [{ url: url.href }, { url: url.origin + '/pakete' }];
   return ['', 'entdecken', 'registrieren', ...LEGAL_PAGES].map((path) => ({
     url: `${webOrigin()}/${path}`,
   }));

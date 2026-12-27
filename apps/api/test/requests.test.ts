@@ -351,3 +351,62 @@ describe('Ablauf', () => {
     expect(await expireRequests(h.db, fail)).toEqual([]);
   });
 });
+
+it('prüft Katalog und Kampagnenpläne mit aktuellen Preisen, Lieferzeiten und Freigaben', async () => {
+  const c = await creator(),
+    f = await fan();
+  const one = await offer(c, {
+    title: 'Podcast Bern',
+    prices: [
+      { currency: 'CHF', amount_minor: 14000 },
+      { currency: 'EUR', amount_minor: 10500 },
+    ],
+  });
+  const two = await offer(c, { title: 'Bern Kurzvideo', delivery_days: 12 });
+  const other = await offer(c, { title: 'Noch privat' });
+  await h.db.creators.update({ where: { id: c.id }, data: { creator_types: ['podcast'] } });
+  const search = async (params: string) => {
+    const result = await f.request('GET', '/v1/sponsoring/packages?' + params);
+    expect(result.statusCode, result.body).toBe(200);
+    return result.json().items;
+  };
+  const market = 'field=podcast&q=bern';
+  expect(await search(market)).toEqual([]);
+  const grant = await c.request('PUT', '/v1/ecosystem/setup', {
+    ...defaults,
+    listed: true,
+    pitch: 'Aus Bern',
+    package_ids: [one.id, two.id],
+  });
+  expect(grant.statusCode, grant.body).toBe(200);
+  expect(await search(market)).toMatchObject([
+    { id: two.id, amount_minor: 4000 },
+    { id: one.id, amount_minor: 14000 },
+  ]);
+  expect(await search(market + '&order=time')).toMatchObject([{ id: one.id }, { id: two.id }]);
+  expect(await search(market + '&max_minor=4000')).toMatchObject([{ id: two.id }]);
+  expect(await search(market + '&max_minor=3999')).toEqual([]);
+  expect(await search(market + '&days=10')).toMatchObject([{ id: one.id }]);
+  expect(await search(market + '&currency=EUR')).toMatchObject([
+    { id: one.id, currency: 'EUR', amount_minor: 10500 },
+  ]);
+  expect(await search('field=fitness&q=bern')).toEqual([]);
+  const plan = 'plan=' + one.id + ':EUR,' + two.id + ':CHF,' + other.id + ':CHF';
+  expect(await search(plan)).toMatchObject([
+    { id: one.id, currency: 'EUR' },
+    { id: two.id, currency: 'CHF' },
+  ]);
+  for (const bad of [
+    'plan=abc',
+    'plan=' + one.id + ':CHF,' + one.id + ':EUR',
+    'currency=AAA',
+    'max_minor=-1',
+    plan + '&days=7',
+  ])
+    expect((await f.request('GET', '/v1/sponsoring/packages?' + bad)).statusCode).toBe(400);
+  await h.db.request_type_prices.deleteMany({ where: { request_type_id: one.id, currency: 'EUR' } });
+  expect(await search(plan)).toMatchObject([{ id: two.id }]);
+  await h.db.payout_accounts.update({ where: { creator_id: c.id }, data: { payouts_enabled: false } });
+  expect(await search(plan)).toEqual([]);
+  expect(await search(market)).toEqual([]);
+});

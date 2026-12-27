@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { appSchema, setupSchema, progressSchema, forgetSchema, sponsorSchema } from '@aera/core/ecosystem';
+import { findPackages } from '../lib/sponsoring-packages';
+import {
+  packageQuery,
+  appSchema,
+  setupSchema,
+  progressSchema,
+  forgetSchema,
+  sponsorSchema,
+} from '@aera/core/ecosystem';
 import { createToken, hashToken } from '@aera/core/tokens';
 import { CREATOR_TYPES } from '@aera/core/onboarding';
 import { creatorUrl, sponsoringUrl } from '@aera/core/page';
@@ -156,6 +164,10 @@ export async function ecosystemRoutes(app: App) {
       };
     },
   );
+  app.get('/sponsoring/packages', { schema: { querystring: packageQuery } }, async (req, reply) => {
+    reply.header('cache-control', 'no-store');
+    return findPackages(db, req.query);
+  });
   app.get('/sponsoring/kit', { schema: { querystring: kitQuery } }, async (req) =>
     mediaKit(db, req.query.handle),
   );
@@ -185,6 +197,26 @@ export async function ecosystemRoutes(app: App) {
         const token = 'ov_ext_' + createToken();
         const { id } = await tx.creator_apps.create({
           data: { creator_id: c.id, ...req.body, token_hash: hashToken(token) },
+        });
+        reply.header('cache-control', 'private, no-store');
+        return { id, token };
+      }),
+  );
+  app.post(
+    '/extensions/rotate',
+    { config: { ...config, perMinute: 10 }, schema: { body: z.strictObject({ id: z.uuid() }) } },
+    async (req, reply) =>
+      editing(req, async (tx, c) => {
+        // Eine neue ID verhindert, dass ein zweites Fenster denselben Schlüssel erneut wechselt.
+        const previous = await tx.creator_apps.findFirst({
+          where: { id: req.body.id, creator_id: c.id },
+          select: { name: true, scopes: true },
+        });
+        if (!previous) throw notFound();
+        const token = 'ov_ext_' + createToken();
+        await tx.creator_apps.delete({ where: { id: req.body.id } });
+        const { id } = await tx.creator_apps.create({
+          data: { ...previous, creator_id: c.id, token_hash: hashToken(token) },
         });
         reply.header('cache-control', 'private, no-store');
         return { id, token };

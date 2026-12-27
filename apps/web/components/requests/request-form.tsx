@@ -18,6 +18,7 @@ interface Props {
   home: string;
   /** Das Konto hat schon einen Namen. */
   named: boolean;
+  currency?: string;
 }
 
 /** Bestellung einer Wunsch-Anfrage: zuerst die Fragen des Creators, dann die Kasse (D-6). */
@@ -42,7 +43,7 @@ export function RequestOrder({
   );
 }
 
-function RequestForm({ creator, offer, home, named }: Props) {
+function RequestForm({ creator, offer, home, named, currency }: Props) {
   const messages = useMessages();
   const t = messages.requests.fan;
   const checkout = useCheckout();
@@ -55,7 +56,8 @@ function RequestForm({ creator, offer, home, named }: Props) {
     const kept = drafts.restore(offer.id);
     if (kept) setAnswers(JSON.parse(kept) as Record<string, string>);
   }, [offer.id]);
-  const price = offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
+  const price =
+    offer.prices.find((p) => p.currency === (currency ?? creator.default_currency)) ?? offer.prices[0]!;
 
   const wrong = (field: RequestOffer['fields'][number]) => {
     const value = answers[field.id]?.trim();

@@ -248,7 +248,7 @@ export const helpEn = {
       steps: [
         'Open Extensions in the studio and select Sponsoring. Write an introduction, select the details to show and save.',
         'Enable your inbox and payouts to create a package. Set the price, delivery time and questions. Publish the offer and select it in your media kit.',
-        'Publish and save the kit. Review its page and PDF. Paid orders appear under Requests.',
+        'Publish and save the kit. Review its page and PDF. Copy the embed code for your website. Paid orders appear under Requests.',
       ],
       hint: 'To disclose a sponsorship, select a published post and save the sponsor’s name.',
       action: 'Open sponsorships',
@@ -261,7 +261,7 @@ export const helpEn = {
         'Create a key and choose Test connection. Before closing, copy it into the OVATEO_KEY environment variable on the computer running the app. For existing keys, download the checker from the studio.',
         'The OBS live title only needs episode access. Download the extension, run it with Node.js 22 or later and use the displayed file as a text source.',
       ],
-      hint: 'Never share keys in links. Revoke access when you no longer need it.',
+      hint: 'Choosing “Replace key” immediately invalidates the previous key. Update OVATEO_KEY and test the connection. Never share keys in links. Revoke unused access.',
       action: 'Open developer access',
     },
     'live-shopping': {

@@ -251,7 +251,7 @@ export const helpDe = {
       steps: [
         'Öffne im Studio «Erweiterungen» und dann «Sponsoring». Schreibe dein Kurzprofil und wähle die sichtbaren Angaben. Speichere das Media-Kit.',
         'Erstelle bei aktiviertem Postfach und aktiven Auszahlungen ein Paket. Ergänze Preis, Lieferfrist und Fragen zum Briefing. Veröffentliche das Angebot und wähle es im Media-Kit aus.',
-        'Aktiviere die Veröffentlichung und speichere. Prüfe die öffentliche Seite und das PDF. Bezahlte Aufträge findest du unter «Anfragen».',
+        'Aktiviere die Veröffentlichung und speichere. Prüfe die öffentliche Seite und das PDF. Kopiere den Einbettungscode für deine eigene Website. Bezahlte Aufträge findest du unter «Anfragen».',
       ],
       hint: 'Wähle unter «Anzeige kennzeichnen» den veröffentlichten Beitrag und speichere den Namen des Sponsors.',
       action: 'Sponsoring öffnen',
@@ -264,7 +264,7 @@ export const helpDe = {
         'Erstelle einen Schlüssel und wähle «Zugang testen». Kopiere ihn vor dem Schliessen und speichere ihn als Umgebungsvariable OVATEO_KEY. Bereits eingerichtete Schlüssel prüfst du mit dem Prüfprogramm im Studio.',
         'Für den Live-Titel in OBS genügt das Leserecht für Folgen. Lade die Erweiterung herunter, starte sie mit Node.js ab Version 22 und verwende die angezeigte Datei als Textquelle.',
       ],
-      hint: 'Gib den Schlüssel nie in einem Link weiter. Wähle «Widerrufen», sobald du den Zugang nicht mehr brauchst.',
+      hint: 'Mit «Schlüssel wechseln» wird der bisherige Schlüssel sofort ungültig. Aktualisiere OVATEO_KEY und teste den Zugang. Teile Schlüssel nie per Link. Entferne ungenutzte Zugänge mit «Widerrufen».',
       action: 'Entwicklerzugänge öffnen',
     },
     'live-shopping': {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CURRENCIES, CREATOR_TYPES } from './onboarding';
 import type { Field } from './episodes';
 
 const plain = (limit: number) =>
@@ -109,3 +110,50 @@ export type FanPass = {
   rewards: PassItem[];
   history: PassItem[];
 };
+
+export const PLAN_MAX = 8;
+export type CampaignCurrency = (typeof CURRENCIES)[number];
+export type Selection = { id: string; currency: CampaignCurrency };
+export type SponsoringPackage = Selection &
+  Pick<KitOffer, 'title' | 'description' | 'delivery_days'> & {
+    handle: string;
+    name: string;
+    amount_minor: number;
+    fields: string[];
+  };
+export type PackageResult = { items: SponsoringPackage[]; more: boolean };
+
+// Eine Position pro Angebot. In der URL stehen nur öffentliche Paket-IDs und Währungen.
+export const planSchema = z
+  .string()
+  .max(PLAN_MAX * 41)
+  .transform((text) => text.split(',').map((item) => item.split(':')))
+  .pipe(
+    z
+      .array(z.tuple([z.uuid(), z.enum(CURRENCIES)]))
+      .min(1)
+      .max(PLAN_MAX),
+  )
+  .transform((pairs) => pairs.map(([id, currency]) => ({ id: id.toLowerCase(), currency })))
+  .refine((rows) => distinct(rows.map((row) => row.id)));
+export const planText = (rows: Selection[]) => rows.map((row) => row.id + ':' + row.currency).join(',');
+export const packageQuery = z.union([
+  z.strictObject({ plan: planSchema }),
+  z.strictObject({
+    q: plain(80).default(''),
+    field: z.enum(CREATOR_TYPES).optional(),
+    currency: z.enum(CURRENCIES).default('CHF'),
+    max_minor: z.coerce.number().int().min(1).max(99999999).optional(),
+    days: z.coerce.number().int().min(1).max(30).optional(),
+    order: z.enum(['price', 'time']).default('price'),
+    page: z.coerce.number().int().min(1).max(10000).default(1),
+  }),
+]);
+export function planTotals(items: SponsoringPackage[]) {
+  return CURRENCIES.flatMap((currency) => {
+    const matching = items.filter((row) => row.currency === currency);
+    return matching.length
+      ? [{ currency, amount_minor: matching.reduce((sum, row) => sum + row.amount_minor, 0) }]
+      : [];
+  });
+}

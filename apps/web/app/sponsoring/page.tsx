@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { creatorUrl, sponsoringUrl } from '@aera/core/page';
 import { CREATOR_TYPES, isHandle } from '@aera/core/onboarding';
-import type { Kit } from '@aera/core/ecosystem';
+import { AddPackage, Campaign, Catalogue, marketLink } from '@/components/ecosystem/campaign';
+import { planSchema, planText, type Kit } from '@aera/core/ecosystem';
 import { Brand } from '@/components/brand';
 import { Brief } from '@/components/ecosystem/brief';
 import styles from '@/components/ecosystem/ecosystem.module.css';
@@ -19,13 +20,33 @@ export async function generateMetadata({ searchParams }: { searchParams: SearchP
   const params = await searchParams;
   const handle = typeof params.creator === 'string' && isHandle(params.creator) ? params.creator : undefined;
   const de = (await getLocale()) === 'de';
+  const section = params.bereich === 'plan' ? 'plan' : params.bereich === 'pakete' ? 'pakete' : null;
+  const title =
+    section === 'plan'
+      ? de
+        ? 'Kampagnenplan'
+        : 'Campaign plan'
+      : section === 'pakete'
+        ? de
+          ? 'Sponsoring-Pakete'
+          : 'Sponsorship packages'
+        : 'Sponsoring';
   return {
-    title: handle ? '@' + handle + ' · Media-Kit' : 'Sponsoring',
+    title: handle ? '@' + handle + ' · Media-Kit' : title,
     description: de
       ? 'Vergleiche Creator, finde passende Sponsoring-Pakete und bereite dein Briefing vor.'
       : 'Compare creators, find sponsorship packages and prepare a campaign brief.',
-    alternates: { canonical: url(handle) },
-    ...(params.q || params.auswahl || params.seite || params.branche
+    alternates: { canonical: section ? marketLink(section).href : url(handle) },
+    ...(section === 'plan' ||
+    params.plan ||
+    params.waehrung ||
+    params.preis ||
+    params.tage ||
+    params.sortierung ||
+    params.q ||
+    params.auswahl ||
+    params.seite ||
+    params.branche
       ? { robots: { index: false, follow: true } }
       : {}),
   };
@@ -38,7 +59,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const topics = (fields: string[]) => fields.map((x) => types[x] ?? x).join(' · ');
   const handle = typeof params.creator === 'string' ? params.creator : '';
   if (handle && !isHandle(handle)) notFound();
-  const q = typeof params.q === 'string' ? params.q.trim().slice(0, 80) : '';
+  const q = typeof params.q === 'string' ? params.q.replaceAll('\0', '').trim().slice(0, 80) : '';
   const field = CREATOR_TYPES.find((x) => x === params.branche);
   const page =
     typeof params.seite === 'string' && /^(?:[1-9]\d{0,3}|10000)$/.test(params.seite)
@@ -48,16 +69,27 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     typeof params.auswahl === 'string'
       ? [...new Set(params.auswahl.slice(0, 122).split(',').filter(isHandle))].slice(0, 3)
       : [];
+  const area = handle
+    ? 'kit'
+    : params.bereich === 'pakete'
+      ? 'pakete'
+      : params.bereich === 'plan'
+        ? 'plan'
+        : 'creator';
+  const planInput = planSchema.safeParse(params.plan);
+  const plan = planInput.success ? planInput.data : [];
+  const common = { de, plan, compared: selected };
   const apiQuery = new URLSearchParams({ q, page: String(page) });
   if (field) apiQuery.set('field', field);
   const [kit, results, selection] = await Promise.all([
     handle ? serverApi<Kit>(kitApi(handle)) : null,
-    handle ? null : serverApi<Directory>('/sponsoring?' + apiQuery),
-    handle ? [] : Promise.all(selected.map((name) => serverApi<Kit>(kitApi(name), 'null'))),
+    area !== 'creator' ? null : serverApi<Directory>('/sponsoring?' + apiQuery),
+    area !== 'creator' ? [] : Promise.all(selected.map((name) => serverApi<Kit>(kitApi(name), 'null'))),
   ]);
-  if (!kit && !results) notFound();
+  if ((area === 'kit' && !kit) || (area === 'creator' && !results)) notFound();
   const list = (names = selected, n = page, filter = true) => {
     const target = new URL(url());
+    if (plan.length) target.searchParams.set('plan', planText(plan));
     if (filter && q) target.searchParams.set('q', q);
     if (filter && field) target.searchParams.set('branche', field);
     if (n > 1) target.searchParams.set('seite', String(n));
@@ -66,6 +98,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   };
   const detail = (name: string) => {
     const target = new URL(url(name));
+    if (plan.length) target.searchParams.set('plan', planText(plan));
     if (selected.length) target.searchParams.set('auswahl', selected.join(','));
     return target.href;
   };
@@ -81,7 +114,15 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     );
   };
   const studio = webOrigin() + '/studio/erweiterungen?bereich=sponsoring';
-  const localeLink = new URL(handle ? detail(handle) : list().href);
+  const localeLink =
+    area === 'pakete' || area === 'plan'
+      ? marketLink(area, plan, selected)
+      : new URL(handle ? detail(handle) : list().href);
+  if (area === 'pakete')
+    for (const key of ['q', 'waehrung', 'preis', 'tage', 'sortierung', 'branche', 'seite']) {
+      const value = params[key];
+      if (typeof value === 'string') localeLink.searchParams.set(key, value);
+    }
   localeLink.searchParams.set('sprache', de ? 'en' : 'de');
   return (
     <>
@@ -97,6 +138,27 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         </nav>
       </header>
       <main id="inhalt" className={styles.directory + ' ' + portal.page}>
+        <nav aria-label={de ? 'Kampagnenplanung' : 'Campaign planning'} className={portal.tabs}>
+          <a href={list(selected, 1, false).href} aria-current={area === 'creator' ? 'page' : undefined}>
+            {de ? 'Creator' : 'Creators'}
+          </a>
+          <a
+            href={marketLink('pakete', plan, selected).href}
+            aria-current={area === 'pakete' ? 'page' : undefined}
+          >
+            {de ? 'Pakete' : 'Packages'}
+          </a>
+          <a
+            href={marketLink('plan', plan, selected).href}
+            aria-current={area === 'plan' ? 'page' : undefined}
+          >
+            {de ? 'Kampagnenplan' : 'Campaign plan'} <span>{plan.length}</span>
+          </a>
+        </nav>
+        {area === 'pakete' && <Catalogue {...common} params={params} types={types} detail={detail} />}
+        {area === 'plan' && (
+          <Campaign {...common} badPlan={!!params.plan && !planInput.success} detail={detail} />
+        )}
         {kit && (
           <>
             <div className={styles.cover}>
@@ -169,6 +231,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
                       <strong>
                         {o.prices.map((x) => formatPrice(x.amount_minor, x.currency)).join(' / ')}
                       </strong>
+                      <AddPackage {...common} id={o.id} prices={o.prices} />
                       <a
                         href={webOrigin() + '/anfragen/neu/' + kit.handle + '/' + o.id}
                         className="btn primary"
@@ -232,7 +295,8 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
                             <a href={detail(row.handle)}>{row.name} ↗</a>
                           </h3>
                           <small>
-                            @{row.handle} · {topics(row.fields)}
+                            @{row.handle}
+                            {row.fields.length ? ' · ' + topics(row.fields) : ''}
                           </small>
                           {row.stats && (
                             <b>
@@ -253,6 +317,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
                                 <small>
                                   {de ? 'Lieferfrist in Tagen' : 'Delivery in days'} · {o.delivery_days}
                                 </small>
+                                <AddPackage {...common} id={o.id} prices={o.prices} />
                               </div>
                             ))
                           ) : (
@@ -278,6 +343,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
                 <small>{de ? 'Bis zu drei Profile vergleichen' : 'Compare up to three profiles'}</small>
               </div>
               <form action={url()} role="search" className={portal.filter}>
+                {plan.length > 0 && <input type="hidden" name="plan" value={planText(plan)} />}
                 {selected.length > 0 && <input type="hidden" name="auswahl" value={selected.join(',')} />}
                 <input
                   className={styles.search}
@@ -309,7 +375,8 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
                     <article key={row.handle} className={portal.person}>
                       <a className={styles.person} href={detail(row.handle)}>
                         <small>
-                          @{row.handle} · {topics(row.fields)}
+                          @{row.handle}
+                          {row.fields.length ? ' · ' + topics(row.fields) : ''}
                         </small>
                         <h3>{row.name}</h3>
                         <p>{row.pitch}</p>

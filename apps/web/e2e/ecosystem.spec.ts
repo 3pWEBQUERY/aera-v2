@@ -1,6 +1,21 @@
-import { expect, expectAccessible, openArea, publishPage, send, setUpPayouts, test } from './helpers';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import {
+  expect,
+  expectAccessible,
+  newEmail,
+  openFan,
+  signIn,
+  openArea,
+  publishPage,
+  send,
+  setUpPayouts,
+  shot,
+  test,
+} from './helpers';
 
-test('veröffentlicht ein buchbares Media-Kit und widerruft einen Lesezugang', async ({ page }) => {
+test('veröffentlicht ein buchbares Media-Kit und widerruft einen Lesezugang', async ({ page, browser }) => {
   test.setTimeout(180000);
   const handle = await openArea(page);
   await publishPage(page);
@@ -23,6 +38,24 @@ test('veröffentlicht ein buchbares Media-Kit und widerruft einen Lesezugang', a
   await page.getByRole('button', { name: 'Media-Kit speichern' }).click();
   const kit = page.getByRole('link', { name: /Media-Kit ansehen/ });
   await expect(kit).toBeVisible();
+  const embed = await page.getByLabel('Einbettungscode').inputValue();
+  expect(embed).not.toContain('ov_ext_');
+  const partner = await page.context().newPage();
+  // Der Partner braucht eine echte lokale Adresse. Chromium blockiert bei simulierten
+  // Seiten die Einbettung aus dem lokalen Netz (Local Network Access).
+  const site = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end('<!doctype html><html lang="de"><title>Partner</title><body>' + embed + '</body></html>');
+  });
+  site.listen(0, '127.0.0.1');
+  await once(site, 'listening');
+  partner.once('close', () => site.close());
+  const address = site.address();
+  if (!address || typeof address === 'string') throw Error('Testserver nicht verfügbar');
+  await partner.goto('http://127.0.0.1:' + address.port + '/');
+  const widget = partner.frameLocator('iframe');
+  await expect(widget.getByText('Reiseberichte aus dem Tessin')).toBeVisible();
+  await expect(widget.getByText('Gesponserter Beitrag')).toBeVisible();
   await expectAccessible(page);
   await page.getByLabel('Name des Sponsors').fill('Studio Lago');
   const marked = page.waitForResponse(
@@ -61,7 +94,59 @@ test('veröffentlicht ein buchbares Media-Kit und widerruft einen Lesezugang', a
   await expectAccessible(page);
   await selection.getByRole('link', { name: 'Entfernen @' + handle }).click();
   await expect(selection).toHaveCount(0);
+  await page.getByRole('link', { name: 'Pakete', exact: true }).click();
+  await expect(page).toHaveURL(/sponsoring.localhost:3100\/pakete/);
+  await page.getByRole('searchbox').fill('@' + handle);
+  await page.getByLabel('Höchstpreis').fill('249,99');
+  await page.getByRole('button', { name: 'Pakete finden' }).click();
+  await expect(page.getByText('Keine passenden Pakete')).toBeVisible();
+  await page.getByLabel('Höchstpreis').fill('250');
+  await page.getByRole('button', { name: 'Pakete finden' }).click();
+  await expect(page.getByRole('heading', { name: 'Gesponserter Beitrag' })).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, 'pakete', true);
+  await page.getByRole('link', { name: '+ Zum Plan' }).click();
+  await expect(page.getByRole('heading', { name: 'Kampagnenplan' })).toBeVisible();
+  const campaign = page.url();
+  await page.getByLabel('Gesamtbudget').fill('400,50');
+  await page.getByLabel('Weitere Platzierungen').fill('2');
+  await expect(page.getByText(/75.25 pro weiterer Platzierung/)).toBeVisible();
+  await expect(page.getByRole('link', { name: /Briefing erstellen/ })).toHaveAttribute(
+    'href',
+    /waehrung=CHF/,
+  );
+  await expectAccessible(page);
+  await shot(page, 'plan', true);
+  await page.getByRole('button', { name: 'Budgets im Tab speichern' }).click();
+  await page.reload();
+  await expect(page.getByLabel('Gesamtbudget')).toHaveValue('400,50');
+  expect(page.url()).toBe(campaign);
+  await page.getByLabel('Gesamtbudget').fill('200');
+  await expect(page.getByText(/50 über Budget/)).toBeVisible();
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Plan laden/ }).click();
+  const snapshot = await file;
+  expect(snapshot.suggestedFilename()).toBe('Ovateo-Kampagnenplan.txt');
+  const exported = await readFile(await snapshot.path(), 'utf8');
+  expect(exported).toContain('Gesponserter Beitrag');
+  expect(exported).toContain(campaign);
+  expect(exported.replace(campaign, '')).not.toMatch(/400[.,]50|CHF\s*200/);
+  await page.getByRole('link', { name: /Entfernen Gesponserter/ }).click();
+  await expect(page.getByText('Gesponserter Beitrag')).toHaveCount(0);
   await page.goto('/studio/erweiterungen?bereich=api');
+  const buyer = await openFan(browser, page, '10.77.21.1');
+  try {
+    await signIn(buyer, newEmail());
+    await buyer.waitForURL(({ pathname }) => !pathname.startsWith('/anmelden'));
+    await buyer.goto(campaign);
+    await expect(buyer.getByLabel('Gesamtbudget')).toBeEnabled();
+    await expect(buyer.getByLabel('Gesamtbudget')).toHaveValue('');
+    await buyer.getByRole('link', { name: /Briefing erstellen/ }).click();
+    await expect(buyer.getByText(/CHF\s*250/).first()).toBeVisible();
+    await expect(buyer.getByText(/Marke oder Unternehmen/).first()).toBeVisible();
+  } finally {
+    await buyer.context().close();
+  }
   const checker = page.getByRole('link', { name: /Prüfprogramm herunterladen/ });
   const check = await page.request.get((await checker.getAttribute('href'))!);
   expect(check.ok()).toBe(true);
@@ -83,6 +168,13 @@ test('veröffentlicht ein buchbares Media-Kit und widerruft einen Lesezugang', a
   expect(await (await read()).json()).toEqual({ version: 1, profile: expect.objectContaining({ handle }) });
   await page.getByRole('button', { name: 'Schliessen', exact: true }).click();
   await expect(field).toHaveCount(0);
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Schlüssel wechseln' }).click();
+  await expect(field).toBeVisible();
+  expect((await read()).status()).toBe(401);
+  await page.getByRole('button', { name: 'Zugang testen' }).click();
+  await expect(page.getByText('Verbindung bestätigt · @' + handle)).toBeVisible();
+  await page.getByRole('button', { name: 'Schliessen', exact: true }).click();
   await expectAccessible(page);
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Widerrufen' }).click();
@@ -102,6 +194,16 @@ test('veröffentlicht ein buchbares Media-Kit und widerruft einen Lesezugang', a
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Widerrufen' }).click();
   await expect(field).toHaveCount(0);
+  await page.goto('/studio/erweiterungen?bereich=sponsoring');
+  await page.getByLabel(/Media-Kit auf der Creator-Seite/).uncheck();
+  await page.getByRole('button', { name: 'Media-Kit speichern' }).click();
+  await expect(page.getByLabel('Einbettungscode')).toHaveCount(0);
+  await partner.reload();
+  await expect(widget.getByText('Media-Kit derzeit nicht verfügbar.')).toBeVisible();
+  await partner.close();
+  await page.goto(campaign);
+  await expect(page.getByText(/wird nicht mitgerechnet/)).toBeVisible();
+  await expect(page.getByText(/CHF\s*250/)).toHaveCount(0);
 });
 
 test('Sponsoring-Subdomain behält Filter und ein optional im Tab gespeichertes Briefing', async ({

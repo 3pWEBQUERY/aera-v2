@@ -92,6 +92,9 @@ export async function proxy(request: NextRequest) {
   const handle = sub || own?.handle;
   const sponsor = sub === 'sponsoring';
   const main = new URL(webOrigin());
+  // Nur das öffentliche HTML-Widget darf von einer fremden Website eingebettet werden.
+  if (sponsor && /^\/einbetten\/[a-z0-9-]{3,40}$/.test(pathname)) return NextResponse.next();
+  const market = sponsor && (pathname === '/pakete' || pathname === '/plan');
   const kit = sponsor && pathname.match(/^\/kit\/([a-z0-9-]{1,40})$/);
   const directory = new URL(sponsoringUrl(webOrigin()));
   if (
@@ -124,7 +127,7 @@ export async function proxy(request: NextRequest) {
     sub === 'fm' ||
     (host === 'fm.localhost:' + new URL(webOrigin()).port && process.env.NODE_ENV === 'development');
   const site = sponsor
-    ? kit || pathname === '/'
+    ? kit || market || pathname === '/'
       ? '/sponsoring'
       : ['/sitemap.xml', '/robots.txt'].includes(pathname)
         ? pathname
@@ -180,6 +183,10 @@ export async function proxy(request: NextRequest) {
   if (locale) headers.set(LOCALE_HEADER, locale);
   const target = site ? new URL(site + search, request.url) : null;
   if (kit && target) target.searchParams.set('creator', kit[1]!);
+  if (sponsor && target) {
+    target.searchParams.set('bereich', market ? pathname.slice(1) : 'creator');
+    if (!kit) target.searchParams.delete('creator');
+  }
   const response = target
     ? NextResponse.rewrite(target, { request: { headers } })
     : NextResponse.next({ request: { headers } });
