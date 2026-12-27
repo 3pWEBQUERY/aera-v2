@@ -37,6 +37,7 @@ struct CreatorView: View {
   @State private var loaded: CreatorProfile?
   @State private var offer: OfferRoute?
   @State private var collections = MemberResource()
+  @State private var episodes = MemberResource()
   @State private var posts = Paged<Post>()
   @State private var section = "Beiträge"
   @State private var search = ""
@@ -66,11 +67,15 @@ struct CreatorView: View {
         if loaded == nil && error == nil { ProgressView().frame(maxWidth: .infinity) }
         Picker("Profilbereich", selection: $section) {
           Text("Beiträge").tag("Beiträge")
+          if !episodes.rows.isEmpty { Text("Serien").tag("Serien") }
           if profile.hasOffers { Text("Angebote").tag("Angebote") }
           Text("Über").tag("Über")
         }.pickerStyle(.segmented).accessibilityIdentifier("creator-sections").padding(
           .horizontal, 16)
         switch section {
+        case "Serien":
+          EpisodeLinks(handle: original.handle, items: episodes.rows)
+            .padding(.horizontal, 16)
         case "Angebote": ProfileOffers(profile: profile) { offer = $0 }
         case "Über": ProfileInfo(profile: profile)
         default: postList
@@ -108,8 +113,9 @@ struct CreatorView: View {
     }
     .task(id: "\(session.revision)-\(community.feedRevision)") {
       async let content: Void = loadProfile()
+      async let index: Void = loadEpisodes()
       await collections.fetch(base + "/collections", session.api)
-      await content
+      _ = await (content, index)
     }
     .task(id: path + ".\(session.revision).\(community.feedRevision)") {
       await posts.fetch(session.api, path: path, debounce: !search.isEmpty)
@@ -187,8 +193,15 @@ struct CreatorView: View {
   private func refresh() async {
     async let first: Void = loadProfile()
     async let second: Void = posts.fetch(session.api, path: path)
+    async let index: Void = loadEpisodes()
     await collections.fetch(base + "/collections", session.api)
-    _ = await (first, second)
+    _ = await (first, second, index)
+  }
+  private func loadEpisodes() async {
+    let firstLoad = episodes.value == nil
+    await episodes.fetch(Routes.query("/episodes/index", [("handle", original.handle)]), session.api)
+    if firstLoad && initialSection == "Serien" && !episodes.rows.isEmpty { section = "Serien" }
+    if section == "Serien" && episodes.rows.isEmpty { section = "Beiträge" }
   }
   private func loadProfile() async {
     do {

@@ -137,6 +137,10 @@ import XCTest
             let url = try XCTUnwrap(Routes.url(path))
             return AnyView(NavigationStack { MemberDetail(url: url, title: title) })
         }
+        transport.responses[EpisodeTests.path] = EpisodeTests.sample
+        transport.responses["/v1/episodes/index?handle=lina"] = """
+        {"items":[{"id":"\(TestTransport.id)","title":"Zitronenrisotto mit Salbei","field":"cooking","live":true}]}
+        """
         let cases: [(String, AnyView, String)] = [
             ("Übersicht", AnyView(MemberTabs(api: session.api, shelf: session.shelf)), "/v1/feed?limit=10"),
             ("Entdecken", AnyView(NavigationStack { DiscoveryView() }), "/v1/creators?limit=24"),
@@ -182,7 +186,9 @@ import XCTest
             ("Push", try destination("/konto/benachrichtigungen"), "/v1/me/notification-prefs"),
             ("Rechtliches", try destination("/impressum"), "/v1/me"),
             ("Mitteilungen", AnyView(NavigationStack { NoticesView() }), "/v1/community-notices"),
-            ("Profil", AnyView(NavigationStack { ProfileView(user: member) }), "/v1/me")
+            ("Profil", AnyView(NavigationStack { ProfileView(user: member) }), "/v1/me"),
+            ("Serienfolge", try destination("/c/lina/serie/" + TestTransport.id, title: "Folge"), EpisodeTests.path),
+            ("Folgenliste", AnyView(NavigationStack { CreatorView(original: creator, initialSection: "Serien") }), "/v1/episodes/index?handle=lina")
         ]
         for (index, page) in cases.enumerated() {
             let controller = UIHostingController(rootView: page.1.memberSurface().environment(session).environment(community).environment(\.scenePhase, .active).tint(.ovateo))

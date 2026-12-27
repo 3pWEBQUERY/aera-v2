@@ -44,6 +44,14 @@ Ein Push mit dem Ziel `/mitteilungen` öffnet den gleichnamigen Tab. Links auf B
 
 Bei Calls verwendet die App dieselben TURN-Server wie die Webanwendung, sofern der Raum sie bereitstellt. Bei einer Unterbrechung lässt sich der Raum erneut betreten. Der Zugriff auf Kamera und Mikrofon beginnt frühestens beim Beitritt. Für einen vollständigen Test des Live-Dienstes ist ein offener Termin mit einer zweiten Testperson erforderlich.
 
+## Serien auf Creator-Profilen
+
+Der Reiter **Serien** erscheint, wenn der Creator mindestens eine Folge veröffentlicht hat. Öffne eine Folge über das Profil oder einen Link wie `https://ovateo.com/c/lina/serie/<id>`. Die App prüft die ID und fragt die Folge für genau diesen Creator ab. Über das Teilen-Symbol erhältst du den Link zur Folge.
+
+Während eine Folge live ist, aktualisiert die geöffnete Ansicht die Daten alle sechs Sekunden. Du kannst an Abstimmungen teilnehmen und deine Auswahl ändern, solange die Abstimmung offen ist. Ändert sich die Folge während der Stimmabgabe, lädt die App den neuen Stand und wartet auf deine Entscheidung. Nach einem Verbindungsfehler kannst du erst wieder abstimmen, wenn die Daten aktuell sind.
+
+Du kannst Schritte abhaken, bei Rezepten die Portionszahl ändern und in unterstützten Aufzeichnungen zu einer Zeitmarke springen. Häkchen und Portionszahl gelten für die geöffnete Ansicht. Bei einem verknüpften Angebot lädt die App die aktuellen Angaben aus dem Creator-Profil.
+
 ## Kontoeinstellungen und Geräteprüfung
 
 Die Kontoseiten laden die gleichen Ressourcen wie die Webanwendung. Das Profil liest die aktuellen Angaben aus `/v1/me`. Beim Speichern werden ausschliesslich geänderte Felder gesendet. Die zurückgegebene Kontoversion aktualisiert Anzeige und Farbschema. Die Sprache betrifft das Konto und verfügbare Creator-Übersetzungen. Bildausschnitte verwenden die prozentuale Position und den Zoom der Webanwendung.

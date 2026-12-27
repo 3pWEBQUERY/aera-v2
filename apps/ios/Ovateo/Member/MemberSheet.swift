@@ -76,6 +76,7 @@ struct MemberDetail: View {
             case "": CreatorView(original:Creator(id:"",handle:second,name:"@" + second))
             case "links": CreatorLinks(handle: second, slug: slug)
             case "beitrag": ArticleView(handle: second, slug: slug, focusComments: url.fragment == "kommentare")
+            case "serie": EpisodeView(handle: second, id: slug)
             case "forum", "chat": ForumView(handle: second, path: Array(route.dropFirst(2)))
             case "vereinsheft": FootballView(handle: second, slug: slug)
             default: StoreView(handle: second, section: third, slug: slug, source: url)

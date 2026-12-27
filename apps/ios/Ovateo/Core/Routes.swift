@@ -28,6 +28,14 @@ enum Routes {
         return domain == host || domain.hasSuffix("." + host)
     }
 
+    private static func creatorPath(_ path: ArraySlice<String>) -> Bool {
+        guard let area = path.first else { return true }
+        if area == "serie" {
+            return path.count == 2 && UUID(uuidString: path.last ?? "") != nil
+        }
+        return creatorSections.contains(area)
+    }
+
     static func allowed(_ url: URL) -> Bool {
         guard secure(url), belongsToOvateo(url), let hostName = url.host?.lowercased() else { return false }
         let path = url.path(percentEncoded: false)
@@ -38,14 +46,14 @@ enum Routes {
             if legal.contains(root) { return parts.count == 1 }
             if root == "konto" && parts.dropFirst().first == "seite" { return false }
             if root == "c" {
-                return parts.count == 2 || (parts.count >= 3 && creatorSections.contains(parts[2]))
+                return parts.count >= 2 && creatorPath(parts.dropFirst(2))
             }
             if root == "v1" { return downloadable(path) }
             return sections.contains(root)
         }
         if ["help.ovateo.com", "fm.ovateo.com"].contains(hostName) { return true }
         guard hostName.split(separator: ".").count == 3, hostName != "hilfe.ovateo.com" else { return false }
-        return root.isEmpty || creatorSections.contains(root) || downloadable(path)
+        return creatorPath(parts[...]) || downloadable(path)
     }
     static func document(_ url: URL) -> String? {
         guard primary(url), allowed(url), legal.contains(url.lastPathComponent) else { return nil }

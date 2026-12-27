@@ -1,0 +1,377 @@
+import SwiftUI
+
+private func episodePhoto(_ mediaID: String?) -> Photo? {
+    guard let mediaID, UUID(uuidString: mediaID) != nil else { return nil }
+    return Photo(url: "/v1/images/\(mediaID)/display", alt: nil)
+}
+
+struct EpisodeLinks: View {
+    let handle: String
+    let items: [Record]
+
+    var body: some View {
+        ForEach(items, id: \.id) { row in
+            NavigationLink {
+                EpisodeView(handle: handle, id: row.id)
+            } label: {
+                HStack(spacing: 12) {
+                    Picture(photo: episodePhoto(row["cover"].string), icon: "play.rectangle")
+                        .frame(width: 90, height: 64).clipShape(RoundedRectangle(cornerRadius: 10))
+                    VStack(alignment: .leading, spacing: 4) {
+                        if row["live"].bool { LiveLabel() }
+                        Text(row.name).font(.headline).multilineTextAlignment(.leading)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        }
+    }
+}
+
+private struct LiveLabel: View {
+    var body: some View {
+        Label("Jetzt live", systemImage: "dot.radiowaves.left.and.right")
+            .font(.subheadline.bold()).foregroundStyle(Color.ovateo)
+    }
+}
+
+struct EpisodeReading: Decodable {
+    struct Episode: Decodable {
+        let id: String
+        let version: Int
+        let live, ended: Bool
+        let content: Content
+        let votes: [Int]
+    }
+    struct Content: Decodable {
+        let title, intro, field, replay, question: String
+        let cover: String?
+        let choices, offers: [String]
+        let closed: Bool
+        let servings: Int
+        let steps: [Step]
+    }
+    struct Step: Decodable, Hashable {
+        let title, note, link, unit: String
+        let image: String?
+        let amount: Double
+        let seconds: Int
+
+        func quantity(for servings: Int, base: Int) -> String? {
+            guard amount > 0, base > 0 else { return nil }
+            let scaled = amount * Double(servings) / Double(base)
+            let value = scaled.formatted(
+                .number.locale(Locale(identifier: "de_CH")).precision(.fractionLength(0...2)))
+            return unit.isEmpty ? value : "\(value) \(unit)"
+        }
+    }
+    struct Offer: Decodable, Identifiable {
+        let id, name, kind: String
+        let left: Int?
+        var route: OfferRoute? {
+            guard let type = [OfferKind.tiers, .products, .bundles].first(where: { $0.payment == kind }) else {
+                return nil
+            }
+            return OfferRoute(kind: type, id: id)
+        }
+    }
+
+    let episode: Episode
+    let choice: Int?
+    let offers: [Offer]
+    let extra: String?
+    let creator: String
+
+    static func link(_ raw: String, second: Int = 0) -> URL? {
+        guard let url = URL(string: raw), Routes.secure(url), let host = url.host?.lowercased(),
+            !host.isEmpty, !Routes.belongsToOvateo(url) || Routes.allowed(url)
+        else { return nil }
+        guard second > 0, var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        if ["youtube.com", "youtu.be", "twitch.tv"].contains(where: { host == $0 || host.hasSuffix("." + $0) }) {
+            var query = (parts.queryItems ?? []).filter { $0.name != "t" }
+            query.append(URLQueryItem(name: "t", value: "\(second)s"))
+            parts.queryItems = query
+        } else if host == "vimeo.com" || host.hasSuffix(".vimeo.com") {
+            parts.fragment = "t=\(second)s"
+        } else {
+            return url
+        }
+        return parts.url
+    }
+}
+
+@MainActor @Observable final class EpisodeReader {
+    let handle, id: String
+    private(set) var reading: EpisodeReading?
+    private(set) var voting = false
+    private(set) var problem: String?
+    private(set) var voteNotice: String?
+    private var revision = 0
+
+    init(handle: String, id: String) {
+        self.handle = handle
+        self.id = id.lowercased()
+    }
+
+    func refresh(_ api: API) async {
+        guard !voting else { return }
+        revision += 1
+        let request = revision
+        do {
+            let path = Routes.query("/episodes/read", [("handle", handle), ("id", id)])
+            let next: EpisodeReading = try await api.get(path)
+            guard request == revision else { return }
+            guard next.episode.id == id, next.episode.content.servings > 0 else { throw APIError.unexpected }
+            reading = next
+            problem = nil
+        } catch {
+            guard request == revision, !Task.isCancelled, !(error is CancellationError) else { return }
+            if let apiError = error as? APIError {
+                switch apiError {
+                case .service(403, _), .service(404, _), .expired, .secondFactor: reading = nil
+                default: break
+                }
+            }
+            problem = error.localizedDescription
+        }
+    }
+
+    func vote(_ index: Int, version: Int, api: API) async {
+        guard !voting, problem == nil, let item = reading?.episode, !item.content.closed,
+            item.content.choices.indices.contains(index), item.version == version
+        else { return }
+        // Ein vor der Stimmabgabe gestarteter Abruf darf das Ergebnis nicht überschreiben.
+        revision += 1
+        voting = true
+        voteNotice = nil
+        do {
+            _ = try await api.record("/episodes/vote", .post, ["id": id, "version": version, "choice": index])
+        } catch APIError.service(409, _) {
+            voteNotice = "Die Abstimmung hat sich geändert. Prüfe die aktuellen Antworten."
+        } catch APIError.service(404, _) {
+            reading = nil
+            problem = APIError.service(404, nil).localizedDescription
+            voting = false
+            return
+        } catch {
+            voting = false
+            if !(error is CancellationError) { voteNotice = error.localizedDescription }
+            return
+        }
+        voting = false
+        await refresh(api)
+    }
+}
+
+struct EpisodeView: View {
+    @Environment(Session.self) private var session
+    @Environment(\.scenePhase) private var phase
+    @State private var reader: EpisodeReader
+
+    init(handle: String, id: String) {
+        _reader = State(initialValue: EpisodeReader(handle: handle, id: id))
+    }
+
+    var body: some View {
+        List {
+            if let problem = reader.problem {
+                Retry(error: problem) { await reader.refresh(session.api) }
+            }
+            if let data = reader.reading {
+                let item = data.episode
+                let content = item.content
+                Section {
+                    if let cover = episodePhoto(content.cover) {
+                        Picture(photo: cover).aspectRatio(16 / 9, contentMode: .fit).fullWidthMediaRow()
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        if item.live && reader.problem == nil { LiveLabel() }
+                        Text(content.title).font(.title.bold()).accessibilityAddTraits(.isHeader)
+                        Text(data.creator).font(.subheadline).foregroundStyle(.secondary)
+                        if !content.intro.isEmpty { Text(content.intro).padding(.top, 4) }
+                    }.padding(.vertical, 6)
+                    if let url = EpisodeReading.link(content.replay) {
+                        Link(destination: url) { Label("Aufzeichnung ansehen", systemImage: "play.circle") }
+                    }
+                }
+                if !content.question.isEmpty {
+                    EpisodePoll(item: item, choice: data.choice, sending: reader.voting) { index in
+                        await reader.vote(index, version: item.version, api: session.api)
+                    }.disabled(reader.problem != nil)
+                }
+                if let message = reader.voteNotice { Text(message).font(.callout) }
+                if !content.steps.isEmpty {
+                    EpisodeSteps(content: content).id(content.steps)
+                }
+                if let slug = data.extra {
+                    NavigationLink("Zum begleitenden Beitrag") {
+                        ArticleView(handle: reader.handle, slug: slug, focusComments: false)
+                    }
+                }
+                if !data.offers.isEmpty {
+                    Section("In dieser Folge") {
+                        ForEach(content.offers, id: \.self) { id in
+                            if let offer = data.offers.first(where: { $0.id == id }), let route = offer.route {
+                                NavigationLink {
+                                    EpisodeOffer(handle: reader.handle, route: route)
+                                } label: {
+                                    MemberRow(
+                                        title: offer.name,
+                                        subtitle: offer.left == 0 ? "Ausverkauft" : route.kind.title,
+                                        icon: route.kind.symbol)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .overlay { if reader.reading == nil && reader.problem == nil { ProgressView("Folge laden") } }
+        .navigationTitle("Folge").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let reading = reader.reading,
+                let url = Routes.url("/c/\(reader.handle.segment)/serie/\(reader.id)")
+            {
+                ShareLink(item: url, subject: Text(reading.episode.content.title))
+            }
+        }
+        .refreshable { await reader.refresh(session.api) }
+        .task(id: phase) {
+            guard phase == .active else { return }
+            while !Task.isCancelled {
+                await reader.refresh(session.api)
+                guard let item = reader.reading?.episode, !item.ended else { return }
+                do { try await Task.sleep(for: .seconds(item.live && reader.problem == nil ? 6 : 20)) } catch {
+                    return
+                }
+            }
+        }
+    }
+}
+
+private struct EpisodeOffer: View {
+    let handle: String
+    let route: OfferRoute
+    @Environment(Session.self) private var session
+    @State private var profile: CreatorProfile?
+    @State private var problem: String?
+
+    var body: some View {
+        Group {
+            if let profile {
+                route.destination(in: profile)
+            } else if let problem {
+                Retry(error: problem, action: load)
+            } else {
+                ProgressView("Angebot laden")
+            }
+        }.task { await load() }
+    }
+
+    // Preis, Zugangsrechte und Verfügbarkeit stammen immer aus dem aktuellen Creator-Angebot.
+    private func load() async {
+        problem = nil
+        do {
+            let page = try await session.api.record("/creators/" + handle.segment)
+            profile = try CreatorProfile.read(page, fallback: nil)
+        } catch {
+            if !Task.isCancelled { problem = error.localizedDescription }
+        }
+    }
+}
+
+private struct EpisodePoll: View {
+    let item: EpisodeReading.Episode
+    let choice: Int?
+    let sending: Bool
+    let vote: (Int) async -> Void
+
+    var body: some View {
+        Section {
+            Text(item.content.question).font(.headline)
+            ForEach(item.content.choices.indices, id: \.self) { i in
+                let count = item.votes.indices.contains(i) ? item.votes[i] : 0
+                Button {
+                    Task { await vote(i) }
+                } label: {
+                    HStack {
+                        Image(systemName: choice == i ? "checkmark.circle.fill" : "circle")
+                        Text(item.content.choices[i]).foregroundStyle(.primary)
+                        Spacer()
+                        Text("\(count)").monospacedDigit().foregroundStyle(.secondary)
+                    }.padding(.vertical, 5)
+                }
+                .disabled(sending || item.content.closed)
+                .accessibilityLabel(item.content.choices[i])
+                .accessibilityValue(count == 1 ? "Eine Stimme" : "\(count) Stimmen")
+                .accessibilityAddTraits(choice == i ? .isSelected : [])
+            }
+        } header: {
+            Text(item.content.closed ? "Abstimmung beendet" : "Abstimmung")
+        }
+    }
+}
+
+private struct EpisodeSteps: View {
+    let content: EpisodeReading.Content
+    @State private var portions: Int?
+    @State private var checked: Set<Int> = []
+    private var recipe: Bool { content.field == "cooking" }
+
+    var body: some View {
+        Section(recipe ? "Einkaufsliste" : "Schritt für Schritt") {
+            if recipe {
+                Stepper(
+                    "Portionen: \(portions ?? content.servings)",
+                    value: Binding(get: { portions ?? content.servings }, set: { portions = $0 }), in: 1...50)
+            }
+            ProgressView(value: Double(checked.count), total: Double(content.steps.count)) {
+                Text("\(checked.count) von \(content.steps.count) erledigt").font(.subheadline)
+            }
+            ForEach(content.steps.indices, id: \.self) { index in
+                let step = content.steps[index]
+                VStack(alignment: .leading, spacing: 9) {
+                    if let image = episodePhoto(step.image) {
+                        Picture(photo: image).aspectRatio(16 / 9, contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+                    Button {
+                        if !checked.insert(index).inserted { checked.remove(index) }
+                    } label: {
+                        HStack(alignment: .firstTextBaseline) {
+                            Image(systemName: checked.contains(index) ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(Color.ovateo)
+                            Text(step.title).font(.headline).strikethrough(checked.contains(index))
+                            Spacer()
+                            if let amount = step.quantity(
+                                for: recipe ? portions ?? content.servings : 1,
+                                base: recipe ? content.servings : 1)
+                            {
+                                Text(amount).monospacedDigit()
+                            }
+                        }.frame(minHeight: 44).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityValue(checked.contains(index) ? "Erledigt" : "Offen")
+                    if !step.note.isEmpty { Text(step.note).font(.callout) }
+                    if step.seconds > 0 {
+                        let duration = String(format: "%02d:%02d", step.seconds / 60, step.seconds % 60)
+                        if content.field == "fitness" {
+                            Label(duration, systemImage: "timer").monospacedDigit()
+                        } else if let replay = EpisodeReading.link(content.replay, second: step.seconds) {
+                            Link(destination: replay) {
+                                Label("Ab \(duration) ansehen", systemImage: "play.circle")
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                    if let link = EpisodeReading.link(step.link) {
+                        Link(destination: link) {
+                            Label(link.host ?? "Link öffnen", systemImage: "arrow.up.right")
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+            }
+        }
+    }
+}

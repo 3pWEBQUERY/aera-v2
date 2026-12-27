@@ -1,0 +1,132 @@
+import XCTest
+
+@testable import Ovateo
+
+@MainActor final class EpisodeTests: XCTestCase {
+    static let path = "/v1/episodes/read?handle=lina&id=" + TestTransport.id
+    static let sample = """
+        {
+          "creator":"Lina Keller", "choice":null, "extra":"risotto",
+          "episode":{
+            "id":"\(TestTransport.id)", "version":3, "live":true, "ended":false, "votes":[2,1],
+            "content":{
+              "field":"cooking", "title":"Zitronenrisotto mit Salbei", "intro":"Röste den Reis, bis die Körner am Rand glasig werden.",
+              "replay":"https://youtu.be/demo?list=atelier&t=5s", "question":"Was kommt zum Schluss dazu?",
+              "choices":["Salbei","Petersilie"], "closed":false, "offers":["buch"], "servings":2,
+              "steps":[
+                {"title":"Risottoreis","amount":180,"unit":"g","note":"Carnaroli oder Arborio","seconds":65,"link":""},
+                {"title":"Gemüsebrühe","amount":0.75,"unit":"l","note":"","seconds":0,"link":""}
+              ]
+            }
+          },
+          "offers":[{"id":"buch","name":"Mein Kochbuch","kind":"product","left":3}]
+        }
+        """
+    private let transport = TestTransport()
+
+    func testLinksToPublishedEpisodes() throws {
+        let id = TestTransport.id
+        XCTAssertEqual(Routes.pushTarget("/c/lina/serie/" + id)?.path, "/c/lina/serie/" + id)
+        for base in ["https://ovateo.com/c/lina", "https://lina.ovateo.com"] {
+            XCTAssertNotNil(Routes.memberLink(base + "/serie/" + id + "?utm_source=ovateo-live"))
+            for path in ["/serie", "/serie/abc", "/serie/\(id)/bearbeiten", "/serie/../studio"] {
+                XCTAssertNil(Routes.memberLink(base + path), path)
+            }
+        }
+        XCTAssertNil(Routes.memberLink("https://ovateo.com/studio/serien"))
+        XCTAssertNil(Routes.memberLink("https://lina.ovateo.com.example.org/serie/" + id))
+    }
+
+    func testOfflinePollCannotSubmitAndRemovedPollDisappearsImmediately() async {
+        let reader = EpisodeReader(handle: "lina", id: TestTransport.id)
+        let api = API(transport)
+        transport.responses[Self.path] = Self.sample
+        await reader.refresh(api)
+        transport.failures[Self.path] = .service(503, nil)
+        await reader.refresh(api)
+        XCTAssertNotNil(reader.reading)
+        await reader.vote(0, version: 3, api: api)
+        XCTAssertFalse(transport.calls.contains { $0.method == .post })
+        transport.failures.removeAll()
+        await reader.refresh(api)
+        transport.failures["/v1/episodes/vote"] = .service(404, nil)
+        await reader.vote(0, version: 3, api: api)
+        XCTAssertNil(reader.reading)
+        XCTAssertNotNil(reader.problem)
+        XCTAssertFalse(reader.voting)
+    }
+
+    func testVoteUsesDisplayedVersionAndActualServerTotals() async throws {
+        let api = API(transport)
+        let reader = EpisodeReader(handle: "lina", id: TestTransport.id.uppercased())
+        transport.responses[Self.path] = Self.sample
+        await reader.refresh(api)
+        XCTAssertNil(reader.reading?.choice)
+        await reader.vote(1, version: 2, api: api)
+        await reader.vote(2, version: 3, api: api)
+        XCTAssertEqual(transport.calls.count, 1)
+        transport.responses[Self.path] = Self.sample.replacingOccurrences(
+            of: #""choice":null"#, with: #""choice":0"#
+        )
+        .replacingOccurrences(of: "[2,1]", with: "[5,3]")
+        await reader.vote(0, version: 3, api: api)
+        XCTAssertEqual(transport.calls.map(\.path), [Self.path, "/v1/episodes/vote", Self.path])
+        let call = try XCTUnwrap(transport.calls.first { $0.method == .post })
+        let sent = try Record(data: XCTUnwrap(call.body))
+        XCTAssertEqual(sent.id, TestTransport.id)
+        XCTAssertEqual(sent["version"].number, 3)
+        XCTAssertEqual(sent["choice"].raw as? Int, 0)
+        XCTAssertEqual(reader.reading?.choice, 0)
+        XCTAssertEqual(reader.reading?.episode.votes, [5, 3])
+        XCTAssertFalse(reader.voting)
+    }
+
+    func testConflictReloadsPollWithoutResubmitting() async {
+        let reader = EpisodeReader(handle: "lina", id: TestTransport.id)
+        let api = API(transport)
+        transport.responses[Self.path] = Self.sample
+        await reader.refresh(api)
+        transport.failures["/v1/episodes/vote"] = .service(409, "episode_changed")
+        transport.responses[Self.path] = Self.sample.replacingOccurrences(
+            of: #""closed":false"#, with: #""closed":true"#)
+        await reader.vote(1, version: 3, api: api)
+        XCTAssertNotNil(reader.voteNotice)
+        XCTAssertEqual(reader.reading?.episode.content.closed, true)
+        XCTAssertNil(reader.reading?.choice)
+        await reader.vote(0, version: 3, api: api)
+        XCTAssertEqual(transport.calls.filter { $0.method == .post }.count, 1)
+    }
+
+    func testWithdrawnEpisodeClearsContentAndCanBeRetried() async throws {
+        let reader = EpisodeReader(handle: "lina", id: TestTransport.id)
+        let api = API(transport)
+        transport.responses[Self.path] = Self.sample
+        await reader.refresh(api)
+        let reading = try XCTUnwrap(reader.reading)
+        XCTAssertEqual(reading.offers.first?.route, OfferRoute(kind: .products, id: "buch"))
+        transport.failures[Self.path] = .service(404, nil)
+        await reader.refresh(api)
+        XCTAssertNil(reader.reading)
+        XCTAssertNotNil(reader.problem)
+        transport.failures.removeAll()
+        await reader.refresh(api)
+        XCTAssertNotNil(reader.reading)
+        XCTAssertNil(reader.problem)
+    }
+
+    func testQuantitiesAndReplayLinks() throws {
+        let reading = try JSONDecoder().decode(EpisodeReading.self, from: Data(Self.sample.utf8))
+        let content = reading.episode.content
+        XCTAssertEqual(content.steps[0].quantity(for: 4, base: content.servings), "360 g")
+        XCTAssertEqual(content.steps[1].quantity(for: 4, base: content.servings), "1.5 l")
+        XCTAssertNil(content.steps[0].quantity(for: 4, base: 0))
+        XCTAssertEqual(
+            EpisodeReading.link(content.replay, second: 65)?.absoluteString,
+            "https://youtu.be/demo?list=atelier&t=65s")
+        XCTAssertEqual(EpisodeReading.link("https://vimeo.com/1", second: 9)?.fragment, "t=9s")
+        XCTAssertNil(EpisodeReading.link("javascript:alert(0)"))
+        XCTAssertNil(EpisodeReading.link("https://user:pass@example.org/test"))
+        XCTAssertNil(EpisodeReading.link("https://ovateo.com/admin"))
+        XCTAssertNil(EpisodeReading.link(""))
+    }
+}
