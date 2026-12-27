@@ -252,26 +252,17 @@ struct FootballTable: View {
 struct FootballFace: View {
     let card: FootballRoster.Card?
     let name: String
-    @State private var image: UIImage?
     var body: some View {
-        Group {
-            if let image { Image(uiImage: image).resizable().scaledToFill() }
-            else {
-                ZStack {
-                    Color(uiColor: .tertiarySystemFill)
-                    Text(name.split(separator: " ").compactMap(\.first).prefix(2).map(String.init).joined())
-                        .font(.caption.bold())
-                }
-            }
+        FootballPortrait(card: card) {
+            Text(name.split(separator: " ").compactMap(\.first).prefix(2).map(String.init).joined())
+                .font(.caption.bold())
+                .foregroundStyle(card?.backgroundPath == nil ? Color.primary : Color.white)
+                .shadow(color: .black.opacity(card?.backgroundPath == nil ? 0 : 0.9), radius: 2)
         }
-        .frame(width: 44, height: 44).clipShape(Circle()).accessibilityHidden(true)
-        .task(id: card?.id) {
-            image = nil
-            let value = await card?.thumbnail(session)
-            if !Task.isCancelled { image = value }
-        }
+        .frame(width: 44, height: 44)
+        .background(Color(uiColor: .tertiarySystemFill))
+        .clipShape(Circle())
     }
-    @Environment(Session.self) private var session
 }
 
 struct FootballAlbumLink: View {
