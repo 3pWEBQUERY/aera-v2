@@ -1048,6 +1048,7 @@ export type LineupPool = {
 };
 export type Magazine = {
   teamImages?: TeamImages;
+  portraitProof?: { count: number; active: boolean };
   retained?: boolean;
   quotations?: { text: string; name?: string; lineage: string; episode: number; section: Section }[];
   sources?: Issue[];

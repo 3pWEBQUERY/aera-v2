@@ -1,6 +1,6 @@
 # Vereinsheft · laufende Checkliste
 
-Stand 26. Dezember 2026 · [Bericht, Messwerte und Buildmatrix](ABNAHME.md) · [Anleitung](README.md)
+Stand 27. Dezember 2026 · [Bericht, Messwerte und Buildmatrix](ABNAHME.md) · [Anleitung](README.md)
 
 **Geprüft** bezieht sich auf den in der Zeile genannten Test. **Teilweise** beschreibt eine fehlende Funktion, eingeschränkte Abdeckung oder einen noch fehlenden Nachweis. **Offen** bedeutet, dass der angeforderte Nachweis oder die Funktion fehlt. Die Prüfungen verwenden ausschliesslich lokale oder synthetische Daten.
 
@@ -20,6 +20,16 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 | D | [Persönlicher Export und Kontolöschung](../../apps/worker/test/personal-data.test.ts) mit zwei Konten |
 | S | [Sprachen](../../apps/web/lib/football.test.ts) und [Meldungen](../../apps/web/messages/fm.ts) |
 | Sichtung | Gegen den Code geprüft. Kein automatisierter Ende-zu-Ende-Nachweis für diese Funktion |
+
+## Kader, Spielerakten und Matchcenter
+
+- [x] Das Entwicklungscenter zeigt die aktuelle Rangfolge oder die Veränderung zwischen vergleichbaren Ständen, Spielerbilder, Minuten und Einsätze. Die [Rechentests](../../apps/web/lib/fm-analysis.test.ts) decken auch verliehene Spieler ab.
+- [x] Kader, Spielerakte und Karten zeigen dieselben belegten Einsätze, Startelfplätze, Minuten, Tore, Vorlagen und Noten. [Tests der Spielstatistik](../../apps/web/lib/fm-scorebook.test.ts) prüfen Mannschaft, Testspiele, doppelte Daten und Lücken.
+- [x] Öffentliche Attribute als sortierbare Übersicht und als Profil mit hervorgehobenen Stärken. Die Ansicht übernimmt die Freigaben des Hefts.
+- [x] Sammelalbum mit Vorder- und Rückseiten, Sammlungsstand und Filtern je Heft, Verein und Saison im Browser.
+- [x] Das Matchcenter trennt die Mannschaften, zeigt das letzte und das nächste Spiel sowie Monatsbilanzen und verlinkt den Spielbericht.
+- [x] [Private Fotovorschau](../../apps/api/test/football.test.ts) für das Redaktionsteam. Kein automatisches Speichern oder Veröffentlichen von Bildvorschlägen.
+- [x] [Browserabläufe](../../apps/web/e2e/football.spec.ts) für die Mannschaftsauswahl, die Spielerakte, den Wechsel der Kartenansicht, das Wiederöffnen des Albums und den Fototest im Entwurf.
 
 ## Leserfunktionen nach der Sichtung in Safari
 

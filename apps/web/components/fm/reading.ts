@@ -3,6 +3,9 @@ import { useState } from 'react';
 
 export const filterKeys = [
   'teamFilter',
+  'rosterSource',
+  'matchTeam',
+  'albumView',
   'findPlayer',
   'findMatch',
   'leagueFilter',

@@ -1736,6 +1736,14 @@ it('liefert freigegebene Teamfotos und Nachweise erst nach Auswahl und nur an be
   const url = '/v1/fm/read?handle=' + c.handle + '&slug=teamfotos';
   const preview = () => c.request('GET', url + '&preview=guest&draft=' + stand + '&stand=' + stand);
   expect((await preview()).body).not.toMatch(/teamMatches|teamImages|data:image/);
+  const proofURL = url + '&preview=guest&draft=' + stand + '&stand=' + stand + '&proof=portraits';
+  const proof = await c.request('GET', proofURL);
+  expect(proof.json().portraitProof).toEqual({ active: true, count: 1 });
+  expect(Object.keys(proof.json().teamImages)).toEqual([player.image]);
+  expect(proof.body).not.toMatch(/"identity"|photoSelection|92021439/);
+  expect((await guest.request('GET', proofURL)).statusCode).toBe(404);
+  expect((await c.request('GET', url + '&proof=portraits')).statusCode).toBe(404);
+  expect((await preview()).body).not.toMatch(/teamMatches|teamImages|data:image/);
   const save = (photoSelection: string[]) =>
     edit({ op: 'edit', stand, book, episode: 8, input: { photoSelection } });
   expect((await save(['wre-monogram-1'])).statusCode).toBe(404);
@@ -1747,6 +1755,8 @@ it('liefert freigegebene Teamfotos und Nachweise erst nach Auswahl und nur an be
   const read = () => guest.request('GET', url);
   const visible = await read();
   expect(visible.json().teamImages).toEqual(studio.teamImages);
+  expect(visible.json().portraitProof).toBeUndefined();
+  expect((await guest.request('GET', url + '&proof=portraits')).statusCode).toBe(404);
   expect(visible.body).not.toMatch(/"identity"|photoSelection|92021439/);
   for (const section of ['profiles', 'squad'])
     await edit({ op: 'rule', book, input: { section, audience: 'follow' } });

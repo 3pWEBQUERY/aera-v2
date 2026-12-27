@@ -1,20 +1,26 @@
 import { useState } from 'react';
 import type { Frame, Player, Snapshot } from '@aera/core/fm';
 import { type Route, type Fixture, sideOf } from '@/lib/fm-analysis';
+import { attributes, type Attribute } from '@/lib/fm-analysis';
+import { type Scorebook } from '@/lib/fm-scorebook';
+import { attrName, band } from './player-print';
 import { useMessages } from '../i18n';
 import { Face, MatchPhoto } from './photography';
 import { useReadingFilter } from './reading';
 
 import { positionUnit as unit, positionUnits as roles } from '@aera/core/fm';
 type Props = { frame: Frame; route: Route };
-export function SquadPlan({ frame: f, players, route }: { players: Player[] } & Props) {
+export function SquadPlan({
+  frame: f,
+  players,
+  route,
+  stats,
+  source,
+}: { players: Player[]; stats: Scorebook; source: string } & Props) {
   const { fm: t } = useMessages();
   const [formation, shape] = useState('4-3-3');
   const [faces, photos] = useState(true);
-  const stats = new Map(
-    f.data.stats.filter((r) => r.kind === 'league').map((r) => [JSON.stringify([r.player, r.team]), r]),
-  );
-  const score = (p: Player) => stats.get(JSON.stringify([p.id, p.team ?? f.data.team]));
+  const score = (p: Player) => stats.read(p.id, source);
   const sorted = players
     .filter((p) => p.team === f.data.team || p.club === f.data.club || (!p.team && !p.club))
     .sort(
@@ -50,7 +56,11 @@ export function SquadPlan({ frame: f, players, route }: { players: Player[] } & 
   return (
     <section className="fm-stack">
       <div className="fm-line">
-        <h3>{t.ratedXI}</h3>
+        <h3>
+          {source === 'league' || (!source && stats.available.length === 1 && stats.available[0] === 'league')
+            ? t.ratedXI
+            : t.depthChart}
+        </h3>
         <div className="fm-row">
           <select value={formation} aria-label={t.tactic} onChange={(e) => shape(e.target.value)}>
             {['4-3-3', '4-4-2', '3-5-2', '4-2-3-1'].map((k) => (
@@ -296,40 +306,131 @@ const priorities = {
   M: ['passing', 'dribbling', 'stamina', 'leadership'],
   F: ['finishing', 'pace', 'heading', 'dribbling'],
 };
+function SkillChart({ p, prior, keys }: { p: Player; prior?: Player; keys: Attribute[] }) {
+  const { fm: t } = useMessages();
+  function point(i: number, r: number) {
+    const a = (Math.PI * 2 * i) / keys.length;
+    return [200 + Math.sin(a) * r, 152 - Math.cos(a) * r] as const;
+  }
+  const draw = (get: (k: Attribute) => number) =>
+    keys.map((k, i) => point(i, get(k) * 5.3).join(',')).join(' ');
+  return (
+    <svg className="fm-skill-chart" viewBox="0 0 400 304" aria-hidden="true">
+      {[20, 15, 10, 5].map((n) => (
+        <polygon
+          key={n}
+          points={draw(() => n)}
+          stroke="var(--line)"
+          fill="var(--fm-ribbon)"
+          fillOpacity=".035"
+        />
+      ))}
+      {keys.map((k, i) => {
+        const [x, y] = point(i, 106),
+          [tx, ty] = point(i, 118);
+        return (
+          <g key={k}>
+            <line x1="200" y1="152" x2={x} y2={y} stroke="var(--line)" />
+            <text
+              x={tx}
+              y={ty + (ty < 48 ? -4 : ty > 255 ? 9 : 4)}
+              textAnchor={tx > 216 ? 'start' : tx < 184 ? 'end' : 'middle'}
+              fontWeight="650"
+              fontSize="12"
+              fill="currentColor"
+            >
+              {attrName(k, t)}
+            </text>
+          </g>
+        );
+      })}
+      {prior && keys.every((k) => prior.attributes?.[k] != null) && (
+        <polygon
+          points={draw((k) => prior.attributes![k]!)}
+          fill="none"
+          stroke="currentColor"
+          strokeDasharray="4 3"
+          strokeWidth="1.7"
+        />
+      )}
+      <polygon
+        points={draw((k) => p.attributes![k]!)}
+        fill="currentColor"
+        fillOpacity=".16"
+        stroke="currentColor"
+        strokeWidth="2.5"
+      />
+      {keys.map((k, i) => {
+        const [cx, cy] = point(i, p.attributes![k]! * 5.3);
+        return (
+          <circle
+            key={k}
+            cx={cx}
+            cy={cy}
+            r="4.5"
+            stroke="var(--surface)"
+            strokeWidth="1.5"
+            fill="currentColor"
+          />
+        );
+      })}
+    </svg>
+  );
+}
 export function Skills({ p, prior }: { p: Player; prior?: Player }) {
   const { fm: t } = useMessages();
   const [role, choose] = useReadingFilter('playerRole');
-  const selected = roles.find((v) => v === role);
-  const rows = Object.entries(p.attributes ?? {});
-  if (!rows.length) return null;
+  const selected = roles.find((r) => r === role);
+  const available = attributes.filter((k) => p.attributes?.[k] != null);
+  if (!available.length) return null;
+  const rows = available.filter((k) => !selected || priorities[selected].includes(k));
   return (
-    <section className="fm-stack">
+    <section className="fm-card fm-stack fm-skill-panel">
       <div className="fm-line">
-        <h3>{t.labelAttribute}</h3>
+        <div>
+          <small className="fm-kicker">{t.ratingScaleFM}</small>
+          <h2>{t.attributes}</h2>
+        </div>
         <select value={role} aria-label={t.roleBased} onChange={(e) => choose(e.target.value)}>
           <option value="">{t.all}</option>
-          {roles.map((k) => (
-            <option key={k} value={k}>
-              {t.roleBased} · {k}
-            </option>
-          ))}
+          {roles
+            .filter((k) => available.some((attr) => priorities[k].includes(attr)))
+            .map((k) => (
+              <option key={k} value={k}>
+                {t.roleBased} · {k}
+              </option>
+            ))}
         </select>
       </div>
-      <div className="fm-grid">
-        {rows
-          .filter(([k]) => !selected || priorities[selected].includes(k))
-          .map(([key, n]) => {
-            const old = prior?.attributes?.[key];
-            const change = old != null && n != null ? n - old : undefined;
-            const label = t[(key === 'heading' ? 'headingFM' : key) as keyof typeof t] || key;
+      <div className="fm-skill-view">
+        {rows.length >= 3 && (
+          <figure>
+            <SkillChart p={p} prior={prior} keys={rows} />
+            {prior && rows.every((k) => prior.attributes?.[k] != null) && (
+              <figcaption>┄ {t.sinceSave} · Δ</figcaption>
+            )}
+          </figure>
+        )}
+        <div>
+          {rows.map((key) => {
+            const n = p.attributes![key]!,
+              old = prior?.attributes?.[key],
+              change = old != null ? n - old : 0;
             return (
-              <label key={key}>
-                {label} · {n}
-                {change != null && change !== 0 ? ' (' + (change > 0 ? '+' : '') + change + ')' : ''}
-                <meter min="0" max="20" value={n ?? 0} />
-              </label>
+              <div key={key} className="fm-skill-bar">
+                <span>{attrName(key, t)}</span>
+                <span aria-hidden="true" className="fm-ink-track">
+                  <i style={{ width: n * 5 + '%' }} />
+                </span>
+                <b data-band={band(n)}>{n}</b>
+                <strong data-trend={Math.sign(change)}>
+                  {change ? (change > 0 ? '+' : '') + change : ''}
+                </strong>
+              </div>
             );
           })}
+          {!rows.length && <p>{t.missing}</p>}
+        </div>
       </div>
     </section>
   );

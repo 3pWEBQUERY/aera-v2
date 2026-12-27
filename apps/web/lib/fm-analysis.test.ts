@@ -144,6 +144,20 @@ it('keeps separate youth teams out of first-team manager scoring', () => {
   expect(development([a, b], 'total').find((x) => x.player.id === 'p1')?.change).toBe(0);
 });
 
+it('tracks loans from the managed club while respecting profile visibility', () => {
+  const f = issue(8);
+  const player = f.data.players[1]!;
+  player.club = 'other';
+  player.team = 'other-team';
+  const visible = () => development([f], 'total').some((row) => row.player.id === player.id);
+  player.loan = 'other club';
+  expect(visible()).toBe(false);
+  player.loan = f.data.clubs.find((c) => c.id === f.data.club)!.name;
+  expect(visible()).toBe(true);
+  f.editorial.sections = ['squad'];
+  expect(visible()).toBe(false);
+});
+
 it('plots real league snapshots without mixing seasons, teams or reset counters', () => {
   const a = issue(8),
     b = issue(21);

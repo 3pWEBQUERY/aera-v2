@@ -48,6 +48,7 @@ const read = z.object({
   share: z.string().max(100).optional(),
   preview: z.enum(['guest', 'fan', 'member']).optional(),
   draft: z.uuid().optional(),
+  proof: z.literal('portraits').optional(),
 });
 const bodyLimit = 4 * 1024 * 1024;
 
@@ -137,6 +138,7 @@ export async function footballRoutes(app: App) {
       });
       if (!b || (q.preview && !actsFor(req.auth, b.creator_id, ['editorial'])) || (q.draft && !q.preview))
         throw notFound();
+      if (q.proof && (path !== '/fm/read' || !q.preview || !q.draft)) throw notFound();
       const user = req.auth && !needsSecondFactor(req.auth) && !q.preview ? req.auth.userId : undefined;
       const view = await magazine(db, b.id, user, q);
       const f = view.frames.at(-1);

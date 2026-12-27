@@ -14,15 +14,22 @@ import {
   managerIntervals,
 } from '@aera/core/fm';
 import { distinctions, foldName, sideOf, type Route } from '@/lib/fm-analysis';
+import { Contents, FlipSection, PlayerMarks, ReaderTools, TurnPage, usePlayerMarks } from './navigation';
+import { StickerSheet } from './album';
+import { Matchday, Ticket, MatchNumbers } from './matchday';
+import { fields, scorebook } from '@/lib/fm-scorebook';
 import {
-  Contents,
-  FlipSection,
-  PlayerMarks,
-  ReaderTools,
-  Star,
-  TurnPage,
-  usePlayerMarks,
-} from './navigation';
+  PlayerCover,
+  SeasonStrip,
+  PlayerLine,
+  NumberCell,
+  SkillMatrix,
+  fieldName,
+  sourceName,
+  teamName,
+  attrName,
+} from './player-print';
+import type { Attribute } from '@/lib/fm-analysis';
 import { filterKeys, useReadingFilter } from './reading';
 import {
   SquadFacts,
@@ -36,15 +43,7 @@ import {
 import { DataCenter, Development, Leaders } from './analysis';
 import { Photography, Face, GroundPhoto, useClubArt } from './photography';
 import { TeamCredits } from './team-art';
-import {
-  PlayerIndex,
-  VenueList,
-  Yearbook,
-  GroundGuide,
-  StickerSheet,
-  Favourites,
-  LeagueCurve,
-} from './programme';
+import { PlayerIndex, VenueList, Yearbook, GroundGuide, Favourites, LeagueCurve } from './programme';
 import { spells, sideTable } from '@/lib/fm-programme';
 import { RouteAtlas } from './atlas';
 import { CareerSummary, StationSeasons, Alumni } from './career';
@@ -80,8 +79,8 @@ const matchLabel = (m: Match) =>
   m.home + ' ' + (m.homeGoals !== undefined ? m.homeGoals + ' : ' + m.awayGoals : '–') + ' ' + m.away;
 const value = (v: unknown, locale: string) =>
   typeof v === 'number' ? v.toLocaleString(locale, { maximumFractionDigits: 2 }) : String(v ?? '–');
-const league = (s: Snapshot, p: string) =>
-  s.stats.find((r) => r.player === p && r.kind === 'league' && r.team === s.team);
+const league = (s: Snapshot, p: string, team = s.team) =>
+  s.stats.find((r) => r.player === p && r.kind === 'league' && r.team === team);
 function Facts({ items }: { items: [string, unknown][] }) {
   const { fm: t } = useMessages();
   return (
@@ -261,6 +260,13 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
     const label = at ? (at.data.players.find((p) => p.id === id)?.name ?? '–') : name(id);
     return has('profiles') ? <a href={route('profiles', id, at)}>{label}</a> : label;
   };
+  const reportPlayer = (id: string) => {
+    const p = s?.players.find((p) => p.id === id);
+    return p && f ? <PlayerLine key={id} p={p} f={f} route={nav} /> : person(id);
+  };
+  const proof = new URLSearchParams(q.toString());
+  if (v.portraitProof?.active) proof.delete('proof');
+  else proof.set('proof', 'portraits');
   const navigation = { tabs, selected, route };
   const crest = useClubArt(f);
   return (
@@ -289,9 +295,30 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
         </div>
       </header>
       {preview && (
-        <p className="fm-alert">
-          {t.preview} · {preview}
-        </p>
+        <div className="fm-alert fm-row fm-proof">
+          <strong>
+            {t.preview} · {preview}
+          </strong>
+          {v.portraitProof && (
+            <>
+              {v.portraitProof.active && <strong>{t.proofNoticeFM}</strong>}
+              <a className="btn small" href={'?' + proof}>
+                {v.portraitProof.active ? t.endProofFM : t.proofFM + ' · ' + v.portraitProof.count}
+              </a>
+              <a
+                href={
+                  origin +
+                  '/studio/vereinsheft?book=' +
+                  encodeURIComponent(b.id) +
+                  '&view=photos&at=' +
+                  encodeURIComponent(f!.id)
+                }
+              >
+                {t.photosFM} · Studio ↗
+              </a>
+            </>
+          )}
+        </div>
       )}
       <div className="fm-mast">
         <div>
@@ -571,11 +598,9 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
           )}
           {selected === 'matches' &&
             (chosen ? (
-              <article className="fm-card fm-stack">
-                <small>
-                  {chosen.competition} · {chosen.day} · {chosen.stadium}
-                </small>
-                <h2>{matchLabel(chosen)}</h2>
+              <article className="fm-card fm-stack fm-report">
+                <Ticket m={chosen} f={f} />
+                <MatchNumbers m={chosen} />
                 <GameLinks
                   match={chosen}
                   games={sideOf(chosen, s) == null ? fixtures : clubFixtures}
@@ -583,29 +608,15 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
                   route={nav}
                 />
                 {chosen.report && <p className="fm-story">{chosen.report}</p>}
-                <Facts
-                  items={[
-                    [t.team, chosen.formation],
-                    ['xG', chosen.xg?.join(' / ')],
-                    [t.shots, chosen.shots?.join(' / ')],
-                    ...(
-                      [
-                        [t.onTargetFM, chosen.onTarget],
-                        [t.possessionFM, chosen.possession?.map((n) => n + ' %')],
-                        [t.passesFM, chosen.passes],
-                        [t.completedFM, chosen.completed],
-                        [t.cornersFM, chosen.corners],
-                        [t.foulsFM, chosen.fouls],
-                        [t.labelYellow, chosen.yellowCards],
-                        [t.labelRed, chosen.redCards],
-                      ] as const
-                    ).flatMap(([k, v]): [string, string][] => (v ? [[k, v.join(' / ')]] : [])),
-                  ]}
-                />
+                {chosen.formation && (
+                  <p>
+                    {t.tactic} · {chosen.formation}
+                  </p>
+                )}
                 {chosen.events.map((v, i) => (
-                  <div className="fm-line" key={i}>
-                    <strong>{v.minute ?? '–'}′</strong>
-                    {person(v.player)}
+                  <div className="fm-match-event" key={i}>
+                    <strong>{v.minute != null ? v.minute + '′' : '–'}</strong>
+                    {reportPlayer(v.player)}
                     <span>
                       {
                         {
@@ -623,22 +634,24 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
                     </span>
                   </div>
                 ))}
-                <Table
-                  caption={t.labelLineUpAndPerformance}
-                  head={[t.player, t.minutes, t.goals, t.assists, t.rating]}
-                  rows={chosen.performances.map((p) => [
-                    person(p.player),
-                    p.minutes,
-                    p.goals,
-                    p.assists,
-                    p.rating,
-                  ])}
-                />
+                {!!chosen.performances.length && (
+                  <Table
+                    caption={t.labelLineUpAndPerformance}
+                    head={[t.player, t.minutes, t.goals, t.assists, t.rating]}
+                    rows={chosen.performances.map((p) => [
+                      reportPlayer(p.player),
+                      p.minutes,
+                      p.goals,
+                      p.assists,
+                      p.rating,
+                    ])}
+                  />
+                )}
                 <URLLink href={chosen.video || e.video}>Video</URLLink>
                 <a href={route('matches')}>← {t.matches}</a>
               </article>
             ) : (
-              <Calendar matches={fixtures} s={s} route={nav} />
+              <Matchday matches={fixtures} f={f} route={nav} />
             ))}
           {selected === 'season' && <Season frames={frames} route={nav} />}
           {selected === 'datacenter' && <DataCenter frames={frames} route={route} />}
@@ -660,7 +673,7 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
                 community={has('community')}
               />
             ) : (
-              <Roster frames={frames} route={route} person={person} />
+              <Roster book={b.id} frames={frames} route={route} person={person} />
             ))}
           {selected === 'club' && <GroundGuide frames={frames} route={route} />}
           {selected === 'transfers' && (
@@ -979,61 +992,6 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
     </main>
   );
 }
-function Calendar({ matches, s, route }: { matches: Match[]; s: Snapshot; route: Route }) {
-  const { fm: t } = useMessages(),
-    [q, set] = useReadingFilter('findMatch'),
-    [competition, change] = useReadingFilter('leagueFilter'),
-    [place, choose] = useReadingFilter('place'),
-    [status, switchStatus] = useReadingFilter('matchState'),
-    [video, toggle] = useReadingFilter('videoOnly');
-  const filtered = matches.filter(
-    (m) =>
-      (!competition || m.competition === competition) &&
-      (!video || !!m.video) &&
-      (!place || sideOf(m, s) === Number(place)) &&
-      (!status || (status === 'played') === (m.homeGoals != null)) &&
-      foldName([matchLabel(m), m.competition, m.day, m.stage, m.stadium].join(' ')).includes(foldName(q)),
-  );
-  return (
-    <div className="fm-card fm-stack">
-      <h2>
-        {t.matches} · {s.season}
-      </h2>
-      <div className="fm-row">
-        <input aria-label={t.search} placeholder={t.search} value={q} onChange={(e) => set(e.target.value)} />
-        <select aria-label={t.competition} value={competition} onChange={(e) => change(e.target.value)}>
-          <option value="">
-            {t.competition} · {t.all}
-          </option>
-          {[...new Set(matches.map((m) => m.competition))].map((k) => (
-            <option key={k}>{k}</option>
-          ))}
-        </select>
-        <select aria-label={t.venue} value={place} onChange={(e) => choose(e.target.value)}>
-          <option value="">
-            {t.venue} · {t.all}
-          </option>
-          <option value="0">{t.atHome}</option>
-          <option value="1">{t.onRoad}</option>
-        </select>
-        <label className="fm-check">
-          <input checked={!!video} type="checkbox" onChange={(ev) => toggle(ev.target.checked ? '1' : '')} />
-          {t.matchVideo}
-        </label>
-        <select aria-label={t.labelStatus} value={status} onChange={(e) => switchStatus(e.target.value)}>
-          <option value="">{t.all}</option>
-          <option value="played">{t.playedFM}</option>
-          <option value="upcoming">{t.upcoming}</option>
-        </select>
-      </div>
-      <small role="status">
-        {filtered.length} {t.labelOf} {matches.length}
-      </small>
-      <MatchHistory games={filtered} s={s} route={route} />
-      <MatchList matches={filtered} route={route} />
-    </div>
-  );
-}
 function Season({ frames, route }: { frames: Frame[]; route: Route }) {
   const { fm: t } = useMessages(),
     [competition, set] = useReadingFilter('leagueFilter'),
@@ -1271,12 +1229,14 @@ function Journey({ frames, route, atlas }: { frames: Frame[]; route: Route; atla
   );
 }
 function Roster({
+  book,
   frames,
   person,
   route,
 }: {
   frames: Frame[];
   route: Route;
+  book: string;
   person: (id: string) => ReactNode;
 }) {
   const { fm: t } = useMessages(),
@@ -1284,9 +1244,13 @@ function Roster({
     [group, choose] = useReadingFilter('teamFilter'),
     [watched, toggle] = useReadingFilter('watchlist'),
     [order, sort] = useReadingFilter('rosterOrder'),
+    [source, setSource] = useReadingFilter('rosterSource'),
     [cards, layout] = useReadingFilter('stickers');
   const { marked } = usePlayerMarks();
-  const s = frames.at(-1)!.data;
+  const current = frames.at(-1)!;
+  const s = current.data,
+    stats = scorebook(s);
+  const scope = stats.available.find((k) => k === source) ?? '';
   const list =
     group === 'old'
       ? Array.from(
@@ -1299,23 +1263,14 @@ function Roster({
       (!watched || marked.has(p.id)) &&
       foldName([p.name, p.position, p.role, p.id].join(' ')).includes(foldName(q)),
   );
-  const values = new Map(
-    s.stats.filter((r) => r.kind === 'league' && r.team === s.team).map((r) => [r.player, r]),
-  );
+  const values = new Map(players.map((p) => [p.id, stats.read(p.id, scope)]));
   const columns = [...new Set(s.players.flatMap((p) => Object.keys(p.attributes ?? {})))];
   const contracts = s.players.some((p) => p.wage != null || p.contract || p.value != null);
   const skillLabel = (k: string) => t[(k === 'heading' ? 'headingFM' : k) as keyof typeof t] || k;
   const metric = (id: string) => {
     const r = values.get(id);
-    return (
-      (order === 'goals'
-        ? r?.goals
-        : order === 'assists'
-          ? r?.assists
-          : order === 'rating'
-            ? r?.rating
-            : r?.minutes) ?? -1
-    );
+    const k = fields.find((key) => key === order) ?? 'minutes';
+    return r?.[k] ?? -1;
   };
   if (order)
     players.sort(
@@ -1362,19 +1317,46 @@ function Roster({
     );
 
   return (
-    <section className="fm-card fm-stack">
-      <div className="fm-row">
-        <input value={q} aria-label={t.search} placeholder={t.search} onChange={(e) => set(e.target.value)} />
+    <section className="fm-card fm-stack fm-squad">
+      <header className="fm-edition-head">
+        <div>
+          <small className="fm-kicker">
+            {clubName(s)} / {s.season}
+          </small>
+          <h2>{t.squad}</h2>
+        </div>
+        <b>{current.day}</b>
+      </header>
+      {group !== 'old' && <SquadFacts frame={current} players={players} />}
+      <div className="fm-row fm-roster-filters">
+        <input
+          value={q}
+          aria-label={t.search}
+          placeholder={t.findFootballer}
+          onChange={(e) => set(e.target.value)}
+        />
         <select aria-label={t.team} value={group} onChange={(e) => choose(e.target.value)}>
           <option value="">{t.all}</option>
           <option value="loan">{t.labelLoans}</option>
           <option value="old">{t.labelFormerPlayers}</option>
           {[...new Set(s.players.map((p) => p.group).filter(Boolean))].map((k) => (
-            <option key={k}>{k}</option>
+            <option key={k} value={k}>
+              {teamName(k, t)}
+            </option>
           ))}
         </select>
+        {group !== 'old' && stats.available.length > 0 && (
+          <select aria-label={t.competition} value={scope} onChange={(e) => setSource(e.target.value)}>
+            <option value="">{t.seasonStatsFM}</option>
+            {stats.available.map((k) => (
+              <option key={k} value={k}>
+                {sourceName(k, t)}
+              </option>
+            ))}
+          </select>
+        )}
         <select aria-label={t.metric} value={order} onChange={(e) => sort(e.target.value)}>
-          <option value="">{t.metric}</option>
+          <option value="">{t.orderFM}</option>
           <option value="name">{t.player}</option>
           {s.players.some((p) => p.contract) && <option value="contract">{t.contract}</option>}
           {s.players.some((p) => p.wage != null) && <option value="wage">{t.wages}</option>}
@@ -1384,9 +1366,9 @@ function Roster({
               {skillLabel(k)}
             </option>
           ))}
-          {(['minutes', 'rating', 'goals', 'assists'] as const).map((k) => (
+          {fields.map((k) => (
             <option key={k} value={k}>
-              {t[k]}
+              {fieldName(k, t)}
             </option>
           ))}
         </select>
@@ -1395,9 +1377,8 @@ function Roster({
           {t.watchPlayers}
         </label>
       </div>
-      {group !== 'old' && <SquadFacts frame={frames.at(-1)!} players={players} />}
       {group !== 'old' && (
-        <div className="fm-row">
+        <div className="fm-row fm-journal-tabs">
           <button type="button" className="btn small" aria-pressed={!cards} onClick={() => layout('')}>
             {t.tableView}
           </button>
@@ -1456,73 +1437,96 @@ function Roster({
           ])}
         />
       ) : cards === 'skills' && group !== 'old' && columns.length ? (
-        <Table
-          caption={t.attributes}
-          head={[t.player, t.labelPos, ...columns.map(skillLabel)]}
-          rows={players.map((p) => [
-            <span key={p.id} className="fm-row">
-              <Face player={p} />
-              {person(p.id)}
-            </span>,
-            p.position,
-            ...columns.map((k) => p.attributes?.[k]),
-          ])}
-        />
+        <SkillMatrix players={players} f={current} route={route} order={order} sort={sort} />
       ) : cards === 'plan' && group !== 'old' ? (
-        <SquadPlan frame={frames.at(-1)!} players={players} route={route} />
+        <SquadPlan frame={current} players={players} route={route} stats={stats} source={scope} />
       ) : cards === '1' && group !== 'old' ? (
-        <StickerSheet players={players} f={frames.at(-1)!} route={route} />
-      ) : (
-        <Table
-          caption={s.league ?? t.squad}
-          head={[
-            t.compare,
-            t.player,
-            t.labelPos,
-            t.team,
-            t.labelStartingEleven,
-            t.appearances,
-            t.minutes,
-            t.goals,
-            t.assists,
-            t.rating,
-            t.labelStatus,
-          ]}
-          rows={players.map((p) => {
-            const r = values.get(p.id);
-            return [
-              <input
-                type="checkbox"
-                key={p.id}
-                aria-label={t.labelCompare + ' ' + p.name + ' ' + p.id}
-                checked={selection.includes(p.id)}
-                disabled={group === 'old' || (selection.length === 3 && !selection.includes(p.id))}
-                onChange={() =>
-                  select(
-                    (selection.includes(p.id)
-                      ? selection.filter((id) => id !== p.id)
-                      : [...selection, p.id]
-                    ).join(','),
-                  )
-                }
-              />,
-              <span className="fm-row" key={p.id}>
-                <Face player={p} />
-                <Star player={p} />
-                {person(p.id)}
-              </span>,
-              p.position,
-              p.group,
-              r?.starts,
-              r?.appearances,
-              r?.minutes,
-              r?.goals,
-              r?.assists,
-              r?.rating,
-              p.status || p.loan || p.role,
-            ];
-          })}
+        <StickerSheet
+          key={JSON.stringify([book, s.club, current.season])}
+          book={book}
+          source={scope}
+          players={players}
+          f={current}
+          route={route}
+          stats={stats}
         />
+      ) : group === 'old' ? (
+        <Table
+          caption={t.labelFormerPlayers}
+          head={[t.player, t.labelPosition, t.team]}
+          rows={players.map((p) => [person(p.id), p.position, teamName(p.group, t)])}
+        />
+      ) : !players.length ? (
+        <p>{t.missing}</p>
+      ) : (
+        <div
+          className="fm-table fm-journal fm-linebook"
+          role="region"
+          tabIndex={0}
+          aria-label={t.seasonStatsFM}
+        >
+          <table>
+            <caption>
+              {t.seasonStatsFM} · {scope ? sourceName(scope, t) : t.byPlayerFM}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">{t.player}</th>
+                {fields.map((k) => (
+                  <th scope="col" key={k} aria-sort={order === k ? 'descending' : undefined}>
+                    <button type="button" onClick={() => sort(order === k ? '' : k)}>
+                      {fieldName(k, t)}
+                      {order === k ? ' ↓' : ''}
+                    </button>
+                  </th>
+                ))}
+                <th scope="col">{t.compare}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {players.map((p) => {
+                const r = values.get(p.id);
+                return (
+                  <tr key={p.id}>
+                    <th scope="row">
+                      <PlayerLine
+                        p={p}
+                        f={current}
+                        route={route}
+                        star
+                        extra={[r && sourceName(r.kind, t), p.loan ? t.loan : p.status || p.role]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      />
+                    </th>
+                    {fields.map((k) => (
+                      <td key={k} data-name={fieldName(k, t)}>
+                        <NumberCell row={r} k={k} />
+                      </td>
+                    ))}
+                    <td data-name={t.compare}>
+                      <input
+                        type="checkbox"
+                        aria-label={t.labelCompare + ' ' + p.name + ' ' + p.id}
+                        checked={selection.includes(p.id)}
+                        disabled={selection.length === 3 && !selection.includes(p.id)}
+                        onChange={() =>
+                          select(
+                            (selection.includes(p.id)
+                              ? selection.filter((id) => id !== p.id)
+                              : [...selection, p.id]
+                            ).join(','),
+                          )
+                        }
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {!players.some((p) => values.get(p.id)) && <p>{t.noStatsFM}</p>}
+        </div>
       )}
       {!!compared.length && (
         <Table
@@ -1530,10 +1534,21 @@ function Roster({
           head={[t.labelAttribute, ...compared.map((p) => p.name)]}
           rows={[
             [t.labelPosition, ...compared.map((p) => p.position)],
+            [
+              t.competition,
+              ...compared.map((p) => {
+                const row = stats.read(p.id, scope);
+                return row ? sourceName(row.kind, t) : '–';
+              }),
+            ],
             [t.role, ...compared.map((p) => p.role)],
+            ...fields.map((k) => [
+              fieldName(k, t),
+              ...compared.map((p) => value(stats.read(p.id, scope)?.[k], t.intl)),
+            ]),
             [t.contract, ...compared.map((p) => p.contract)],
             ...[...new Set(compared.flatMap((p) => Object.keys(p.attributes ?? {})))].map((k) => [
-              k,
+              attrName(k as Attribute, t),
               ...compared.map((p) => value(p.attributes?.[k], t.intl)),
             ]),
           ]}
@@ -1574,7 +1589,7 @@ function Profile({
   const { fm: t } = useMessages();
   const history = frames.flatMap((f) => {
     const p = f.data.players.find((x) => x.id === id);
-    return p ? [{ p, f, r: league(f.data, id) }] : [];
+    return p ? [{ p, f, r: league(f.data, id, p.team) }] : [];
   });
   const last = history.at(-1);
   if (!last) return <p>{t.missing}</p>;
@@ -1599,58 +1614,25 @@ function Profile({
   return (
     <div className="fm-stack">
       <PlayerControls frame={f} p={p} route={route} />
-      <article className="fm-hero fm-profile">
-        <Face player={p} frame={f} />
-        <div>
-          <small>
-            {p.position} · #{p.id} · {f.day}
-          </small>
-          <div className="fm-row">
-            <h2>{p.name}</h2>
-            <Star player={p} />
-          </div>
-          <p>
-            {[
-              p.role,
-              p.nation,
-              p.born,
-              age != null ? age + ' ' + t.labelYearsOld : null,
-              p.height && p.height + ' cm',
-              p.status,
-              p.loan,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-          <div className="fm-row">
-            {sponsors && (
-              <a className="btn" href={route('sponsors', id)}>
-                {t.sponsor} →
-              </a>
-            )}
-            {community && (
-              <a className="btn" href={route('community', id)}>
-                {t.scouts} →
-              </a>
-            )}
-          </div>
-        </div>
-      </article>
+      <div className="fm-identity-sheet">
+        <PlayerCover p={p} f={f} age={age} route={route} sponsors={sponsors} community={community} />
+        <SeasonStrip p={p} stats={scorebook(f.data)} />
+      </div>
+      <Skills p={p} prior={history.at(-2)?.p} />
       <section className="fm-card fm-stack">
         <h2>
           {t.evolution} · {f.day}
         </h2>
-        <Facts
-          items={[
-            [t.minutes, last.r?.minutes],
-            [t.goals, last.r?.goals],
-            [t.assists, last.r?.assists],
-            [t.contract, p.contract],
-            [t.marketValue, p.value],
-            [t.wages, p.wage],
-          ]}
-        />
-        <Progress history={history} route={route} id={id} />
+        {(p.contract || p.value != null || p.wage != null) && (
+          <Facts
+            items={[
+              [t.contract, p.contract],
+              [t.marketValue, p.value],
+              [t.wages, p.wage],
+            ].filter((pair): pair is [string, string | number] => pair[1] != null)}
+          />
+        )}
+        {history.some((h) => h.r) && <Progress history={history} route={route} id={id} />}
         {intervals.length > 0 && (
           <Table
             caption={t.intervals}
@@ -1667,27 +1649,33 @@ function Profile({
             ])}
           />
         )}
-        <Table
-          caption={t.labelLeagueFiguresByManager}
-          head={[t.date, t.trainer, t.club, t.minutes, t.goals, t.assists, t.rating]}
-          rows={history.map((h) => [
-            <a key={h.f.id} href={route('profiles', id, h.f)}>
-              {h.f.day}
-            </a>,
-            h.f.data.manager,
-            clubName(h.f.data),
-            h.r?.minutes,
-            h.r?.goals,
-            h.r?.assists,
-            h.r?.rating,
-          ])}
-        />
-        <Table
-          caption={t.labelCareerLatestLeagueFiguresPer}
-          head={[t.season, t.appearances, t.minutes, t.goals, t.assists]}
-          rows={[...stats].map(([k, r]) => [k, r.appearances, r.minutes, r.goals, r.assists])}
-        />
-        {f.data.history.some((r) => r.player === id) && (
+        {stats.size > 0 && (
+          <>
+            <Table
+              caption={t.labelLeagueFiguresByManager}
+              head={[t.date, t.trainer, t.club, t.minutes, t.goals, t.assists, t.rating]}
+              rows={history
+                .filter((h) => h.r)
+                .map((h) => [
+                  <a key={h.f.id} href={route('profiles', id, h.f)}>
+                    {h.f.day}
+                  </a>,
+                  h.f.data.manager,
+                  clubName(h.f.data),
+                  h.r?.minutes,
+                  h.r?.goals,
+                  h.r?.assists,
+                  h.r?.rating,
+                ])}
+            />
+            <Table
+              caption={t.labelCareerLatestLeagueFiguresPer}
+              head={[t.season, t.appearances, t.minutes, t.goals, t.assists]}
+              rows={[...stats].map(([k, r]) => [k, r.appearances, r.minutes, r.goals, r.assists])}
+            />
+          </>
+        )}
+        {f.data.history.some((r) => r.player === id && r.kind === 'league') && (
           <>
             <Table
               caption={t.labelLeagueRecordsFromTheSave}
@@ -1699,31 +1687,32 @@ function Profile({
             <small>{t.labelSomeZerosInImportedCareers} </small>
           </>
         )}
-        <Skills p={p} prior={history.at(-2)?.p} />
         {p.quote && <blockquote>{p.quote}</blockquote>}
         <URLLink href={p.clip}>Clip</URLLink>
         <p>{p.awards?.join(' · ')}</p>
       </section>
-      <section className="fm-card fm-stack">
-        <h2>{t.firstSeen}</h2>
-        {milestones(frames, id).map((m) => (
-          <a
-            key={m.kind}
-            href={route(
-              'profiles',
-              id,
-              frames.find((f) => f.id === m.frame),
-            )}
-          >
-            {m.day} · {eventName(m.kind, t)} ↗
-          </a>
-        ))}
-        {Array.from(games.values()).map(({ m, f }) => (
-          <a className="fm-line" key={m.id} href={route('matches', m.id, f)}>
-            {m.day} · {matchLabel(m)} →
-          </a>
-        ))}
-      </section>
+      {!!(milestones(frames, id).length || games.size) && (
+        <section className="fm-card fm-stack">
+          <h2>{t.firstSeen}</h2>
+          {milestones(frames, id).map((m) => (
+            <a
+              key={m.kind}
+              href={route(
+                'profiles',
+                id,
+                frames.find((f) => f.id === m.frame),
+              )}
+            >
+              {m.day} · {eventName(m.kind, t)} ↗
+            </a>
+          ))}
+          {Array.from(games.values()).map(({ m, f }) => (
+            <a className="fm-line" key={m.id} href={route('matches', m.id, f)}>
+              {m.day} · {matchLabel(m)} →
+            </a>
+          ))}
+        </section>
+      )}
     </div>
   );
 }

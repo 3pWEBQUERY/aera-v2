@@ -59,6 +59,8 @@ Ovateo liefert 106 Stadionfotos von Wikimedia Commons selbst aus. Das [Verzeichn
 
 Das Paket gleicht das Heimstadion mit der Stadion- und der Vereinskennung ab. Für Auswärtsspiele müssen Stadionkennung und Heimverein zusammenpassen. Unter **Verein / Stadion** lässt sich die automatische Ergänzung je Ausgabe abschalten. Die Freigaben für Verein und Spiele gelten auch für das Paket. Es erfordert keine Änderungen am Spiel.
 
+In der privaten Vorschau eines unveröffentlichten Entwurfs erscheint **Spielerfotos testen**, wenn weitere eindeutige Treffer vorliegen. Damit siehst du die Fotos im Heft mit Bildnachweisen. Eigene Fotos haben Vorrang. Der Test ändert weder den Entwurf noch die öffentliche Ansicht. Wähle die gewünschten Fotos im Studio aus und speichere die Auswahl, wenn du sie übernehmen möchtest.
+
 ### FM27 auf dem Mac · Bilder automatisch zuordnen
 
 1. Speichere deine Karriere und warte, bis FM den Schreibvorgang abgeschlossen hat. Starte **Bilder aktualisieren.command** im Ordner `~/Library/Application Support/Ovateo/Vereinsheft`. Den Pfad kannst du im Finder mit **⇧⌘G** öffnen.
@@ -97,6 +99,14 @@ Unter **Redaktion → Analyse · Managerspiel** kannst du Datencenter, Entwicklu
 - Unter **Privater Kurzblick** bleibt die Datei lokal. Die Auswahl zeigt die letzten fünf erfassten Partien, die Ligaposition und eine durchsuchbare Liste der Spieler mit Ligawerten. Bei langen Listen schränkt die Suche die ersten 80 sichtbaren Zeilen ein. Erst die ausdrückliche Bestätigung speichert das bereinigte Paket im Konto. Der nächste bestätigte Stand ersetzt es. Export und Löschen sind dort verfügbar. Das Paket ist unabhängig von den öffentlichen Karrieren.
 - In der Chronik führen nummerierte Kartenpunkte zu den einzelnen Stationen. Bei einer Rückkehr zum selben Verein bleiben die Zeiträume getrennt. Die Trainerbilanz zeigt nur Zuwächse zwischen vergleichbaren Ligaständen. Unbekannte Anfangswerte oder zurückgesetzte Zähler bleiben unberücksichtigt.
 - Bei langen Pokalverläufen führen **Frühere Runden** und **Spätere Runden** zum nächsten Abschnitt. In den Saisonwertungen verlinken die Punkte auf die zugehörigen Runden. Ein Gleichstand teilt den Rang. Persönliche Zitate für Zeitung und Stream kannst du getrennt erlauben und widerrufen.
+
+### Kader, Spielerakten und Matchcenter
+
+- Im **Entwicklungscenter** siehst du beim ersten Stand die aktuellen Werte und die drei Bestplatzierten. Für Veränderungen braucht es vergleichbare Angaben in mehreren Ständen. Verliehene Spieler bleiben dabei, wenn der Stammverein im Spielstand belegt ist.
+- Im **Kader** siehst du je Spieler Einsätze, Startelf, Minuten, Tore, Vorlagen und Note. Die Quelle steht beim Spielernamen. Die **Saisonwerte** bevorzugen die Gesamtzeile mit Einsätzen für die jeweilige Mannschaft, dann einzelne Wettbewerbe. Wähle zum direkten Vergleich einen bestimmten Wettbewerb. Liga, Pokal und Testspiele werden nie zur Gesamtzeile addiert. Die Spielerakte zeigt die vorhandenen Zeilen einzeln. Spielberichte liefern eine eigene Auswertung, falls die FM-Saisonzeile fehlt. Ein Strich steht für eine fehlende Angabe, eine Null für einen belegten Wert.
+- **Öffentliche Attribute** vergleicht die freigegebenen Stärken. Öffne einen Namen für das persönliche Profil und die einzelnen Werte. Freigegebene Fotos erscheinen in den Übersichten, in der Akte und auf den Karten. Fehlt ein Foto, trägt das Trikot die Initialen.
+- Unter **Sammelkarten** kannst du die Karten umdrehen und deinem Album hinzufügen. **Noch offen** zeigt die fehlenden Karten. Der Browser speichert die Sammlung auf diesem Gerät getrennt nach Heft, Verein und Saison. Wenn du die Websitedaten löschst, wird auch das Album zurückgesetzt.
+- Im **Matchcenter** wählst du die erste Mannschaft, eine weitere Mannschaft oder alle zusammen. Nutze die Filter für Wettbewerb, Spielort, Status und Video. Ein Klick auf eine Partie öffnet den Spielbericht. Bei Wettbewerben ohne importierten Namen steht die FM-Kennung.
 
 ### Durch das Vereinsheft blättern
 

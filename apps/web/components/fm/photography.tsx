@@ -165,7 +165,15 @@ export function useGround(f: Frame) {
     capacity: g?.capacity ?? (visible ? c?.stadiumCapacity : undefined) ?? (sample ? 6400 : undefined),
   };
 }
-export function Face({ player, frame }: { player: Pick<Player, 'name' | 'id' | 'position'>; frame?: Frame }) {
+export function Face({
+  player,
+  frame,
+  fallback,
+}: {
+  player: Pick<Player, 'name' | 'id' | 'position'>;
+  frame?: Frame;
+  fallback?: ReactNode;
+}) {
   const { demo, current, images } = useContext(Pictures);
   const issue = frame ?? current;
   const [failed, fail] = useState('');
@@ -206,14 +214,16 @@ export function Face({ player, frame }: { player: Pick<Player, 'name' | 'id' | '
           }
         />
       ) : (
-        <span>
-          {player.name
-            .trim()
-            .split(/\s+/)
-            .slice(0, 2)
-            .map((n) => n.charAt(0))
-            .join('')}
-        </span>
+        (fallback ?? (
+          <span>
+            {player.name
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((n) => n.charAt(0))
+              .join('')}
+          </span>
+        ))
       )}
     </span>
   );

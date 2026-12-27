@@ -67,6 +67,8 @@ export default async function Page({
       notFound();
     q.set(k, v);
   }
+  if (q.has('preview') && q.has('draft') && textParam(query.proof) === 'portraits')
+    q.set('proof', 'portraits');
   const view = await serverApi<Magazine>('/fm/read?' + q, 'null');
   if (!view) notFound();
   const user = await getUser();

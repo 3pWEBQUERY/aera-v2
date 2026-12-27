@@ -20,12 +20,13 @@ import type { DbLike, fm_entries, fm_rounds, fm_seats, Prisma } from '@aera/db';
 import { hasAnalyticsConsent } from '../consent';
 import { notFound } from '../problem';
 import { historySlice, lineupHistory } from './history';
-import { teamImages } from './team-art';
+import { matchTeam, teamImages } from './team-art';
 import {
   bookView,
   byDate,
   date,
   filterFrame,
+  frame as snapshotFrame,
   offers,
   publicBook,
   retainedProducts,
@@ -226,6 +227,7 @@ export async function magazine(
     share?: string;
     preview?: string;
     draft?: string;
+    proof?: 'portraits';
     season?: string;
     vs?: string;
     history?: Section | 'development' | 'datacenter';
@@ -769,6 +771,30 @@ export async function magazine(
       data: locked.map((l) => ({ user_id: user, book_id, episode: l.issue })),
       skipDuplicates: true,
     });
+  // A proof belongs to this editor's current, unreleased draft only. The normal
+  // guest projection, saved selection, PDFs and earlier snapshots stay unchanged.
+  let portraitProof: Magazine['portraitProof'];
+  const issue = current.at(-1);
+  if (
+    query.preview &&
+    query.draft &&
+    !retained &&
+    issue?.id === query.draft &&
+    !issue.release_at &&
+    !issue.withdrawn_at &&
+    issue.data.players.length
+  ) {
+    const row = records.find((r) => r.id === issue.id);
+    const available = new Set(issue.data.players.map((p) => p.id));
+    for (const p of issue.editorial.portraits ?? []) available.delete(p.player);
+    for (const p of issue.teamMatches ?? []) if (p.player) available.delete(p.player);
+    const suggestions =
+      row && matchTeam(snapshotFrame(row).data)?.filter((p) => p.player && available.has(p.player));
+    if (suggestions?.length) {
+      portraitProof = { count: suggestions.length, active: query.proof === 'portraits' };
+      if (portraitProof.active) issue.teamMatches = [...(issue.teamMatches ?? []), ...suggestions];
+    }
+  }
   const settings: Reader | null = reader
     ? { episode: reader.episode, saved: reader.saved, topics: reader.topics, favorite: reader.favorite }
     : null;
@@ -779,6 +805,7 @@ export async function magazine(
     sources,
     frames: current,
     teamImages: teamImages([...frames, comparison]),
+    portraitProof,
     comparison,
     lineupPool: pool?.view(),
     earlier: earlier.length ? earlier : undefined,

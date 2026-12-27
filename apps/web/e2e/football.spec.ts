@@ -1161,6 +1161,14 @@ test('Vereinsheft · Karriere, Spielersuche, Datencenter und Entwicklungscenter'
   await expectAccessible(page);
   await ui.getByRole('button', { name: 'Sammelkarten', exact: true }).click();
   await expect(ui.locator('.fm-sticker').first()).toBeVisible();
+  const card = ui.locator('.fm-foil').first();
+  await card.getByRole('button', { name: /Ins Album/ }).click();
+  await card.getByRole('button', { name: /Rückseite/ }).click();
+  await expect(card.locator('.fm-card-reverse')).toContainText('Einsätze');
+  await page.reload();
+  await ui.getByRole('button', { name: 'Im Album', exact: true }).click();
+  await expect(ui.locator('.fm-foil')).toHaveCount(1);
+  await expect(card).toHaveAttribute('data-collected', 'true');
   await expectAccessible(page);
   await ui.getByRole('button', { name: 'Verträge', exact: true }).click();
   await expect(ui.getByRole('table', { name: 'Verträge' })).toContainText('2029-06-01');
@@ -1405,6 +1413,22 @@ test('FM27-Bildvorschläge, Bildnachweise und die getrennte Auswahl für Verein 
     generated: true,
   });
   const { id: stand } = await edit({ op: 'import', book, packet, episode: 8, confirm: true });
+  const draft =
+    '/c/' +
+    handle +
+    '/vereinsheft/heimspiel?preview=guest&draft=' +
+    stand +
+    '&stand=' +
+    stand +
+    '&section=development';
+  await page.goto(draft);
+  const portraits = page.locator('.fm-progress-table .fm-face img');
+  await expect(portraits).toHaveCount(0);
+  await page.getByRole('link', { name: /Spielerfotos testen/ }).click();
+  await expect(portraits).toHaveCount(1);
+  await expect(portraits.first()).toHaveAttribute('src', /^data:image\/webp/);
+  await page.getByRole('link', { name: 'Nur freigegebene Bilder' }).click();
+  await expect(portraits).toHaveCount(0);
   await page.goto('/studio/vereinsheft?book=' + book + '&view=photos');
   const ui = page.locator('.fm'),
     desk = ui.locator('.fm-desk');
@@ -1527,4 +1551,65 @@ test('Karrierekarte ohne manuelle Koordinaten und Trainerstab eines Altimports i
   await staff.getByRole('searchbox').fill('physio');
   await expect(staff.locator('li')).toHaveCount(1);
   await expect(staff.locator('li')).toContainText('Lou Berg');
+});
+
+test('Einsätze der Reserve aus Testspielen, Attributansicht und Mannschaftsfilter im Matchcenter', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const edit = (body: object) => send(page, 'POST', '/fm/studio', body);
+  await edit({ op: 'enable', enabled: true });
+  const { id: book } = await edit({ op: 'book', input: { title: 'Im Training', slug: 'training' } });
+  const packet = season();
+  const player = packet.players[0]!;
+  player.team = 'reserve';
+  player.group = 'U21';
+  Object.assign(player.attributes!, { reflexes: 17, stamina: 10 });
+  packet.stats.push({
+    player: player.id,
+    team: 'reserve',
+    kind: 'non_competitive',
+    minutes: 90,
+    appearances: 1,
+    starts: 1,
+    rating: 7.3,
+    goals: 0,
+    assists: 0,
+  });
+  const m = packet.matches[0]!;
+  packet.matches.push({
+    ...m,
+    id: 'friendly',
+    homeId: 'reserve',
+    competition: 'Testspiel',
+    events: [],
+    performances: [],
+    homeGoals: 0,
+    awayGoals: 0,
+  });
+  const { id } = await edit({ op: 'import', book, packet, episode: 8, confirm: true });
+  const base =
+    '/c/' + handle + '/vereinsheft/training?preview=guest&draft=' + id + '&stand=' + id + '&section=';
+  await page.goto(base + 'squad');
+  const row = page.locator('.fm-linebook tbody tr').first();
+  await expect(row).toContainText('Testspiele');
+  await expect(row.locator('[data-name="Einsätze"]')).toHaveText('1');
+  await expect(row.locator('[data-name="Minuten"]')).toHaveText('90');
+  await expect(row.locator('[data-name="Tore"]')).toHaveText('0');
+  await row.getByRole('link').first().click();
+  await expect(page.locator('.fm-season-strip')).toContainText('Testspiele');
+  await expect(page.locator('.fm-season-strip')).toContainText('7.3');
+  await expect(page.locator('.fm-skill-chart')).toBeVisible();
+  await expectAccessible(page);
+  await page.goto(base + 'matches');
+  await expect(page.locator('.fm-fixture-line')).toHaveCount(1);
+  await page.locator('.fm-matchday select').first().selectOption('reserve');
+  await expect(page.locator('.fm-fixture-line')).toContainText('0 : 0');
+  await page.locator('.fm-fixture-line').click();
+  await expect(page.locator('.fm-match-ticket')).toContainText('0 : 0');
+  await page.goBack();
+  await expect(page.locator('.fm-matchday select').first()).toHaveValue('reserve');
+  await expectAccessible(page);
 });

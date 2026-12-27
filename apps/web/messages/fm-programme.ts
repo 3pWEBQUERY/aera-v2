@@ -1,4 +1,50 @@
 export const programmeLabels = {
+  birthDateFM: 'Geboren|Born|Nacimiento|Naissance|Nascita|Geboren|Nascimento',
+  proofFM:
+    'Spielerfotos testen|Preview player photos|Probar fotos|Aperçu des portraits|Prova le foto|Spelersfoto’s bekijken|Pré-visualizar retratos',
+  endProofFM:
+    'Nur freigegebene Bilder|Approved images only|Solo fotos aprobadas|Images approuvées uniquement|Solo immagini approvate|Alleen goedgekeurde foto’s|Só imagens aprovadas',
+  proofNoticeFM:
+    'Private Bildvorschau · Auswahl nicht gespeichert|Private photo preview · selection not saved|Vista privada · selección sin guardar|Aperçu privé · sélection non enregistrée|Anteprima privata · scelta non salvata|Privévoorbeeld · keuze niet opgeslagen|Pré-visualização privada · seleção não guardada',
+  friendlyFM: 'Testspiele|Friendlies|Amistosos|Amicaux|Amichevoli|Oefenduels|Amigáveis',
+  continentalFM: 'Kontinental|Continental|Continental|Continental|Continentale|Continentaal|Continental',
+  cupFM: 'Pokal|Cup|Copa|Coupe|Coppa|Beker|Taça',
+  nationalFM: 'Länderspiele|Internationals|Selección|Sélection|Nazionale|Interlands|Seleção',
+  overallFM: 'Gesamt (FM)|Overall (FM)|Total (FM)|Total (FM)|Totale (FM)|Totaal (FM)|Total (FM)',
+  reportsFM:
+    'Erfasste Spielberichte|Recorded match reports|Informes registrados|Rapports disponibles|Rapporti registrati|Wedstrijdverslagen|Relatórios disponíveis',
+  byPlayerFM: 'Je Spieler|Per player|Por jugador|Par joueur|Per giocatore|Per speler|Por jogador',
+  seasonStatsFM:
+    'Saisonwerte|Season stats|Cifras de temporada|Stats de saison|Dati stagionali|Seizoenscijfers|Dados da época',
+  snapshotFM:
+    'Aktueller Stand|Current snapshot|Estado actual|Situation actuelle|Situazione attuale|Huidige stand|Situação atual',
+  nextSaveFM:
+    'Beim nächsten Import siehst du, wie sich die Werte verändern.|Your next import will show how these values change.|La próxima importación mostrará los cambios.|Le prochain import montrera les changements.|La prossima importazione mostrerà le variazioni.|Na de volgende import zie je de veranderingen.|A próxima importação mostra as alterações.',
+  ratingScaleFM:
+    'Skala von 1 bis 20|Scale of 1 to 20|Escala de 1 a 20|Échelle de 1 à 20|Scala da 1 a 20|Schaal van 1 tot 20|Escala de 1 a 20',
+  flipFM: 'Rückseite|Back of card|Reverso|Verso|Retro|Achterkant|Verso',
+  frontFM: 'Vorderseite|Front of card|Anverso|Recto|Fronte|Voorkant|Frente',
+  collectFM:
+    'Ins Album|Add to album|Al álbum|Ajouter à l’album|Aggiungi all’album|In album|Adicionar ao álbum',
+  ownedFM: 'Im Album|In album|En el álbum|Dans l’album|Nell’album|In album bewaard|No álbum',
+  missingCardsFM: 'Noch offen|Still missing|Faltan|Manquantes|Mancanti|Nog te verzamelen|Em falta',
+  albumFM:
+    'Mein Album auf diesem Gerät|My album on this device|Mi álbum en este dispositivo|Mon album sur cet appareil|Il mio album su questo dispositivo|Mijn album op dit apparaat|O meu álbum neste dispositivo',
+  albumTempFM:
+    'Nur bis zum Schließen dieser Seite gespeichert.|Saved only until you close this page.|Solo hasta cerrar la página.|Enregistré jusqu’à la fermeture de la page.|Solo fino alla chiusura della pagina.|Alleen tot je deze pagina sluit.|Só até fechar a página.',
+  cleanDrawFM: 'Remis|Draws|Empates|Nuls|Pareggi|Gelijk|Empates',
+  noStatsFM:
+    'Keine Einsatzdaten für diese Auswahl.|No appearance data for this selection.|Sin datos para esta selección.|Aucune donnée pour cette sélection.|Nessun dato per questa selezione.|Geen cijfers voor deze selectie.|Sem dados para esta seleção.',
+  firstTeamFM:
+    'Erste Mannschaft|First team|Primer equipo|Équipe première|Prima squadra|Eerste elftal|Equipa principal',
+  viewPlayerFM:
+    'Zur Spielerakte|View profile|Ver perfil|Voir la fiche|Vedi profilo|Profiel bekijken|Ver perfil',
+  roleTopFM:
+    'Stärkste Attribute|Top attributes|Mejores atributos|Points forts|Attributi migliori|Beste eigenschappen|Melhores atributos',
+  profileStatsFM:
+    'Leistungsbilanz|Performance record|Rendimiento|Bilan sportif|Rendimento|Prestaties|Desempenho',
+  orderFM: 'Sortieren nach|Sort by|Ordenar por|Trier par|Ordina per|Sorteer op|Ordenar por',
+  noValueFM: 'Keine Angabe|Not recorded|Sin datos|Non renseigné|Nessun dato|Geen gegevens|Sem dados',
   coachingFM: 'Training|Coaching|Entrenamiento|Entraînement|Allenamento|Training|Treino',
   medicineFM:
     'Medizin & Fitness|Medical & fitness|Salud y preparación|Santé et forme|Salute e forma|Gezondheid en fitheid|Saúde e condição',

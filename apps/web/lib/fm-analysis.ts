@@ -190,16 +190,15 @@ export function development(frames: Frame[], metric: Growth) {
   const end = frames.at(-1)!;
   const leagueRows = leagueMetric(metric) ? frames.map((f) => rows(f.data)) : [];
   const sameSeason = leagueRows.length > 0 && spell(frames).length === frames.length;
-  const series = frames.map(
-    (f) =>
-      new Map(
-        f.editorial.sections.includes('profiles')
-          ? f.data.players
-              .filter((p) => p.team === f.data.team || p.club === f.data.club)
-              .map((p) => [p.id, p])
-          : [],
-      ),
-  );
+  const series = frames.map((f) => {
+    const parent = f.data.clubs.find((c) => c.id === f.data.club)?.name;
+    const players = f.editorial.sections.includes('profiles') ? f.data.players : [];
+    return new Map(
+      players
+        .filter((p) => p.team === f.data.team || p.club === f.data.club || (!!parent && p.loan === parent))
+        .map((p) => [p.id, p]),
+    );
+  });
   if (!end.editorial.sections.includes('profiles')) return [];
   return [...series.at(-1)!.values()]
     .map((player) => {

@@ -43,23 +43,6 @@ export function PlayerCard({
     </article>
   );
 }
-export function StickerSheet({ players, f, route }: { players: Player[]; f: Frame; route: Route }) {
-  const [max, more] = useState(24);
-  return (
-    <>
-      <div className="fm-stickers">
-        {players.slice(0, max).map((p) => (
-          <PlayerCard key={p.id} p={p} f={f} route={route} summary={p.nation || p.group} />
-        ))}
-      </div>
-      {players.length > max && (
-        <button className="btn" onClick={() => more(max + 24)}>
-          + {Math.min(24, players.length - max)}
-        </button>
-      )}
-    </>
-  );
-}
 export function Favourites({ frames, route }: Props) {
   const { fm: t } = useMessages();
   const picks = new Map<string, { p: Player; f: Frame }>();

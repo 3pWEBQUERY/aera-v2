@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { viewEnabled, type Frame, type Player } from '@aera/core/fm';
+import { viewEnabled, positionUnit, type Frame, type Player } from '@aera/core/fm';
 import {
   attributes,
   development,
@@ -15,9 +15,11 @@ import {
   type Route,
 } from '@/lib/fm-analysis';
 import { useMessages } from '../i18n';
+import { scorebook, strongest } from '@/lib/fm-scorebook';
+import { Portrait, PlayerLine, sourceName, attrName, teamName } from './player-print';
 import { Face } from './photography';
 import { clubName } from './common';
-import { Star, usePlayerMarks } from './navigation';
+import { usePlayerMarks } from './navigation';
 import { useReadingFilter } from './reading';
 
 type Props = { frames: Frame[]; route: Route };
@@ -93,7 +95,17 @@ export function Leaders({ frame, route }: Current) {
   );
 }
 
-function Team({ players, group, set }: { players: Player[]; group: string; set: (v: string) => void }) {
+function Team({
+  players,
+  group,
+  set,
+  loans,
+}: {
+  players: Player[];
+  group: string;
+  set: (v: string) => void;
+  loans?: boolean;
+}) {
   const { fm: t } = useMessages();
   const labels = [...new Set(players.flatMap((p) => (p.group ? [p.group] : [])))];
   return (
@@ -101,8 +113,11 @@ function Team({ players, group, set }: { players: Player[]; group: string; set: 
       {t.team}
       <select value={group} onChange={(e) => set(e.target.value)}>
         <option value="">{t.all}</option>
+        {loans && players.some((p) => p.loan) && <option value="loan">{t.labelLoans}</option>}
         {labels.map((g) => (
-          <option key={g}>{g}</option>
+          <option key={g} value={g}>
+            {teamName(g, t)}
+          </option>
         ))}
       </select>
     </label>
@@ -547,12 +562,14 @@ function Race({
             aria-pressed={r === active}
             onClick={() => highlight(r.player.id)}
           >
-            <span aria-hidden="true">●</span> {r.player.name} · {delta(data[i]![slot], t)}
+            <Portrait p={r.player} f={frames.at(-1)!} /> <span aria-hidden="true">●</span> {r.player.name} ·{' '}
+            {delta(data[i]![slot], t)}
           </button>
         ))}
       </div>
       <div className="fm-inset" aria-live="polite">
         <div className="fm-row">
+          <Portrait p={active.player} f={frames.at(-1)!} />
           <strong>
             {active.player.name} · #{active.player.id}
           </strong>
@@ -635,11 +652,13 @@ export function Development({ frames, route }: Props) {
   const filtered = all.filter(
     ({ player: p }) =>
       (!saved || marked.has(p.id)) &&
-      (!group || p.group === group) &&
+      (!group || (group === 'loan' ? p.loan : p.group === group)) &&
       (!cohort || p.born?.startsWith(cohort)) &&
       foldName([p.name, p.id, p.position].join(' ')).includes(foldName(q)),
   );
-  const list = filtered.filter((r) => !sign || (r.change != null && Math.sign(r.change) === Number(sign)));
+  const list = filtered.filter(
+    (r) => source.length === 1 || !sign || (r.change != null && Math.sign(r.change) === Number(sign)),
+  );
   const options = list.filter((r) => r.change != null);
   const series = selected
     ? selected
@@ -648,15 +667,25 @@ export function Development({ frames, route }: Props) {
         .slice(0, 4)
     : options.slice(0, 3);
   const ids = series.map((r) => r.player.id);
+  const stats = useMemo(() => scorebook(frame.data), [frame.data]);
+  const first = source.length === 1;
+  const highlights = list
+    .filter((r) => r.finish != null)
+    .sort((a, b) => b.finish! - a.finish!)
+    .slice(0, 3);
+  const rank = first ? list.slice().sort((a, b) => (b.finish ?? -Infinity) - (a.finish ?? -Infinity)) : list;
   return (
     <>
-      <section className="fm-card fm-stack">
-        <div>
-          <small>
-            {clubName(frame.data)} · {source[0]!.day} – {frame.day}
-          </small>
-          <h2>{t.development}</h2>
-        </div>
+      <section className="fm-card fm-stack fm-growth">
+        <header className="fm-edition-head">
+          <div>
+            <small className="fm-kicker">
+              {clubName(frame.data)} / {frame.season}
+            </small>
+            <h2>{t.development}</h2>
+          </div>
+          <b>{first ? frame.day : source[0]!.day + ' – ' + frame.day}</b>
+        </header>
         <div className="fm-controls">
           <label>
             {t.periodFM}
@@ -666,7 +695,7 @@ export function Development({ frames, route }: Props) {
               <option value="station">{t.sinceStart}</option>
             </select>
           </label>
-          <Team players={all.map((r) => r.player)} group={group} set={setGroup} />
+          <Team players={all.map((r) => r.player)} group={group} set={setGroup} loans />
           <label>
             {t.metric}
             <select value={metric} onChange={(e) => setKey(e.target.value)}>
@@ -702,77 +731,169 @@ export function Development({ frames, route }: Props) {
             {t.watchPlayers}
           </label>
         </div>
-        <div className="fm-row fm-trends">
-          {(['', '1', '0', '-1'] as const).map((v, i) => (
-            <button
-              className="btn small"
-              key={v}
-              type="button"
-              aria-pressed={v === sign}
-              onClick={() => setSign(v)}
-            >
-              {[t.all, t.growing, t.stableFM, t.falling][i]} ·{' '}
-              {filtered.filter((r) => !v || (r.change != null && Math.sign(r.change) === Number(v))).length}
-            </button>
-          ))}
-        </div>
-        {!all.some((r) => r.change != null) && <p>{t.twoRequired}</p>}
-        <Race rows={series} frames={source} route={route} metric={metric} />
+        {first ? (
+          <>
+            <div className="fm-line">
+              <strong>
+                {t.snapshotFM} · {growthLabel(metric, t)}
+              </strong>
+              <small>{t.nextSaveFM}</small>
+            </div>
+            <div className="fm-growth-leads">
+              {highlights.map(({ player: p, finish }, i) => (
+                <a key={p.id} data-unit={positionUnit(p)} href={route('profiles', p.id, frame)}>
+                  <span aria-hidden="true">0{i + 1}</span>
+                  <Portrait p={p} f={frame} />
+                  <div>
+                    <strong>{p.name}</strong>
+                    <small>{[p.position, teamName(p.group, t)].filter(Boolean).join(' · ')}</small>
+                  </div>
+                  <b>{num(finish, t)}</b>
+                </a>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="fm-row fm-trends">
+              {(['', '1', '0', '-1'] as const).map((v, i) => (
+                <button
+                  className="btn small"
+                  key={v}
+                  type="button"
+                  aria-pressed={v === sign}
+                  onClick={() => setSign(v)}
+                >
+                  {[t.all, t.growing, t.stableFM, t.falling][i]} ·{' '}
+                  {
+                    filtered.filter((r) => !v || (r.change != null && Math.sign(r.change) === Number(v)))
+                      .length
+                  }
+                </button>
+              ))}
+            </div>
+            {!all.some((r) => r.change != null) && <p>{t.twoRequired}</p>}
+            <Race rows={series} frames={source} route={route} metric={metric} />
+          </>
+        )}
       </section>
       <section className="fm-card fm-stack">
         <h2>
           {t.player} · {list.length}
         </h2>
-        <small>
-          {t.lineChoice} · {t.excludedFM} {list.length - options.length}
-        </small>
+        {!first && (
+          <small>
+            {t.lineChoice} · {t.excludedFM} {list.length - options.length}
+          </small>
+        )}
         {list.length ? (
-          <div className="fm-table" tabIndex={0} role="region" aria-label={t.development}>
+          <div
+            className="fm-table fm-journal fm-progress-table"
+            tabIndex={0}
+            role="region"
+            aria-label={t.development}
+          >
             <table>
               <caption>{growthLabel(metric, t)}</caption>
               <thead>
                 <tr>
-                  {[t.trendLabel, t.player, 'Δ', source[0]!.day, frame.day, t.team, t.birthYear].map(
-                    (s, i) => (
-                      <th scope="col" key={i}>
-                        {s}
-                      </th>
-                    ),
-                  )}
+                  {(first
+                    ? [t.player, t.snapshotFM, t.roleTopFM, t.appearances, t.minutes, t.birthYear]
+                    : [t.player, t.trendLabel, 'Δ', source[0]!.day, frame.day, t.birthYear]
+                  ).map((s, i) => (
+                    <th scope="col" key={i}>
+                      {s}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {list.map(({ player: p, change, start, finish }) => {
+                {rank.map(({ player: p, change, start, finish, values }) => {
+                  const r = stats.read(p.id),
+                    best = strongest(p)[0];
+                  const max = Math.max(1, ...values.map((v) => v ?? 0)),
+                    min = Math.min(...values.map((v) => v ?? max));
                   const checked = ids.includes(p.id);
                   return (
-                    <tr key={p.id}>
-                      <td>
-                        <input
-                          type="checkbox"
-                          aria-label={t.trendLabel + ' · ' + p.name + ' #' + p.id}
-                          checked={checked}
-                          disabled={change == null || (!checked && ids.length >= 4)}
-                          onChange={() =>
-                            select(
-                              (checked ? ids.filter((id) => id !== p.id) : [...ids, p.id]).join(',') || '-',
-                            )
-                          }
+                    <tr key={p.id} data-selected={checked || undefined}>
+                      <th scope="row">
+                        <PlayerLine
+                          p={p}
+                          f={frame}
+                          route={route}
+                          star
+                          extra={first && r ? sourceName(r.kind, t) : undefined}
                         />
-                      </td>
-                      <td>
-                        <span className="fm-row">
-                          <Star player={p} />
-                          <Person player={p} frame={frame} route={route} />
-                        </span>
-                      </td>
-                      <td>
-                        <strong data-trend={change != null ? Math.sign(change) : 0}>
-                          {delta(change, t)}
-                        </strong>
-                      </td>
-                      <td>{source.length === 1 ? '–' : num(start, t)}</td>
-                      <td>{num(finish, t)}</td>
-                      <td>{p.group ?? p.position ?? '–'}</td>
+                      </th>
+                      {first ? (
+                        <>
+                          <td>
+                            <strong>{num(finish, t)}</strong>
+                          </td>
+                          <td>
+                            {best ? (
+                              <span className="fm-best">
+                                {attrName(best, t)} <b>{p.attributes![best]}</b>
+                              </span>
+                            ) : (
+                              '–'
+                            )}
+                          </td>
+                          <td>{num(r?.appearances, t)}</td>
+                          <td>{num(r?.minutes, t)}</td>
+                        </>
+                      ) : (
+                        <>
+                          <td>
+                            <div className="fm-trace">
+                              <input
+                                type="checkbox"
+                                aria-label={t.trendLabel + ' · ' + p.name + ' #' + p.id}
+                                checked={checked}
+                                disabled={change == null || (!checked && ids.length >= 4)}
+                                onChange={() =>
+                                  select(
+                                    (checked ? ids.filter((id) => id !== p.id) : [...ids, p.id]).join(',') ||
+                                      '-',
+                                  )
+                                }
+                              />
+                              {change != null && (
+                                <svg
+                                  aria-hidden="true"
+                                  width="70"
+                                  height="26"
+                                  viewBox="0 0 70 26"
+                                  data-trend={Math.sign(change)}
+                                >
+                                  <path
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    fill="none"
+                                    d={values
+                                      .map((v, i) =>
+                                        v == null
+                                          ? ''
+                                          : (values[i - 1] == null ? 'M' : 'L') +
+                                            (3 + (64 * i) / (values.length - 1)) +
+                                            ',' +
+                                            (max === min ? 13 : 23 - (20 * (v - min)) / (max - min)),
+                                      )
+                                      .join(' ')}
+                                  />
+                                </svg>
+                              )}
+                            </div>
+                          </td>
+                          <td>
+                            <strong data-trend={change != null ? Math.sign(change) : 0}>
+                              {delta(change, t)}
+                            </strong>
+                          </td>
+                          <td>{num(start, t)}</td>
+                          <td>{num(finish, t)}</td>
+                        </>
+                      )}
                       <td>{p.born?.slice(0, 4) ?? '–'}</td>
                     </tr>
                   );
