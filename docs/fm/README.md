@@ -61,6 +61,24 @@ Das Paket gleicht das Heimstadion mit der Stadion- und der Vereinskennung ab. F�
 
 In der privaten Vorschau eines unveröffentlichten Entwurfs erscheint **Spielerfotos testen**, wenn weitere eindeutige Treffer vorliegen. Damit siehst du die Fotos im Heft mit Bildnachweisen. Eigene Fotos haben Vorrang. Der Test ändert weder den Entwurf noch die öffentliche Ansicht. Wähle die gewünschten Fotos im Studio aus und speichere die Auswahl, wenn du sie übernehmen möchtest.
 
+### Profilhintergründe
+
+Öffne **Studio → Vereinsheft → Bilder → Profilhintergründe** und wähle die Ausgabe. Bestehende Hefte starten ohne Hintergrund. Eine Änderung wird erst mit **Speichern** übernommen. Prüfe den Entwurf vor der getrennten Veröffentlichung.
+
+1. Unter **Standard für den Kader** wählst du Blau, Bronze, Silber, Gold, Rot oder **Ohne**. Bis zu fünf eigene Motive lassen sich wie andere öffentliche Bilder hochladen. Verwende nur Bilder mit Veröffentlichungsrechten. Freigestellte Porträts mit Transparenz lassen besonders viel vom Motiv erkennen. Bei Fotos mit festem Hintergrund blendet Ovateo die Ränder weich aus. Die Originaldateien bleiben erhalten.
+2. Suche einen Spieler über Namen oder Kennung. **Nur für diesen Spieler** setzt die persönliche Auswahl fest. Auch **Ohne** hat Vorrang vor jeder Regel. **Automatisch** hebt diese Ausnahme auf. Fehlt ein Foto, bleibt das Motiv hinter dem Trikot oder den Initialen sichtbar.
+3. Lege bis zu 16 **Automatische Regeln** an. Bestimme Wettbewerb, Kennzahl, Mindestwert und Hintergrund. Der Grenzwert zählt mit. Die erste passende Regel gewinnt. Über die Pfeile änderst du die Reihenfolge. Die Vorschau nennt die entscheidende Regel und den erreichten Wert. **Zugewiesen** zählt die tatsächlich ausgewählten Spieler. Trifft keine Regel zu, gilt der Standard.
+4. **Saisonhöhepunkte** vergibt in dieser Reihenfolge Rot ab zehn Toren, Blau ab acht Vorlagen, Gold ab 25, Silber ab zehn und Bronze ab einem Einsatz. **Stufen nach Einsätzen** nutzt 100, 200, 300 und 500 belegte Ligaeinsätze für Bronze, Silber, Gold und Blau. Die Idee der gestaffelten Spielerporträts stammt aus [Jonukas Skin Enhanced](https://skin.jonukas.de/de/changelog/). Ovateo berechnet die Stufen eigenständig aus dem Import. Du kannst alle Werte und Motive ändern. Beim Ersetzen der Regeln bleiben Standard und persönliche Auswahl erhalten.
+5. **Bei neuen Importen in diesem Heft übernehmen** überträgt die Gestaltung aus dem letzten passenden Stand auf einen neuen Entwurf. Die Regeln werden mit dessen Daten neu ausgewertet. Persönliche Zuordnungen setzen übereinstimmende Spielerkennungen und Identitätsmerkmale voraus. **Hintergründe ausblenden** pausiert die Gestaltung, bis du sie wieder einschaltest.
+
+**Saison gesamt oder Liga** verwendet die FM-Gesamtzeile oder bei fehlender Zeile die Ligawerte. Pokal, kontinentale Wettbewerbe und Testspiele kannst du einzeln auswählen. **Liga inkl. Vorjahre** berücksichtigt ausschliesslich belegte Ligazeilen derselben Mannschaft aus der laufenden Saison und früheren freigegebenen Jahren. Mehrere Speicherstände werden nie aufaddiert. Fehlende oder mehrdeutige Werte lösen keine Regel aus. Die Rubrikfreigaben bestimmen, welche Daten dem Leser zur Verfügung stehen. Leser erhalten nur die ermittelten Motive.
+
+### Erweiterte Saisonwerte aus FM27
+
+Beim lokalen Einlesen eines unterstützten FM27-Spielstands zeigt **Spielstände → Für die Übertragung freigeben → Erweiterte Saisonwerte** die gefundenen Kennzahlen. Das Häkchen lässt sich vor dem Übertragen entfernen. Bereits gespeicherte Ausgaben enthalten die zusätzlichen Werte erst nach einem neuen Import oder einer Korrektur. Die Spielerakte zeigt die freigegebenen Werte pro Wettbewerb. In der iOS-App findest du sie im Sammelalbum auf der Rückseite der Spielerkarte unter **Saisonwerte**.
+
+Je nach Spielstand liefert [fmsave](https://rhiever.github.io/fmsave/reference/records.html#fmsave.PlayerSeasonStats) bis zu 15 zusätzliche Kennzahlen. Dazu gehören xG und xA, Schüsse und Schüsse aufs Tor, versuchte und angekommene Pässe, Schlüsselpässe, abgefangene Bälle, gewonnene Tacklings, Spiele zu null, Auszeichnungen als Spieler des Spiels, Laufdistanz, intensive Sprints, gelbe und rote Karten. Für die Auswertung ist keine Installation des Skins oder eines zusätzlichen Plugins nötig.
+
 ### FM27 auf dem Mac · Bilder automatisch zuordnen
 
 1. Speichere deine Karriere und warte, bis FM den Schreibvorgang abgeschlossen hat. Starte **Bilder aktualisieren.command** im Ordner `~/Library/Application Support/Ovateo/Vereinsheft`. Den Pfad kannst du im Finder mit **⇧⌘G** öffnen.

@@ -780,6 +780,12 @@ export async function runCommand(db: DbLike, request: FastifyRequest, c: creator
           })
         )._max.revision ?? 0)
       : 1;
+    // A normal import inherits the design, never unpublished text or private player photos.
+    const previousEdition = prev?.editorial as Edition | undefined;
+    const inherited =
+      !old && prev && previousEdition?.portraitStyle?.carry
+        ? carryPictures(prev.content as Snapshot, data, previousEdition).portraitStyle
+        : undefined;
     const created = await db.fm_snapshots.create({
       data: {
         book_id,
@@ -794,7 +800,9 @@ export async function runCommand(db: DbLike, request: FastifyRequest, c: creator
         revision,
         editorial: {
           ...edition.parse(old?.editorial ?? {}),
-          ...(old ? carryPictures(old.content as Snapshot, data, old.editorial as Edition) : {}),
+          ...(old
+            ? carryPictures(old.content as Snapshot, data, old.editorial as Edition)
+            : { portraitStyle: inherited }),
           // A corrected packet can have different identities. Review again before release.
           photoSelection: undefined,
           correction: x.reason,
@@ -816,7 +824,11 @@ export async function runCommand(db: DbLike, request: FastifyRequest, c: creator
     }
     if (venues.some((v) => !snapshot.matches.some((m) => m.stadium === v.stadium && m.home === v.home)))
       throw notFound();
-    if (portraits.some((p) => !roster.has(p.player)) || favourites.some((id) => !roster.has(id)))
+    if (
+      portraits.some((p) => !roster.has(p.player)) ||
+      favourites.some((id) => !roster.has(id)) ||
+      x.input.portraitStyle?.overrides.some((o) => !roster.has(o.player))
+    )
       throw notFound();
     const pictures = new Set(
       [
@@ -824,6 +836,7 @@ export async function runCommand(db: DbLike, request: FastifyRequest, c: creator
         ground?.stadiumPhoto,
         ground?.trainingPhoto,
         ...portraits.map((p) => p.image),
+        ...(x.input.portraitStyle?.custom ?? []),
         ...venues.map((v) => v.image),
       ].filter((v): v is string => !!v),
     );

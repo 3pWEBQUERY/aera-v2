@@ -206,7 +206,7 @@ export function FootballStudio({
                     <ImageStudio
                       images={s.teamImages}
                       frames={s.frames}
-                      book={b.id}
+                      book={b}
                       send={send}
                       busy={busy || uploading}
                       uploading={setUploading}
@@ -577,7 +577,7 @@ function Editor({ b, s, send }: { b: Book; s: Studio; send: Send }) {
           <Field label={t.episode} name="episode" type="number" min={1} initial={f.episode} required />
           <Check name="intermediate" label={t.intermediate} initial={e.intermediate} />
           <IssueCover initial={e.cover} />
-          <PhotoDesk frames={frames} f={f} images={s.teamImages} />
+          <PhotoDesk frames={frames} f={f} book={b} images={s.teamImages} />
           <Field label={t.headline} name="headline" initial={e.headline} max={170} />
           <Field label={t.issueSeparatelyApprovedTeaser} name="teaser" initial={e.teaser} max={320} />
           <Field label={t.story} name="story" type="area" initial={e.story} />

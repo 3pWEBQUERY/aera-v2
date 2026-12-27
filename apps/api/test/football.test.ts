@@ -1673,6 +1673,26 @@ it('bindet nur eigene freigegebene Bilder an gültige Spieler und schützt Stati
   const save = (input: object) => edit({ op: 'edit', book, stand, episode: 8, input });
   const ground = { stadiumPhoto, capacity: 6400, trainingLevel: 7, stationStory: 'Fussball am Fluss' };
   const player = { player: 'p1', image };
+  const texture = await photo(c);
+  const portraitStyle = {
+    base: 'blue',
+    custom: [texture],
+    overrides: [
+      { player: 'p1', background: texture },
+      { player: 'p3', background: 'red' },
+    ],
+    rules: [{ metric: 'appearances', scope: 'season', minimum: 10, background: 'gold' }],
+  };
+  expect(
+    (await save({ portraitStyle: { ...portraitStyle, custom: [texture, await photo(other)] } })).statusCode,
+  ).toBe(404);
+  expect(
+    (
+      await save({
+        portraitStyle: { ...portraitStyle, overrides: [{ player: 'outsider', background: 'gold' }] },
+      })
+    ).statusCode,
+  ).toBe(404);
   expect((await save({ ground: { crest: await photo(other) } })).statusCode).toBe(404);
   expect((await save({ portraits: [{ ...player, player: 'outsider' }] })).statusCode).toBe(404);
   expect((await save({ portraits: [player, player] })).statusCode).toBe(422);
@@ -1680,9 +1700,10 @@ it('bindet nur eigene freigegebene Bilder an gültige Spieler und schützt Stati
   expect((await save({ ground: { trainingLevel: 11 } })).statusCode).toBe(422);
   const venue = { stadium: 'Auenpark', home: 'FC Flussstadt', image: await photo(c) };
   expect((await save({ venues: [{ ...venue, stadium: 'Fremder Platz' }] })).statusCode).toBe(404);
-  expect((await save({ ground, portraits: [player], favourites: ['p1'], venues: [venue] })).statusCode).toBe(
-    200,
-  );
+  expect(
+    (await save({ ground, portraits: [player], portraitStyle, favourites: ['p1'], venues: [venue] }))
+      .statusCode,
+  ).toBe(200);
   expect((await edit({ op: 'release', book, stand })).statusCode).toBe(200);
   const later = (await edit({ op: 'import', book, episode: 21, packet: season(21), confirm: true })).json()
     .id;
@@ -1695,6 +1716,10 @@ it('bindet nur eigene freigegebene Bilder an gültige Spieler und schützt Stati
     favourites: ['p1'],
   });
   const club = await get('club');
+  expect(club.body).not.toContain('portraitStyle');
+  expect(club.json().frames[0].portraitBackgrounds).toMatchObject({ p1: texture, p2: 'blue' });
+  // p1's private FM identity was not supplied in the second packet.
+  expect(club.json().frames.at(-1).portraitBackgrounds).toMatchObject({ p1: 'gold', p2: 'gold', p3: 'red' });
   expect(club.body).not.toContain('private-id');
   expect(club.json().frames[0].editorial.ground).toEqual(ground);
   expect(club.json().frames[0].editorial.venues).toEqual([venue]);
@@ -1711,6 +1736,8 @@ it('bindet nur eigene freigegebene Bilder an gültige Spieler und schützt Stati
     const response = await get(history);
     expect(response.statusCode).toBe(200);
     expect(response.body).not.toContain(stadiumPhoto);
+    expect(response.body).not.toContain(texture);
+    expect(response.body).not.toContain('portraitBackgrounds');
     expect(response.body).not.toContain(image);
     expect(response.body).not.toContain('Fussball am Fluss');
     expect(response.body).not.toContain('Nico Blum');

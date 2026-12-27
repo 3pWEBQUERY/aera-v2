@@ -20,6 +20,30 @@ def date(d):
     return d.isoformat() if d else None
 
 
+def season_details(row):
+    # Optional FM27 season counters. Older builds can omit a field entirely.
+    values = {}
+    for key, attr in (
+        ("shots", "shots"), ("onTarget", "shots_on_target"), ("passes", "passes_attempted"),
+        ("completed", "passes_completed"), ("keyPasses", "key_passes"),
+        ("interceptions", "interceptions"), ("tacklesWon", "tackles_completed"),
+        ("cleanSheets", "clean_sheets"), ("playerOfMatch", "player_of_the_match"),
+        ("sprints", "high_intensity_sprints"), ("yellowCards", "yellow_cards"), ("redCards", "red_cards"),
+    ):
+        n = getattr(row, attr, None)
+        if type(n) is int and 0 <= n <= 1_000_000:
+            values[key] = n
+    for key, attr in (("expectedGoals", "expected_goals"), ("expectedAssists", "expected_assists"),
+                      ("distanceKm", "distance_km")):
+        n = getattr(row, attr, None)
+        if type(n) in (float, int) and 0 <= n <= 1_000_000:
+            values[key] = round(n, 2)
+    for part, total in (("completed", "passes"), ("onTarget", "shots")):
+        if part in values and values[part] > values.get(total, -1):
+            del values[part]
+    return values
+
+
 def extract(save):
     info = save.info
     if info.build not in supported.split(",") or info.game not in ("FM26", "FM27"):
@@ -83,7 +107,8 @@ def extract(save):
     coverage["clubs"] = "partial"
     update(51)
     stats = [fields(player=uid(s.player_uid), team=uid(s.team_id), kind=s.kind.value, minutes=s.minutes, goals=s.goals,
-                    assists=s.assists, appearances=s.starts+s.substitute_appearances, starts=s.starts, rating=s.average_rating)
+                    assists=s.assists, appearances=s.starts+s.substitute_appearances, starts=s.starts, rating=s.average_rating,
+                    **(season_details(s) if info.game == "FM27" else {}))
              for s in read("stats", save.player_season_stats) if s.player_uid in ids and s.team_id is not None and not s.kind.value.startswith("calendar")]
     update(63)
     tables = [fields(competitionId=uid(t.competition_id),competition=t.competition_name or f"#{t.competition_id}", team=uid(r.team_id), name=r.club_name or f"#{r.team_id}",

@@ -27,6 +27,9 @@ player=Model(uid=17,unique_id=311,ability=Model(ca=141,pa=189),name="Testperson"
              club_uid=4,team_id=8,team_slot=0,natural_positions=["ST"],height_cm=180,on_loan=False,
              transfer_value=None,contract=None,attributes=Model(pace=16,ambition=17),suspensions=[])
 stat=Model(player_uid=17,team_id=8,kind=SeasonStatsKind.LEAGUE,minutes=270,goals=1,assists=1,starts=3,substitute_appearances=0,average_rating=7.3)
+stat.__dict__.update(expected_goals=0.767,expected_assists=0.0,passes_attempted=123,passes_completed=98,
+    distance_km=17.8,key_passes=8,shots=3,shots_on_target=5,tackles_completed=None,red_cards=-1,
+    yellow_cards=2,interceptions=7,high_intensity_sprints=11,player_of_the_match=2,clean_sheets=1)
 match=Model(date=day,competition_id=3,competition_name="Nord",home_team_id=8,away_team_id=9,home_club_name="Testclub",away_club_name="Gäste",
            played=True,home_goals=1,away_goals=0,stadium_name=None,stadium_uid=720,season_start_year=2027,kick_off_time=None,round=None)
 team=lambda side: Model(date=day,competition_id=3,home_team_id=8,away_team_id=9,is_home=side,shots=3,expected_goals=0.75,
@@ -55,6 +58,17 @@ for (const build of builds) {
   const data = snapshot.parse(JSON.parse(text).packet);
   assert.equal(data.build, build);
   assert.equal(data.stats[0]?.kind, 'league');
+  if (data.game === 'FM27') {
+    assert.equal(data.stats[0]?.expectedGoals, 0.77);
+    assert.equal(data.stats[0]?.expectedAssists, 0);
+    assert.equal(data.stats[0]?.completed, 98);
+    assert.equal(data.stats[0]?.sprints, 11);
+    assert.equal(data.stats[0]?.distanceKm, 17.8);
+    assert.equal(data.stats[0]?.playerOfMatch, 2);
+    assert.equal(data.stats[0]?.onTarget, undefined);
+    assert.equal(data.stats[0]?.tacklesWon, undefined);
+    assert.equal(data.stats[0]?.redCards, undefined);
+  } else assert.equal(data.stats[0]?.expectedGoals, undefined);
   assert.equal(data.players[0]?.identity, '311');
   assert.equal(data.clubs[0]?.identity, '904');
   assert.equal(data.clubs[0]?.stadiumId, '720');

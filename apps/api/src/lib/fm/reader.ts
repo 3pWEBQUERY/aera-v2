@@ -479,6 +479,12 @@ export async function magazine(
         const f = visible && historySlice(visible, area, query.player, tracked, worldSeen, analysis);
         if (!f) continue;
         trim(f);
+        if (f.portraitBackgrounds) {
+          const ids = new Set(f.data.players.map((p) => p.id));
+          f.portraitBackgrounds = Object.fromEntries(
+            Object.entries(f.portraitBackgrounds).filter(([id]) => ids.has(id)),
+          );
+        }
         if (f.teamMatches)
           f.teamMatches = f.teamMatches.filter(
             (row) => !row.player || f.data.players.some((p) => p.id === row.player),
