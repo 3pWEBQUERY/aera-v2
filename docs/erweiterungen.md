@@ -50,6 +50,16 @@ Die Marke öffnet **Buchung und Rückfragen** und nutzt die bestehende Kasse. Ke
 
 Der Auftrag in **Anfragen** ist für Lieferung, Frist und Rückerstattung massgebend. Ein Rückzug auf dem Marktplatz storniert keinen Kauf. Die Budgetübersicht bildet die ursprünglichen Zuordnungen ab. Um eine geschlossene Kampagne zu archivieren, müssen alle Zusagen und laufenden Aufträge geklärt sein. Verbleibende Bewerbungen werden beim Archivieren abgelehnt.
 
+### Eine Folge mit der Marke verbinden
+
+1. Sobald du als Creator den zugeordneten, bezahlten Auftrag angenommen hast, öffne die Bewerbung in **Kooperationen**. Wähle unter **Folgenpartnerschaft** eine deiner veröffentlichten Folgen aus. Prüfe die verlinkte Folge und wähle **Folge vorschlagen**. Jede Folge und jede Bewerbung kann jeweils nur eine solche Zuordnung haben.
+2. Öffne als Marke dieselbe Bewerbung. Prüfe die verlinkte Folge und wähle **Partnernennung freigeben** oder lehne den Vorschlag ab. Erst nach der Freigabe wird die Marke bei der Folge, im Fan-Pass und im OBS-Overlay als Werbung ausgewiesen.
+3. Beide Beteiligten können im Browser **Folgenbericht als PDF** oder in der App **Ovateo-Folgenbericht.pdf** öffnen. Die Zahlen beziehen sich auf die gesamte Folge einschliesslich der Zeit vor der Freigabe. Sie messen keine durch die Werbung verursachten Verkäufe. Speicherungen und Abschlüsse zählen für die aktuelle Anleitung. Namen, individuelle Antworten und Notizen bleiben privat.
+
+Beide Seiten können die Zuordnung entfernen. Der Auftrag bleibt bestehen. Änderungen am redaktionellen Inhalt und das Zurückziehen der Folge entfernen die Zuordnung ebenfalls. Das Ende der Abstimmung und eine nachgereichte Aufzeichnung lassen die Freigabe bestehen. Solange die Kampagne archiviert oder ausgeblendet, der Auftrag erstattet oder die Seite unveröffentlicht ist, entfallen öffentliche Nennung und Zugriff auf den Bericht. Bereits heruntergeladene Dateien bleiben auf dem Gerät.
+
+Der geschützte Download unter `GET /v1/me/partnerships/report.pdf` erwartet `proposal`, `episode` und die gewünschte Sprache `lang` (`de` oder `en`).
+
 ### Moderation und Schnittstellen
 
 Angemeldete Personen melden offene Ausschreibungen über das Briefing. Moderation und Administration können im persönlichen Konto mit zweitem Faktor unter **Kooperationen → Meldungen** die Meldung schliessen oder die Ausschreibung ausblenden. Die Moderationsansicht enthält das Briefing und die Gründe der Meldungen. Bewerbungen und Rückfragen sind den Beteiligten vorbehalten.

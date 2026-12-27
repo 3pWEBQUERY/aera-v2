@@ -17076,6 +17076,31 @@ paths:
         '413': {$ref: '#/components/responses/BadRequest'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/me/partnerships/report.pdf:
+    get:
+      operationId: episodePartnerReport
+      security: [{session: []}]
+      summary: Aktueller Folgenbericht für die beiden Partner einer freigegebenen Folge
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {in: query, name: proposal, required: true, schema: {type: string, format: uuid}}
+        - {in: query, name: episode, required: true, schema: {type: string, format: uuid}}
+        - {in: query, name: lang, schema: {type: string, enum: [de, en]}}
+      responses:
+        '200':
+          description: Zusammengefasste Werte für die gesamte Folge
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /v1/sponsoring/manage:
     post:
       operationId: managePartnership
@@ -17093,7 +17118,7 @@ paths:
               type: object
               required: [action]
               properties:
-                action: {type: string, enum: [save, publish, close, archive, delete, apply, shortlist, select, withdraw, decline, read, note, link, report, hide, clear]}
+                action: {type: string, enum: [save, publish, close, archive, delete, apply, shortlist, select, withdraw, decline, read, note, link, suggestEpisode, approveEpisode, removeEpisode, report, hide, clear]}
                 campaign: {type: string, format: uuid}
                 proposal: {type: string, format: uuid}
                 revision: {type: integer, minimum: 1}
@@ -17106,6 +17131,8 @@ paths:
                 package_title: {type: string}
                 pitch: {type: string, minLength: 20, maxLength: 1200}
                 request: {type: string, format: uuid}
+                episode: {type: string, format: uuid, description: Eigene veröffentlichte Folge für den bezahlten Auftrag}
+                version: {type: integer, minimum: 1, description: Aktuelle Folgenversion bei Vorschlag und Freigabe}
                 body: {type: string, minLength: 1, maxLength: 800}
                 reason: {type: string, minLength: 8, maxLength: 500}
       responses:
@@ -17586,6 +17613,7 @@ paths:
                       title: {type: string}
                       url: {type: string}
                       mode: {enum: [episode, poll, goal]}
+                      sponsor: {type: string, description: Markenname einer beidseitig freigegebenen Partnerschaft}
                       question: {type: string}
                       closed: {type: boolean}
                       choices:

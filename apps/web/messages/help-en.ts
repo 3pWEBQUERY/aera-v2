@@ -251,6 +251,7 @@ export const helpEn = {
         'Check your brief, confirm you can represent the brand and publish. Published terms are fixed. You can share the link or close applications early.',
         'As a creator, open a brief and select Apply now. Choose a bookable package in the matching currency from your public media kit. The brand sees your pitch and price.',
         'As a brand, shortlist pitches and ask questions privately. Select reserves budget. Open Booking and messages, check the package at checkout and link the matching order after payment.',
+        'Once the order is paid for and accepted, open the application as the creator and suggest a published episode. The ad label appears when the brand approves. Both partners can download the episode report as a PDF and end the credit at any time.',
         'Deliver through Requests. Archive the closed campaign after outstanding orders are resolved. This declines remaining applications.',
       ],
       hint: 'Selection alone is not payment. Check your studio for a paid order before starting. Report suspicious campaigns from the brief.',

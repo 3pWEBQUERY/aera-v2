@@ -254,6 +254,7 @@ export const helpDe = {
         'Prüfe die Vorschau. Bestätige, dass du die Marke vertreten darfst, und veröffentliche die Kampagne. Ihr Briefing bleibt danach unverändert. Teile den Link oder beende die Bewerbungsphase vorzeitig.',
         'Als Creator öffnest du im Marktplatz ein Briefing und wählst «Jetzt bewerben». Nutze ein buchbares Paket aus deinem öffentlichen Media-Kit in der passenden Währung. Die Marke sieht deine Idee und den Paketpreis.',
         'Als Marke kannst du Bewerbungen in die engere Auswahl nehmen und privat Rückfragen stellen. «Auswählen» reserviert Budget. Öffne «Buchung und Rückfragen», prüfe das Paket an der Kasse und verknüpfe nach der Zahlung den passenden Auftrag.',
+        'Nach der Zahlung und Annahme öffnest du als Creator die Bewerbung und schlägst eine veröffentlichte Folge vor. Sobald die Marke zustimmt, erscheint die Werbekennzeichnung. Beide können den Folgenbericht als PDF laden und die Freigabe jederzeit beenden.',
         'Die Lieferung läuft über «Anfragen». Sobald die Aufträge erledigt sind, kannst du die geschlossene Kampagne archivieren. Offene Bewerbungen werden dabei abgelehnt.',
       ],
       hint: 'Eine Zusage allein ist keine Zahlung. Prüfe den Auftrag im Studio, bevor du loslegst. Verdächtige Ausschreibungen kannst du direkt im Briefing melden.',

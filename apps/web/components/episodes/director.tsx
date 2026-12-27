@@ -407,6 +407,12 @@ export function Director({ initial, origin, welcome }: { initial: Desk; origin: 
                       </small>
                     </div>
                     <h2>{item.content.title}</h2>
+                    {item.sponsor && (
+                      <strong>
+                        {de ? 'Bezahlte Partnerschaft mit ' : 'Paid partnership with '}
+                        <bdi>{item.sponsor}</bdi>
+                      </strong>
+                    )}
                     {item.published && (
                       <Copy
                         address={desk.url + '/serie/' + item.id}

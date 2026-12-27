@@ -251,6 +251,7 @@ export const helpNl = {
         'Controleer de voorwaarden en bevestig dat je het merk mag vertegenwoordigen. Gepubliceerde voorwaarden liggen vast. Je kunt de inschrijving sluiten.',
         'Open als maker een campagne. Beschrijf je idee en kies een boekbaar pakket in de juiste valuta uit je openbare mediakit.',
         'Maak een shortlist om privé vragen te stellen. De definitieve selectie reserveert budget. Betaal het pakket en koppel de juiste bestelling.',
+        'Zodra de bestelling is betaald en geaccepteerd, open je als maker je aanmelding en stel je een gepubliceerde aflevering voor. Na goedkeuring door het merk verschijnt de reclamevermelding. Beide partijen kunnen het rapport als pdf downloaden en de toestemming op elk moment intrekken.',
         'Lever via Aanvragen. Archiveer de gesloten campagne zodra alle bestellingen zijn afgehandeld. Openstaande voorstellen worden dan afgewezen.',
       ],
       hint: 'Controleer de betaling in de studio voordat je begint. Je kunt een verdachte campagne melden op de campagnepagina.',

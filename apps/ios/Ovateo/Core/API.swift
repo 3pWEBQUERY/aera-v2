@@ -21,6 +21,7 @@ enum APIError: LocalizedError, Equatable {
         case .service(_, "passkey_unknown"), .service(_, "passkey_invalid"): "Dieser Passkey konnte nicht bestätigt werden."
         case .service(_, "birth_date_locked"): "Nach der Einrichtung einer Creator-Seite ist das Geburtsdatum gesperrt. Die übrigen Änderungen kannst du separat speichern."
         case .service(_, "slot_taken"): "Dieser Termin wurde inzwischen gebucht. Bitte wähle eine andere Zeit."
+        case .service(_, "placement_changed"): "Die Folge oder der Auftrag hat sich geändert. Aktualisiere die Ansicht und prüfe den Stand."
         case .service(_, "revision_changed"): "Der Stand hat sich geändert. Lade die Ansicht neu und prüfe deine Eingaben."
         case .service(_, "page_offline"): "Veröffentliche zuerst deine Creator-Seite."
         case .service(_, "account_ineligible"): "Du brauchst ein bestätigtes, volljähriges Konto ohne laufende Löschung."

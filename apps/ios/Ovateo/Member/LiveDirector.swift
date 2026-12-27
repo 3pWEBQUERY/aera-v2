@@ -34,7 +34,7 @@ struct RemoteDesk: Decodable {
         let live, closed: Bool
         let choices: [String]
         let votes: [Int]
-        let activeUntil: String?
+        let activeUntil, sponsor: String?
         var total: Int { votes.reduce(0, +) }
         var hasPoll: Bool { !question.isEmpty && choices.count >= 2 }
     }
@@ -136,6 +136,9 @@ struct LiveDirector: View {
                             ForEach(desk.items) { item in
                                 VStack(alignment: .leading, spacing: 10) {
                                     Text(item.title).font(.headline)
+                                    if let sponsor = item.sponsor {
+                                        Label("Werbung · " + sponsor, systemImage: "briefcase").font(.subheadline.weight(.medium))
+                                    }
                                     if item.hasPoll { Label(item.question, systemImage: "chart.bar").font(.subheadline).foregroundStyle(.secondary) }
                                     ActionButton("Regie starten", system: "antenna.radiowaves.left.and.right",
                                         confirm: "Live-Regie für „\(item.title)“ starten? Die OBS-Quelle bleibt zunächst leer.") {
@@ -191,6 +194,9 @@ struct LiveDirector: View {
                 Label("Live · @\(desk.handle)", systemImage: "waveform")
                     .font(.subheadline.bold()).foregroundStyle(Color.ovateo)
                 Text(item.title).font(.title2.bold())
+                if let sponsor = item.sponsor {
+                    Label("Werbung · " + sponsor, systemImage: "briefcase").font(.subheadline.weight(.medium))
+                }
                 Text(desk.onAir.map { "In OBS · " + $0.title } ?? "Community ausgeblendet")
                     .font(.callout).foregroundStyle(.secondary)
                 if let end = item.activeUntil?.apiDate, end > .now {

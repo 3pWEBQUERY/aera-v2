@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { EpisodePartner } from './episode-partner';
 import { useRouter } from 'next/navigation';
 import { CREATOR_TYPES, CURRENCIES } from '@aera/core/onboarding';
 import { sponsoringUrl } from '@aera/core/page';
@@ -35,6 +36,10 @@ type Props = {
 };
 type Controls = { de: boolean; busy: boolean; run: (input: MarketAction) => Promise<void> };
 const errors: Record<string, [string, string]> = {
+  placement_changed: [
+    'Die Folge oder der Auftrag hat sich geändert. Bitte aktualisiere die Ansicht.',
+    'The episode or order has changed. Refresh this page.',
+  ],
   insufficient_budget: ['Das verbleibende Budget reicht nicht aus.', 'Not enough budget remaining.'],
   already_applied: ['Du hast dich bereits beworben.', 'You already applied.'],
   account_ineligible: [
@@ -899,6 +904,16 @@ function Review({
           </div>
         </div>
       )}
+      {p.order &&
+        (expanded ? (
+          <EpisodePartner {...{ p, data, origin, de, busy, run }} />
+        ) : (
+          <div>
+            <a className="btn" href={openDesk(row.id, p.id)}>
+              {de ? 'Folgenpartnerschaft prüfen' : 'Review episode partnership'} →
+            </a>
+          </div>
+        ))}
       {selected && (
         <p>
           {owner

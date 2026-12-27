@@ -10,6 +10,7 @@ import { creatorUrl } from '@aera/core/page';
 import type { DbLike, creator_episodes } from '@aera/db';
 import { editing, features } from '../lib/creators';
 import { tally, view } from '../lib/episodes';
+import { episodeSponsors } from '../lib/sponsors';
 import { participation } from '../lib/fan-pass';
 import { notFound, Problem } from '../lib/problem';
 import type { App } from '../plugins/validation';
@@ -46,8 +47,11 @@ export function episodePanelRoutes(app: App) {
     });
     if (!row) return null;
     const mode = panelMode.parse(row.live_panel);
-    const counts = mode === 'poll' ? (await tally(db, [row.id])).get(row.id) : undefined;
-    const item = view(row, counts);
+    const [counts, sponsors] = await Promise.all([
+      mode === 'poll' ? tally(db, [row.id]) : null,
+      episodeSponsors(db, [row.id]),
+    ]);
+    const item = { ...view(row, counts?.get(row.id)), sponsor: sponsors.get(row.id) };
     const goal =
       mode === 'goal' ? (await participation(db, row.creator_id, row.id, item.content)).challenge : null;
     return panelView(mode, item, goal, handle, creatorUrl(env.WEB_ORIGIN, handle));

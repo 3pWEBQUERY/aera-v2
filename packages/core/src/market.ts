@@ -64,6 +64,13 @@ export const marketAction = z.discriminatedUnion('action', [
   }),
   z.strictObject({ ...proposal, action: z.enum(['shortlist', 'select', 'decline', 'withdraw', 'read']) }),
   z.strictObject({ ...proposal, action: z.literal('link'), request: id }),
+  z.strictObject({
+    ...proposal,
+    action: z.enum(['suggestEpisode', 'approveEpisode']),
+    episode: id,
+    version: revision,
+  }),
+  z.strictObject({ ...proposal, action: z.literal('removeEpisode'), episode: id }),
   z.strictObject({ ...proposal, action: z.literal('note'), body: text(1, 800) }),
   z.strictObject({ ...target, action: z.literal('report'), reason: text(8, 500) }),
   z.strictObject({ ...target, revision, action: z.enum(['hide', 'clear']) }),
@@ -80,7 +87,25 @@ export type CampaignRow = Listing & {
 };
 export type MarketList = { items: CampaignRow[]; more: boolean };
 export type Offer = { package_id: string; package_title: string; days: number; amount: number };
+export type PartnerEpisode = { id: string; version: number; title: string; live: boolean; ended: boolean };
+export type Placement = {
+  eligible: boolean;
+  options: PartnerEpisode[];
+  linked:
+    | (PartnerEpisode & {
+        proposed: string;
+        approved: string | null;
+        totals: {
+          votes: number | null;
+          saved: number | null;
+          completed: number | null;
+          goal: number | null;
+        } | null;
+      })
+    | null;
+};
 export type Proposal = Offer & {
+  placement?: Placement;
   id: string;
   name: string;
   handle: string;

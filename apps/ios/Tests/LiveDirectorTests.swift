@@ -7,7 +7,7 @@ import XCTest
     {"handle":"lina","online":true,"stream":true,
      "panel":{"id":"\(TestTransport.id)","revision":7,"mode":"poll","challenge":{"count":12,"goal":20}},
      "items":[{"id":"\(TestTransport.id)","title":"Druckwerkstatt","question":"Welche Farbe drucken wir?",
-       "version":4,"live":true,"closed":false,"choices":["Salbei","Kobaltblau"],"votes":[4,9],"activeUntil":null}]}
+       "version":4,"sponsor":"Studio Lago","live":true,"closed":false,"choices":["Salbei","Kobaltblau"],"votes":[4,9],"activeUntil":null}]}
     """
     static let ready = """
     {"handle":"lina","online":true,"stream":true,"panel":null,
@@ -23,6 +23,7 @@ import XCTest
         let live = try XCTUnwrap(desk.current)
         XCTAssertEqual(desk.onAir, .poll)
         XCTAssertEqual(live.total, 13)
+        XCTAssertEqual(live.sponsor, "Studio Lago")
         XCTAssertEqual(desk.modes, [.episode, .poll, .goal])
         try await desk.send(.display(.goal), for: live, api: api)
         try await desk.send(.display(nil), for: live, api: api)

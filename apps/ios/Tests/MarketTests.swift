@@ -30,6 +30,14 @@ enum MarketFixtures {
     static let brand = """
     {"row":\(campaign),"owner":true,"creator":false,"reported":false,"canApply":false,"offers":[],"proposals":[\(pitch)]}
     """
+    static let partnership = brand
+        .replacingOccurrences(of: #""state":"selected""#, with: #""state":"ordered""#)
+        .replacingOccurrences(of: #""order":null"#, with: """
+        "order":{"id":"\(order)","state":"accepted","due":null},
+        "placement":{"eligible":true,"options":[],"linked":{"id":"\(id)","title":"Farben auf Leinen","live":true,
+        "ended":false,"version":4,"approved":"2026-12-02T09:00:00.000Z","proposed":"2026-12-01T09:00:00.000Z",
+        "totals":{"completed":18,"saved":25,"votes":91,"goal":30}}}
+        """)
     static let creator = """
     {"row":\(campaign),"owner":false,"creator":true,"reported":false,"canApply":true,"offers":[{\(offer)}],"proposals":[]}
     """
@@ -78,6 +86,26 @@ enum MarketFixtures {
     private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
         try Record(data: Data(json.utf8)).decode(type)
     }
+    func testPartnerPlacementUsesBothVersionsAndOmitsVersionOnRemoval() throws {
+        let response = try decode(MarketDetail.self, F.partnership)
+        let proposal = try XCTUnwrap(response.proposals.first)
+        let episode = try XCTUnwrap(proposal.placement?.linked)
+        XCTAssertEqual(episode.totals?.completed, 18)
+        XCTAssertEqual(episode.totals?.goal, 30)
+        XCTAssertEqual(episode.totals?.votes, 91)
+        for action in [MarketAction.Credit.suggestEpisode, .approveEpisode, .removeEpisode] {
+            let body = try MarketAction.credit(action, response.row.id, proposal, episode).payload()
+            XCTAssertEqual(body["action"] as? String, action.rawValue)
+            XCTAssertEqual(body["proposal"] as? String, proposal.id)
+            XCTAssertEqual(body["episode"] as? String, episode.id)
+            XCTAssertEqual(body["revision"] as? Int, 9)
+            XCTAssertEqual(body["version"] as? Int, action == .removeEpisode ? nil : 4)
+            XCTAssertEqual(body.count, action == .removeEpisode ? 5 : 6)
+        }
+        let old = try decode(MarketDetail.self, F.brand)
+        XCTAssertNil(old.proposals.first?.placement)
+    }
+
     func testMoneyFiltersAndDates() throws {
         for raw in ["-1", "0", "1.999", "1.0x", "1e2", "1000000", "", "1,"] {
             XCTAssertNil(Market.minor(raw), raw)
@@ -337,6 +365,7 @@ enum MarketFixtures {
             ("Kampagnen", AnyView(PartnershipDesk(tab: "brand")), F.desk),
             ("Bewerben", AnyView(CampaignView(id: F.id)), F.detail),
             ("Auswahl", AnyView(ProposalView(id: F.id, thread: F.thread)), F.conversation),
+            ("Folgenbericht", AnyView(ProposalView(id: F.id, thread: F.thread)), F.conversation),
             ("Media-Kit", AnyView(PublicMediaKit(handle: "lina")), "/v1/sponsoring/kit?handle=lina"),
             ("Sponsoring-Studio", AnyView(SponsoringStudio()), "/v1/ecosystem/studio"),
             ("Paketkatalog", AnyView(PackageCatalog()), "/v1/sponsoring/packages?currency=CHF&order=price&page=1"),
@@ -345,6 +374,9 @@ enum MarketFixtures {
             ("Leerer Marktplatz", AnyView(BrandMarketView()), F.board)
         ]
         for (index, item) in cases.enumerated() {
+            if item.0 == "Folgenbericht" {
+                transport.responses[F.conversation] = F.partnership
+            }
             if item.0 == "Leerer Marktplatz" {
                 transport.responses[F.board] = #"{"items":[],"more":false}"#
             }

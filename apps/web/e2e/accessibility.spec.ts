@@ -212,37 +212,57 @@ test('kennt jede Seite', () => {
   expect(missing).toEqual([]);
 });
 
-test('besteht die Prüfung auf allen Seiten', async ({ page, browser, baseURL }) => {
-  test.setTimeout(240_000);
+// Separate accounts and time budgets keep the full audit reproducible on small CI runners.
+async function audit(visitor: Page, paths: string[]) {
   const wrong: string[] = [];
-  const check = async (visitor: Page, paths: string[]) => {
-    for (const path of paths) {
+  for (const path of paths) {
+    await test.step(path, async () => {
       await freshAddress(visitor);
       const response = await visitor.goto(path);
       if (response!.status() !== 200) wrong.push(`${path} antwortet mit ${response!.status()}`);
       await expect(visitor.getByRole('heading', { level: 1 }).first()).toBeAttached();
       await expectAccessible(visitor).catch((error: Error) => wrong.push(`${path}: ${error.message}`));
-    }
-  };
+    });
+  }
+  expect(wrong).toEqual([]);
+}
+
+test('Barrierefreiheit für Fans', async ({ page }) => {
+  test.setTimeout(120_000);
   await signIn(page, newEmail());
   await expect(page).toHaveURL('/uebersicht');
-  await check(page, FAN);
-
-  const context = await browser.newContext({ baseURL });
-  const owner = await context.newPage();
-  const handle = await openArea(owner);
-  await publishPage(owner);
-  const site = creatorUrl(baseURL!, handle);
-  const visitor = await (await browser.newContext({ baseURL })).newPage();
-  await check(visitor, [...VISITOR, site, `${site}/beitrag/hallo`, `${site}/links`]);
-  await visitor.context().close();
-
-  const me = (await (await owner.request.get('/v1/me')).json()) as { email: string };
-  setRole('admin', me.email);
-  await check(owner, [...CREATOR, ...ADMIN]);
-  await context.close();
-  expect(wrong).toEqual([]);
+  await audit(page, FAN);
 });
+
+test('Barrierefreiheit für Gäste', async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const site = creatorUrl(baseURL!, handle);
+  const guests = await browser.newContext({ baseURL });
+  const visitor = await guests.newPage();
+  try {
+    await audit(visitor, [...VISITOR, site, `${site}/beitrag/hallo`, `${site}/links`]);
+  } finally {
+    await guests.close();
+  }
+});
+
+for (const [group, pages] of [
+  ['Studio', CREATOR],
+  ['Administration', ADMIN],
+] as const) {
+  for (let i = 0; i < pages.length; i += 18) {
+    test(`Barrierefreiheit im Bereich ${group} ab ${pages[i]}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await openArea(page);
+      await publishPage(page);
+      const me = (await (await page.request.get('/v1/me')).json()) as { email: string };
+      setRole('admin', me.email);
+      await audit(page, pages.slice(i, i + 18));
+    });
+  }
+}
 
 test('zeigt alle Seiten im Studio gleich breit wie das Postfach', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Auf dem Handy füllt jede Seite den Bildschirm.');

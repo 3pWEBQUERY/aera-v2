@@ -24,6 +24,10 @@ struct ProposalView: View {
                             }
                         }
                     }
+                    if let placement = proposal.placement {
+                        EpisodeCredit(detail: detail, proposal: proposal, placement: placement, perform: perform)
+                            .id(proposal.revision)
+                    }
                     if detail.row.writable && proposal.active {
                         decisions(detail, proposal)
                         if detail.owner && proposal.state == "selected" { booking(detail.row, proposal) }
@@ -149,7 +153,12 @@ struct ProposalView: View {
         guard !busy else { return }
         busy = true
         defer { busy = false }
-        try await session.api.manage(action)
+        do {
+            try await session.api.manage(action)
+        } catch {
+            await load()
+            throw error
+        }
         await load()
         await community.refreshPartnerships()
     }
@@ -220,5 +229,89 @@ struct PackageBookingView: View {
                                        description: Text("Prüfe die aktuellen Konditionen im Media-Kit."))
             }
         }.navigationTitle("Paket prüfen").navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct EpisodeCredit: View {
+    let detail: MarketDetail
+    let proposal: BrandProposal
+    let placement: EpisodePlacement
+    let perform: (MarketAction) async throws -> Void
+    @State private var selected = ""
+
+    private var disclosure: String {
+        "Nach der Freigabe wird \(detail.row.listing.brand) auf der Folge, im Fan-Pass und in OBS als Werbepartner genannt. Beide Seiten erhalten Gesamtzahlen für die Folge."
+    }
+
+    var body: some View {
+        Section {
+            if !placement.eligible {
+                Text("Die Partnernennung erfordert eine veröffentlichte Creator-Seite, eine aktive Kooperation und einen angenommenen, bezahlten Auftrag.")
+            } else if let ep = placement.linked {
+                episodeLink(ep)
+                if let totals = ep.totals {
+                    Label("Freigegeben", systemImage: "checkmark.seal.fill").foregroundStyle(Color.ovateo)
+                    if let approved = ep.approved {
+                        LabeledContent("Freigabe", value: Record(approved).date)
+                    }
+                    if let votes = totals.votes { LabeledContent("Stimmen", value: votes.formatted()) }
+                    if let saved = totals.saved { LabeledContent("Gespeichert", value: saved.formatted()) }
+                    if let count = totals.completed {
+                        LabeledContent("Abschlüsse", value: count.formatted())
+                        if let goal = totals.goal, goal > 0 {
+                            ProgressView(value: Double(min(count, goal)), total: Double(goal)) {
+                                Text("Community-Ziel · \(count) / \(goal)")
+                            }
+                        }
+                    }
+                    Text("Gesamtwerte der Folge, auch vor der Freigabe. Speicherungen und Abschlüsse gelten für die aktuelle Anleitung.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    FileButton(path: Routes.query("/me/partnerships/report.pdf",
+                        [("proposal", proposal.id), ("episode", ep.id), ("lang", "de")]), title: "Ovateo-Folgenbericht.pdf")
+                } else {
+                    Text(disclosure).font(.subheadline)
+                    if detail.owner {
+                        ActionButton("Partnernennung freigeben", system: "checkmark.seal",
+                                     confirm: "„\(ep.title)“ freigeben? \(disclosure)") {
+                            try await perform(.credit(.approveEpisode, detail.row.id, proposal, ep))
+                        }
+                    } else {
+                        Label("Wartet auf Freigabe der Marke", systemImage: "clock")
+                    }
+                }
+            } else if detail.owner {
+                Text("Du kannst die Nennung prüfen, sobald der Creator eine Folge vorschlägt.")
+            } else if placement.options.isEmpty {
+                Text("Veröffentliche im Web-Studio eine Folge ohne bestehende Partnerschaft.")
+            } else {
+                Picker("Veröffentlichte Folge", selection: $selected) {
+                    Text("Bitte wählen").tag("")
+                    ForEach(placement.options) { ep in Text(ep.title).tag(ep.id) }
+                }.pickerStyle(.navigationLink)
+                if let ep = placement.options.first(where: { $0.id == selected }) {
+                    episodeLink(ep)
+                    Text(disclosure).font(.subheadline)
+                    ActionButton("Folge vorschlagen", system: "paperplane", confirm: "„\(ep.title)“ vorschlagen? \(disclosure)") {
+                        try await perform(.credit(.suggestEpisode, detail.row.id, proposal, ep))
+                    }
+                }
+            }
+            if let ep = placement.linked {
+                let title = ep.approved != nil ? "Freigabe beenden" :
+                    (detail.owner ? "Vorschlag ablehnen" : "Vorschlag zurückziehen")
+                ActionButton(title, confirm: "Zuordnung entfernen? Nennung und Bericht werden deaktiviert. Der Auftrag bleibt bestehen.", destructive: true) {
+                    try await perform(.credit(.removeEpisode, detail.row.id, proposal, ep))
+                }
+            }
+        } header: { Text("Folgenpartnerschaft") }
+        footer: { Text("Zum Aktualisieren nach unten ziehen.") }
+    }
+
+    private func episodeLink(_ ep: EpisodePlacement.Episode) -> some View {
+        NavigationLink {
+            EpisodeView(handle: proposal.handle, id: ep.id)
+        } label: {
+            MemberRow(title: ep.title, subtitle: ep.live ? "Live" : "Folge ansehen", icon: "play.rectangle")
+        }
     }
 }

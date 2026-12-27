@@ -19,6 +19,9 @@ struct EpisodeLinks: View {
                         .frame(width: 90, height: 64).clipShape(RoundedRectangle(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 4) {
                         if row["live"].bool { LiveLabel() }
+                        if let sponsor = row["sponsor"].string.nonempty {
+                            Text("Werbung · " + sponsor).font(.caption.bold())
+                        }
                         Text(row.name).font(.headline).multilineTextAlignment(.leading)
                     }
                     Spacer()
@@ -41,6 +44,7 @@ struct EpisodeReading: Decodable {
         let id: String
         let version: Int
         let live, ended: Bool
+        let sponsor: String?
         let content: Content
         let votes: [Int]
     }
@@ -200,6 +204,10 @@ struct EpisodeView: View {
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         if item.live && reader.problem == nil { LiveLabel() }
+                        if let sponsor = item.sponsor {
+                            Label("Bezahlte Partnerschaft mit " + sponsor, systemImage: "briefcase")
+                                .font(.subheadline.weight(.semibold))
+                        }
                         Text(content.title).font(.title.bold()).accessibilityAddTraits(.isHeader)
                         Text(data.creator).font(.subheadline).foregroundStyle(.secondary)
                         if !content.intro.isEmpty { Text(content.intro).padding(.top, 4) }

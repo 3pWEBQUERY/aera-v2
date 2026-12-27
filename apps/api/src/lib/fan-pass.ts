@@ -5,6 +5,7 @@ import { hashToken } from '@aera/core/tokens';
 import type { DbLike, episode_progress } from '@aera/db';
 import { loyaltyStreaks } from '@aera/db/loyalty';
 import { validEntitlement } from './library';
+import { episodeSponsors } from './sponsors';
 import { view } from './episodes';
 
 // Nur Änderungen an der Anleitung entwerten die Häkchen. Ein Live-Start oder ein Rabatt ändert die Version ebenfalls.
@@ -103,6 +104,10 @@ export async function fanPass(db: DbLike, user_id: string, origin: string): Prom
     }),
     loyaltyStreaks(db, user_id),
   ]);
+  const sponsors = await episodeSponsors(
+    db,
+    guides.map((g) => g.episode_id),
+  );
   const saved = guides.map((row) => {
     const item = view(row.creator_episodes);
     const { handle, name } = row.creator_episodes.creators;
@@ -118,6 +123,7 @@ export async function fanPass(db: DbLike, user_id: string, origin: string): Prom
     return {
       ingredients,
       id: item.id,
+      sponsor: sponsors.get(item.id),
       handle,
       creator: name,
       title: item.content.title,

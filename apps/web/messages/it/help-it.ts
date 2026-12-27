@@ -250,6 +250,7 @@ export const helpIt = {
         'Controlla le condizioni e conferma di poter rappresentare il marchio prima di pubblicare. Le condizioni pubblicate sono definitive. Puoi chiudere le candidature.',
         'Per candidarti, apri la campagna e proponi la tua idea con un pacchetto disponibile del tuo media kit pubblico nella valuta richiesta.',
         'Seleziona i finalisti per comunicare in privato. La scelta finale riserva il budget. Paga il pacchetto e collega il relativo ordine.',
+        'Dopo il pagamento e l’accettazione dell’ordine, apri la tua candidatura come creator e proponi un episodio pubblicato. La dicitura pubblicitaria compare con l’approvazione del marchio. Entrambe le parti possono scaricare il rapporto in PDF e ritirare il consenso in qualsiasi momento.',
         'Consegna tramite le richieste. Dopo aver gestito gli ordini puoi archiviare la campagna chiusa. Le candidature in sospeso saranno rifiutate.',
       ],
       hint: 'Verifica il pagamento nello studio prima di iniziare. Puoi segnalare una campagna sospetta dalla sua scheda.',

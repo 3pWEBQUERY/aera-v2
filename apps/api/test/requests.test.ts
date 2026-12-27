@@ -1,4 +1,5 @@
 import { signInStaff } from './staff';
+import { blank } from '@aera/core/episodes';
 import { defaults } from '@aera/core/ecosystem';
 import { wire } from './direct';
 import { randomUUID } from 'node:crypto';
@@ -569,4 +570,154 @@ it('beschränkt die Prüfung von Kampagnen auf Moderation mit zweitem Faktor und
   expect((await board(reporter, '?id=' + campaign)).statusCode).toBe(404);
   expect((await desk(c, campaign)).json().proposals[0].state).toBe('declined');
   expect((await staff.request('GET', path)).body).not.toContain(report.reason);
+});
+
+it('gibt nur eigene angenommene Aufträge beidseitig frei, trennt Fan-Daten und beendet die Nennung bei Änderungen', async () => {
+  const owner = await fan(),
+    c = await creator(),
+    other = await creator(),
+    viewer = await fan();
+  const campaign = await launch(owner, 'Werkstattwochen');
+  const input = await candidate(c, campaign);
+  expect((await manage(c, input)).statusCode).toBe(200);
+  const proposal = (await desk(c, campaign)).json().proposals[0].id;
+  const target = { campaign, proposal };
+  const detail = async (person: Client) => (await desk(person, campaign, proposal)).json().proposals[0];
+  const content = {
+    ...blank('art'),
+    title: 'Leinen bedrucken',
+    question: 'Welche Farbe?',
+    choices: ['Rot', 'Blau'],
+    steps: [{ title: 'Drucken', note: '', link: '', image: null, amount: 0, unit: '', seconds: 0 }],
+  };
+  const save = async (person: Client, title: string, publish = true, prior: object | null = null) => {
+    const res = await person.request('POST', '/v1/episodes/save', {
+      publish,
+      prior,
+      content: { ...content, title },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json().id;
+  };
+  const episode = await save(c, content.title);
+  const draft = await save(c, 'Privater Entwurf', false);
+  const foreign = await save(other, 'Fremde Folge');
+  const suggest = { ...target, action: 'suggestEpisode', episode, version: 1, revision: 3 };
+  const approve = { ...suggest, action: 'approveEpisode', revision: 4 };
+  const remove = { ...target, action: 'removeEpisode', episode, revision: 5 };
+  const read = async () =>
+    (await viewer.request('GET', '/v1/episodes/read?handle=' + c.handle + '&id=' + episode)).json().episode;
+  expect((await manage(owner, { ...target, action: 'select', revision: 1 })).statusCode).toBe(200);
+  expect((await manage(c, { ...suggest, revision: 2 })).statusCode).toBe(404);
+  const order_id = (await buy(owner, c, input.package_id)).json().order_id;
+  await pay(order_id);
+  const request = (await h.db.requests.findUniqueOrThrow({ where: { order_id } })).id;
+  expect((await manage(owner, { ...target, revision: 2, action: 'link', request })).statusCode).toBe(200);
+  expect((await manage(c, suggest)).statusCode).toBe(409);
+  expect((await c.request('POST', '/v1/requests/' + request + '/accept', {})).statusCode).toBe(200);
+  expect((await detail(c)).placement.options.map((x: { id: string }) => x.id)).toEqual([episode]);
+  expect((await detail(owner)).placement.options).toEqual([]);
+  for (const id of [draft, foreign])
+    expect((await manage(c, { ...suggest, episode: id })).statusCode).toBe(404);
+  expect((await manage(owner, suggest)).statusCode).toBe(404);
+  expect((await manage(c, suggest)).statusCode).toBe(200);
+  expect((await read()).sponsor).toBeUndefined();
+  const report = (actor: Client, lang = 'de') =>
+    actor.request(
+      'GET',
+      '/v1/me/partnerships/report.pdf?episode=' + episode + '&proposal=' + proposal + '&lang=' + lang,
+    );
+  expect((await report(owner)).statusCode).toBe(404);
+  expect((await detail(owner)).placement.linked).toMatchObject({
+    id: episode,
+    title: content.title,
+    totals: null,
+  });
+  expect((await manage(c, approve)).statusCode).toBe(404);
+  expect((await manage(viewer, approve)).statusCode).toBe(404);
+  expect((await manage(owner, { ...approve, version: 7 })).statusCode).toBe(409);
+  const attempts = await Promise.all([manage(owner, approve), manage(owner, approve)]);
+  expect(attempts.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+  expect((await read()).sponsor).toBe('Lago');
+  expect(
+    (await viewer.request('POST', '/v1/episodes/vote', { id: episode, choice: 1, version: 1 })).statusCode,
+  ).toBe(200);
+  expect(
+    (
+      await viewer.request('POST', '/v1/episodes/progress', {
+        id: episode,
+        version: 1,
+        revision: 0,
+        done: [0],
+        servings: 2,
+        planned_on: null,
+        note: 'Geheime Farbmischung',
+      })
+    ).statusCode,
+  ).toBe(200);
+  expect((await detail(owner)).placement.linked.totals).toEqual({
+    completed: 1,
+    saved: 1,
+    goal: null,
+    votes: 1,
+  });
+  expect((await desk(owner, campaign, proposal)).body).not.toMatch(/Geheime Farbmischung|Privater Entwurf/);
+  expect(await detail(viewer)).toBeUndefined();
+  for (const reply of [await report(owner), await report(c, 'en')]) {
+    expect(reply.statusCode).toBe(200);
+    expect(reply.headers['cache-control']).toContain('no-store');
+    expect(reply.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+  }
+  expect((await report(other)).statusCode).toBe(404);
+  expect((await report(viewer)).statusCode).toBe(404);
+  expect((await manage(other, remove)).statusCode).toBe(404);
+  expect((await manage(owner, remove)).statusCode).toBe(200);
+  expect((await report(owner)).statusCode).toBe(404);
+  expect((await read()).sponsor).toBeUndefined();
+  expect((await manage(c, { ...suggest, revision: 6 })).statusCode).toBe(200);
+  expect((await manage(owner, { ...approve, revision: 7 })).statusCode).toBe(200);
+  await save(c, 'Geänderter Titel', true, { id: episode, version: 1 });
+  expect((await read()).sponsor).toBeUndefined();
+  expect((await detail(c)).placement.linked).toBeNull();
+  expect((await manage(c, { ...suggest, version: 2, revision: 9 })).statusCode).toBe(200);
+  expect((await manage(owner, { ...approve, version: 2, revision: 10 })).statusCode).toBe(200);
+  await c.request('PATCH', '/v1/creators/me/features/stream_tools', { enabled: true });
+  expect(
+    (await c.request('POST', '/v1/episodes/control', { id: episode, version: 2, action: 'start' }))
+      .statusCode,
+  ).toBe(200);
+  expect(
+    (
+      await c.request('POST', '/v1/episodes/panel', {
+        id: episode,
+        version: 3,
+        revision: 0,
+        action: 'display',
+        mode: 'goal',
+      })
+    ).statusCode,
+  ).toBe(409);
+  expect(
+    (
+      await c.request('POST', '/v1/episodes/panel', {
+        id: episode,
+        version: 3,
+        revision: 0,
+        action: 'display',
+        mode: 'poll',
+      })
+    ).statusCode,
+  ).toBe(200);
+  const panel = async () =>
+    (await viewer.request('GET', '/v1/episodes/panel?handle=' + c.handle)).json().panel;
+  const remote = async () => (await c.request('GET', '/v1/episodes/studio?view=remote')).json().items[0];
+  expect(await remote()).toMatchObject({ id: episode, sponsor: 'Lago' });
+  expect(await panel()).toMatchObject({ sponsor: 'Lago', mode: 'poll' });
+  await h.db.brand_campaigns.update({ where: { id: campaign }, data: { state: 'hidden' } });
+  expect((await panel()).sponsor).toBeUndefined();
+  expect((await remote()).sponsor).toBeUndefined();
+  expect((await detail(owner)).placement.linked).toMatchObject({ id: episode, title: '', totals: null });
+  expect((await report(owner)).statusCode).toBe(404);
+  expect((await manage(c, { ...remove, revision: 11 })).statusCode).toBe(200);
+  expect((await detail(c)).order.state).toBe('accepted');
 });

@@ -137,6 +137,7 @@ export type Offer = {
   restricted: boolean;
 };
 export type Episode = {
+  sponsor?: string;
   id: string;
   version: number;
   content: Content;
@@ -168,7 +169,11 @@ export type Desk = {
   url: string;
   handle: string;
 };
-export type Summary = Pick<Content, 'title' | 'field' | 'cover'> & { id: string; live: boolean };
+export type Summary = Pick<Content, 'title' | 'field' | 'cover'> & {
+  id: string;
+  live: boolean;
+  sponsor?: string;
+};
 export type Reading = {
   progress?: import('./ecosystem').SavedGuide | null;
   challenge?: import('./ecosystem').CommunityGoal | null;

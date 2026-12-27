@@ -18,6 +18,7 @@ import type { z } from 'zod';
 import { isStaff, type Auth } from '../plugins/sessions';
 import { Problem, notFound } from './problem';
 import { findPackages } from './sponsoring-packages';
+import { managePlacement, placement } from './episode-partners';
 import { isMinor } from './birth-date';
 
 const conflict = (code = 'revision_changed') =>
@@ -251,6 +252,7 @@ export async function detail(db: DbLike, auth: Auth, id: string, thread?: string
       state: p.state,
       revision: p.revision,
       pitch: p.pitch,
+      ...(expanded && p.state === 'ordered' && { placement: await placement(db, p, owner) }),
       package_id: p.package_id,
       package_title: p.package_title,
       amount: p.amount,
@@ -400,10 +402,11 @@ export async function change(db: DbLike, auth: Auth, input: MarketAction) {
     });
     return { id };
   }
-  if (['hidden', 'archived'].includes(c.state)) throw conflict('campaign_closed');
+  if (['hidden', 'archived'].includes(c.state) && input.action !== 'removeEpisode')
+    throw conflict('campaign_closed');
   const update = async (state: string, data: Prisma.brand_proposalsUncheckedUpdateInput = {}) => {
-    await db.brand_proposals.update({
-      where: { id: p.id },
+    const result = await db.brand_proposals.updateMany({
+      where: { id: p.id, revision: p.revision },
       data: {
         ...data,
         state,
@@ -413,8 +416,13 @@ export async function change(db: DbLike, auth: Auth, input: MarketAction) {
         updated_at: new Date(),
       },
     });
+    if (!result.count) throw conflict();
     return touch();
   };
+  if ('episode' in input) {
+    await managePlacement(db, p, owner, input);
+    return update(p.state);
+  }
   if (input.action === 'note') {
     if (!canDiscuss(p.state)) throw conflict();
     if ((await db.brand_notes.count({ where: { proposal_id: p.id, from_brand: owner } })) >= 30)

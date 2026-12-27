@@ -154,6 +154,22 @@ struct PitchOffer: Decodable, Identifiable, Equatable {
     let days, amount: Int
     var id: String { packageId }
 }
+struct EpisodePlacement: Decodable {
+    struct Totals: Decodable {
+        let votes, saved, completed, goal: Int?
+    }
+    struct Episode: Decodable, Identifiable {
+        let id, title: String
+        let version: Int
+        let live, ended: Bool
+        let proposed, approved: String?
+        let totals: Totals?
+    }
+    let options: [Episode]
+    let linked: Episode?
+    let eligible: Bool
+}
+
 struct BrandProposal: Decodable, Identifiable {
     struct Order: Decodable { let id, state: String; let due: String? }
     struct Candidate: Decodable, Identifiable { let id, date, state: String }
@@ -164,6 +180,7 @@ struct BrandProposal: Decodable, Identifiable {
     let current, unread: Bool
     let lastByBrand: Bool?
     let order: Order?
+    let placement: EpisodePlacement?
     let notes: [Note]
     let candidates: [Candidate]
     var status: String {
@@ -193,6 +210,8 @@ enum MarketAction {
     case campaign(Campaign, BrandCampaign)
     case apply(String, PitchOffer, String)
     case decide(Decision, String, BrandProposal)
+    enum Credit: String { case suggestEpisode, approveEpisode, removeEpisode }
+    case credit(Credit, String, BrandProposal, EpisodePlacement.Episode)
     case link(String, BrandProposal, String)
     case note(String, BrandProposal, String)
     case report(String, String)
@@ -216,6 +235,11 @@ enum MarketAction {
                     "amount": offer.amount, "days": offer.days, "pitch": pitch.trimmedMarketText]
         case let .decide(action, id, p):
             return proposal(action.rawValue, id, p)
+        case let .credit(action, id, p, episode):
+            var body = proposal(action.rawValue, id, p)
+            body["episode"] = episode.id
+            if action != .removeEpisode { body["version"] = episode.version }
+            return body
         case let .link(id, p, request):
             var body = proposal("link", id, p)
             body["request"] = request

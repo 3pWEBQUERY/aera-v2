@@ -249,6 +249,7 @@ export const helpPt = {
         'Revê as condições e confirma que representas a marca antes de publicar. As condições publicadas ficam fixas. Podes encerrar as candidaturas.',
         'Para participar, abre uma campanha e propõe uma ideia com um pacote disponível do teu kit de imprensa público na moeda pedida.',
         'Pré-seleciona propostas para conversar em privado. A seleção final reserva orçamento. Paga o pacote e associa a encomenda correspondente.',
+        'Após o pagamento e a aceitação do pedido, abra a candidatura como criador e proponha um episódio publicado. A indicação de publicidade aparece assim que a marca aprovar. Ambas as partes podem baixar o relatório em PDF e retirar a aprovação a qualquer momento.',
         'Entrega o trabalho nos pedidos. Arquiva a campanha encerrada após concluir as encomendas. As candidaturas pendentes serão recusadas.',
       ],
       hint: 'Confirma o pagamento no estúdio antes de começar. Podes denunciar uma campanha suspeita na respetiva página.',

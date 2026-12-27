@@ -251,6 +251,7 @@ export const helpFr = {
         'Relisez les conditions et confirmez votre mandat avant de publier. Les conditions publiées sont fixes. Vous pouvez clôturer les candidatures.',
         'Pour postuler, ouvrez une campagne et proposez votre idée avec une offre disponible de votre kit média public, dans la devise demandée.',
         'Présélectionnez les candidatures pour échanger en privé. La sélection réserve le budget. Réglez la commande puis associez-la à la candidature.',
+        'Une fois la commande payée et acceptée, ouvrez votre candidature et proposez un épisode publié. La mention publicitaire apparaît dès que la marque donne son accord. Chaque partenaire peut télécharger le rapport au format PDF et retirer son accord à tout moment.',
         'Livrez via les demandes. Archivez la campagne clôturée après traitement des commandes. Les candidatures en attente seront refusées.',
       ],
       hint: 'Vérifiez le paiement dans le studio avant de commencer. Vous pouvez signaler une campagne suspecte depuis son descriptif.',

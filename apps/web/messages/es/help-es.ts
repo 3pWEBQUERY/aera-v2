@@ -251,6 +251,7 @@ export const helpEs = {
         'Revisa las condiciones y confirma que representas a la marca antes de publicar. Las condiciones publicadas son fijas. Puedes cerrar las solicitudes.',
         'Para participar, abre la campaña y presenta tu idea con un paquete disponible de tu kit de medios público en la moneda solicitada.',
         'Preselecciona propuestas para hablar en privado. La selección final reserva presupuesto. Paga el paquete y vincula el pedido correspondiente.',
+        'Tras el pago y la aceptación del encargo, abre la candidatura como creador y propone un episodio publicado. Cuando la marca lo apruebe, aparecerá la etiqueta de publicidad. Ambas partes pueden descargar el informe en PDF y retirar su aprobación en cualquier momento.',
         'Entrega el trabajo en Solicitudes. Archiva la campaña cerrada cuando terminen los pedidos. Las propuestas pendientes se rechazarán.',
       ],
       hint: 'Verifica el pago en el estudio antes de empezar. Puedes denunciar una campaña sospechosa desde su ficha.',

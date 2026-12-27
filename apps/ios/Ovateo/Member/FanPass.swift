@@ -16,6 +16,7 @@ struct FanPass: Decodable {
     struct Guide: Identifiable, Decodable {
         let id, title, creator, handle, note: String
         let plannedOn, completedAt: String?
+        var sponsor: String? = nil
         let done: [Int]
         let steps, revision: Int
         let changed, live: Bool
@@ -233,6 +234,9 @@ private struct FanGuideRow: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(guide.creator).font(.subheadline).foregroundStyle(.secondary)
             Text(guide.title).font(.headline)
+            if let sponsor = guide.sponsor {
+                Text("Bezahlte Partnerschaft mit " + sponsor).font(.caption.weight(.semibold))
+            }
             if guide.changed {
                 Text("Anleitung geändert").font(.callout)
             } else if guide.steps > 0 {

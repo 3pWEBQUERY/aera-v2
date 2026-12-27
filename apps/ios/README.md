@@ -24,6 +24,8 @@ Die Auswahl liegt bei deinem Ovateo-Konto. Sie gilt für dasselbe Heft, denselbe
 
 Die Tests in `MarketTests` verwenden isolierte Antworten des Testtransports. `MarketRenderingTests` legt Ansichten im hellen und dunklen Modus sowie mit grosser Schrift als Anhänge im Testbericht ab. Prüfe vor der Verteilung mit zwei dafür vorgesehenen Konten die Zahlung, Zuordnung, Lieferung und Erstattung im Testmodus.
 
+Nach der Annahme eines bezahlten, zugeordneten Auftrags schlägt der Creator in der Bewerbung eine veröffentlichte Folge vor. Die Marke kann sie öffnen, prüfen und freigeben. Beide sehen die Gesamtzahlen zur Folge und können die Nennung jederzeit beenden. Über **Ovateo-Folgenbericht.pdf** kannst du den Bericht direkt in der App öffnen und teilen.
+
 ## Anmeldung und Daten
 
 - Apple und Passkeys verwenden `ASAuthorizationController`. Google öffnet den von iOS verwalteten Anmeldedialog über `ASWebAuthenticationSession`. Die Rückgabe ist an den jeweiligen Anmeldeversuch gebunden. Die App übernimmt daraus keine fremden Weiterleitungsziele.

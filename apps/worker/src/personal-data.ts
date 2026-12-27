@@ -54,6 +54,9 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
     markenkampagnen: Prisma.sql`select id,brand,title,field,brief,deliverables,rights,currency,budget,deadline,state,created_at,updated_at from brand_campaigns where user_id=${user}`,
     bewerbungen: Prisma.sql`select p.id,p.campaign_id,p.pitch,p.package_title,p.amount,b.currency,p.state,p.created_at,p.updated_at
       from brand_proposals p join creators c on c.id=p.creator_id join brand_campaigns b on b.id=p.campaign_id where c.owner_user_id=${user}`,
+    folgenpartnerschaften: Prisma.sql`select e.episode_id,b.id as campaign_id,b.brand,e.proposed_at,e.approved_at
+      from episode_partners e join brand_proposals p on p.id=e.proposal_id join creators c on c.id=p.creator_id
+      join brand_campaigns b on b.id=p.campaign_id where c.owner_user_id=${user} or b.user_id=${user}`,
     kooperationsnachrichten: Prisma.sql`select n.proposal_id,n.body,n.created_at from brand_notes n join brand_proposals p on n.proposal_id=p.id
       join brand_campaigns b on p.campaign_id=b.id join creators c on p.creator_id=c.id
       where (n.from_brand and b.user_id=${user}) or (not n.from_brand and c.owner_user_id=${user})`,

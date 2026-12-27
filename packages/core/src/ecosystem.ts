@@ -81,6 +81,7 @@ export type StudioKit = {
   activity: { id: string; title: string; saved: number; completed: number }[];
 };
 export type PassEntry = {
+  sponsor?: string;
   ingredients?: { title: string; amount: number; unit: string }[];
   id: string;
   handle: string;

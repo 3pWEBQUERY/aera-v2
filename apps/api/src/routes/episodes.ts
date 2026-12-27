@@ -16,6 +16,8 @@ import { editing, features, paidOffersVisible, requireOwnImage } from '../lib/cr
 import { catalog, tally, view, episodeRevenue } from '../lib/episodes';
 import { dataSchema } from '../lib/onboarding';
 import { notFound, Problem, invalidField } from '../lib/problem';
+import { episodeSponsors } from '../lib/sponsors';
+import { partnerContent, releasePlacement } from '../lib/episode-partners';
 import { participation } from '../lib/fan-pass';
 import { episodePanelRoutes, studioPanel } from './episode-panel';
 import { requireCreator, requireAuth, needsSecondFactor } from '../plugins/sessions';
@@ -112,6 +114,10 @@ export async function episodeRoutes(app: App) {
                 orderBy: { updated_at: 'desc' },
               }),
         ]);
+        const sponsors = await episodeSponsors(
+          db,
+          rows.map((row) => row.id),
+        );
         const items = rows.map((row) => {
           const { id, version, content, live, votes, activeUntil } = view(row, counts?.get(row.id));
           const { title, question, choices, closed } = content;
@@ -123,6 +129,7 @@ export async function episodeRoutes(app: App) {
             question,
             choices,
             closed,
+            sponsor: sponsors.get(id),
             votes: live ? votes : [],
             activeUntil,
           };
@@ -147,17 +154,18 @@ export async function episodeRoutes(app: App) {
         }),
       ]);
       const ids = rows.map((r) => r.id);
-      const [counts, revenue, panel] = await Promise.all([
+      const [counts, revenue, panel, sponsors] = await Promise.all([
         tally(db, ids),
         episodeRevenue(db, creator_id, ids),
         studioPanel(
           db,
           rows.find((r) => r.started_at && !r.ended_at),
         ),
+        episodeSponsors(db, ids),
       ]);
       return {
         panel,
-        items: rows.map((r) => view(r, counts.get(r.id))),
+        items: rows.map((r) => ({ ...view(r, counts.get(r.id)), sponsor: sponsors.get(r.id) })),
         offers,
         posts: posts.map((p) => ({ ...p, title: p.title ?? '–' })),
         url: home(c.handle),
@@ -185,6 +193,8 @@ export async function episodeRoutes(app: App) {
           (await tx.episode_votes.count({ where: { episode_id: row.id } }))
         )
           throw conflict('poll_locked');
+        if (!publish || partnerContent(before.content) !== partnerContent(content))
+          await releasePlacement(tx, row.id);
       }
       const images = new Set([content.cover, ...content.steps.map((s) => s.image)]);
       for (const img of images) if (img) await requireOwnImage(tx, c.id, 'image', img);
@@ -317,6 +327,10 @@ export async function episodeRoutes(app: App) {
       where: { ...visible, creators: { ...online, handle: req.query.handle } },
       orderBy: { published_at: 'desc' },
     });
+    const sponsors = await episodeSponsors(
+      db,
+      rows.map((r) => r.id),
+    );
     return {
       items: rows
         .map((row) => {
@@ -325,6 +339,7 @@ export async function episodeRoutes(app: App) {
             id,
             live,
             title: content.title,
+            sponsor: sponsors.get(id),
             cover: content.cover,
             field: content.field,
           } satisfies Summary;
@@ -390,7 +405,7 @@ export async function episodeRoutes(app: App) {
     });
     if (!row) throw notFound();
     const { content } = view(row);
-    const [counts, choice, offers, extra, engagement] = await Promise.all([
+    const [counts, choice, offers, extra, engagement, sponsors] = await Promise.all([
       tally(db, [id]),
       userId
         ? db.episode_votes.findUnique({
@@ -405,10 +420,11 @@ export async function episodeRoutes(app: App) {
           })
         : null,
       participation(db, row.creator_id, id, content, userId),
+      episodeSponsors(db, [id]),
     ]);
     return {
       ...engagement,
-      episode: view(row, counts.get(id)),
+      episode: { ...view(row, counts.get(id)), sponsor: sponsors.get(id) },
       offers,
       choice: choice?.choice ?? null,
       extra: extra?.slug ?? null,

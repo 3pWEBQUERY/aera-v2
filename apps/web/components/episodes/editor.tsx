@@ -138,6 +138,17 @@ export function Editor({ desk, prior, initial, busy, save, cancel }: Props) {
               {de ? 'Abbrechen' : 'Cancel'}
             </button>
           </div>
+          {prior?.sponsor && (
+            <p>
+              {de
+                ? 'Diese Folge ist mit ' +
+                  prior.sponsor +
+                  ' verbunden. Wenn du den Inhalt änderst oder die Veröffentlichung zurückziehst, endet die Partnernennung. Aufzeichnung und Abstimmungsstatus kannst du separat ändern.'
+                : 'This episode is linked to ' +
+                  prior.sponsor +
+                  '. Editing its content or unpublishing it ends the credit. You can change the replay or poll status separately.'}
+            </p>
+          )}
           <label>
             {de ? 'Format' : 'Format'}
             <select value={draft.field} onChange={(e) => change({ field: e.target.value as Field })}>

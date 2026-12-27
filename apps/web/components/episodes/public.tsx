@@ -74,6 +74,11 @@ export function EpisodeList({ items, handle, home }: { items: Summary[]; handle:
               {names[x.field].name}
             </small>
             <b>{x.title}</b>
+            {x.sponsor && (
+              <small>
+                {de ? 'Werbung' : 'Ad'} · <bdi>{x.sponsor}</bdi>
+              </small>
+            )}
           </span>
           <strong>↗</strong>
         </a>
@@ -525,6 +530,12 @@ export function EpisodePage({
           {item.live ? '● LIVE · ' : ''}
           {formats(de)[c.field].name} / {formats(de)[c.field].series}
         </small>
+        {item.sponsor && (
+          <strong>
+            {de ? 'Bezahlte Partnerschaft mit ' : 'Paid partnership with '}
+            <bdi>{item.sponsor}</bdi>
+          </strong>
+        )}
         <h1>{c.title}</h1>
         {c.cover && <img className={styles.cover} src={mediaPath(c.cover)} alt="" />}
         {c.intro && <p>{c.intro}</p>}

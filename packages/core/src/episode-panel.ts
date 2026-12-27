@@ -17,7 +17,7 @@ export type PanelState = {
   challenge: CommunityGoal | null;
 };
 
-type Header = { id: string; handle: string; title: string; url: string };
+type Header = { sponsor?: string; id: string; handle: string; title: string; url: string };
 export type CommunityPanel = Header &
   (
     | { mode: 'episode' }
@@ -35,7 +35,7 @@ export function panelView(
 ): CommunityPanel | null {
   const { id, content, votes } = item;
   const url = home + '/serie/' + id;
-  const base = { id, handle, title: content.title };
+  const base = { id, handle, title: content.title, ...(item.sponsor && { sponsor: item.sponsor }) };
   if (mode === 'episode') return { ...base, mode, url };
   if (mode === 'goal' && content.steps.length && challenge?.goal)
     return { ...base, mode, url: url + '#mitmachen', goal: challenge.goal, count: challenge.count };

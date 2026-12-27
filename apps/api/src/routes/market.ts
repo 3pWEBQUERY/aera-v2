@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import { reportData } from '../lib/episode-partners';
+import { episodeReport } from '../lib/episode-report';
 import { boardQuery, deskQuery, marketAction } from '@aera/core/market';
 import { requireAuth, requireCreator, teamRoleRequired } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
@@ -5,6 +8,34 @@ import { change, detail, publicBoard, workspace } from '../lib/market';
 
 export async function marketRoutes(app: App) {
   const { db } = app.ctx;
+  app.get(
+    '/me/partnerships/report.pdf',
+    {
+      config: { access: 'user', perMinute: 20 },
+      schema: {
+        querystring: z.strictObject({
+          proposal: z.uuid(),
+          episode: z.uuid(),
+          lang: z.enum(['de', 'en']).default('de'),
+        }),
+      },
+    },
+    async (req, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      const auth = requireAuth(req);
+      if (auth.team) throw teamRoleRequired();
+      const { proposal, episode, lang } = req.query;
+      const data = await reportData(db, auth.userId, proposal, episode);
+      const pdf = await episodeReport(data, app.ctx.env.WEB_ORIGIN, lang === 'de');
+      return reply
+        .type('application/pdf')
+        .header(
+          'content-disposition',
+          'attachment; filename="Ovateo-' + (lang === 'de' ? 'Folgenbericht' : 'Episode-report') + '.pdf"',
+        )
+        .send(pdf);
+    },
+  );
   app.get('/me/partnerships/activity', { config: { access: 'user' } }, async (req, reply) => {
     reply.header('cache-control', 'private, no-store');
     const auth = requireAuth(req);

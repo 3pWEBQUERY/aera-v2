@@ -240,6 +240,12 @@ export function PersonalPass({
               <h2>
                 <a href={item.url}>{item.title}</a>
               </h2>
+              {item.sponsor && (
+                <small>
+                  {de ? 'Bezahlte Partnerschaft mit ' : 'Paid partnership with '}
+                  <bdi>{item.sponsor}</bdi>
+                </small>
+              )}
               {item.changed ? (
                 <p>
                   {de

@@ -130,6 +130,11 @@ export function Panel({ panel, de, light }: Theme & { panel: CommunityPanel }) {
             <Qr key={panel.url} url={panel.url} className={styles.code} />
           </div>
           <b>{cta}</b>
+          {panel.sponsor && (
+            <div className={styles.partner}>
+              {de ? 'Werbung' : 'Ad'} · <bdi>{panel.sponsor}</bdi>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -176,3 +176,15 @@
     transform: translateY(1.25cqw);
   }
 }
+.partner {
+  margin-top: 1.15cqw;
+  font-size: 2.05cqw;
+  color: var(--subtle);
+  font-weight: 650;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
