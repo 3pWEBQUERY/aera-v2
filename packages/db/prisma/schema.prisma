@@ -365,6 +365,8 @@ model creators {
   community_reports                                                    community_reports[]
   conversations                                                        conversations[]
   courses                                                              courses[]
+  creator_apps                                                         creator_apps[]
+  creator_ecosystems                                                   creator_ecosystems?
   creator_episodes                                                     creator_episodes[]
   creator_features                                                     creator_features[]
   creator_members                                                      creator_members[]
@@ -1639,6 +1641,7 @@ model posts {
   updated_at                                             DateTime                 @default(now()) @db.Timestamptz(6)
   push_sent_at                                           DateTime?                @db.Timestamptz(6)
   sales_rules                                            Json                     @default("{}")
+  sponsor_name                                           String?
   campaign_pages                                         campaign_pages[]
   collection_posts                                       collection_posts[]
   comments                                               comments[]
@@ -2223,6 +2226,7 @@ model users {
   download_marks                                                         download_marks[]
   email_messages                                                         email_messages[]
   entitlements                                                           entitlements[]
+  episode_progress                                                       episode_progress[]
   episode_votes                                                          episode_votes[]
   export_jobs                                                            export_jobs[]
   fan_referral_links                                                     fan_referral_links[]
@@ -4754,20 +4758,21 @@ model wish_contributions {
 }
 
 model creator_episodes {
-  id            String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id    String          @db.Uuid
-  content       Json
-  version       Int             @default(1)
-  published_at  DateTime?       @db.Timestamptz(6)
-  started_at    DateTime?       @db.Timestamptz(6)
-  ended_at      DateTime?       @db.Timestamptz(6)
-  moments       Json            @default("[]")
-  active_until  DateTime?       @db.Timestamptz(6)
-  sale_id       String?         @db.Uuid
-  updated_at    DateTime        @default(now()) @db.Timestamptz(6)
-  creators      creators        @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  promo_codes   promo_codes?    @relation(fields: [creator_id, sale_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
-  episode_votes episode_votes[]
+  id               String             @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id       String             @db.Uuid
+  content          Json
+  version          Int                @default(1)
+  published_at     DateTime?          @db.Timestamptz(6)
+  started_at       DateTime?          @db.Timestamptz(6)
+  ended_at         DateTime?          @db.Timestamptz(6)
+  moments          Json               @default("[]")
+  active_until     DateTime?          @db.Timestamptz(6)
+  sale_id          String?            @db.Uuid
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  creators         creators           @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  promo_codes      promo_codes?       @relation(fields: [creator_id, sale_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  episode_progress episode_progress[]
+  episode_votes    episode_votes[]
 
   @@unique([creator_id, ended_at], map: "one_live_episode", where: raw("((started_at IS NOT NULL) AND (ended_at IS NULL))"))
   @@index([creator_id, published_at])
@@ -4782,4 +4787,51 @@ model episode_votes {
 
   @@id([episode_id, user_id])
   @@index([user_id])
+}
+
+model creator_apps {
+  id           String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id   String    @db.Uuid
+  name         String
+  scopes       String[]
+  token_hash   Bytes     @unique
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  last_used_at DateTime? @db.Timestamptz(6)
+  creators     creators  @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([creator_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model creator_ecosystems {
+  creator_id     String   @id @db.Uuid
+  revision       Int      @default(1)
+  listed         Boolean  @default(false)
+  pitch          String   @default("")
+  show_stats     Boolean  @default(false)
+  show_channels  Boolean  @default(false)
+  package_ids    String[] @default([]) @db.Uuid
+  challenge_goal Int      @default(0)
+  updated_at     DateTime @default(now()) @db.Timestamptz(6)
+  creators       creators @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model episode_progress {
+  user_id          String           @db.Uuid
+  episode_id       String           @db.Uuid
+  guide            String
+  revision         Int              @default(1)
+  done             Int[]            @default([])
+  servings         Int
+  planned_on       String?
+  note             String           @default("")
+  completed_at     DateTime?        @db.Timestamptz(6)
+  updated_at       DateTime         @default(now()) @db.Timestamptz(6)
+  creator_episodes creator_episodes @relation(fields: [episode_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users            users            @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, episode_id])
+  @@index([episode_id, guide, completed_at])
+  @@index([user_id, updated_at])
 }

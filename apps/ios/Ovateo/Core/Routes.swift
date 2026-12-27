@@ -5,7 +5,7 @@ enum Routes {
     static let origin = "https://" + host
     static let legal = ["impressum", "datenschutz", "nutzungsbedingungen", "inhaltsrichtlinie"]
     private static let sections: Set<String> = [
-        "uebersicht", "entdecken", "bibliothek", "leseliste", "postfach", "nachricht",
+        "uebersicht", "fan-pass", "entdecken", "bibliothek", "leseliste", "postfach", "nachricht",
         "mitteilungen", "anfragen", "calls", "termin", "mitgliedschaften", "kaeufe",
         "bestellungen", "empfehlen", "konto", "folgen", "melden", "geschenk", "einladung",
         "warteliste", "mein-heft", "fm", "hilfe", "einwilligung"

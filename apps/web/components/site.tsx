@@ -921,6 +921,14 @@ export function Site({
         {banner && navigation}
         <div className="cp-main">
           {!banner && navigation}
+          {page.sponsoring && (
+            <a
+              className="bbtn line"
+              href={(links.platform ?? '') + '/sponsoring?creator=' + page.creator.handle}
+            >
+              {shared.locale === 'de' ? 'Media-Kit & Kooperationen' : 'Media kit & partnerships'} ↗
+            </a>
+          )}
           {!!episodes?.length && (
             <EpisodeList items={episodes} handle={page.creator.handle} home={links.home} />
           )}
@@ -1106,6 +1114,11 @@ export function SitePost({
     <SiteFrame page={page} active="posts" path={`/beitrag/${post.slug}`} {...shared}>
       <article className="article">
         {signedIn === undefined && <PreviewBack page={page} links={links} />}
+        {post.sponsor_name && (
+          <strong>
+            {locale === 'de' ? 'Anzeige' : 'Sponsored'} · {post.sponsor_name}
+          </strong>
+        )}
         <h1>{post.title}</h1>
         <p className="sub">
           <time dateTime={post.published_at}>{eventDate(post.published_at, locale)}</time>

@@ -593,3 +593,37 @@ fieldset.stack {
     font-size: 0.92rem;
   }
 }
+
+.compare {
+  display: grid;
+  background: var(--canvas);
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-l);
+}
+.compare img {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: clamp(228px, 48vh, 520px);
+  object-fit: contain;
+  background: var(--canvas);
+}
+.compare span {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 0 4px #0008;
+}
+.sub summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.sub[open] summary {
+  margin-bottom: 16px;
+}
+.sub input[type='range'] {
+  width: 100%;
+  padding: 0;
+  accent-color: var(--brand);
+}

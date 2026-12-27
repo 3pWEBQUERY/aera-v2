@@ -234,6 +234,39 @@ export const helpDe = {
       action: 'Soziale Profile bearbeiten',
       hint: 'Der Profilimport übernimmt nur deine öffentliche Adresse. Ovateo veröffentlicht keine Beiträge für dich.',
     },
+    'fan-pass': {
+      title: 'Folgen im Fan-Pass planen',
+      intro: 'Speichere deinen Fortschritt und nimm ihn auf ein anderes Gerät mit.',
+      steps: [
+        'Öffne eine Folge. Hake Schritte ab und passe bei Rezepten die Portionen an. Melde dich an, wenn du dazu aufgefordert wirst.',
+        'Trage bei Bedarf ein Datum oder eine private Notiz ein und wähle «Im Fan-Pass speichern». Speichere erneut, wenn du etwas änderst.',
+        'Öffne im Fan-Pass «Mein Plan». Wenn du mehrere Rezepte auswählst, addiert die Einkaufsliste offene Zutaten mit gleicher Einheit.',
+      ],
+      hint: 'Bei einem Community-Ziel zählt jede vollständig gespeicherte Liste einmal. Notizen und Termine bleiben privat.',
+      action: 'Fan-Pass öffnen',
+    },
+    sponsoring: {
+      title: 'Sponsoring und Media-Kit einrichten',
+      intro: 'Entscheide selbst, was Marken sehen und buchen können.',
+      steps: [
+        'Öffne im Studio «Erweiterungen» und dann «Sponsoring». Schreibe dein Kurzprofil und wähle die sichtbaren Angaben. Speichere das Media-Kit.',
+        'Erstelle bei aktiviertem Postfach und aktiven Auszahlungen ein Paket. Ergänze Preis, Lieferfrist und Fragen zum Briefing. Veröffentliche das Angebot und wähle es im Media-Kit aus.',
+        'Aktiviere die Veröffentlichung und speichere. Prüfe die öffentliche Seite und das PDF. Bezahlte Aufträge findest du unter «Anfragen».',
+      ],
+      hint: 'Wähle unter «Anzeige kennzeichnen» den veröffentlichten Beitrag und speichere den Namen des Sponsors.',
+      action: 'Sponsoring öffnen',
+    },
+    erweiterungen: {
+      title: 'Eine Erweiterung verbinden',
+      intro: 'Gib einer Anwendung gezielt Leserechte.',
+      steps: [
+        'Öffne im Studio «Erweiterungen» und dann «Entwicklerzugänge». Benenne die Anwendung und wähle nur die benötigten Rechte.',
+        'Erstelle einen Schlüssel. Kopiere ihn sofort und speichere ihn als Umgebungsvariable OVATEO_KEY auf dem verwendeten Rechner.',
+        'Für den Live-Titel in OBS genügt das Leserecht für Folgen. Lade die Erweiterung herunter, starte sie mit Node.js ab Version 22 und verwende die angezeigte Datei als Textquelle.',
+      ],
+      hint: 'Gib den Schlüssel nie in einem Link weiter. Wähle «Widerrufen», sobald du den Zugang nicht mehr brauchst.',
+      action: 'Entwicklerzugänge öffnen',
+    },
     'live-shopping': {
       title: 'Live Shopping mit OBS oder Streamlabs einrichten',
       intro:

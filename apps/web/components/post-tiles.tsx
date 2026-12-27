@@ -293,7 +293,11 @@ export function PostCard({
           // Die ganze Kachel ist schon ein Link, darum hier nur der Name.
           extra={post.guest && `${t.guests.by} ${post.guest.name}`}
           pinned={post.pinned}
-          title={post.title}
+          title={
+            post.sponsor_name
+              ? (locale === 'de' ? 'Anzeige' : 'Sponsored') + ' · ' + post.sponsor_name + ' — ' + post.title
+              : post.title
+          }
           text={shows('excerpt') && below ? opening(post) || locked?.message : null}
           note={
             below && locked?.opens

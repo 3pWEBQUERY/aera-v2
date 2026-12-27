@@ -1,3 +1,4 @@
+import { defaults } from '@aera/core/ecosystem';
 import { wire } from './direct';
 import { randomUUID } from 'node:crypto';
 import { bookPayment, completeOrder, recordPayment } from '@aera/db/purchases';
@@ -155,6 +156,32 @@ describe('Angebote (D-6)', () => {
     const unpaid = await creator({ payouts: false });
     expect(code(await unpaid.request('POST', '/v1/request-types', video))).toEqual([409, 'payout_missing']);
   });
+});
+
+it('zeigt nur gewählte Pakete und übernimmt bezahlte Briefings ins Studio', async () => {
+  const c = await creator(),
+    f = await fan(),
+    other = await creator();
+  const chosen = await offer(c, { title: 'Gesponserter Beitrag', kind: 'other' });
+  const hidden = await offer(c, { title: 'Persönliche Grüsse' });
+  const foreign = await offer(other);
+  const setup = (id: string) =>
+    c.request('PUT', '/v1/ecosystem/setup', {
+      ...defaults,
+      listed: true,
+      pitch: 'Kurzfilme',
+      package_ids: [id],
+    });
+  expect((await setup(foreign.id)).statusCode).toBe(404);
+  expect((await setup(chosen.id)).statusCode).toBe(200);
+  const kit = await f.request('GET', '/v1/sponsoring/kit?handle=' + c.handle);
+  expect(kit.json().packages).toMatchObject([{ id: chosen.id, title: chosen.title, prices: video.prices }]);
+  expect(kit.body).not.toContain(hidden.id);
+  const jobs = async () => (await c.request('GET', '/v1/ecosystem/studio')).json().jobs;
+  const purchase = await buy(f, c, chosen.id);
+  expect(await jobs()).toEqual([]);
+  await pay(purchase.json().order_id);
+  expect(await jobs()).toMatchObject([{ title: 'Gesponserter Beitrag', status: 'open' }]);
 });
 
 describe('Kauf', () => {

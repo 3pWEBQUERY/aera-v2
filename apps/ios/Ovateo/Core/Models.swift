@@ -116,6 +116,7 @@ struct Post: Decodable, Identifiable {
     }
     var locked: Locked? = nil
     var commentsEnabled: Bool? = nil
+    var sponsorName: String? = nil
 
     struct Media: Decodable {
         let id: String

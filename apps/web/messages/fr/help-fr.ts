@@ -232,6 +232,39 @@ export const helpFr = {
       action: 'Modifier les profils sociaux',
       hint: "L'importation de profile reprend seulement votre adresse publique. Ovateo ne publie aucune contribution pour vous.",
     },
+    'fan-pass': {
+      title: 'Planifier des épisodes dans le Fan Pass',
+      intro: 'Reprenez un épisode sur un autre appareil.',
+      steps: [
+        'Ouvrez un épisode, cochez les étapes et ajustez les portions. Connectez-vous si nécessaire.',
+        'Ajoutez une date ou une note privée, puis enregistrez dans le Fan Pass après chaque modification.',
+        'Dans le planning, sélectionnez des recettes pour additionner les ingrédients manquants de même unité.',
+      ],
+      hint: 'Chaque liste terminée et enregistrée compte une fois. Les notes et les dates restent privées.',
+      action: 'Ouvrir le Fan Pass',
+    },
+    sponsoring: {
+      title: 'Configurer le sponsoring et le kit média',
+      intro: 'Choisissez ce que les marques peuvent voir et réserver.',
+      steps: [
+        'Dans le studio, ouvrez Extensions puis Sponsoring. Rédigez et enregistrez votre présentation.',
+        'Activez les messages et les versements. Créez une offre avec prix, délai et questions, publiez-la et sélectionnez-la dans le kit.',
+        'Publiez le kit, vérifiez le PDF et suivez les commandes payées dans les demandes.',
+      ],
+      hint: 'Pour signaler un partenariat, sélectionnez la publication et enregistrez le nom du sponsor.',
+      action: 'Ouvrir le sponsoring',
+    },
+    erweiterungen: {
+      title: 'Connecter une extension',
+      intro: 'Définissez les droits de lecture de chaque application.',
+      steps: [
+        'Dans Extensions, ouvrez les accès développeur. Nommez l’application et sélectionnez les droits nécessaires.',
+        'Créez et copiez la clé, puis enregistrez-la dans la variable d’environnement OVATEO_KEY.',
+        'Le titre en direct pour OBS nécessite uniquement les épisodes. Lancez le fichier téléchargé avec Node.js 22 ou plus et utilisez le fichier indiqué comme source texte.',
+      ],
+      hint: 'Ne partagez jamais la clé dans un lien. Révoquez tout accès inutile.',
+      action: 'Gérer les accès',
+    },
     'live-shopping': {
       title: 'Configurer la vente en direct avec OBS ou Streamlabs',
       intro: 'Affichez une offre, son prix, un compte à rebours et un code QR sur Twitch, Kick ou YouTube.',

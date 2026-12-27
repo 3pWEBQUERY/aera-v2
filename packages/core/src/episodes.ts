@@ -169,6 +169,8 @@ export type Desk = {
 };
 export type Summary = Pick<Content, 'title' | 'field' | 'cover'> & { id: string; live: boolean };
 export type Reading = {
+  progress?: import('./ecosystem').SavedGuide | null;
+  challenge?: import('./ecosystem').CommunityGoal | null;
   episode: Episode;
   offers: Offer[];
   extra: string | null;

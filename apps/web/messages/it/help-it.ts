@@ -231,6 +231,39 @@ export const helpIt = {
       action: 'Modifica dei profili sociali',
       hint: "L'importazione del profilo assume solo il tuo indirizzo pubblico. Ovateo non pubblica alcun contributo per te.",
     },
+    'fan-pass': {
+      title: 'Pianificare episodi nel Fan Pass',
+      intro: 'Riprendi un episodio su un altro dispositivo.',
+      steps: [
+        'Apri un episodio, spunta i passaggi e regola le porzioni. Accedi se richiesto.',
+        'Aggiungi una data o una nota privata e salva nel Fan Pass dopo ogni modifica.',
+        'Nel piano seleziona più ricette per sommare gli ingredienti mancanti con la stessa unità.',
+      ],
+      hint: 'Ogni lista completata e salvata conta una volta. Note e date restano private.',
+      action: 'Apri Fan Pass',
+    },
+    sponsoring: {
+      title: 'Impostare sponsorizzazioni e media kit',
+      intro: 'Scegli cosa possono vedere e prenotare i marchi.',
+      steps: [
+        'Nello studio apri Estensioni e Sponsoring. Scrivi e salva la presentazione.',
+        'Attiva messaggi e pagamenti. Crea un pacchetto con prezzo, tempi e domande, pubblicalo e selezionalo nel kit.',
+        'Pubblica il kit, verifica il PDF e segui gli ordini pagati nelle richieste.',
+      ],
+      hint: 'Per indicare una sponsorizzazione, scegli il post pubblicato e salva il nome dello sponsor.',
+      action: 'Apri sponsorizzazioni',
+    },
+    erweiterungen: {
+      title: 'Collegare un’estensione',
+      intro: 'Scegli i permessi di lettura di ogni applicazione.',
+      steps: [
+        'In Estensioni apri gli accessi sviluppatori. Dai un nome all’app e scegli i permessi necessari.',
+        'Crea e copia la chiave, poi salvala nella variabile d’ambiente OVATEO_KEY.',
+        'Il titolo in diretta per OBS richiede solo gli episodi. Avvia il file scaricato con Node.js 22 o superiore e usa il file indicato come fonte di testo.',
+      ],
+      hint: 'Non condividere la chiave nei link. Revoca gli accessi inutilizzati.',
+      action: 'Gestisci accessi',
+    },
     'live-shopping': {
       title: 'Configurare le vendite in diretta con OBS o Streamlabs',
       intro: 'Mostra un’offerta con prezzo, conto alla rovescia e codice QR su Twitch, Kick o YouTube.',

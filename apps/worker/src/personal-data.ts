@@ -48,6 +48,10 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
     discord: Prisma.sql`select name, discord_user_id as kennung, created_at from discord_accounts where user_id = ${user}`,
     discord_server: Prisma.sql`select c.name as creator, s.name as server, m.created_at
       from discord_members m join discord_servers s on s.creator_id = m.creator_id join creators c on c.id = m.creator_id where m.user_id = ${user}`,
+    fan_pass: Prisma.sql`select p.episode_id,p.done,p.servings,p.planned_on,p.note,p.completed_at,p.updated_at
+      from episode_progress p where p.user_id = ${user}`,
+    erweiterungen: Prisma.sql`select a.name, a.scopes, a.created_at, a.last_used_at
+      from creator_apps a join creators c on a.creator_id=c.id where c.owner_user_id = ${user}`,
     benachrichtigungen: Prisma.sql`select c.name as creator, n.kind, n.email_enabled, n.push_enabled, n.updated_at
       from notification_prefs n left join creators c on c.id = n.creator_id where n.user_id = ${user}`,
     mitteilungen_auf_geraeten: Prisma.sql`select split_part(p.endpoint, '/', 3) as dienst, s.user_agent, p.created_at

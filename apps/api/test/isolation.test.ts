@@ -626,7 +626,11 @@ async function seed() {
       content: { ...blank('beauty'), title: SECRET, question: 'Look?', choices: ['A', 'B'] },
     },
   });
+  const app = await db.creator_apps.create({
+    data: { creator_id, name: SECRET, scopes: ['profile'], token_hash: randomBytes(32) },
+  });
   const ids = {
+    extension_id: app.id,
     episode_id: episode.id,
     creator_id,
     handle: c.handle,
@@ -822,6 +826,28 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
       publish: false,
     },
     episodeControl: { id: ids.episode_id, version: 1, action: 'delete' },
+    saveGuide: {
+      id: ids.episode_id,
+      version: 1,
+      revision: 0,
+      servings: 2,
+      done: [],
+      note: '',
+      planned_on: null,
+    },
+    removeGuide: { id: ids.episode_id, revision: 1 },
+    ecosystemSetup: {
+      revision: 0,
+      listed: false,
+      pitch: '',
+      show_channels: false,
+      show_stats: false,
+      challenge_goal: 0,
+      package_ids: [ids.request_type_id],
+    },
+    markSponsor: { post_id: ids.post_id, name: 'Partner' },
+    issueExtension: { name: 'Studio', scopes: ['episodes'] },
+    revokeExtension: { id: ids.extension_id },
     episodeVote: { id: ids.episode_id, version: 1, choice: 0 },
     updateMyCreator: { post_defaults: { access } },
     createInboxGroup: { name: 'Team', users: [ids.user_id] },

@@ -134,6 +134,25 @@ test('verkauft eine Mitgliedschaft über die OBS-Einblendung und verlinkt die Au
   await expect(fan.getByText('360 g')).toBeVisible();
   await fan.getByRole('checkbox', { name: 'Reis' }).check();
   await expect(fan.getByText('1 / 1')).toBeVisible();
+  // Das Session-Cookie für localhost gehört im Test nicht zur öffentlichen Creator-Subdomain.
+  await fan.getByRole('link', { name: /Anmelden und im Fan-Pass speichern/ }).click({ timeout: 9000 });
+  await expect(fan.getByLabel('Private Notiz')).toBeVisible();
+  await expect(fan.getByLabel('Portionen')).toHaveValue('4');
+  await expect(fan.getByRole('checkbox', { name: 'Reis' })).toBeChecked();
+  await fan.getByLabel('Private Notiz').fill('Salbei im Garten');
+  await fan.getByLabel('Geplant für').fill('2028-04-10');
+  await fan.getByRole('button', { name: 'Im Fan-Pass speichern' }).click();
+  await expect(fan.getByText('Gespeichert', { exact: true })).toBeVisible();
+  const pass = await context.newPage();
+  await pass.goto('/fan-pass');
+  await expect(pass.getByText('Salbei im Garten')).toBeVisible();
+  await expectAccessible(pass);
+  await pass.getByRole('button', { name: 'Erfolge' }).click();
+  await expect(pass.getByRole('heading', { name: 'Abgeschlossene Folgen' })).toBeVisible();
+  await pass.getByRole('button', { name: 'Mein Plan' }).click();
+  await pass.getByRole('link', { name: 'Zitronenrisotto', exact: true }).click();
+  await expect(pass.getByLabel('Private Notiz')).toHaveValue('Salbei im Garten');
+  await pass.close();
   await expect(fan.getByRole('link', { name: /Backstage/ }).first()).toHaveAttribute(
     'href',
     /utm_source=ovateo-live/,
@@ -148,6 +167,8 @@ test('verkauft eine Mitgliedschaft über die OBS-Einblendung und verlinkt die Au
     /utm_source=ovateo-replay/,
   );
   await expect(fan.getByRole('checkbox', { name: 'Reis' })).toBeChecked();
+  await expect(fan.getByLabel('Private Notiz')).toHaveValue('Salbei im Garten');
+  await expect(fan.getByLabel('Portionen')).toHaveValue('4');
   await expect(fan.getByRole('link', { name: /Backstage/ })).toContainText(/CHF\s*8 \/ Monat/);
   await expect(fan.getByText(/6[.,]40/)).toHaveCount(0);
   await expect(page.getByText(/Live · Backstage/)).toBeVisible();

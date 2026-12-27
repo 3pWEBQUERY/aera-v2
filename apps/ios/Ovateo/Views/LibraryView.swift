@@ -27,6 +27,11 @@ struct LibraryView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
+                NavigationLink { FanPassView() } label: {
+                    Label("Fan-Pass", systemImage: "wallet.bifold")
+                        .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding().background(Color.ovateo.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
+                }.padding(.horizontal)
                 HStack {
                     NavigationLink { ReadingListView() } label: {
                         Label("Leseliste", systemImage: "bookmark").font(.subheadline.bold())

@@ -22,6 +22,7 @@ export type StudioView =
   | 'comments'
   | 'calendar'
   | 'collections'
+  | 'ecosystem'
   | 'episodes'
   | 'football'
   | 'highlights'
@@ -75,6 +76,7 @@ const ITEMS: Record<StudioView, Item> = {
   comments: { key: 'comments', href: '/studio/kommentare', icon: 'text' },
   calendar: { key: 'calendar', href: '/studio/kalender', icon: 'calendar' },
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
+  ecosystem: { key: 'ecosystem', href: '/studio/erweiterungen', icon: 'target' },
   episodes: { key: 'episodes', href: '/studio/serien', icon: 'film' },
   football: { key: 'football', href: '/studio/vereinsheft', icon: 'target', beta: true },
   highlights: { key: 'highlights', href: '/studio/highlights', icon: 'video' },
@@ -141,6 +143,7 @@ function menu({ creator, features, user, football }: AreaData): { group?: GroupK
         ...(on('posts') ? [ITEMS.posts, ITEMS.calendar, ITEMS.collections, ITEMS.highlights] : []),
         on('courses') && ITEMS.courses,
         !user.team && ITEMS.episodes,
+        !user.team && ITEMS.ecosystem,
         football && ITEMS.football,
       ],
     },
@@ -284,25 +287,29 @@ export function Shell({
   const status = user.team ? t.inTeam : t.pageStatus[creator.status];
   const de = useLocale() === 'de';
   const nameOf = (key: StudioView) =>
-    key === 'episodes'
-      ? heading(de)
-      : key === 'football'
-        ? fm.title
-        : key === 'tariff'
-          ? t.tariff.title
-          : key === 'promos'
-            ? promos.title
-            : key === 'postDisplay'
-              ? postDisplay.title
-              : key === 'avatars'
-                ? avatars.title
-                : key === 'wishlist'
-                  ? wishes.title
-                  : key === 'goal'
-                    ? goals.section
-                    : key === 'highlights'
-                      ? highlights.title
-                      : t[key];
+    key === 'ecosystem'
+      ? de
+        ? 'Erweiterungen'
+        : 'Extensions'
+      : key === 'episodes'
+        ? heading(de)
+        : key === 'football'
+          ? fm.title
+          : key === 'tariff'
+            ? t.tariff.title
+            : key === 'promos'
+              ? promos.title
+              : key === 'postDisplay'
+                ? postDisplay.title
+                : key === 'avatars'
+                  ? avatars.title
+                  : key === 'wishlist'
+                    ? wishes.title
+                    : key === 'goal'
+                      ? goals.section
+                      : key === 'highlights'
+                        ? highlights.title
+                        : t[key];
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   const item = (entry: Item): NavItem => ({

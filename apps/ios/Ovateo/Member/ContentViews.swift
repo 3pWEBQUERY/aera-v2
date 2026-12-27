@@ -92,6 +92,7 @@ struct ArticleView: View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Geschützter Beitrag", systemImage: "lock.fill")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ovateo)
+            if let sponsor = post.sponsorName { Text("Anzeige · \(sponsor)").font(.subheadline.bold()) }
             Text(post.title).font(.title.bold())
             if let excerpt = post.excerpt?.nonempty { Text(excerpt) }
             if let message = post.locked?.message?.nonempty { Text(message).foregroundStyle(.secondary) }
@@ -127,6 +128,7 @@ struct ArticleView: View {
 
     @ViewBuilder private func article(_ post: Post, _ row: Record) -> some View {
         VStack(alignment: .leading, spacing: 9) {
+            if let sponsor = post.sponsorName { Text("Anzeige · \(sponsor)").font(.subheadline.bold()) }
             Text(post.title).font(.title.bold())
             DateLabel(value: post.publishedAt)
             if let excerpt = post.excerpt, !excerpt.isEmpty { Text(excerpt).font(.headline) }

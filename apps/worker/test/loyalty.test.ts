@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createDb, type Db } from '@aera/db';
-import { grantLoyalty } from '@aera/db/loyalty';
+import { grantLoyalty, loyaltyStreaks } from '@aera/db/loyalty';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 
@@ -140,8 +140,10 @@ it('zählt Pausen nicht mit', async () => {
       });
     return row.user_id;
   };
-  await paused(110, 60, 30);
+  const short = await paused(110, 60, 30);
   const long = await paused(130, 60, 30);
+  expect(await loyaltyStreaks(db, short)).toMatchObject([{ months: 2, paused: false }]);
+  expect(await loyaltyStreaks(db, long)).toMatchObject([{ months: 3, paused: false }]);
   await run();
   expect(await granted(id)).toEqual([long]);
 });

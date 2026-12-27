@@ -232,6 +232,39 @@ export const helpNl = {
       action: 'Sociale profielen bewerken',
       hint: 'De profielimport neemt alleen uw publieke adres over. Ovateo publiceert geen bijdragen voor u.',
     },
+    'fan-pass': {
+      title: 'Afleveringen plannen in de Fan Pass',
+      intro: 'Ga verder op een ander apparaat.',
+      steps: [
+        'Open een aflevering, vink stappen af en pas de porties aan. Meld je aan als daarom wordt gevraagd.',
+        'Voeg een datum of privénotitie toe en sla elke wijziging op in de Fan Pass.',
+        'Kies recepten in je planning om ontbrekende ingrediënten met dezelfde eenheid op te tellen.',
+      ],
+      hint: 'Elke voltooide en opgeslagen lijst telt één keer mee. Notities en datums blijven privé.',
+      action: 'Fan Pass openen',
+    },
+    sponsoring: {
+      title: 'Sponsoring en mediakit instellen',
+      intro: 'Kies wat merken kunnen zien en boeken.',
+      steps: [
+        'Open in de studio Extensies en Sponsoring. Schrijf een introductie en sla die op.',
+        'Activeer je inbox en uitbetalingen. Maak een pakket met prijs, levertijd en vragen, publiceer het en selecteer het in je mediakit.',
+        'Publiceer de kit, controleer de pdf en volg betaalde opdrachten bij de aanvragen.',
+      ],
+      hint: 'Kies het gepubliceerde bericht en sla de naam van de sponsor op om de samenwerking te vermelden.',
+      action: 'Sponsoring openen',
+    },
+    erweiterungen: {
+      title: 'Een extensie koppelen',
+      intro: 'Kies wat een toepassing mag lezen.',
+      steps: [
+        'Open de ontwikkelaarstoegang bij Extensies. Geef de app een naam en kies alleen de nodige rechten.',
+        'Maak een sleutel, kopieer die en bewaar hem in de omgevingsvariabele OVATEO_KEY.',
+        'De live titel voor OBS heeft alleen toegang tot afleveringen nodig. Start de download met Node.js 22 of hoger en gebruik het vermelde bestand als tekstbron.',
+      ],
+      hint: 'Deel sleutels nooit via links. Trek ongebruikte toegang in.',
+      action: 'Toegang beheren',
+    },
     'live-shopping': {
       title: 'Live verkopen via OBS of Streamlabs',
       intro: 'Toon een aanbod met prijs, resterende tijd en QR-code op Twitch, Kick of YouTube.',

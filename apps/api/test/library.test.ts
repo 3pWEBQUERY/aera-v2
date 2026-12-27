@@ -109,6 +109,9 @@ it('führt Mitgliedschaft und Käufe zusammen, auch ohne zu folgen', async () =>
   expect(await titles(lea, '?kind=product')).toEqual(['Presets']);
 
   const membership = await grant(c, lea, 'tier', tier.id, { source_type: 'subscription' });
+  const pass = await get(lea, '/v1/me/fan-pass');
+  expect(pass.memberships).toMatchObject([{ title: 'Backstage' }]);
+  expect(pass.library).toMatchObject([{ title: 'Presets', url: '/bibliothek/produkt/' + product.id }]);
   const { items } = await get(lea, '/v1/library?kind=post');
   expect(items.map((i: { title: string; source: string }) => [i.title, i.source])).toEqual([
     ['Für Mitglieder', 'subscription'],
@@ -123,6 +126,7 @@ it('führt Mitgliedschaft und Käufe zusammen, auch ohne zu folgen', async () =>
     data: { revoked_at: new Date(), revoke_reason: 'refund' },
   });
   expect(await titles(lea)).not.toContain('Für Mitglieder');
+  expect((await get(lea, '/v1/me/fan-pass')).memberships).toEqual([]);
 });
 
 it('hält Gekauftes nach dem Archivieren offen und zeigt es sonst niemandem', async () => {

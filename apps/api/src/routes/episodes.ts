@@ -16,7 +16,8 @@ import { editing, features, paidOffersVisible, requireOwnImage } from '../lib/cr
 import { catalog, tally, view, episodeRevenue } from '../lib/episodes';
 import { dataSchema } from '../lib/onboarding';
 import { notFound, Problem, invalidField } from '../lib/problem';
-import { requireCreator, requireAuth } from '../plugins/sessions';
+import { participation } from '../lib/fan-pass';
+import { requireCreator, requireAuth, needsSecondFactor } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const owner = { access: 'user' } as const;
@@ -325,7 +326,9 @@ export async function episodeRoutes(app: App) {
       return next;
     },
   );
-  app.get('/episodes/read', { schema: { querystring: publicId } }, async (req): Promise<Reading> => {
+  app.get('/episodes/read', { schema: { querystring: publicId } }, async (req, reply): Promise<Reading> => {
+    reply.header('cache-control', 'private, no-store');
+    const userId = req.auth && !needsSecondFactor(req.auth) ? req.auth.userId : undefined;
     const { id, handle } = req.query;
     const row = await db.creator_episodes.findFirst({
       where: { id, ...visible, creators: { ...online, handle } },
@@ -333,11 +336,11 @@ export async function episodeRoutes(app: App) {
     });
     if (!row) throw notFound();
     const { content } = view(row);
-    const [counts, choice, offers, extra] = await Promise.all([
+    const [counts, choice, offers, extra, engagement] = await Promise.all([
       tally(db, [id]),
-      req.auth
+      userId
         ? db.episode_votes.findUnique({
-            where: { episode_id_user_id: { episode_id: id, user_id: req.auth.userId } },
+            where: { episode_id_user_id: { episode_id: id, user_id: userId } },
           })
         : null,
       catalog(db, env, row.creators, content.offers),
@@ -347,8 +350,10 @@ export async function episodeRoutes(app: App) {
             select: { slug: true },
           })
         : null,
+      participation(db, row.creator_id, id, content, userId),
     ]);
     return {
+      ...engagement,
       episode: view(row, counts.get(id)),
       offers,
       choice: choice?.choice ?? null,

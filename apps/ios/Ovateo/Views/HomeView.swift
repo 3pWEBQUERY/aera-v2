@@ -91,6 +91,7 @@ struct PostCard: View {
                                 if post.pinned == true { Label("Angeheftet", systemImage: "pin.fill").font(.caption).foregroundStyle(Color.ovateo) }
                             }
                         }
+                        if let sponsor = post.sponsorName { Text("Anzeige · \(sponsor)").font(.subheadline.bold()) }
                         Text(post.title).font(.title3.bold()).multilineTextAlignment(.leading)
                         if !post.summary.isEmpty {
                             Text(expanded && !post.bodyText.isEmpty ? post.bodyText : post.summary).multilineTextAlignment(.leading).font(.subheadline)

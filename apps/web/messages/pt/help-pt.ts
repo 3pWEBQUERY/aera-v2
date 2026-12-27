@@ -230,6 +230,39 @@ export const helpPt = {
       action: 'Edição de perfis sociais',
       hint: 'A importação de perfil só assume o seu endereço público. Ovateo não publica quaisquer contribuições para você.',
     },
+    'fan-pass': {
+      title: 'Planear episódios no Fan Pass',
+      intro: 'Continue noutro dispositivo.',
+      steps: [
+        'Abra um episódio, marque os passos e ajuste as doses. Inicie sessão se necessário.',
+        'Adicione uma data ou nota privada e guarde no Fan Pass após cada alteração.',
+        'Escolha receitas no plano para somar os ingredientes em falta com a mesma unidade.',
+      ],
+      hint: 'Cada lista concluída e guardada conta uma vez. As notas e datas são privadas.',
+      action: 'Abrir Fan Pass',
+    },
+    sponsoring: {
+      title: 'Configurar patrocínios e kit de imprensa',
+      intro: 'Escolha o que as marcas podem ver e reservar.',
+      steps: [
+        'No estúdio abra Extensões e Sponsoring. Escreva e guarde uma apresentação.',
+        'Ative as mensagens e os recebimentos. Crie um pacote com preço, prazo e perguntas, publique e selecione no kit.',
+        'Publique o kit, confirme o PDF e acompanhe os pedidos pagos nas solicitações.',
+      ],
+      hint: 'Para assinalar um patrocínio, escolha a publicação e guarde o nome do patrocinador.',
+      action: 'Abrir patrocínios',
+    },
+    erweiterungen: {
+      title: 'Ligar uma extensão',
+      intro: 'Escolha as permissões de leitura de cada aplicação.',
+      steps: [
+        'Nas extensões abra os acessos de programador. Dê um nome à aplicação e escolha apenas as permissões necessárias.',
+        'Crie e copie a chave e guarde na variável de ambiente OVATEO_KEY.',
+        'O título em direto no OBS só precisa de acesso aos episódios. Execute a extensão com Node.js 22 ou superior e use o ficheiro indicado como fonte de texto.',
+      ],
+      hint: 'Nunca partilhe chaves em ligações. Revogue os acessos que deixou de usar.',
+      action: 'Gerir acessos',
+    },
     'live-shopping': {
       title: 'Configurar vendas em direto com OBS ou Streamlabs',
       intro:

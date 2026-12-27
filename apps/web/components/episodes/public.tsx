@@ -13,6 +13,8 @@ import { api } from '@/lib/api';
 import { mediaPath } from '@/lib/images';
 import { useLocale } from '../i18n';
 import { useHydrated } from '../use-hydrated';
+import { Planner } from './planner';
+import type { SavedGuide } from '@aera/core/ecosystem';
 import { formats } from './formats';
 import { Price, useSignal, useSeconds } from './signal';
 import styles from './episodes.module.css';
@@ -163,20 +165,80 @@ function Journey({ steps }: { steps: Step[] }) {
     </div>
   );
 }
+function Comparison({ photos }: { photos: Step[] }) {
+  const de = useLocale() === 'de';
+  const [first, setFirst] = useState(0);
+  const [last, setLast] = useState(photos.length - 1);
+  const [position, move] = useState(50);
+  if (photos.length < 2) return null;
+  function picker(left: boolean) {
+    return (
+      <label>
+        {left ? (de ? 'Links' : 'Left') : de ? 'Rechts' : 'Right'}
+        <select
+          value={left ? first : last}
+          onChange={(e) => (left ? setFirst : setLast)(Number(e.target.value))}
+        >
+          {photos.map((p, i) => (
+            <option value={i} key={i} disabled={i === (left ? last : first)}>
+              {p.title}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  return (
+    <details className={styles.sub}>
+      <summary>{de ? 'Bilder vergleichen' : 'Compare images'}</summary>
+      <div className={styles.stack}>
+        <div className={styles.columns}>
+          {picker(true)}
+          {picker(false)}
+        </div>
+        <div className={styles.compare}>
+          <img loading="lazy" src={mediaPath(photos[last]!.image!)} alt={photos[last]!.title} />
+          <img
+            loading="lazy"
+            style={{ clipPath: 'inset(0 ' + (100 - position) + '% 0 0)' }}
+            src={mediaPath(photos[first]!.image!)}
+            alt={photos[first]!.title}
+          />
+          <span style={{ left: position + '%' }} />
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          aria-label={de ? 'Bildvergleich verschieben' : 'Move image divider'}
+          value={position}
+          onChange={(e) => move(Number(e.target.value))}
+        />
+      </div>
+    </details>
+  );
+}
 function Guide({
-  item,
+  data,
+  pass,
+  login,
+  onSaved,
   offers,
   link,
 }: {
-  item: Reading['episode'];
+  data: Reading;
+  pass: string;
+  login: string | null;
+  onSaved: (saved: SavedGuide) => void;
   offers: Offer[];
   link: (offer: Offer) => React.ReactNode;
 }) {
+  const { episode: item, progress } = data;
   const c = item.content;
   const de = useLocale() === 'de';
   const ready = useHydrated();
-  const [servings, setServings] = useState(c.servings);
-  const [done, setDone] = useState<number[]>([]);
+  const [servings, setServings] = useState(progress?.servings ?? c.servings);
+  const [done, setDone] = useState<number[]>(progress?.done ?? []);
   const f = formats(de)[c.field];
   const key = 'ovateo-steps-' + item.id;
   const gallery = ['art', 'photo'].includes(c.field);
@@ -188,6 +250,22 @@ function Guide({
     ? { planned: 'Geplant', building: 'In Arbeit', done: 'Veröffentlicht' }
     : { planned: 'Planned', building: 'In progress', done: 'Released' };
   useEffect(() => {
+    if (!login) {
+      // Nur die beim Anmelden mitgebrachte Auswahl verwenden. Niemals einen Kontostand ersetzen.
+      const match = /^#plan=(\d{1,10})\.(\d{1,2})((?:\.\d{1,2}){0,40})$/.exec(location.hash);
+      if (match) {
+        history.replaceState(history.state, '', location.pathname + location.search);
+        if (!progress && Number(match[1]) === item.version) {
+          const portions = Number(match[2]);
+          const selected = match[3]!.split('.').slice(1).map(Number);
+          if (portions >= 1 && portions <= 50 && selected.every((i) => i < c.steps.length)) {
+            setServings(portions);
+            setDone([...new Set(selected)]);
+          }
+        }
+      }
+      return;
+    }
     try {
       const saved = JSON.parse(localStorage.getItem(key) ?? '[]');
       if (Array.isArray(saved))
@@ -195,17 +273,24 @@ function Guide({
     } catch {
       /* Private browsing may disable persistence. */
     }
-  }, [key, c.steps.length]);
+  }, [key, login, c.steps.length, item.version, progress]);
   function toggle(i: number) {
     const list = done.includes(i) ? done.filter((n) => n !== i) : [...done, i];
     setDone(list);
+    if (!login) return;
     try {
       localStorage.setItem(key, JSON.stringify(list));
     } catch {
       /* Keep session progress. */
     }
   }
-  if (!c.steps.length) return null;
+  const planner = (
+    <Planner data={data} done={done} servings={servings} pass={pass} login={login} onSaved={onSaved} />
+  );
+  if (!c.steps.length) return <section className={styles.stack}>{planner}</section>;
+  const remaining = c.steps.filter((_, i) => !done.includes(i));
+  const duration = remaining.reduce((sum, s) => sum + s.seconds, 0);
+  const next = remaining[0];
   return (
     <section className={styles.stack}>
       <div className={styles.row}>
@@ -214,6 +299,17 @@ function Guide({
           {done.length} / {c.steps.length}
         </span>
       </div>
+      {c.field === 'fitness' && duration > 0 && (
+        <strong>
+          {de ? 'Verbleibende Trainingszeit' : 'Remaining exercise time'} · {clock(duration)}
+        </strong>
+      )}
+      {next && ['podcast', 'music', 'gaming'].includes(c.field) && c.replay && (
+        <a href={atTime(c.replay, next.seconds)} target="_blank" rel="noopener noreferrer">
+          {de ? 'Weitermachen bei' : 'Continue at'} {clock(next.seconds)} · {next.title} ↗
+        </a>
+      )}
+      {(gallery || c.field === 'beauty') && <Comparison photos={c.steps.filter((s) => s.image)} />}
       {c.field === 'travel' && !mode && <Journey steps={c.steps} />}
       {c.field === 'dev' && (
         <label>
@@ -324,6 +420,7 @@ function Guide({
           ),
         )}
       </div>
+      {planner}
       {image?.image && (
         <dialog
           className={styles.zoomed}
@@ -344,12 +441,14 @@ function Guide({
 
 export function EpisodePage({
   initial,
+  pass,
   handle,
   home,
   login,
   others,
 }: {
   initial: Reading;
+  pass: string;
   handle: string;
   home: string;
   login: string | null;
@@ -450,7 +549,29 @@ export function EpisodePage({
           {c.offers.map((id) => offers.find((o) => o.id === id)).map((o) => o && offerLink(o))}
         </section>
       )}
-      <Guide item={item} offers={offers} link={offerLink} />
+      <Guide
+        key={JSON.stringify([item.id, c.field, c.steps, c.servings, !!login])}
+        data={data}
+        offers={offers}
+        link={offerLink}
+        login={login}
+        pass={pass}
+        onSaved={(saved) =>
+          set((old) => ({
+            ...old,
+            progress: saved,
+            challenge: old.challenge
+              ? {
+                  ...old.challenge,
+                  count: Math.max(
+                    0,
+                    old.challenge.count + Number(!!saved.completed_at) - Number(!!old.progress?.completed_at),
+                  ),
+                }
+              : null,
+          }))
+        }
+      />
       {extra && (
         <a className="bbtn" href={data.home + '/beitrag/' + extra}>
           {de ? 'Zum ergänzenden Beitrag' : 'Open related post'} ↗

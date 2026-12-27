@@ -16787,6 +16787,353 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/me/fan-pass:
+    get:
+      operationId: fanPass
+      security: [{session: []}]
+      summary: Eigener Fan-Pass
+      tags: [Community]
+      x-requirements: [Episodes]
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [saved, memberships, library, tickets, rewards, history, streaks]}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/episodes/progress:
+    post:
+      operationId: saveGuide
+      security: [{session: []}]
+      summary: Privaten Fortschritt speichern
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id, version, revision, done, servings, planned_on, note]
+              properties:
+                id: {type: string, format: uuid}
+                version: {type: integer, minimum: 1}
+                revision: {type: integer, minimum: 0}
+                done: {type: array, uniqueItems: true, items: {type: integer, minimum: 0, maximum: 39}}
+                servings: {type: integer, minimum: 1, maximum: 50}
+                planned_on: {type: [string, 'null'], format: date}
+                note: {type: string}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [progress]}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/episodes/forget:
+    post:
+      operationId: removeGuide
+      security: [{session: []}]
+      summary: Folge aus dem Fan-Pass entfernen
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id, revision]
+              properties:
+                id: {type: string, format: uuid}
+                revision: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [removed]}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/ecosystem/studio:
+    get:
+      operationId: ecosystemStudio
+      security: [{session: []}]
+      summary: Einstellungen und Auswertung der eigenen Seite
+      tags: [Community]
+      x-requirements: [Episodes]
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [setup, available, posts, activity, apps, jobs, handle, inbox, online]}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/ecosystem/setup:
+    put:
+      operationId: ecosystemSetup
+      security: [{session: []}]
+      summary: Community-Ziel und Media-Kit bearbeiten
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision, listed, pitch, show_stats, show_channels, package_ids, challenge_goal]
+              properties:
+                revision: {type: integer, minimum: 0}
+                listed: {type: boolean}
+                pitch: {type: string}
+                show_stats: {type: boolean}
+                show_channels: {type: boolean}
+                package_ids: {type: array, uniqueItems: true, items: {type: string, format: uuid}}
+                challenge_goal: {type: integer, minimum: 0, maximum: 1000000}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [revision]}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/ecosystem/disclosure:
+    put:
+      operationId: markSponsor
+      security: [{session: []}]
+      summary: Beitrag als Anzeige kennzeichnen
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [post_id, name]
+              properties:
+                post_id: {type: string, format: uuid}
+                name: {type: string}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [id]}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/sponsoring:
+    get:
+      operationId: sponsorDirectory
+      security: []
+      summary: Öffentliche Creator-Suche für Sponsoren
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {in: query, name: q, schema: {type: string, maxLength: 80}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [items, more]}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/sponsoring/kit:
+    get:
+      operationId: sponsorKit
+      security: []
+      summary: Freigegebene Inhalte eines Media-Kits
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {in: query, name: handle, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [name, handle, pitch, stats, channels, fields, packages]}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/sponsoring/kit.pdf:
+    get:
+      operationId: sponsorPDF
+      security: []
+      summary: Media-Kit herunterladen
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {in: query, name: handle, required: true, schema: {type: string}}
+        - {in: query, name: lang, schema: {type: string, enum: [de, en]}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/extensions/create:
+    post:
+      operationId: issueExtension
+      security: [{session: []}]
+      summary: Lesezugang mit einmaliger Schlüsselausgabe einrichten
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, scopes]
+              properties:
+                name: {type: string}
+                scopes: {type: array, minItems: 1, uniqueItems: true, items: {type: string, enum: [profile, episodes, activity]}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [id, token]}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/extensions/revoke:
+    post:
+      operationId: revokeExtension
+      security: [{session: []}]
+      summary: Lesezugang widerrufen
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id]
+              properties:
+                id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [removed]}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/extensions/feed:
+    get:
+      operationId: readExtension
+      security: [{extensionBearer: []}]
+      summary: Freigegebene Daten abrufen (profile, episodes, activity)
+      tags: [Community]
+      x-requirements: [Episodes]
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [version]}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /v1/episodes/template:
     post:
       operationId: applyEpisodeTemplate
@@ -25144,6 +25491,7 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
 components:
   securitySchemes:
+    extensionBearer: {type: http, scheme: bearer}
     session:
       type: apiKey
       in: cookie
@@ -27100,6 +27448,7 @@ components:
     PublicPage:
       type: object
       properties:
+        sponsoring: {type: boolean}
         creator:
           $ref: '#/components/schemas/PublicCreator'
         member_count:
@@ -28679,6 +29028,7 @@ components:
     PostView:
       type: object
       properties:
+        sponsor_name: {type: string}
         related: {type: array, items: {$ref: '#/components/schemas/ProductView'}}
         id:
           type: string

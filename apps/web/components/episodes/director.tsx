@@ -668,6 +668,7 @@ export function Director({ initial, origin, welcome }: { initial: Desk; origin: 
                 <a href="/hilfe/artikel/live-shopping" target="_blank" rel="noopener noreferrer">
                   {de ? 'Anleitung für OBS und Live Shopping' : 'OBS and live shopping guide'} ↗
                 </a>
+                <a href="/studio/erweiterungen">{de ? 'Community-Ziele' : 'Community goals'} ↗</a>
                 <a href="/studio/kanaele">Twitch · Kick · YouTube ↗</a>
                 <a href="/studio/stream-alerts">Stream Alerts ↗</a>
               </div>

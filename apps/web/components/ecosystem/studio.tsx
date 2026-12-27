@@ -1,0 +1,600 @@
+'use client';
+import { useState } from 'react';
+import { scopes, type Scope, type StudioKit, type Setup } from '@aera/core/ecosystem';
+import { creatorUrl } from '@aera/core/page';
+import { api, ApiError } from '@/lib/api';
+import { formatPrice } from '@/lib/money';
+import { useLocale, useMessages } from '../i18n';
+import { useHydrated } from '../use-hydrated';
+import { Shell } from '../studio/shell';
+import { useArea } from '../area/area';
+import styles from './ecosystem.module.css';
+
+function toggle<T>(list: T[], value: T) {
+  return list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
+}
+
+export function Ecosystem({
+  initial,
+  origin,
+  start,
+}: {
+  initial: StudioKit;
+  origin: string;
+  start?: string;
+}) {
+  const de = useLocale() === 'de';
+  const ready = useHydrated();
+  const { open } = useArea();
+  const statuses: Record<string, string> = useMessages().requests.studio.status;
+  const [tab, select] = useState(start === 'sponsoring' || start === 'api' ? start : 'community');
+  const [current, setCurrent] = useState(initial);
+  const { handle, setup, online, available, apps, jobs, activity, inbox, posts } = current;
+  const [form, setForm] = useState<Setup>(setup);
+  const [goal, setGoal] = useState(String(setup.challenge_goal));
+  const [post, choose] = useState(posts[0]?.id ?? '');
+  const [brand, setBrand] = useState(posts[0]?.sponsor_name ?? '');
+  const [name, setName] = useState('');
+  const [rights, setRights] = useState<Scope[]>([]);
+  const [token, reveal] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, fail] = useState('');
+  const [message, say] = useState('');
+  const [copied, copy] = useState(false);
+  const homepage = creatorUrl(origin, handle);
+  const kit = '/sponsoring?creator=' + encodeURIComponent(handle);
+  const feed = origin + '/v1/extensions/feed';
+  const names: Record<string, string> = de
+    ? {
+        profile: 'Name, Handle und Link',
+        episodes: 'Veröffentlichte Folgen und Live-Status',
+        activity: 'Follower, Beiträge und Fortschritt als Summen',
+      }
+    : {
+        profile: 'Name, handle and link',
+        episodes: 'Published episodes and live status',
+        activity: 'Follower, post and progress totals',
+      };
+  const tabs = [
+    ['community', de ? 'Community-Ziele' : 'Community goals'],
+    ['sponsoring', 'Sponsoring'],
+    ['api', de ? 'Entwicklerzugänge' : 'Developer access'],
+  ] as const;
+  const disabled = !ready || busy;
+  async function run(action: () => Promise<void>) {
+    if (disabled) return;
+    setBusy(true);
+    say('');
+    fail('');
+    try {
+      await action();
+      say(de ? 'Gespeichert' : 'Saved');
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : '';
+      fail(
+        code === 'revision_changed'
+          ? de
+            ? 'Die Einstellungen haben sich geändert. Bitte neu laden.'
+            : 'Settings changed. Please reload.'
+          : code === 'page_offline'
+            ? de
+              ? 'Veröffentliche zuerst deine Creator-Seite.'
+              : 'Publish your creator page first.'
+            : de
+              ? 'Änderung fehlgeschlagen. Bitte prüfe die Eingaben und versuche es erneut.'
+              : 'Could not save. Check your entries and try again.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  function save(sponsoring: boolean) {
+    void run(async () => {
+      const next = {
+        ...(sponsoring ? form : setup),
+        revision: setup.revision,
+        challenge_goal: sponsoring ? setup.challenge_goal : Number(goal),
+      };
+      if (sponsoring) next.package_ids = next.package_ids.filter((id) => available.some((x) => x.id === id));
+      const { revision } = await api<{ revision: number }>('PUT', '/ecosystem/setup', next);
+      const saved = { ...next, revision };
+      setCurrent({ ...current, setup: saved });
+      if (sponsoring) {
+        setForm(saved);
+        const refreshed = await api<StudioKit>('GET', '/ecosystem/studio');
+        setCurrent(refreshed);
+      }
+    });
+  }
+  const feedback = (
+    <>
+      {error && <p role="alert">{error}</p>}
+      <span role="status">{busy ? '…' : message}</span>
+    </>
+  );
+  return (
+    <Shell view="ecosystem">
+      <div className={styles.stack}>
+        <nav aria-label={de ? 'Erweiterungen' : 'Extensions'} className={styles.tabs}>
+          {tabs.map(([id, title]) => (
+            <button
+              key={id}
+              disabled={disabled}
+              aria-pressed={tab === id}
+              onClick={() => {
+                select(id);
+                say('');
+                fail('');
+                reveal('');
+              }}
+            >
+              {title}
+            </button>
+          ))}
+        </nav>
+        {tab === 'community' && (
+          <>
+            <form
+              className={styles.box}
+              onChange={() => say('')}
+              onSubmit={(e) => {
+                e.preventDefault();
+                save(false);
+              }}
+            >
+              <div className={styles.row}>
+                <h2>{de ? 'Gemeinsam abschliessen' : 'Complete together'}</h2>
+                <a className="btn" href="/studio/serien">
+                  {de ? 'Folgen bearbeiten' : 'Edit episodes'} ↗
+                </a>
+              </div>
+              <p>
+                {de
+                  ? 'Setze ein Ziel für jede deiner Anleitungen. Ein Fan zählt pro Folge einmal, sobald alle Schritte im Fan-Pass gespeichert sind. Notizen und Termine bleiben privat.'
+                  : 'Set a goal for each guide. Fans count once per episode after saving every step in their Fan Pass. Notes and dates stay private.'}
+              </p>
+              <label className={styles.field}>
+                {de ? 'Abschlüsse pro Folge' : 'Completions per episode'}
+                <input
+                  type="number"
+                  min={0}
+                  max={1000000}
+                  required
+                  value={goal}
+                  onChange={(e) => setGoal(e.target.value)}
+                />
+              </label>
+              <small>
+                {de
+                  ? 'Mit 0 blendest du das Ziel auf allen Folgen aus.'
+                  : 'Set to 0 to hide the goal on all episodes.'}
+              </small>
+              <div className={styles.actions}>
+                <button className="btn primary" disabled={disabled}>
+                  {de ? 'Ziel speichern' : 'Save goal'}
+                </button>
+                {feedback}
+              </div>
+            </form>
+            <section className={styles.box}>
+              <h2>{de ? 'Fortschritt je Folge' : 'Episode progress'}</h2>
+              {activity.length === 0 ? (
+                <p>
+                  {de
+                    ? 'Veröffentliche eine Folge mit Schritten, um hier die Beteiligung zu verfolgen.'
+                    : 'Publish an episode with steps to track participation here.'}
+                </p>
+              ) : (
+                <ul className={styles.rows}>
+                  {activity.map((item) => (
+                    <li key={item.id}>
+                      <a className={styles.grow} href={homepage + '/serie/' + item.id}>
+                        <strong>{item.title} ↗</strong>
+                        <small>
+                          {item.saved} {de ? 'gespeichert' : 'saved'} · {item.completed}{' '}
+                          {de ? 'abgeschlossen' : 'completed'}
+                        </small>
+                      </a>
+                      {setup.challenge_goal > 0 && (
+                        <b>
+                          {item.completed} / {setup.challenge_goal}
+                        </b>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+        {tab === 'sponsoring' && (
+          <>
+            <form
+              className={styles.box}
+              onChange={() => say('')}
+              onSubmit={(e) => {
+                e.preventDefault();
+                save(true);
+              }}
+            >
+              <div className={styles.row}>
+                <h2>Media-Kit</h2>
+                <a className="btn" href="/sponsoring">
+                  {de ? 'Verzeichnis' : 'Directory'} ↗
+                </a>
+              </div>
+              <p>
+                {de
+                  ? 'Beschreibe, wen du erreichst und welche Kooperationen zu deinen Inhalten passen.'
+                  : 'Describe your audience and the partnerships that fit your work.'}
+              </p>
+              <label className={styles.field}>
+                {de ? 'Kurzprofil für Marken' : 'Brand introduction'}
+                <textarea
+                  rows={4}
+                  required={form.listed}
+                  maxLength={700}
+                  value={form.pitch}
+                  onChange={(e) => setForm({ ...form, pitch: e.target.value })}
+                />
+              </label>
+              <label className={styles.check}>
+                <input
+                  type="checkbox"
+                  checked={form.show_stats}
+                  onChange={(e) => setForm({ ...form, show_stats: e.target.checked })}
+                />
+                {de
+                  ? 'Anzahl Follower, Beiträge und Folgen anzeigen'
+                  : 'Show follower, post and episode counts'}
+              </label>
+              <label className={styles.check}>
+                <input
+                  type="checkbox"
+                  checked={form.show_channels}
+                  onChange={(e) => setForm({ ...form, show_channels: e.target.checked })}
+                />
+                {de ? 'Verknüpfte Kanäle anzeigen' : 'Show connected channels'}
+              </label>
+              <div className={styles.row}>
+                <h3>{de ? 'Buchbare Pakete' : 'Bookable packages'}</h3>
+                {inbox ? (
+                  <a href="/studio/anfragen/angebote/neu?art=sponsoring" className="btn">
+                    {de ? 'Paket erstellen' : 'Create package'}
+                  </a>
+                ) : (
+                  <button className="btn" type="button" onClick={() => open({ kind: 'features' })}>
+                    {de ? 'Postfach aktivieren' : 'Enable inbox'}
+                  </button>
+                )}
+              </div>
+              {!available.length && (
+                <p>
+                  {de
+                    ? 'Für Buchungen brauchst du das Postfach, aktive Auszahlungen und ein veröffentlichtes Angebot mit Preis. Speichere dein Kurzprofil, bevor du ein Paket erstellst.'
+                    : 'Bookings require the inbox, active payouts and a published offer with a price. Save your introduction before creating a package.'}
+                </p>
+              )}
+              {available.map((o) => (
+                <label className={styles.check} key={o.id}>
+                  <input
+                    type="checkbox"
+                    checked={form.package_ids.includes(o.id)}
+                    onChange={() => setForm({ ...form, package_ids: toggle(form.package_ids, o.id) })}
+                  />
+                  {o.title} · {o.prices.map((p) => formatPrice(p.amount_minor, p.currency)).join(' / ')}
+                </label>
+              ))}
+              <label className={styles.check}>
+                <input
+                  type="checkbox"
+                  disabled={!online && !form.listed}
+                  checked={form.listed}
+                  onChange={(e) => setForm({ ...form, listed: e.target.checked })}
+                />
+                <b>
+                  {de
+                    ? 'Media-Kit auf der Creator-Seite und im Verzeichnis veröffentlichen'
+                    : 'Publish media kit on my page and in the directory'}
+                </b>
+              </label>
+              {!online && (
+                <small>
+                  {de ? 'Deine Seite muss dafür veröffentlicht sein.' : 'Publish your page first.'}
+                </small>
+              )}
+              <div className={styles.actions}>
+                <button className="btn primary" disabled={disabled || (form.listed && !form.pitch.trim())}>
+                  {de ? 'Media-Kit speichern' : 'Save media kit'}
+                </button>
+                {setup.listed && online && (
+                  <>
+                    <a className="btn" href={kit}>
+                      {de ? 'Media-Kit ansehen' : 'View media kit'} ↗
+                    </a>
+                    <a
+                      className="btn"
+                      href={'/v1/sponsoring/kit.pdf?handle=' + handle + '&lang=' + (de ? 'de' : 'en')}
+                    >
+                      PDF ↓
+                    </a>
+                  </>
+                )}
+              </div>
+            </form>
+            {feedback}
+            <section className={styles.box}>
+              <div className={styles.row}>
+                <h2>{de ? 'Aufträge' : 'Orders'}</h2>
+                <a href="/studio/anfragen">{de ? 'Alle Anfragen' : 'All requests'} ↗</a>
+              </div>
+              {!jobs.length ? (
+                <p>
+                  {de
+                    ? 'Bezahlte Anfragen zu gespeicherten Paketen erscheinen hier.'
+                    : 'Paid requests for saved packages appear here.'}
+                </p>
+              ) : (
+                <ul className={styles.rows}>
+                  {jobs.map((x) => (
+                    <li key={x.id}>
+                      <a href={'/studio/anfragen/' + x.id}>{x.title}</a>
+                      <b>{statuses[x.status] ?? x.status}</b>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <form
+              className={styles.box}
+              onChange={() => say('')}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void run(async () => {
+                  await api('PUT', '/ecosystem/disclosure', { post_id: post, name: brand });
+                  setCurrent({
+                    ...current,
+                    posts: posts.map((p) =>
+                      p.id === post ? { ...p, sponsor_name: brand.trim() || null } : p,
+                    ),
+                  });
+                });
+              }}
+            >
+              <h2>{de ? 'Anzeige kennzeichnen' : 'Disclose a sponsorship'}</h2>
+              {posts.length ? (
+                <>
+                  <label className={styles.field}>
+                    {de ? 'Veröffentlichter Beitrag' : 'Published post'}
+                    <select
+                      value={post}
+                      onChange={(e) => {
+                        choose(e.target.value);
+                        setBrand(posts.find((p) => p.id === e.target.value)?.sponsor_name ?? '');
+                      }}
+                    >
+                      {posts.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className={styles.field}>
+                    {de ? 'Name des Sponsors' : 'Sponsor name'}
+                    <input maxLength={90} value={brand} onChange={(e) => setBrand(e.target.value)} />
+                  </label>
+                  <p>
+                    {brand.trim()
+                      ? (de ? 'Anzeige · ' : 'Sponsored · ') + brand
+                      : de
+                        ? 'Ein leeres Feld entfernt die Kennzeichnung.'
+                        : 'Leave blank to remove the disclosure.'}
+                  </p>
+                  <div>
+                    <button className="btn" disabled={disabled}>
+                      {de ? 'Kennzeichnung speichern' : 'Save disclosure'}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p>{de ? 'Veröffentliche zuerst einen Beitrag.' : 'Publish a post first.'}</p>
+              )}
+            </form>
+          </>
+        )}
+        {tab === 'api' && (
+          <>
+            <form
+              className={styles.box}
+              onChange={() => say('')}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void run(async () => {
+                  const result = await api<{ token: string; id: string }>('POST', '/extensions/create', {
+                    name,
+                    scopes: rights,
+                  });
+                  reveal(result.token);
+                  copy(false);
+                  setName('');
+                  setRights([]);
+                  setCurrent({
+                    ...current,
+                    apps: [
+                      {
+                        id: result.id,
+                        name: name.trim(),
+                        scopes: rights,
+                        created_at: new Date().toISOString(),
+                        last_used_at: null,
+                      },
+                      ...apps,
+                    ],
+                  });
+                });
+              }}
+            >
+              <h2>{de ? 'Eigene Anwendung verbinden' : 'Connect an application'}</h2>
+              <p>
+                {de
+                  ? 'Erteile einer Anwendung Lesezugriff auf ausgewählte Daten. Sie kann keine Inhalte ändern und erhält keine einzelnen Fan-Daten.'
+                  : 'Give an app read access to selected data. It cannot edit content or read individual fan records.'}
+              </p>
+              <label className={styles.field}>
+                {de ? 'Name der Anwendung' : 'Application name'}
+                <input
+                  required
+                  maxLength={68}
+                  placeholder={de ? 'Mein Stream-Bot' : 'My stream bot'}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              {scopes.map((s) => (
+                <label key={s} className={styles.check}>
+                  <input
+                    type="checkbox"
+                    checked={rights.includes(s)}
+                    onChange={() => setRights(toggle(rights, s))}
+                  />
+                  {names[s]}
+                </label>
+              ))}
+              <div className={styles.actions}>
+                <button
+                  className="btn primary"
+                  disabled={disabled || !rights.length || !name.trim() || !!token || apps.length >= 12}
+                >
+                  {de ? 'Schlüssel erstellen' : 'Create key'}
+                </button>
+                <small>{apps.length} / 12</small>
+                {feedback}
+              </div>
+              {token && (
+                <div className={styles.stack}>
+                  <p>
+                    {de
+                      ? 'Kopiere den Schlüssel jetzt. Beim Schliessen oder Tabwechsel verschwindet er. Verwahre ihn nur auf deinem Server oder Streaming-Rechner.'
+                      : 'Copy the key now. Closing or changing sections hides it. Only store it on your server or streaming computer.'}
+                  </p>
+                  <label className={styles.field}>
+                    {de ? 'Einmaliger Schlüssel' : 'One-time key'}
+                    <input
+                      type="text"
+                      readOnly
+                      autoComplete="off"
+                      value={token}
+                      onFocus={(e) => e.target.select()}
+                    />
+                  </label>
+                  <div className={styles.actions}>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(token);
+                          copy(true);
+                        } catch {
+                          fail(de ? 'Bitte manuell kopieren.' : 'Copy the key manually.');
+                        }
+                      }}
+                    >
+                      {copied ? (de ? 'Kopiert' : 'Copied') : de ? 'Kopieren' : 'Copy'}
+                    </button>
+                    <button type="button" className="btn" onClick={() => reveal('')}>
+                      {de ? 'Schliessen' : 'Close'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </form>
+            <section className={styles.box}>
+              <h2>{de ? 'Verbundene Anwendungen' : 'Connected applications'}</h2>
+              {!online && (
+                <p>
+                  {de
+                    ? 'Der Zugriff funktioniert erst, wenn deine Seite veröffentlicht ist.'
+                    : 'Access starts when your page is published.'}
+                </p>
+              )}
+              {apps.length ? (
+                <ul className={styles.rows}>
+                  {apps.map((app) => (
+                    <li key={app.id}>
+                      <div className={styles.grow}>
+                        <strong>{app.name}</strong>
+                        <small>{app.scopes.map((x) => names[x]).join(' · ')}</small>
+                        <small>
+                          {app.last_used_at
+                            ? (de ? 'Letzter Zugriff am ' : 'Last used ') +
+                              new Date(app.last_used_at).toISOString().slice(0, 10)
+                            : de
+                              ? 'Noch nicht verwendet'
+                              : 'Not used yet'}
+                        </small>
+                      </div>
+                      <button
+                        className="btn"
+                        disabled={disabled}
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              de
+                                ? 'Zugriff für „' + app.name + '“ sofort widerrufen?'
+                                : 'Revoke access for ' + app.name + ' now?',
+                            )
+                          )
+                            void run(async () => {
+                              await api('POST', '/extensions/revoke', { id: app.id });
+                              reveal('');
+                              setCurrent({ ...current, apps: apps.filter((x) => x.id !== app.id) });
+                            });
+                        }}
+                      >
+                        {de ? 'Widerrufen' : 'Revoke'}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{de ? 'Noch keine Zugänge erstellt.' : 'No keys yet.'}</p>
+              )}
+            </section>
+            <section className={styles.box}>
+              <h2>{de ? 'Live-Titel für OBS' : 'Live title for OBS'}</h2>
+              <p>
+                {de
+                  ? 'Die Erweiterung schreibt den aktuellen Folgentitel in eine Textdatei. Wenn die Regie endet, wird die Datei geleert. Du brauchst Node.js ab Version 22 und einen Schlüssel mit dem Leserecht für Folgen.'
+                  : 'The extension writes the current episode title to a text file and clears it when you end the broadcast. Use Node.js 22 or later and a key with episode access.'}
+              </p>
+              <div>
+                <a className="btn" href="/erweiterungen/ovateo-live.mjs" download>
+                  {de ? 'Erweiterung herunterladen' : 'Download extension'} ↓
+                </a>
+              </div>
+              <p>
+                {de
+                  ? 'Setze OVATEO_KEY auf dem Streaming-Rechner als Umgebungsvariable. Starte im Download-Ordner den folgenden Befehl und wähle den ausgegebenen Pfad in OBS als Textquelle aus.'
+                  : 'Set the OVATEO_KEY environment variable on the streaming computer. Run this command from the download folder and select the displayed file as a text source in OBS.'}
+              </p>
+              <code className={styles.code}>node ovateo-live.mjs</code>
+            </section>
+            <section className={styles.box}>
+              <h2>{de ? 'Daten abrufen' : 'Read data'}</h2>
+              <p>
+                {de
+                  ? 'Setze OVATEO_KEY als Umgebungsvariable. Der Server liefert JSON für die gewählten Bereiche.'
+                  : 'Set OVATEO_KEY as an environment variable. The server returns JSON for the selected scopes.'}
+              </p>
+              <code className={styles.code}>
+                curl -H &quot;Authorization: Bearer $OVATEO_KEY&quot; {feed}
+              </code>
+            </section>
+          </>
+        )}
+      </div>
+    </Shell>
+  );
+}

@@ -629,6 +629,7 @@ export interface PostDraft {
   counts?: { views: number; likes: number; comments: number } | null;
 }
 export interface PostView {
+  sponsor_name?: string;
   related?: ProductView[];
   excerpt?: string | null;
   id: string;
@@ -985,6 +986,7 @@ export interface PublicPage {
   pass_ends_at: string | null;
   tips_enabled: boolean;
   funding_goal: PublicGoal | null;
+  sponsoring?: boolean;
   request_offers: RequestOffer[];
   call_offers: CallOffer[];
   group_offers: GroupOffer[];

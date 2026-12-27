@@ -57,6 +57,7 @@ export function helpContent(t: Messages['help']) {
       { slug: 'sammlung', path: '/studio/sammlungen', ...t.articles['sammlung'] },
     ]),
     topic('angebote', t.topics['angebote'], 'memberships', 'Creator', [
+      { slug: 'sponsoring', path: '/studio/erweiterungen?bereich=sponsoring', ...t.articles['sponsoring'] },
       { slug: 'mitgliedschaft', path: '/studio/angebote', ...t.articles['mitgliedschaft'] },
       { slug: 'probezeit', path: '/studio/angebote', ...t.articles['probezeit'] },
       { slug: 'kartenbild', path: '/studio/angebote', ...t.articles['kartenbild'] },
@@ -64,6 +65,7 @@ export function helpContent(t: Messages['help']) {
     topic('netzwerke', t.topics['netzwerke'], 'stream_tools', 'Creator', [
       { slug: 'social-media', path: '/studio/design#netzwerke', ...t.articles['social-media'] },
       { slug: 'streaming', path: '/studio/kanaele', ...t.articles['streaming'] },
+      { slug: 'erweiterungen', path: '/studio/erweiterungen?bereich=api', ...t.articles['erweiterungen'] },
       { slug: 'live-shopping', path: '/studio/serien', ...t.articles['live-shopping'] },
       { slug: 'linkseite', path: '/studio/links', ...t.articles['linkseite'] },
     ]),
@@ -90,6 +92,7 @@ export function helpContent(t: Messages['help']) {
       { slug: 'kuendigen', path: '/mitgliedschaften', ...t.articles['kuendigen'] },
     ]),
     topic('bibliothek', t.topics['bibliothek'], 'library', 'Mitglieder', [
+      { slug: 'fan-pass', path: '/fan-pass', ...t.articles['fan-pass'] },
       { slug: 'kauf-finden', path: '/kaeufe', ...t.articles['kauf-finden'] },
       { slug: 'gesperrt', path: '/mitgliedschaften', ...t.articles['gesperrt'] },
     ]),
@@ -124,7 +127,8 @@ export function helpContent(t: Messages['help']) {
       .trim();
   }
   function search(query: string) {
-    const words = normalize(query).split(' ').filter(Boolean);
+    const phrase = normalize(query);
+    const words = phrase.split(' ').filter(Boolean);
     if (!words.length) return [];
     return articles
       .map((article) => {
@@ -136,12 +140,14 @@ export function helpContent(t: Messages['help']) {
             ...article.steps,
             article.hint,
             article.video ? [t.guides.title, t.guides.nav, t.guides.keywords].join(' ') : '',
+            article.slug === 'erweiterungen' ? 'API developer extensions' : '',
+            article.slug === 'sponsoring' ? 'sponsoring media kit' : '',
             article.slug === 'zweiter-faktor' ? '2FA MFA' : '',
           ].join(' '),
         );
         const score = words.reduce(
           (sum, word) => sum + (title.includes(word) ? 5 : content.includes(word) ? 1 : 0),
-          0,
+          words.length > 1 && content.includes(phrase) ? 5 : 0,
         );
         return {
           article,

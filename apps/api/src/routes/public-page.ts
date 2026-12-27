@@ -295,6 +295,9 @@ export async function publicPageRoutes(app: App) {
         funding_goal: goal && { ...goal, title: tr.t(goal.title), text: tr.t(goal.text) },
         call_offers: await callOffers(db, creator, { preview: viewer.kind !== 'user' }),
         group_offers: await groupOffers(db, creator, { preview: viewer.kind !== 'user' }),
+        ...(page.kind === 'home' &&
+          (await db.creator_ecosystems.findUnique({ where: { creator_id }, select: { listed: true } }))
+            ?.listed && { sponsoring: true }),
         request_offers: await requestOffers(db, creator, { preview: viewer.kind !== 'user' }),
         messages_enabled: on.has('inbox') && (await writable()),
         forum_enabled: has('forum'),

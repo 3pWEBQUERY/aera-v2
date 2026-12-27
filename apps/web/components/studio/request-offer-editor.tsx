@@ -16,7 +16,7 @@ import { PriceField } from '../area/offer-editors';
 import { OtherPrices, otherPriceForm, readOtherPrices } from '../area/other-prices';
 import { inRange } from '../area/price-range';
 import { Confirm } from '../area/sheet';
-import { useMessages } from '../i18n';
+import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
 import { OFFERS } from './requests';
@@ -26,7 +26,8 @@ const TYPES = ['short', 'long', 'link'] as const;
 const DAYS = [1, 2, 3, 5, 7, 10, 14, 21, 30];
 
 /** Angebot für Wunsch-Anfragen: Art, Fragen, Preis und Frist (D-6). */
-export function RequestOfferEditor({ offer }: { offer?: RequestType }) {
+export function RequestOfferEditor({ offer, sponsor = false }: { offer?: RequestType; sponsor?: boolean }) {
+  const de = useLocale() === 'de';
   const { requests, area, onboarding } = useMessages();
   const t = requests.studio;
   const { data, say, refresh } = useArea();
@@ -45,14 +46,48 @@ export function RequestOfferEditor({ offer }: { offer?: RequestType }) {
             : 'long',
       required: i === 0,
     }));
-  const [kind, setKind] = useState<RequestKind>(offer?.kind ?? 'video');
-  const [title, setTitle] = useState(offer?.title ?? t.titles.video);
+  const [kind, setKind] = useState<RequestKind>(offer?.kind ?? (sponsor ? 'other' : 'video'));
+  const [title, setTitle] = useState(
+    offer?.title ?? (sponsor ? (de ? 'Gesponserter Beitrag' : 'Sponsored post') : t.titles.video),
+  );
   const [description, setDescription] = useState(offer?.description ?? '');
   const [days, setDays] = useState(offer?.delivery_days ?? 7);
   const [fields, setFields] = useState<RequestField[]>(offer?.fields ?? []);
   // Zufällige Kennungen entstehen erst im Browser, sonst weicht er vom Server ab.
   useEffect(() => {
-    if (!offer) setFields(presets('video'));
+    if (!offer)
+      setFields(
+        sponsor
+          ? [
+              {
+                id: 'brand',
+                type: 'short',
+                required: true,
+                label: de ? 'Marke oder Unternehmen' : 'Brand or company',
+              },
+              {
+                id: 'brief',
+                type: 'long',
+                required: true,
+                label: de
+                  ? 'Was soll der Beitrag zeigen und wen möchtest du erreichen?'
+                  : 'What should the post show and who is it for?',
+              },
+              {
+                id: 'site',
+                type: 'link',
+                required: false,
+                label: de ? 'Produktseite oder Briefing' : 'Product page or brief',
+              },
+              {
+                id: 'timing',
+                type: 'short',
+                required: false,
+                label: de ? 'Gewünschter Zeitraum' : 'Preferred dates',
+              },
+            ]
+          : presets('video'),
+      );
   }, []);
   /** Titel und Fragen kamen von der Vorlage und dürfen mit der Art wechseln. */
   const [fresh, setFresh] = useState(!offer);
@@ -88,7 +123,7 @@ export function RequestOfferEditor({ offer }: { offer?: RequestType }) {
 
   const leave = () => {
     setDirty(false);
-    router.push(OFFERS);
+    router.push(sponsor ? '/studio/erweiterungen?bereich=sponsoring' : OFFERS);
     refresh();
   };
   const pick = (next: RequestKind) => {

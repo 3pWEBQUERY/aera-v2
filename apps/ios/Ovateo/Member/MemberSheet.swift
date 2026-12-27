@@ -55,6 +55,7 @@ struct MemberDetail: View {
         switch key {
         case "uebersicht": HomeView { session.open("/entdecken", "Entdecken") }
         case "entdecken": DiscoveryView()
+        case "fan-pass": FanPassView()
         case "bibliothek":
             switch second {
             case "kurs": CourseReader(id: third)

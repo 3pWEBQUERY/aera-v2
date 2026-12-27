@@ -10,6 +10,7 @@ import { expect, expectAccessible, newEmail, openArea, publishPage, setRole, sig
  * weitere Vorbereitung etwas zeigen. Wer eine neue Seite baut, trägt sie hier ein, sonst scheitert er.
  */
 const VISITOR = [
+  '/sponsoring',
   '/',
   '/abmelden',
   '/anmelden',
@@ -23,6 +24,7 @@ const VISITOR = [
   '/warteliste',
 ];
 const FAN = [
+  '/fan-pass',
   '/anfragen',
   '/bestellungen',
   '/calls',
@@ -95,6 +97,7 @@ const CREATOR = [
     'rabatte',
     'sammlungen',
     'serien',
+    'erweiterungen',
     'stream-alerts',
     'sprachen',
     'suche',

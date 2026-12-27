@@ -17,6 +17,7 @@ import { FanUnread } from './inbox/fan-unread';
 
 export type FanView =
   | 'football'
+  | 'pass'
   | 'home'
   | 'discover'
   | 'library'
@@ -33,6 +34,7 @@ const ITEMS: { key: Exclude<FanView, 'notices'>; href: string; icon: IconName }[
   { key: 'home', href: MEMBER_HOME, icon: 'home' },
   { key: 'discover', href: '/entdecken', icon: 'discover' },
   { key: 'football', href: '/mein-heft', icon: 'target' },
+  { key: 'pass', href: '/fan-pass', icon: 'card' },
   { key: 'library', href: '/bibliothek', icon: 'library' },
   { key: 'inbox', href: '/postfach', icon: 'inbox' },
   { key: 'memberships', href: '/mitgliedschaften', icon: 'card' },
@@ -43,8 +45,17 @@ const ITEMS: { key: Exclude<FanView, 'notices'>; href: string; icon: IconName }[
   { key: 'account', href: '/konto', icon: 'person' },
 ];
 
-/** Auf dem Handy teilen sich diese sechs einen Platz in der unteren Leiste und haben oben eine Auswahl. */
-const OWNED: FanView[] = ['football', 'library', 'memberships', 'purchases', 'requests', 'calls', 'refer'];
+/** Auf dem Handy teilen sich diese Bereiche einen Platz in der unteren Leiste und haben oben eine Auswahl. */
+const OWNED: FanView[] = [
+  'pass',
+  'football',
+  'library',
+  'memberships',
+  'purchases',
+  'requests',
+  'calls',
+  'refer',
+];
 const isBeta = (view: FanView) => view === 'football' || view === 'calls';
 
 /** Rahmen des Fan-Bereichs: Seitenleiste wie im Studio, auf dem Handy eine untere Leiste. */
@@ -70,7 +81,7 @@ export async function FanShell({
     serverApi<NoticePage>('/community-notices?limit=1'),
     serverApi<{ enabled: boolean }>('/fm/index?status=1', 'null'),
   ]);
-  const t = { ...messages.library, football: messages.fm.mine };
+  const t = { ...messages.library, pass: 'Fan-Pass', football: messages.fm.mine };
   const items = ITEMS.filter((i) => i.key !== 'football' || football?.enabled);
   const link = (item: (typeof ITEMS)[number], here = item.key === view) => (
     <Link key={item.key} href={item.href} className="nav-item" aria-current={here ? 'page' : undefined}>

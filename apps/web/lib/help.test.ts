@@ -4,10 +4,14 @@ import { expect, it } from 'vitest';
 import { helpContent, videoLocale } from '../app/hilfe/inhalt';
 import { loadMessages } from '../messages';
 
-it('findet die Anleitung für Live Shopping in jeder Sprache und verlinkt das Studio', async () => {
+it('findet Live Shopping, Fan-Pass, Sponsoring und Entwicklerzugänge in jeder Sprache', async () => {
   for (const locale of PAGE_LOCALES) {
     const { help } = await loadMessages(locale);
     const { articles, search } = helpContent(help);
+    for (const slug of ['fan-pass', 'sponsoring', 'erweiterungen']) {
+      expect(articles.filter((a) => a.slug === slug)).toHaveLength(1);
+    }
+    expect(search('OVATEO_KEY')[0]?.slug).toBe('erweiterungen');
     expect(articles.filter((a) => a.slug === 'live-shopping')).toHaveLength(1);
     expect(search('OBS Streamlabs')[0]).toMatchObject({ slug: 'live-shopping', path: '/studio/serien' });
   }

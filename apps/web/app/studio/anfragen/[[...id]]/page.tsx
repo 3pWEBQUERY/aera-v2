@@ -29,7 +29,15 @@ export default async function Page({ params, searchParams }: Props) {
     if (second && second !== 'neu' && !offer) notFound();
     return (
       <AreaProvider data={data}>
-        {second ? <RequestOfferEditor key={second} offer={offer} /> : <RequestOffers offers={offers} />}
+        {second ? (
+          <RequestOfferEditor
+            sponsor={second === 'neu' && query.art === 'sponsoring'}
+            key={second}
+            offer={offer}
+          />
+        ) : (
+          <RequestOffers offers={offers} />
+        )}
       </AreaProvider>
     );
   }

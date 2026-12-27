@@ -231,6 +231,39 @@ export const helpEn = {
       action: 'Editing social profiles',
       hint: 'The profile import only takes over your public address. Ovateo does not publish any contributions for you.',
     },
+    'fan-pass': {
+      title: 'Plan episodes in your Fan Pass',
+      intro: 'Pick up where you left off on another device.',
+      steps: [
+        'Open an episode, check off steps and adjust recipe servings. Sign in if prompted.',
+        'Add an optional date or private note. Choose Save to Fan Pass after each change.',
+        'Open Planner in your Fan Pass. Select recipes to combine remaining ingredients with matching units.',
+      ],
+      hint: 'Each completed and saved list counts once towards the community goal. Notes and dates stay private.',
+      action: 'Open Fan Pass',
+    },
+    sponsoring: {
+      title: 'Set up sponsorships and a media kit',
+      intro: 'Choose what brands can see and book.',
+      steps: [
+        'Open Extensions in the studio and select Sponsoring. Write an introduction, select the details to show and save.',
+        'Enable your inbox and payouts to create a package. Set the price, delivery time and questions. Publish the offer and select it in your media kit.',
+        'Publish and save the kit. Review its page and PDF. Paid orders appear under Requests.',
+      ],
+      hint: 'To disclose a sponsorship, select a published post and save the sponsor’s name.',
+      action: 'Open sponsorships',
+    },
+    erweiterungen: {
+      title: 'Connect an extension',
+      intro: 'Choose what an application can read.',
+      steps: [
+        'In the studio, open Extensions and Developer access. Name the app and grant only the permissions it needs.',
+        'Create a key, copy it immediately and store it in the OVATEO_KEY environment variable on the computer running the app.',
+        'The OBS live title only needs episode access. Download the extension, run it with Node.js 22 or later and use the displayed file as a text source.',
+      ],
+      hint: 'Never share keys in links. Revoke access when you no longer need it.',
+      action: 'Open developer access',
+    },
     'live-shopping': {
       title: 'Set up live shopping in OBS or Streamlabs',
       intro: 'Show an offer, its price, a countdown and a QR code on Twitch, Kick or YouTube.',

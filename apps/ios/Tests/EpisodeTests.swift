@@ -24,6 +24,29 @@ import XCTest
         """
     private let transport = TestTransport()
 
+    func testFanPassUsesPrivateProgressAndKeepsPlansInOrder() throws {
+        let saved = """
+            {"revision":4,"done":[1],"note":"Salbei","servings":4,"planned_on":"2027-05-02","changed":false}
+            """
+        let payload = Self.sample.replacingOccurrences(
+            of: "\"choice\":null",
+            with: "\"choice\":null,\"challenge\":{\"count\":2,\"goal\":5},\"progress\":\(saved)")
+        let reading = try Record(data: Data(payload.utf8)).decode(EpisodeReading.self)
+        XCTAssertEqual(reading.progress?.done, [1])
+        XCTAssertEqual(reading.progress?.plannedOn, "2027-05-02")
+        XCTAssertEqual(reading.challenge?.count, 2)
+        let guide = """
+            "creator":"Lina","handle":"lina","title":"Plan","note":"Salbei","done":[],"steps":2,"revision":4,"changed":false,"live":false
+            """
+        let json = """
+            {"saved":[{"id":"later",\(guide)},{"id":"now","planned_on":"2027-05-02",\(guide)}],
+             "memberships":[],"tickets":[],"history":[],"library":[],"rewards":[]}
+            """
+        let pass = try Record(data: Data(json.utf8)).decode(FanPass.self)
+        XCTAssertEqual(pass.plan.map(\.id), ["now", "later"])
+        XCTAssertNotNil(Routes.memberLink("https://ovateo.com/fan-pass"))
+    }
+
     func testLinksToPublishedEpisodes() throws {
         let id = TestTransport.id
         XCTAssertEqual(Routes.pushTarget("/c/lina/serie/" + id)?.path, "/c/lina/serie/" + id)

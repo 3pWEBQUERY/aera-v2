@@ -70,13 +70,19 @@ struct EpisodeReading: Decodable {
         let id, name, kind: String
         let left: Int?
         var route: OfferRoute? {
-            guard let type = [OfferKind.tiers, .products, .bundles].first(where: { $0.payment == kind }) else {
+            guard let type = [OfferKind.tiers, .products, .bundles].first(where: { $0.payment == kind })
+            else {
                 return nil
             }
             return OfferRoute(kind: type, id: id)
         }
     }
 
+    struct Challenge: Decodable {
+        let goal, count: Int
+    }
+    let challenge: Challenge?
+    let progress: EpisodeProgress?
     let episode: Episode
     let choice: Int?
     let offers: [Offer]
@@ -87,8 +93,12 @@ struct EpisodeReading: Decodable {
         guard let url = URL(string: raw), Routes.secure(url), let host = url.host?.lowercased(),
             !host.isEmpty, !Routes.belongsToOvateo(url) || Routes.allowed(url)
         else { return nil }
-        guard second > 0, var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
-        if ["youtube.com", "youtu.be", "twitch.tv"].contains(where: { host == $0 || host.hasSuffix("." + $0) }) {
+        guard second > 0, var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url
+        }
+        if ["youtube.com", "youtu.be", "twitch.tv"].contains(where: {
+            host == $0 || host.hasSuffix("." + $0)
+        }) {
             var query = (parts.queryItems ?? []).filter { $0.name != "t" }
             query.append(URLQueryItem(name: "t", value: "\(second)s"))
             parts.queryItems = query
@@ -122,7 +132,9 @@ struct EpisodeReading: Decodable {
             let path = Routes.query("/episodes/read", [("handle", handle), ("id", id)])
             let next: EpisodeReading = try await api.get(path)
             guard request == revision else { return }
-            guard next.episode.id == id, next.episode.content.servings > 0 else { throw APIError.unexpected }
+            guard next.episode.id == id, next.episode.content.servings > 0 else {
+                throw APIError.unexpected
+            }
             reading = next
             problem = nil
         } catch {
@@ -146,7 +158,8 @@ struct EpisodeReading: Decodable {
         voting = true
         voteNotice = nil
         do {
-            _ = try await api.record("/episodes/vote", .post, ["id": id, "version": version, "choice": index])
+            _ = try await api.record(
+                "/episodes/vote", .post, ["id": id, "version": version, "choice": index])
         } catch APIError.service(409, _) {
             voteNotice = "Die Abstimmung hat sich geändert. Prüfe die aktuellen Antworten."
         } catch APIError.service(404, _) {
@@ -201,9 +214,8 @@ struct EpisodeView: View {
                     }.disabled(reader.problem != nil)
                 }
                 if let message = reader.voteNotice { Text(message).font(.callout) }
-                if !content.steps.isEmpty {
-                    EpisodeSteps(content: content).id(content.steps)
-                }
+                EpisodePlanner(reader: reader, data: data)
+                    .id(GuideIdentity(steps: content.steps, field: content.field, servings: content.servings))
                 if let slug = data.extra {
                     NavigationLink("Zum begleitenden Beitrag") {
                         ArticleView(handle: reader.handle, slug: slug, focusComments: false)
@@ -242,7 +254,9 @@ struct EpisodeView: View {
             while !Task.isCancelled {
                 await reader.refresh(session.api)
                 guard let item = reader.reading?.episode, !item.ended else { return }
-                do { try await Task.sleep(for: .seconds(item.live && reader.problem == nil ? 6 : 20)) } catch {
+                do {
+                    try await Task.sleep(for: .seconds(item.live && reader.problem == nil ? 6 : 20))
+                } catch {
                     return
                 }
             }
@@ -315,16 +329,16 @@ private struct EpisodePoll: View {
 
 private struct EpisodeSteps: View {
     let content: EpisodeReading.Content
-    @State private var portions: Int?
-    @State private var checked: Set<Int> = []
+    @Binding var portions: Int
+    @Binding var checked: Set<Int>
     private var recipe: Bool { content.field == "cooking" }
 
     var body: some View {
         Section(recipe ? "Einkaufsliste" : "Schritt für Schritt") {
             if recipe {
                 Stepper(
-                    "Portionen: \(portions ?? content.servings)",
-                    value: Binding(get: { portions ?? content.servings }, set: { portions = $0 }), in: 1...50)
+                    "Portionen: \(portions)",
+                    value: $portions, in: 1...50)
             }
             ProgressView(value: Double(checked.count), total: Double(content.steps.count)) {
                 Text("\(checked.count) von \(content.steps.count) erledigt").font(.subheadline)
@@ -345,7 +359,7 @@ private struct EpisodeSteps: View {
                             Text(step.title).font(.headline).strikethrough(checked.contains(index))
                             Spacer()
                             if let amount = step.quantity(
-                                for: recipe ? portions ?? content.servings : 1,
+                                for: recipe ? portions : 1,
                                 base: recipe ? content.servings : 1)
                             {
                                 Text(amount).monospacedDigit()
@@ -372,6 +386,126 @@ private struct EpisodeSteps: View {
                     }
                 }
             }
+        }
+    }
+}
+
+struct EpisodeProgress: Decodable {
+    let revision, servings: Int
+    let done: [Int]
+    let note: String
+    let plannedOn: String?
+    let changed: Bool
+}
+
+private struct GuideIdentity: Hashable {
+    let steps: [EpisodeReading.Step]
+    let field: String
+    let servings: Int
+}
+
+private struct EpisodePlanner: View {
+    @Environment(Session.self) private var session
+    let reader: EpisodeReader
+    let data: EpisodeReading
+    @State private var base: EpisodeProgress?
+    @State private var portions: Int
+    @State private var checked: Set<Int>
+    @State private var planned: Bool
+    @State private var date: Date
+    @State private var note: String
+    @State private var busy = false
+    @State private var problem: String?
+
+    // Kalendertag in der lokalen Zeitzone, ohne Uhrzeit.
+    private static var day: DateFormatter {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.calendar = Calendar(identifier: .gregorian)
+        format.dateFormat = "yyyy-MM-dd"
+        return format
+    }
+
+    init(reader: EpisodeReader, data: EpisodeReading) {
+        self.reader = reader
+        self.data = data
+        let initial = data.progress
+        let savedDate = initial?.plannedOn.flatMap { Self.day.date(from: $0) }
+        _base = State(initialValue: initial)
+        _portions = State(initialValue: initial?.servings ?? data.episode.content.servings)
+        _checked = State(initialValue: Set(initial?.done ?? []))
+        _planned = State(initialValue: savedDate != nil)
+        _date = State(initialValue: savedDate ?? Date())
+        _note = State(initialValue: initial?.note ?? "")
+    }
+
+    private var dayValue: String? { planned ? Self.day.string(from: date) : nil }
+    private var saved: Bool {
+        guard let base, !base.changed else { return false }
+        return base.note == note && base.plannedOn == dayValue && base.servings == portions
+            && Set(base.done) == checked
+    }
+
+    var body: some View {
+        let item = data.episode
+        if !item.content.steps.isEmpty {
+            EpisodeSteps(content: item.content, portions: $portions, checked: $checked).disabled(busy)
+        }
+        if let challenge = data.challenge, challenge.goal > 0 {
+            Section("Community-Ziel") {
+                ProgressView(
+                    value: Double(min(challenge.goal, challenge.count)), total: Double(challenge.goal)
+                ) {
+                    Text("\(challenge.count) von \(challenge.goal) Abschlüssen").monospacedDigit()
+                }
+            }
+        }
+        Section {
+            if base?.changed == true { Text("Anleitung geändert. Prüfe die Schritte noch einmal.") }
+            Toggle("Termin planen", isOn: $planned)
+            if planned { DatePicker("Geplant für", selection: $date, displayedComponents: .date) }
+            TextField("Private Notiz", text: $note, axis: .vertical).lineLimit(2...6)
+            if note.utf16.count > 500 { Text("Deine Notiz ist zu lang. Maximal 500 Zeichen.") }
+            if let problem { Text(problem).font(.callout) }
+            Button {
+                Task { await save() }
+            } label: {
+                Label(
+                    busy ? "Speichern …" : saved ? "Gespeichert" : "Im Fan-Pass speichern",
+                    systemImage: saved ? "checkmark.circle.fill" : "bookmark")
+            }
+            .disabled(saved || note.utf16.count > 500 || reader.problem != nil)
+        } header: {
+            Text("Fan-Pass")
+        } footer: {
+            Text(
+                "Notiz und Datum sind privat. Creator sehen die Gesamtzahl gespeicherter und abgeschlossener Folgen."
+            )
+        }.disabled(busy)
+    }
+
+    private func save() async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            let result = try await session.api.record(
+                "/episodes/progress", .post,
+                [
+                    "id": data.episode.id, "version": data.episode.version, "revision": base?.revision ?? 0,
+                    "done": checked.sorted(), "servings": portions,
+                    "planned_on": (dayValue as Any?) ?? NSNull(),
+                    "note": note,
+                ])
+            let current = try result["progress"].decode(EpisodeProgress.self)
+            base = current
+            note = current.note
+            problem = nil
+            await reader.refresh(session.api)
+        } catch APIError.service(409, _) {
+            problem = "Der Stand hat sich geändert. Kopiere deine Notiz und öffne die Folge erneut."
+        } catch {
+            if !Task.isCancelled { problem = error.localizedDescription }
         }
     }
 }

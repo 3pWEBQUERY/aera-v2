@@ -149,7 +149,15 @@ export function FeedPost({
 
       <div className="feed-body">
         <Heading>
-          <a href={href}>{post.title}</a>
+          <a href={href}>
+            {post.sponsor_name && (
+              <small>
+                {locale === 'de' ? 'Anzeige' : 'Sponsored'} · {post.sponsor_name}
+                <br />
+              </small>
+            )}
+            {post.title}
+          </a>
         </Heading>
         {(post.excerpt || text) && (
           <FeedText text={post.excerpt || text} more={Boolean(post.excerpt && text)}>

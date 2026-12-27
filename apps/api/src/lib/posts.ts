@@ -425,6 +425,7 @@ export async function postViews(
       type: post.type,
       title: post.title,
       slug: post.slug,
+      ...(post.sponsor_name && { sponsor_name: post.sponsor_name }),
       guest: guests.get(post.id) ?? null,
       excerpt: post.excerpt,
       link_url: reason ? post.link_url : null,

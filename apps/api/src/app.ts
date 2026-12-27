@@ -54,6 +54,7 @@ import { discoverRoutes } from './routes/discover';
 import { discordRoutes } from './routes/discord';
 import { socialProfileRoutes } from './routes/social-profiles';
 import { integrationRoutes } from './routes/integrations';
+import { ecosystemRoutes } from './routes/ecosystem';
 import { episodeRoutes } from './routes/episodes';
 import { streamRoutes } from './routes/stream';
 import { libraryRoutes } from './routes/library';
@@ -237,6 +238,7 @@ export async function buildApp(ctx: Context) {
       discordRoutes,
       streamRoutes,
       episodeRoutes,
+      ecosystemRoutes,
       reportRoutes,
       adminRoutes,
       adminCreatorRoutes,

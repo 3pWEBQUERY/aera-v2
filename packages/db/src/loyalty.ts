@@ -17,6 +17,18 @@ const paused = Prisma.sql`coalesce((
 const longEnough = (months: Prisma.Sql) =>
   Prisma.sql`s.status = 'active' and s.created_at + make_interval(months => ${months}) + ${paused} <= now()`;
 
+// Dieselbe Zeitbasis wie bei der Prämienvergabe. Pausierte Tage verlängern die Laufzeit nicht.
+export async function loyaltyStreaks(db: DbLike, userId: string) {
+  return db.$queryRaw<{ id: string; creator: string; months: number; paused: boolean }[]>`
+ select s.id,c.name as creator,
+ greatest(0, (extract(year from tenure)*12+extract(month from tenure))::int) as months,
+ s.status='paused' as paused
+ from subscriptions s join creators c on c.id=s.creator_id
+ cross join lateral (select age(now()-${paused},s.created_at) as tenure) active
+ where s.user_id=${userId}::uuid and s.status in ('active','paused','past_due') and c.status='published'
+ order by months desc, c.name,s.id`;
+}
+
 /** So viele Mitglieder sind jetzt schon so lange dabei. */
 export async function countLoyal(db: DbLike, creatorId: string, months: number) {
   const [row] = await db.$queryRaw<{ count: number }[]>`

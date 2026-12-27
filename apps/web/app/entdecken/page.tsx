@@ -68,6 +68,13 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
       </button>
     </form>
   );
+  const sponsors = (
+    <div className="heading-actions">
+      <Link className="btn" href="/sponsoring">
+        Sponsoring ↗
+      </Link>
+    </div>
+  );
   const content = (
     <Discover
       t={t}
@@ -92,6 +99,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         intro={member.discoverText}
         actions={searchForm}
       >
+        {sponsors}
         {content}
       </FanShell>
     );
@@ -113,6 +121,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         <FanHero view="discover" title={member.discover} intro={member.discoverText}>
           {searchForm}
         </FanHero>
+        {sponsors}
         {content}
       </main>
     </>

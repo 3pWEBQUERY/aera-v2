@@ -32,6 +32,7 @@ export default async function Page({ params }: Props) {
     <main id="inhalt" {...look}>
       <EpisodePage
         key={id}
+        pass={webOrigin() + '/fan-pass'}
         initial={data}
         handle={handle}
         home={links.home}
