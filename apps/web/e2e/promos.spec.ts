@@ -1,4 +1,7 @@
 import {
+  clickUntil,
+  openFan,
+  signIn,
   expect,
   expectAccessible,
   expectFullScreen,
@@ -130,4 +133,39 @@ test('startet eine Aktion, und die Seite zeigt den Preis daneben', async ({ page
   await expect(dialog.getByText('Winteraktion: CHF 0.90 günstiger')).toBeVisible();
   await expect(dialog.getByText('CHF 3.60')).toBeVisible();
   await expectAccessible(fan.page);
+});
+
+test('verschenkt einen Beitrag per Code und schaltet ihn ohne Zahlung frei', async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  const shop = await openShop(page);
+  await page.goto('/studio/rabatte');
+  const sheet = page.getByRole('dialog');
+  await clickUntil(page.getByRole('button', { name: 'Geschenkcode erstellen' }), () =>
+    expect(sheet).toBeVisible({ timeout: 1000 }),
+  );
+  await expectFullScreen(sheet);
+  await expect(sheet.getByLabel('Anzahl Geschenke')).toHaveValue('1');
+  await sheet.getByLabel('Code', { exact: true }).fill('FREUDE');
+  await sheet.getByLabel('Gilt für').selectOption({ label: 'Hinter den Kulissen' });
+  await expectAccessible(page);
+  await shot(page, 'geschenkcode', true);
+  await sheet.getByRole('button', { name: 'Anlegen und Link kopieren' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Code kopieren FREUDE' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Teilen FREUDE' })).toBeVisible();
+  await expectAccessible(page);
+  const fan = await openFan(browser, page, '10.74.1.1');
+  await signIn(fan, newEmail());
+  await expect(fan).toHaveURL('/uebersicht');
+  await fan.goto('/c/' + shop.handle + '/beitrag/' + shop.slug + '?rabatt=FREUDE');
+  const dialog = await openCheckout(fan, 'Freischalten');
+  const age = dialog.getByLabel('Ich bin mindestens 16 Jahre alt.');
+  if (await age.isVisible()) await age.check();
+  await dialog.getByLabel(/Ich möchte sofort Zugang/).check();
+  await expectAccessible(fan);
+  await dialog.getByRole('button', { name: 'Geschenk einlösen' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Freigeschaltet' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('1 von 1 eingelöst')).toBeVisible();
+  await fan.context().close();
 });

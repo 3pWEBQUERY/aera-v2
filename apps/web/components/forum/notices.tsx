@@ -13,6 +13,8 @@ import { useAction } from '../use-action';
 import { Time } from './parts';
 
 const ICONS: Record<CommunityNotice['kind'], IconName> = {
+  topic: 'community',
+  announcement: 'bell',
   reply: 'community',
   mention: 'at',
   approved: 'ok',

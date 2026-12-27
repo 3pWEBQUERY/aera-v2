@@ -4,7 +4,7 @@ import { wishFee } from '@aera/core/goals';
 import { useEffect, useId, useState } from 'react';
 import { GIFT_MESSAGE_MAX, GIFT_MONTHS, GIFT_NAME_MAX, type GiftMonths } from '@aera/core/gifts';
 import { usableCredit } from '@aera/core/growth';
-import { cleanPromoCode } from '@aera/core/promo';
+import { cleanPromoCode, PROMO_PARAM } from '@aera/core/promo';
 import { includedVat, vatPercent } from '@aera/core/vat';
 import { api, apiAsVisitor, ApiError } from '@/lib/api';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
@@ -57,7 +57,7 @@ export function Details({
   const locale = useLocale();
   const id = useId();
   const [item, setItem] = useState(initial);
-  const [quote, setQuote] = useState<(CheckoutQuote & { for: BuyItem }) | null>(null);
+  const [quote, setQuote] = useState<(CheckoutQuote & { for: BuyItem; asked: string }) | null>(null);
   const [failure, setFailure] = useState('');
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState('');
@@ -150,7 +150,7 @@ export function Details({
           setAmount(priceText(next.total.amount_minor + (next.credit?.amount_minor ?? 0)));
           setMethod(next.saved_methods[0]?.id ?? null);
         }
-        setQuote({ ...next, for: item });
+        setQuote({ ...next, for: item, asked: promo });
         onLabel(next.item_label);
       })
       .catch((err: unknown) => {
@@ -177,6 +177,10 @@ export function Details({
   if (!quote) return <p aria-live="polite">{t.loading}</p>;
 
   const { prices, buyer, saved_methods } = quote;
+  const redeeming = Boolean(quote.gift_code_id);
+  const signForGift = redeeming && !buyer;
+  const refreshing = quote.asked !== promo || quote.for !== item;
+
   const price = prices.find(
     (p) => p.currency === currency && (!('price_id' in item) || p.id === item.price_id),
   );
@@ -229,6 +233,7 @@ export function Details({
             ...inviteToken(),
             ...referralCode(),
             ...promoCode,
+            ...(quote.gift_code_id && { gift_code_id: quote.gift_code_id }),
           },
           { 'idempotency-key': key },
         );
@@ -251,9 +256,9 @@ export function Details({
       className="stack"
       onSubmit={(event) => {
         event.preventDefault();
+        if (refreshing || signForGift) return;
         // Ein getippter, noch nicht eingelöster Code soll niemandem entgehen.
-        if (discountable && cleanPromoCode(promoDraft) !== promo && !promoReason)
-          return applyPromo(promoDraft);
+        if (discountable && cleanPromoCode(promoDraft) !== promo) return applyPromo(promoDraft);
         void start();
       }}
     >
@@ -439,7 +444,9 @@ export function Details({
           {messages.calls.fan.promise(shop.creator.name)}
         </p>
       )}
-      {buyer ? (
+      {signForGift ? (
+        <p className="notice">{messages.promos.signGift}</p>
+      ) : buyer ? (
         <p className="sub">{t.buyer(buyer.email)}</p>
       ) : (
         <div className="field">
@@ -473,7 +480,7 @@ export function Details({
           ))}
         </fieldset>
       )}
-      {!buyer?.age_confirmed && (
+      {!signForGift && !buyer?.age_confirmed && (
         <label className="check">
           <input
             type="checkbox"
@@ -580,25 +587,30 @@ export function Details({
         {error}
       </p>
       <div className="actions">
-        {needsSignIn && (
+        {(needsSignIn || signForGift) && (
           <a
             className="btn"
             href={`${shop.origin}/anmelden?weiter=${encodeURIComponent(
-              pagePath(shop.creator.handle, location.pathname),
+              pagePath(shop.creator.handle, location.pathname) +
+                (promo ? '?' + new URLSearchParams({ [PROMO_PARAM]: promo }) : ''),
             )}`}
           >
             {t.signIn}
           </a>
         )}
-        <button className="btn primary" aria-disabled={pending !== null}>
-          {method && trial
-            ? messages.trial.start
-            : credit > 0 && total === 0
-              ? t.redeem
-              : method && total !== null
-                ? t.pay(formatPrice(total, currency))
-                : t.toPayment}
-        </button>
+        {!signForGift && (
+          <button className="btn primary" disabled={refreshing} aria-disabled={pending !== null}>
+            {redeeming
+              ? messages.promos.redeemGift
+              : method && trial
+                ? messages.trial.start
+                : credit > 0 && total === 0
+                  ? t.redeem
+                  : method && total !== null
+                    ? t.pay(formatPrice(total, currency))
+                    : t.toPayment}
+          </button>
+        )}
       </div>
     </form>
   );

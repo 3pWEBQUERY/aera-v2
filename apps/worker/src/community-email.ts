@@ -9,6 +9,50 @@ import { mailTexts } from './mail-texts';
 import { deliver, isSuppressed, renderEmail, wantsEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody, unsubscribeHeaders } from './post-email';
 
+const forumAlerts = {
+  de: {
+    topic: 'Neues Thema',
+    announcement: 'Ankündigung',
+    button: 'Im Forum ansehen',
+    note: 'Du hast Benachrichtigungen für dieses Forum aktiviert.',
+  },
+  en: {
+    topic: 'New topic',
+    announcement: 'Announcement',
+    button: 'View in forum',
+    note: 'You enabled notifications for this forum.',
+  },
+  fr: {
+    topic: 'Nouveau sujet',
+    announcement: 'Annonce',
+    button: 'Voir sur le forum',
+    note: 'Vous avez activé les notifications de ce forum.',
+  },
+  it: {
+    topic: 'Nuovo argomento',
+    announcement: 'Annuncio',
+    button: 'Vedi nel forum',
+    note: 'Hai attivato le notifiche di questo forum.',
+  },
+  es: {
+    topic: 'Nuevo tema',
+    announcement: 'Anuncio',
+    button: 'Ver en el foro',
+    note: 'Has activado las notificaciones de este foro.',
+  },
+  nl: {
+    topic: 'Nieuw onderwerp',
+    announcement: 'Aankondiging',
+    button: 'Bekijken op het forum',
+    note: 'Je hebt meldingen voor dit forum ingeschakeld.',
+  },
+  pt: {
+    topic: 'Novo tópico',
+    announcement: 'Anúncio',
+    button: 'Ver no fórum',
+    note: 'Ativou as notificações deste fórum.',
+  },
+};
 type Kind = 'question' | 'reply' | 'mention' | 'approved' | 'removed';
 const texts: Record<PageLocale, Record<Kind, (name: string, title: string) => EmailText>> = mailTexts(
   {
@@ -102,7 +146,7 @@ export async function loadCommunityNotice(db: Db, id: string) {
   const thread = notice?.forum_threads;
   if (!thread) return null;
   const { creators: creator, users_community_notices_user_idTousers: person, user_id, comment_id } = notice;
-  const kind = notice.kind as Kind;
+  const kind = notice.kind as Kind | 'topic' | 'announcement';
   const entry = notice.forum_comments ?? thread;
   const expected = kind === 'removed' ? 'removed' : 'visible';
   if (person.status !== 'active' || entry.deleted_at || entry.status !== expected) return null;
@@ -136,7 +180,15 @@ export async function loadCommunityNotice(db: Db, id: string) {
     thread,
     locale,
     blocks,
-    text: texts[locale][kind](name, thread.title),
+    text:
+      kind === 'topic' || kind === 'announcement'
+        ? ({
+            subject: forumAlerts[locale][kind] + ' · ' + name,
+            intro: [forumAlerts[locale][kind] + ' «', thread.title, '»'],
+            button: forumAlerts[locale].button,
+            note: forumAlerts[locale].note,
+          } satisfies EmailText)
+        : texts[locale][kind](name, thread.title),
     path: entryPath(thread, comment_id),
   } as const;
 }

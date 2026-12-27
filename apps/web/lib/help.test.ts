@@ -4,11 +4,18 @@ import { expect, it } from 'vitest';
 import { helpContent, videoLocale } from '../app/hilfe/inhalt';
 import { loadMessages } from '../messages';
 
-it('findet Live Shopping, Fan-Pass, Sponsoring und Entwicklerzugänge in jeder Sprache', async () => {
+it('findet die Hilfe zu Studio-Funktionen in jeder Sprache', async () => {
   for (const locale of PAGE_LOCALES) {
     const { help } = await loadMessages(locale);
     const { articles, search } = helpContent(help);
-    for (const slug of ['fan-pass', 'sponsoring', 'erweiterungen', 'marktplatz']) {
+    for (const slug of [
+      'fan-pass',
+      'sponsoring',
+      'erweiterungen',
+      'marktplatz',
+      'rabattcodes',
+      'forenmeldungen',
+    ]) {
       expect(articles.filter((a) => a.slug === slug)).toHaveLength(1);
     }
     expect(search('OVATEO_KEY')[0]?.slug).toBe('erweiterungen');

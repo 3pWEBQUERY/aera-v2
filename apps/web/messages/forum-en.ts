@@ -2,6 +2,21 @@ import type { forumDe } from './forum-de';
 
 export const forumEn: typeof forumDe = {
   forum: {
+    inbox: {
+      reports: 'Forum reports',
+      makeNews: 'Create announcement',
+      publishNews: 'Publish as an announcement',
+      audience: 'Everyone with access can read the announcement. Subscribers receive a notification.',
+      alerts: 'Notifications for this forum',
+      levels: {
+        personal: 'Only personal alerts and followed topics',
+        announcements: 'Also announcements',
+        topics: 'All new topics and announcements',
+        all: 'All topics and replies',
+      },
+      category: 'Category (optional)',
+      categories: ['Spam or ads', 'Abuse or harassment', 'Private information', 'Rule violation'],
+    },
     title: 'Forum',
     of: (name) => `${name}’s forums`,
     trail: 'Path through the forums',
@@ -331,6 +346,8 @@ export const forumEn: typeof forumDe = {
       fresh: 'New',
       readAll: 'Mark all as read',
       kinds: {
+        topic: (name: string, title: string) => 'New topic · ' + name + ' · ' + title,
+        announcement: (name: string, title: string) => 'Announcement · ' + name + ' · ' + title,
         reply: (name, title) => `${name} replied in “${title}”`,
         mention: (name, title) => `${name} mentioned you in “${title}”`,
         approved: (_, title) => `Your entry in “${title}” was approved`,

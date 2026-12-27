@@ -1,6 +1,18 @@
 /** Rabattcodes und Probezeit (E-10) im Studio, auf der Seite und in der Kasse. */
 export const promosDe = {
   promos: {
+    nav: 'Rabattcodes',
+    gift: 'Geschenkcode erstellen',
+    giftTitle: 'Ein Angebot verschenken',
+    giftHint:
+      'Mit diesem Code kostet das ausgewählte Angebot CHF 0. Zum Einlösen ist eine Anmeldung nötig. Jede Person kann den Code einmal nutzen.',
+    choose: 'Ein Angebot auswählen',
+    noneEligible: 'Veröffentliche zuerst ein digitales Angebot mit Festpreis und erlaube Rabatte.',
+    gifts: 'Anzahl Geschenke',
+    copyCode: 'Code kopieren',
+    share: 'Teilen',
+    redeemGift: 'Geschenk einlösen',
+    signGift: 'Zum Einlösen bitte anmelden. Der Code bleibt im Link erhalten.',
     title: 'Rabatte',
     none: 'Mit einem Rabattcode gibst du allen, die ihn kennen, einen Teil des Preises nach. Eine Aktion gilt ohne Code für alle und endet von selbst. Du trägst den Rabatt selbst.',
     add: 'Rabattcode anlegen',
@@ -28,8 +40,22 @@ export const promosDe = {
     percentWrong: 'Gib eine ganze Zahl zwischen 5 und 90 ein.',
     target: 'Gilt für',
     all: 'Alles mit festem Preis',
-    allOf: { tier: 'Alle Stufen', post: 'Alle Beiträge zum Einzelpreis', product: 'Alle Produkte' },
-    groups: { tier: 'Eine Stufe', post: 'Ein Beitrag', product: 'Ein Produkt' },
+    allOf: {
+      course: 'Alle Kurse',
+      bundle: 'Alle eigenen Bundles',
+      pass: 'Alle Zeitpässe',
+      tier: 'Alle Stufen',
+      post: 'Alle Beiträge zum Einzelpreis',
+      product: 'Alle Produkte',
+    },
+    groups: {
+      course: 'Ein Kurs',
+      bundle: 'Ein Bundle',
+      pass: 'Ein Zeitpass',
+      tier: 'Eine Stufe',
+      post: 'Ein Beitrag',
+      product: 'Ein Produkt',
+    },
     months: 'Dauer bei monatlicher Zahlung',
     month: (n: number) => (n === 1 ? 'Erster Monat' : `Erste ${n} Monate`),
     monthsHint: 'Wer jährlich zahlt, bekommt den Rabatt auf das erste Jahr.',

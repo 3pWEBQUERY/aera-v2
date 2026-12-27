@@ -29,6 +29,7 @@ const AREAS: [path: string, ...roles: TeamRole[]][] = [
   ['/studio/forum/'],
   ['/studio/chat/'],
   ['/studio/forum/auswertung', 'moderation'],
+  ['/studio/forum/meldungen', 'moderation'],
   ['/studio/postfach', 'inbox'],
   ['/studio/rundnachrichten', 'inbox'],
   ['/studio/anfragen', 'inbox'],

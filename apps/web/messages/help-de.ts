@@ -25,6 +25,28 @@ export const helpDe = {
     keywords: 'Video Videos Videoanleitungen Anleitungen Tutorial Tutorials Schritt für Schritt',
   },
   articles: {
+    forenmeldungen: {
+      title: 'Ankündigungen, Benachrichtigungen und Meldungen im Forum',
+      intro:
+        'Im Studio verwaltest du Ankündigungen und gemeldete Inhalte. Mitglieder wählen die Benachrichtigungen in jedem Forum selbst.',
+      steps: [
+        'Wähle „Ankündigung erstellen“, prüfe das Forum und den Leserkreis und veröffentliche den Text.',
+        'Unter „Benachrichtigungen in diesem Forum“ kannst du Ankündigungen, neue Themen und auf Wunsch alle Antworten abonnieren. Persönliche Hinweise und gefolgte Themen bleiben aktiv.',
+        'Mit „Melden“ am Thema oder an einer Antwort informierst du die Moderation. Sie sieht deinen Namen. Im Studio unter „Forenmeldungen“ kann sie den Inhalt behalten oder mit Begründung entfernen.',
+      ],
+      action: 'Forum öffnen',
+    },
+    rabattcodes: {
+      title: 'Rabattcodes erstellen und Angebote verschenken',
+      intro:
+        'Ein Code gilt pro Person einmal. Du kannst den Code selbst oder einen Link mit vorausgefülltem Code weitergeben.',
+      steps: [
+        'Öffne im Studio „Rabattcodes“. Lege für 5 bis 90 % einen Rabattcode an und wähle alle Festpreisangebote, eine Kategorie oder ein einzelnes Angebot. Bei Mitgliedschaften bestimmst du die Dauer für Monatszahlungen. Bei jährlicher Zahlung gilt der Rabatt im ersten Jahr.',
+        'Für 100 % wähle „Geschenkcode erstellen“ und ein einzelnes digitales Angebot. Die Anzahl steht zunächst auf eins. Zum Einlösen meldet sich der Empfänger an. Es entsteht kein Abo.',
+        'Wähle Zeitraum und Anzahl, kopiere den Link oder teile den Code. Im Studio kannst du Einlösungen prüfen, die Frist ändern und den Code beenden.',
+      ],
+      action: 'Rabattcodes öffnen',
+    },
     wunschliste: {
       title: 'Wunschliste einrichten und teilen',
       intro:

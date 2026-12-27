@@ -5,7 +5,7 @@ import { z } from 'zod';
 export const PROMO_CODE_MIN = 3;
 export const PROMO_CODE_MAX = 30;
 export const PROMO_PERCENT_MIN = 5;
-/** Ganz geschenkt gibt es mit einem Code nichts; ohne Zahlung kauft nur, wer genug Guthaben hat (W-4). */
+/** Regulärer Rabatt. 100 % sind ausschliesslich für begrenzte Geschenkcodes zulässig. */
 export const PROMO_PERCENT_MAX = 90;
 /** So viele Codes kann eine Seite gleichzeitig führen. */
 export const PROMO_CODES_MAX = 100;
@@ -13,7 +13,8 @@ export const SALE_NAME_MAX = 60;
 /** In der Adresse einer Seite füllt «?rabatt=SOMMER» den Code in der Kasse aus. */
 export const PROMO_PARAM = 'rabatt';
 
-export const PROMO_TARGETS = ['all', 'tier', 'post', 'product'] as const;
+export const PROMO_KINDS = ['tier', 'post', 'product', 'course', 'bundle', 'pass'] as const;
+export const PROMO_TARGETS = ['all', ...PROMO_KINDS] as const;
 export type PromoTarget = (typeof PROMO_TARGETS)[number];
 
 /** Gross und ohne Leerzeichen, damit «sommer 24» und «SOMMER24» derselbe Code sind. */

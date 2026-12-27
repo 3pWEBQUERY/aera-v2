@@ -2,6 +2,18 @@ import type { promosDe } from '../promos-de';
 
 export const promosFr: typeof promosDe = {
   promos: {
+    nav: 'Codes de réduction',
+    gift: 'Créer un code cadeau',
+    giftTitle: 'Offrir un contenu',
+    giftHint:
+      'Ce code rend le contenu sélectionné gratuit. Chaque personne doit se connecter et peut utiliser le code une fois.',
+    choose: 'Choisir une offre',
+    noneEligible: 'Publiez une offre numérique à prix fixe qui accepte les réductions.',
+    gifts: 'Nombre de cadeaux',
+    copyCode: 'Copier le code',
+    share: 'Partager',
+    redeemGift: 'Utiliser le cadeau',
+    signGift: 'Connectez-vous pour recevoir le cadeau. Le lien conserve votre code.',
     title: 'Réductions',
     none: "Un code de réduction prend une part du prix pour tous ceux qui le savent. Une vente s'applique à tout le monde sans code et se termine par lui-même. Vous supportez le coût.",
     add: 'Créer un code de réduction',
@@ -30,11 +42,21 @@ export const promosFr: typeof promosDe = {
     target: 'Valable pour',
     all: 'Tout avec un prix fixe',
     allOf: {
+      course: 'Tous les cours',
+      bundle: 'Tous les lots sans partenaires',
+      pass: 'Tous les pass',
       tier: 'Tous niveaux',
       post: 'Tous les articles vendus individuellement',
       product: 'Tous les produits',
     },
-    groups: { tier: 'Un niveau', post: 'Un poste', product: 'Un produit' },
+    groups: {
+      course: 'Un cours',
+      bundle: 'Un lot',
+      pass: 'Un pass',
+      tier: 'Un niveau',
+      post: 'Un poste',
+      product: 'Un produit',
+    },
     months: 'Durée avec paiement mensuel',
     month: (n) => (n === 1 ? 'Premier mois' : `Premiers ${n} mois`),
     monthsHint: 'Les gens qui paient chaque année obtiennent la réduction sur la première année.',

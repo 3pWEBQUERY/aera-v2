@@ -1,3 +1,4 @@
+import type { PromoTarget } from '@aera/core/promo';
 import type { AvatarPack } from '@aera/core/avatar-packs';
 import type { CoverCrop, TierImagePlacement } from '@aera/core/page';
 import type { GoalCounts } from '@aera/core/goals';
@@ -1344,13 +1345,17 @@ export interface Gift {
 }
 
 /** Rabattcode oder Aktion ohne Code, mit Ergebnis (E-10). */
+export type PromoGroups = Record<Exclude<PromoTarget, 'all' | 'pass'>, { id: string; name: string }[]> & {
+  pass: { id: string; hours: number }[];
+};
 export interface PromoCode {
   id: string;
   code: string | null;
   name: string | null;
   percent: number;
   months: number;
-  applies_to: 'all' | 'tier' | 'post' | 'product';
+  applies_to: PromoTarget;
+  pass_hours: number | null;
   target_label: string | null;
   starts_at: string;
   ends_at: string | null;
@@ -2132,6 +2137,7 @@ export interface CheckoutQuote {
   credit: Money | null;
   credit_balance: Money | null;
   promo_code: string | null;
+  gift_code_id: string | null;
   sale: { name: string; ends_at: string | null } | null;
   /** Miete in Stunden ab der Zahlung. */
   access_hours: RentalHours | PassHours | null;

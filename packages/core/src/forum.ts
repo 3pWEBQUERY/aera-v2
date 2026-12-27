@@ -114,3 +114,7 @@ export function matchFilter(text: string, filters: { word: string; action: strin
   });
   return hits.some((hit) => hit.action === 'block') ? 'block' : hits.length ? 'hold' : null;
 }
+
+/** Zusätzliche Benachrichtigungen pro Forum. Einzelnen Themen kann man unabhängig davon folgen. */
+export const FORUM_ALERTS = ['personal', 'announcements', 'topics', 'all'] as const;
+export type ForumAlerts = (typeof FORUM_ALERTS)[number];

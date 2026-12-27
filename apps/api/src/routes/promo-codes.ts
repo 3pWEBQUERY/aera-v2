@@ -1,12 +1,16 @@
 import {
   PROMO_CODES_MAX,
+  PROMO_KINDS,
+  PROMO_TARGETS,
   PROMO_PARAM,
   PROMO_PERCENT_MAX,
   PROMO_PERCENT_MIN,
   SALE_NAME_MAX,
   promoCode,
 } from '@aera/core/promo';
-import type { DbLike, Prisma } from '@aera/db';
+import { purchasePath } from '@aera/core/page';
+import { rulesOf } from '@aera/core/sales-rules';
+import { Prisma, type DbLike } from '@aera/db';
 import { z } from 'zod';
 import { editing } from '../lib/creators';
 import { used } from '../lib/discount';
@@ -26,19 +30,30 @@ const createBody = z
     code: promoCode.optional(),
     /** Ohne Code ist es eine Aktion, die von selbst gilt. Sie braucht dafür einen Namen und ein Ende. */
     name: z.string().trim().min(1).max(SALE_NAME_MAX).optional(),
-    percent: z.number().int().min(PROMO_PERCENT_MIN).max(PROMO_PERCENT_MAX),
+    percent: z.union([z.literal(100), z.number().int().min(PROMO_PERCENT_MIN).max(PROMO_PERCENT_MAX)]),
     months: z.number().int().min(1).max(12).default(1),
-    applies_to: z.enum(['all', 'tier', 'post', 'product']).default('all'),
+    applies_to: z.enum(PROMO_TARGETS).default('all'),
     tier_id: id,
     post_id: id,
     product_id: id,
+    course_id: id,
+    bundle_id: id,
+    pass_id: id,
     starts_at: z.iso.datetime({ offset: true }).optional(),
     ...limits,
   })
+  .refine((body) => PROMO_KINDS.every((kind) => !body[`${kind}_id`] || body.applies_to === kind), {
+    path: ['applies_to'],
+    message: 'Das Ziel passt nicht zur Art',
+  })
   .refine(
     (body) =>
-      (['tier', 'post', 'product'] as const).every((kind) => !body[`${kind}_id`] || body.applies_to === kind),
-    { path: ['applies_to'], message: 'Das Ziel passt nicht zur Art' },
+      body.percent !== 100 ||
+      (body.code &&
+        body.months === 1 &&
+        body.max_redemptions !== null &&
+        (body.post_id || body.product_id || body.course_id || body.bundle_id || body.pass_id)),
+    { path: ['applies_to'], message: 'Geschenke brauchen einen Code und ein einzelnes digitales Angebot.' },
   )
   .refine((body) => !body.code !== !body.name, { path: ['code'], message: 'Entweder Code oder Name' })
   .refine((body) => body.code || body.ends_at, {
@@ -50,8 +65,11 @@ const params = z.object({ promoCodeId: z.uuid() });
 
 const include = {
   tiers: { select: { name: true } },
-  posts: { select: { title: true } },
-  products: { select: { name: true } },
+  posts: { select: { title: true, slug: true } },
+  products: { select: { name: true, slug: true } },
+  courses: { select: { name: true, slug: true } },
+  bundles: { select: { name: true, slug: true } },
+  passes: { select: { hours: true } },
 } satisfies Prisma.promo_codesInclude;
 type Row = Prisma.promo_codesGetPayload<{ include: typeof include }>;
 
@@ -99,7 +117,7 @@ export async function promoCodeRoutes(app: App) {
     return new Map(
       rows.map((row) => {
         const { redemptions, revenue } = of(row.id);
-        const url = new URL(site);
+        const url = new URL(site + purchasePath(row));
         if (row.code) url.searchParams.set(PROMO_PARAM, row.code);
         return [
           row.id,
@@ -113,7 +131,17 @@ export async function promoCodeRoutes(app: App) {
             tier_id: row.tier_id,
             post_id: row.post_id,
             product_id: row.product_id,
-            target_label: row.tiers?.name ?? row.posts?.title ?? row.products?.name ?? null,
+            course_id: row.course_id,
+            bundle_id: row.bundle_id,
+            pass_id: row.pass_id,
+            pass_hours: row.passes?.hours ?? null,
+            target_label:
+              row.tiers?.name ??
+              row.posts?.title ??
+              row.products?.name ??
+              row.courses?.name ??
+              row.bundles?.name ??
+              null,
             starts_at: row.starts_at,
             ends_at: row.ends_at,
             max_redemptions: row.max_redemptions,
@@ -150,15 +178,79 @@ export async function promoCodeRoutes(app: App) {
     },
   );
 
-  async function requireTarget(tx: DbLike, creator_id: string, body: z.infer<typeof createBody>) {
-    const { tier_id, post_id, product_id } = body;
-    const found = await Promise.all([
-      !tier_id || tx.tiers.count({ where: { id: tier_id, creator_id, status: { not: 'archived' } } }),
-      !post_id || tx.posts.count({ where: { id: post_id, creator_id, deleted_at: null } }),
-      !product_id || tx.products.count({ where: { id: product_id, creator_id, deleted_at: null } }),
+  // Nur Namen und IDs, unabhängig von der Seitengrösse im Studio. Auch der
+  // Schreibpfad prüft exakt dieselben Bedingungen, beschränkt auf die Ziel-ID.
+  async function targets(tx: DbLike, creator_id: string, target?: z.infer<typeof createBody>) {
+    const active = {
+      creator_id,
+      status: 'published',
+      prices: { some: { model: 'fixed', valid_until: null } },
+    };
+    const select = { id: true, name: true };
+    const named = { select, orderBy: { name: 'asc' } } as const;
+    const [tier, post, product, course, bundle, pass] = await Promise.all([
+      !target || target.tier_id
+        ? tx.tiers.findMany({ ...named, where: { ...active, id: target?.tier_id ?? undefined } })
+        : [],
+      !target || target.post_id
+        ? tx.posts.findMany({
+            where: {
+              ...active,
+              id: target?.post_id ?? undefined,
+              deleted_at: null,
+              post_access_rules: { some: { kind: 'purchase' } },
+            },
+            select: { id: true, title: true, sales_rules: true },
+            orderBy: { title: 'asc' },
+          })
+        : [],
+      !target || target.product_id
+        ? tx.products.findMany({
+            ...named,
+            where: {
+              ...active,
+              id: target?.product_id ?? undefined,
+              deleted_at: null,
+              goods: { equals: Prisma.DbNull },
+            },
+          })
+        : [],
+      !target || target.course_id
+        ? tx.courses.findMany({ ...named, where: { ...active, id: target?.course_id ?? undefined } })
+        : [],
+      !target || target.bundle_id
+        ? tx.bundles.findMany({
+            ...named,
+            where: { ...active, id: target?.bundle_id ?? undefined, bundle_partners: { none: {} } },
+          })
+        : [],
+      !target || target.pass_id
+        ? tx.passes.findMany({
+            where: { ...active, id: target?.pass_id ?? undefined },
+            select: { id: true, hours: true },
+            orderBy: { hours: 'asc' },
+          })
+        : [],
     ]);
-    const missing = (['tier_id', 'post_id', 'product_id'] as const).find((_, i) => !found[i]);
-    if (missing) throw invalidField(missing, 'not_found', 'Dieses Angebot gibt es nicht');
+    return {
+      tier,
+      post: post
+        .filter((row) => rulesOf(row).discounts_allowed)
+        .map(({ id, title }) => ({ id, name: title })),
+      product,
+      course,
+      bundle,
+      pass,
+    };
+  }
+  app.get('/promo-codes/targets', { config: { access: 'user' } }, (request) =>
+    targets(db, requireCreator(request).creatorId),
+  );
+
+  async function requireTarget(tx: DbLike, creatorId: string, body: z.infer<typeof createBody>) {
+    const kind = PROMO_KINDS.find((kind) => body[`${kind}_id`]);
+    if (kind && !(await targets(tx, creatorId, body))[kind].length)
+      throw invalidField(`${kind}_id`, 'not_found', 'Dieses Angebot ist nicht rabattfähig');
   }
   const requireOrder = (starts: Date, ends: Date | null | undefined) => {
     if (ends && ends <= starts) throw invalidField('ends_at', 'too_early', 'Das Ende liegt vor dem Anfang');
@@ -182,6 +274,7 @@ export async function promoCodeRoutes(app: App) {
         const row = await tx.promo_codes.create({
           data: {
             ...data,
+            max_redemptions: percent === 100 ? (data.max_redemptions ?? 1) : data.max_redemptions,
             creator_id,
             percent_off: percent * 100,
             duration_months: months,
@@ -206,6 +299,8 @@ export async function promoCodeRoutes(app: App) {
         const known = await tx.promo_codes.findFirst({ where });
         if (!known) throw notFound();
         const ends = typeof ends_at === 'string' ? new Date(ends_at) : ends_at;
+        if (known.percent_off === 10_000 && max_redemptions === null)
+          throw invalidField('max_redemptions', 'required', 'Geschenkcodes brauchen eine Höchstzahl');
         if (ends === null && !known.code)
           throw invalidField('ends_at', 'required', 'Eine Aktion braucht ein Ende');
         requireOrder(known.starts_at, ends);

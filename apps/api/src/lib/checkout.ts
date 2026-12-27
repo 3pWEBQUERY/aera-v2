@@ -133,6 +133,7 @@ export const checkoutInput = z.strictObject({
   /** Persönliche Einladung aus dem Patreon-Import; bringt den Wechselrabatt. */
   invite_token: z.string().max(200).optional(),
   promo_code: promoCode.optional(),
+  gift_code_id: z.uuid().optional(),
   tracking_code: z.string().max(60).optional(),
   /** Link eines Fans, der den Creator empfohlen hat (W-4). */
   referral_code: z.string().max(40).optional(),

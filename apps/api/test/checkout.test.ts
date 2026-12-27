@@ -651,6 +651,39 @@ describe('Rabattcode (E-10)', () => {
       }),
     );
 
+  it('verschenkt genau einen Beitrag ohne Zahlung, auch bei paralleler Einlösung', async () => {
+    const c = await creator();
+    const gift = await promo(c, {
+      percent_off: 10000,
+      max_redemptions: 1,
+      applies_to: 'post',
+      post_id: c.post.id,
+    });
+    const body = unlock(c, { promo_code: 'SOMMER', gift_code_id: gift.id });
+    const [a, b] = await Promise.all([h.signIn(newEmail()), h.signIn(newEmail())]);
+    expect((await quote(a, body)).json()).toMatchObject({
+      gift_code_id: gift.id,
+      total: { amount_minor: 0 },
+      discount: { amount_minor: 450 },
+    });
+    expect(await reason(quote(b, join(c, { promo_code: 'SOMMER' })))).toEqual([
+      'promo_code',
+      'not_applicable',
+    ]);
+    expect(await reason(buy(a, { ...body, gift_code_id: randomUUID() }))).toEqual(['promo_code', 'expired']);
+    expect(await reason(buy(h.browser(), body))).toEqual('sign_in_first');
+    const both = await Promise.all([buy(a, body), buy(b, body)]);
+    expect(both.map((r) => r.statusCode).sort()).toEqual([201, 422]);
+    const order = both.find((r) => r.statusCode === 201)!.json();
+    expect(order).toMatchObject({ requires_payment: false, client_secret: null, total: { amount_minor: 0 } });
+    expect(await h.db.orders.findUnique({ where: { id: order.order_id } })).toMatchObject({
+      status: 'paid',
+      discount_minor: 450n,
+      total_minor: 0n,
+    });
+    expect(await h.db.entitlements.count({ where: { source_id: order.order_id } })).toBe(1);
+  });
+
   it('macht einen Beitrag günstiger, je Person einmal', async () => {
     const c = await creator();
     const { id } = await promo(c);

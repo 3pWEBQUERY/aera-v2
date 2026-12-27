@@ -153,7 +153,7 @@ export async function forumViews(
   viewer: ForumViewer,
 ) {
   const ids = rows.map((r) => r.id);
-  const [rights, tiers, unread, counts, wikis] = await Promise.all([
+  const [rights, tiers, unread, counts, wikis, watches] = await Promise.all([
     forumRights(db, viewer, ids),
     db.tiers.findMany({ where: { creator_id: creator.id, status: 'published' }, include: tierInclude }),
     unreadChats(db, viewer, rows),
@@ -167,6 +167,12 @@ export async function forumViews(
       where: { forum_id: { in: ids }, blocks: { not: [] } },
       select: { forum_id: true },
     }),
+    viewer.userId
+      ? db.forum_members.findMany({
+          where: { user_id: viewer.userId, forum_id: { in: ids } },
+          select: { forum_id: true, notifications: true },
+        })
+      : [],
   ]);
   tiers.sort(byPrice(creator.default_currency));
   const offer = (forum: ForumRow, action: ForumAction) => {
@@ -196,6 +202,7 @@ export async function forumViews(
       links: forum.forum_auto_rules?.links ?? 'allowed',
       read_public: forum.forum_access_rules.some((r) => r.action === 'read' && r.kind === 'public'),
       can_read: can('read'),
+      notifications: watches.find((w) => w.forum_id === forum.id)?.notifications ?? 'personal',
       can_thread: can('thread'),
       can_comment: can('comment'),
       offers: {

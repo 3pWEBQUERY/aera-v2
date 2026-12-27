@@ -1,6 +1,26 @@
 /** Foren auf der Seite eines Creators, Moderation, Mitteilungen und die Einstellungen im Studio. */
 export const forumDe = {
   forum: {
+    inbox: {
+      reports: 'Forenmeldungen',
+      makeNews: 'Ankündigung erstellen',
+      publishNews: 'Als Ankündigung veröffentlichen',
+      audience: 'Alle mit Lesezugriff sehen die Ankündigung. Wer sie abonniert hat, erhält eine Mitteilung.',
+      alerts: 'Benachrichtigungen in diesem Forum',
+      levels: {
+        personal: 'Nur persönliche Hinweise und gefolgte Themen',
+        announcements: 'Zusätzlich Ankündigungen',
+        topics: 'Alle neuen Themen und Ankündigungen',
+        all: 'Alle Themen und Antworten',
+      },
+      category: 'Kategorie (freiwillig)',
+      categories: [
+        'Spam oder Werbung',
+        'Beleidigung oder Belästigung',
+        'Private Informationen',
+        'Regelverstoss',
+      ],
+    },
     title: 'Forum',
     of: (name: string) => `Foren von ${name}`,
     trail: 'Weg durch die Foren',
@@ -331,6 +351,8 @@ export const forumDe = {
       fresh: 'Neu',
       readAll: 'Alle als gelesen markieren',
       kinds: {
+        topic: (name: string, title: string) => 'Neues Thema · ' + name + ' · ' + title,
+        announcement: (name: string, title: string) => 'Ankündigung · ' + name + ' · ' + title,
         reply: (name: string, title: string) => `${name} hat in «${title}» geantwortet`,
         mention: (name: string, title: string) => `${name} hat dich in «${title}» erwähnt`,
         approved: (_: string, title: string) => `Dein Eintrag in «${title}» ist freigegeben`,

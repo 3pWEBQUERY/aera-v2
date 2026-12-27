@@ -193,6 +193,7 @@ export async function checkoutRoutes(app: App) {
           then: { amount_minor: price, currency },
         },
         promo_code: promo?.code ?? null,
+        gift_code_id: promo?.percent_off === 10000 ? promo.id : null,
         sale: rule
           ? {
               name: ruleName(requestPageLocale(request), rulesOf(purchase.post!.row), rule),
@@ -292,7 +293,7 @@ export async function checkoutRoutes(app: App) {
           subscription_id: row.kind === 'tier' ? row.id : null,
           client_secret: clientSecret,
           requires_payment: clientSecret !== null,
-          // Eine Bestellung ohne Zahlung deckt das Guthaben; eine Mitgliedschaft braucht auch in der Probezeit eine Karte.
+          // Eine Bestellung ohne Zahlung deckt das Guthaben oder ein Geschenkcode; eine Mitgliedschaft braucht auch in der Probezeit eine Karte.
           uses_saved_method: clientSecret === null && row.kind === 'tier',
           total,
         };
@@ -327,6 +328,15 @@ export async function checkoutRoutes(app: App) {
       const purchase = await findPurchase(db, input, requestPageLocale(request), false, viewer);
       const { what, creator, currency } = purchase;
       let discount = await findDiscount(db, input, purchase, undefined);
+      const giftCode =
+        discount && 'promo' in discount.source && discount.source.promo.percent_off === 10000
+          ? discount.source.promo
+          : null;
+      // Ein inzwischen ersetzter Code darf aus einer kostenlosen Zusage keinen bezahlten Kauf machen.
+      if (input.gift_code_id && giftCode?.id !== input.gift_code_id)
+        throw invalidField('promo_code', 'expired', 'Dieser Geschenkcode ist nicht mehr gültig');
+      if (giftCode && !(await currentBuyer(request))?.email_verified_at)
+        throw new Problem(409, 'sign_in_first', 'Zum Einlösen bitte anmelden');
       const offered = await trialFor(db, purchase, undefined, discount);
       // Ein Geschenk beginnt erst mit dem Einlösen, bis dahin bleibt das Widerrufsrecht.
       const later =
@@ -434,7 +444,7 @@ export async function checkoutRoutes(app: App) {
             });
             if (origin) await tx.fm_sales.create({ data: { ...origin, order_id: order.id } });
           }
-          // Deckt das Guthaben alles, gibt es nichts zu bezahlen und Stripe erfährt nichts davon.
+          // Bei Geschenkcodes oder ausreichendem Guthaben gibt es nichts zu bezahlen und Stripe erfährt nichts davon.
           if (credit === amount) await completeOrder(tx, order.id, new Date());
           return { row: order, credit, offer: null };
         }

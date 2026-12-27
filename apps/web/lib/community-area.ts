@@ -10,10 +10,13 @@ import type { Page } from './types';
 export async function loadCommunityArea(kind: ForumKind) {
   const [data, forums] = await Promise.all([loadArea(`/studio/${kind}`), loadForumSettings(kind)]);
   const { handle, status } = data.creator;
-  const waits = async (kind: QueueItem['status'] | 'reported') =>
+  const waits = async (state: QueueItem['status'] | 'reported') =>
     Boolean(
-      (await serverApi<Page<QueueItem>>(`/creators/${handle}/moderation/queue?status=${kind}&limit=1`))?.items
-        .length,
+      (
+        await serverApi<Page<QueueItem>>(
+          `/creators/${handle}/moderation/queue?status=${state}&channel=${kind}&limit=1`,
+        )
+      )?.items.length,
     );
   // Ohne veröffentlichte Seite gibt es noch nichts zu moderieren.
   const [pending, reported] =

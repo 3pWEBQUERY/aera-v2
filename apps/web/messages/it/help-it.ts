@@ -25,6 +25,26 @@ export const helpIt = {
     keywords: 'video videoguide tutorial guide istruzioni passo dopo passo',
   },
   articles: {
+    forenmeldungen: {
+      title: 'Annunci, notifiche e segnalazioni nel forum',
+      intro: 'Gestisci annunci e segnalazioni nello studio. I membri scelgono le notifiche per ogni forum.',
+      steps: [
+        'Crea un annuncio, controlla il forum e il pubblico e pubblica.',
+        'Attiva gli avvisi per annunci, nuovi argomenti o tutte le risposte. Gli avvisi personali e gli argomenti seguiti restano attivi.',
+        'Segnala un argomento o una risposta ai moderatori. Vedono il tuo nome e possono mantenere il contenuto o rimuoverlo con una motivazione.',
+      ],
+      action: 'Apri forum',
+    },
+    rabattcodes: {
+      title: 'Creare codici sconto e regali',
+      intro: 'Ogni persona può usare il codice una volta. Condividi il codice o il link.',
+      steps: [
+        'Nello studio scegli uno sconto dal 5 al 90% su tutte le offerte idonee a prezzo fisso, una categoria o una sola offerta. Imposta i mesi scontati. Per i piani annuali vale il primo anno.',
+        'Crea un codice regalo del 100% per una singola offerta digitale. L’uso predefinito è uno. Il destinatario accede senza abbonarsi.',
+        'Imposta date e limite e condividi il codice. Controlla gli utilizzi, modifica la scadenza o disattiva il codice.',
+      ],
+      action: 'Apri codici',
+    },
     wunschliste: {
       title: 'Creare e condividere una lista dei desideri',
       intro:

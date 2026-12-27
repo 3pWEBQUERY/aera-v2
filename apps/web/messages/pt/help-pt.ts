@@ -25,6 +25,26 @@ export const helpPt = {
     keywords: 'vídeo vídeos tutoriais guias passo a passo',
   },
   articles: {
+    forenmeldungen: {
+      title: 'Anúncios, notificações e denúncias do fórum',
+      intro: 'Gira anúncios e denúncias no estúdio. Os membros escolhem as notificações de cada fórum.',
+      steps: [
+        'Crie um anúncio, verifique o fórum e o público e publique.',
+        'Ative alertas de anúncios, tópicos ou todas as respostas. Alertas pessoais e tópicos seguidos continuam ativos.',
+        'Denuncie um tópico ou resposta aos moderadores. Podem ver o seu nome e manter o conteúdo ou removê-lo indicando o motivo.',
+      ],
+      action: 'Abrir fórum',
+    },
+    rabattcodes: {
+      title: 'Criar códigos de desconto e ofertas',
+      intro: 'Cada pessoa pode utilizar o código uma vez. Partilhe o código ou o link.',
+      steps: [
+        'No estúdio escolha um desconto de 5 a 90% para todas as ofertas elegíveis de preço fixo, uma categoria ou uma oferta. Escolha os meses com desconto. Nos planos anuais aplica-se ao primeiro ano.',
+        'Para 100% crie um código de oferta para um conteúdo digital específico. O limite inicial é uma utilização. O destinatário inicia sessão sem subscrever um plano.',
+        'Defina datas e limites e partilhe o código. Consulte utilizações, mude o prazo ou termine o código.',
+      ],
+      action: 'Abrir códigos',
+    },
     wunschliste: {
       title: 'Criar e partilhar uma lista de desejos',
       intro:

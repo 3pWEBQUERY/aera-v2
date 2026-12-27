@@ -2,6 +2,18 @@ import type { promosDe } from '../promos-de';
 
 export const promosNl: typeof promosDe = {
   promos: {
+    nav: 'Kortingscodes',
+    gift: 'Cadeaucode maken',
+    giftTitle: 'Een aanbod cadeau geven',
+    giftHint:
+      'Met deze code is het gekozen aanbod gratis. Iedereen kan de code na aanmelding één keer gebruiken.',
+    choose: 'Kies een aanbod',
+    noneEligible: 'Publiceer eerst een digitaal aanbod met vaste prijs en kortingen.',
+    gifts: 'Aantal cadeaus',
+    copyCode: 'Code kopiëren',
+    share: 'Delen',
+    redeemGift: 'Cadeau inwisselen',
+    signGift: 'Meld je aan om je cadeau in te wisselen. De link bewaart je code.',
     title: 'Kortingen',
     none: 'Een kortingscode neemt een deel van de prijs voor iedereen die het weet. Een verkoop geldt voor iedereen zonder code en eindigt op zichzelf. U draagt de kosten.',
     add: 'Maak kortingscode aan',
@@ -31,11 +43,21 @@ export const promosNl: typeof promosDe = {
     target: 'Geldig voor',
     all: 'Alles met een vaste prijs',
     allOf: {
+      course: 'Alle cursussen',
+      bundle: 'Alle bundels zonder partners',
+      pass: 'Alle passen',
       tier: 'Alle niveaus',
       post: 'Alle posten die afzonderlijk worden verkocht',
       product: 'Alle producten',
     },
-    groups: { tier: 'Eén niveau', post: 'Eén post', product: 'Eén product' },
+    groups: {
+      course: 'Eén cursus',
+      bundle: 'Eén bundel',
+      pass: 'Eén pas',
+      tier: 'Eén niveau',
+      post: 'Eén post',
+      product: 'Eén product',
+    },
     months: 'Duur met maandelijkse betaling',
     month: (n) => (n === 1 ? 'Eerste maand' : `Eerste ${n} maanden`),
     monthsHint: 'Mensen die jaarlijks betalen krijgen de korting op het eerste jaar.',

@@ -462,7 +462,8 @@ it('moderiert mit Moderatoren, Gründen, Stummschalten und Sperren (C-3, FO-14)'
   expect(await codeOf(lea, 'POST', '/community-reports', { comment_id: rude.id })).toBe(
     '409 already_reported',
   );
-  const queue = await ok(mod, 'GET', `${at}/queue?status=reported`);
+  expect((await ok(mod, 'GET', at + '/queue?status=reported&channel=chat')).items).toEqual([]);
+  const queue = await ok(mod, 'GET', at + '/queue?status=reported&channel=forum');
   expect(queue.items).toMatchObject([{ id: rude.id, reports: [{ reason: 'Beleidigung', reporter: 'Lea' }] }]);
   expect(await codeOf(mod, 'POST', `${at}/decisions`, { action: 'remove', comment_ids: [rude.id] })).toMatch(
     /^422/,
@@ -688,4 +689,37 @@ it('gibt Gemeldetes der Plattform weiter und sperrt es (A-3)', async () => {
   });
   expect(titles(await ok(null, 'GET', `/forums/${forum.id}/threads`))).toEqual([]);
   expect((await call(lea, 'GET', `/threads/${thread.id}/comments`)).status).toBe(404);
+});
+
+it('meldet dem Forum neue Themen, Antworten oder nur Ankündigungen nach persönlicher Wahl', async () => {
+  const { c, forum } = await setup();
+  const lea = await follower(c, 'Lea');
+  const tom = await follower(c, 'Tom');
+  const watch = (user: Client, notifications: string) =>
+    ok(user, 'PUT', '/forums/' + forum.id + '/notifications', { notifications });
+  const notices = async (user: Client) =>
+    (await ok(user, 'GET', '/community-notices')).items.map((item: { kind: string }) => item.kind);
+  await watch(lea, 'announcements');
+  await watch(tom, 'all');
+  expect(
+    await codeOf(lea, 'POST', '/forums/' + forum.id + '/threads', {
+      type: 'text',
+      title: 'Nicht erlaubt',
+      announcement: true,
+    }),
+  ).toBe('403 forbidden');
+  const thread = await post(c, forum, 'Neues Thema');
+  await ok(tom, 'PUT', '/threads/' + thread.id + '/subscription', { following: true });
+  await answer(c, thread, 'Noch eine Info');
+  expect(await notices(lea)).toEqual([]);
+  expect(await notices(tom)).toEqual(['reply', 'topic']);
+  const news = await post(c, forum, 'Termin', { announcement: true });
+  expect(news.announcement).toBe(true);
+  expect(await notices(lea)).toEqual(['announcement']);
+  await watch(lea, 'personal');
+  await watch(tom, 'topics');
+  await answer(c, news, 'Termin bestätigt');
+  await post(c, forum, 'Neue Runde', { announcement: true });
+  expect(await notices(lea)).toEqual(['announcement']);
+  expect(await notices(tom)).toEqual(['announcement', 'announcement', 'reply', 'topic']);
 });

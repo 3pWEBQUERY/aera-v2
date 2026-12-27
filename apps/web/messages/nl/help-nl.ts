@@ -25,6 +25,26 @@ export const helpNl = {
     keywords: 'video’s videos uitleg handleidingen tutorials stap voor stap',
   },
   articles: {
+    forenmeldungen: {
+      title: 'Aankondigingen, meldingen en rapporten in het forum',
+      intro: 'Beheer aankondigingen en rapporten in de studio. Leden kiezen meldingen per forum.',
+      steps: [
+        'Maak een aankondiging, controleer het forum en de doelgroep en publiceer.',
+        'Abonneer je op aankondigingen, onderwerpen of alle reacties. Persoonlijke meldingen en gevolgde onderwerpen blijven actief.',
+        'Meld een onderwerp of reactie bij de moderators. Zij zien je naam en kunnen de inhoud behouden of met een reden verwijderen.',
+      ],
+      action: 'Forum openen',
+    },
+    rabattcodes: {
+      title: 'Kortingscodes en cadeaus maken',
+      intro: 'Iedereen kan een code één keer gebruiken. Deel de code of de link.',
+      steps: [
+        'Kies in de studio 5 tot 90% korting voor alle geschikte aanbiedingen met vaste prijs, één categorie of één aanbod. Kies het aantal maanden. Bij jaarlijkse betaling geldt het eerste jaar.',
+        'Maak een cadeaucode van 100% voor één digitaal aanbod. De standaardlimiet is één. De ontvanger logt in zonder een abonnement te starten.',
+        'Kies de datums en limiet en deel de code. Bekijk het gebruik, wijzig de einddatum of beëindig de code.',
+      ],
+      action: 'Codes openen',
+    },
     wunschliste: {
       title: 'Een verlanglijst maken en delen',
       intro:

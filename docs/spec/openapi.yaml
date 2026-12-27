@@ -5759,6 +5759,44 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/promo-codes/targets:
+    get:
+      operationId: listPromoTargets
+      tags: [Angebote]
+      summary: Veröffentlichte Angebote mit Festpreis, für die ein Rabatt möglich ist
+      x-requirements: [E-10]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Angebotsnamen und IDs nach Art, bei Pässen mit Dauer in Stunden
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tier, post, product, course, bundle, pass]
+                additionalProperties:
+                  type: array
+                  items:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: {type: string, format: uuid}
+                      name: {type: string}
+                      hours: {type: integer}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/promo-codes:
     get:
       operationId: listPromoCodes
@@ -23931,6 +23969,52 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/forums/{forumId}/notifications:
+    put:
+      operationId: setForumNotifications
+      tags: [Community]
+      summary: Eigene Benachrichtigungen für ein Forum einstellen
+      x-requirements: [FO-12]
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [notifications]
+              additionalProperties: false
+              properties:
+                notifications:
+                  type: string
+                  enum: [personal, announcements, topics, all]
+      responses:
+        '204':
+          description: Gespeichert
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/forums/{forumId}/threads:
     get:
       operationId: listForumThreads
@@ -24733,6 +24817,11 @@ paths:
         required: true
         schema:
           type: string
+      - name: channel
+        in: query
+        schema:
+          type: string
+          enum: [forum, chat]
       - name: status
         in: query
         schema:
@@ -29814,6 +29903,9 @@ components:
           - tier
           - post
           - product
+          - course
+          - bundle
+          - pass
         tier_id:
           type:
           - string
@@ -29824,11 +29916,22 @@ components:
           - string
           - 'null'
           format: uuid
+        bundle_id:
+          type: [string, "null"]
+          format: uuid
+        pass_id:
+          type: [string, "null"]
+          format: uuid
+        course_id:
+          type: [string, "null"]
+          format: uuid
         product_id:
           type:
           - string
           - 'null'
           format: uuid
+        pass_hours:
+          type: [integer, "null"]
         target_label:
           type:
           - string
@@ -29896,8 +29999,11 @@ components:
           description: Statt eines Codes; dann ist es eine Aktion und `ends_at` ist Pflicht.
         percent:
           type: integer
-          minimum: 5
-          maximum: 90
+          description: 100 % nur als begrenzter Geschenkcode für ein einzelnes digitales Angebot.
+          anyOf:
+          - minimum: 5
+            maximum: 90
+          - const: 100
         months:
           type: integer
           minimum: 1
@@ -29909,6 +30015,9 @@ components:
           - tier
           - post
           - product
+          - course
+          - bundle
+          - pass
         tier_id:
           type:
           - string
@@ -29918,6 +30027,15 @@ components:
           type:
           - string
           - 'null'
+          format: uuid
+        bundle_id:
+          type: [string, "null"]
+          format: uuid
+        pass_id:
+          type: [string, "null"]
+          format: uuid
+        course_id:
+          type: [string, "null"]
           format: uuid
         product_id:
           type:
@@ -32278,6 +32396,9 @@ components:
           format: uuid
         invite_token:
           type: string
+        gift_code_id:
+          type: [string, "null"]
+          format: uuid
         promo_code:
           type: string
           description: Rabattcode. Gilt er nicht, antwortet die Kasse mit 422 und dem Grund (unknown, expired, used_up, already_used, not_applicable). Zusammen mit einer Einladung zählt der höhere Rabatt.
@@ -32360,6 +32481,9 @@ components:
           - integer
           - 'null'
           description: So viele Monate gilt der Rabatt. Null bei einmaligen Käufen und bei jährlicher Zahlung, dort gilt er für das erste Jahr.
+        gift_code_id:
+          type: [string, "null"]
+          format: uuid
         promo_code:
           type:
           - string
@@ -41622,6 +41746,9 @@ components:
     Forum:
       type: object
       properties:
+        notifications:
+          type: string
+          enum: [personal, announcements, topics, all]
         id:
           type: string
           format: uuid
@@ -41993,6 +42120,8 @@ components:
       oneOf:
       - type: object
         properties:
+          announcement:
+            type: boolean
           type:
             const: text
           title:
@@ -42020,6 +42149,8 @@ components:
         - title
       - type: object
         properties:
+          announcement:
+            type: boolean
           type:
             const: image
           title:
@@ -42055,6 +42186,8 @@ components:
         - media_ids
       - type: object
         properties:
+          announcement:
+            type: boolean
           type:
             const: video
           title:
@@ -42090,6 +42223,8 @@ components:
         - media_ids
       - type: object
         properties:
+          announcement:
+            type: boolean
           type:
             const: link
           title:
@@ -42121,6 +42256,8 @@ components:
         - link_url
       - type: object
         properties:
+          announcement:
+            type: boolean
           type:
             const: poll
           title:
@@ -42170,6 +42307,8 @@ components:
         - poll
       - type: object
         properties:
+          announcement:
+            type: boolean
           type:
             const: post
           title:
@@ -42202,6 +42341,8 @@ components:
         - post_id
       - type: object
         properties:
+          announcement:
+            type: boolean
           type:
             const: questions
             description: Fragerunde, nur für den Creator
@@ -43144,6 +43285,8 @@ components:
           type: string
           enum:
           - reply
+          - topic
+          - announcement
           - mention
           - approved
           - removed

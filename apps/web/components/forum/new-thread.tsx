@@ -58,6 +58,7 @@ export function NewThread({
   const f = t.forum;
   const r = f.round;
   const [type, setType] = useState<ThreadType>('text');
+  const [announcement, setAnnouncement] = useState(false);
   const [title, setTitle] = useState('');
   const [blocks, setBlocks] = useState<TextBlock[]>([]);
   const [flair, setFlair] = useState<string | null>(null);
@@ -115,6 +116,7 @@ export function NewThread({
       const made = await api<ForumThread>('POST', `/forums/${forum.id}/threads`, {
         type,
         title: title.trim(),
+        ...(owner && announcement && { announcement: true }),
         blocks: type === 'post' ? undefined : blocks,
         flair_id: flair,
         author_name: needsName ? name.trim() : undefined,
@@ -384,6 +386,19 @@ export function NewThread({
             onChange={setBlocks}
           />
         </div>
+      )}
+      {owner && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={announcement}
+            onChange={(event) => setAnnouncement(event.target.checked)}
+          />
+          <span>
+            <strong>{f.inbox.publishNews}</strong>
+            <small>{f.inbox.audience}</small>
+          </span>
+        </label>
       )}
       <FlairField forum={forum} value={flair} onChange={setFlair} />
       {needsName && (

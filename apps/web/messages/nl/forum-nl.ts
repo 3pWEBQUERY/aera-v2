@@ -2,6 +2,26 @@ import type { forumDe } from '../forum-de';
 
 export const forumNl: typeof forumDe = {
   forum: {
+    inbox: {
+      reports: 'Forummeldingen',
+      makeNews: 'Aankondiging maken',
+      publishNews: 'Als aankondiging plaatsen',
+      audience: 'Iedereen met leestoegang ziet de aankondiging. Abonnees ontvangen een melding.',
+      alerts: 'Meldingen van dit forum',
+      levels: {
+        personal: 'Alleen persoonlijke berichten en gevolgde onderwerpen',
+        announcements: 'Ook aankondigingen',
+        topics: 'Nieuwe onderwerpen en aankondigingen',
+        all: 'Alle onderwerpen en reacties',
+      },
+      category: 'Categorie (optioneel)',
+      categories: [
+        'Spam of reclame',
+        'Belediging of intimidatie',
+        'Privé-informatie',
+        'Overtreding van de regels',
+      ],
+    },
     title: 'Forum',
     of: (name) => `${name}forums`,
     trail: 'Pad door de forums',
@@ -330,6 +350,8 @@ export const forumNl: typeof forumDe = {
       fresh: 'Nieuw',
       readAll: 'Alles als gelezen markeren',
       kinds: {
+        topic: (name: string, title: string) => 'Nieuw onderwerp · ' + name + ' · ' + title,
+        announcement: (name: string, title: string) => 'Aankondiging · ' + name + ' · ' + title,
         reply: (name, title) => `${name} Antwoord in${title}”`,
         mention: (name, title) => `${name} vermeld u in${title}”`,
         approved: (_, title) => `Uw inzending in${title}Het is goedgekeurd`,

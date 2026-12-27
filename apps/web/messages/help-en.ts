@@ -25,6 +25,26 @@ export const helpEn = {
     keywords: 'Video videos tutorials guides walkthrough step by step',
   },
   articles: {
+    forenmeldungen: {
+      title: 'Forum announcements, notifications and reports',
+      intro: 'Manage announcements and reports in Studio. Members choose alerts per forum.',
+      steps: [
+        'Choose Create announcement, check the forum and audience and publish.',
+        'Subscribe to announcements, new topics or all replies within the forum. Personal alerts and followed topics stay active.',
+        'Report a topic or reply to moderators. They can see your name. In Forum reports they can keep the content or remove it with a reason.',
+      ],
+      action: 'Open forums',
+    },
+    rabattcodes: {
+      title: 'Create discount codes and give offers away',
+      intro: 'Each person can use a code once. Send the code or a link that fills it in.',
+      steps: [
+        'In Studio choose Discount codes. For 5–90% off, select all eligible fixed-price offers, one category or a specific offer. Set the duration for monthly plans. Annual plans get the first year discounted.',
+        'For 100%, create a gift code for a single digital offer. It starts with one redemption. The recipient signs in and no subscription starts.',
+        'Set dates and limits, then copy or share the code. Check redemptions, change the deadline or end the code in Studio.',
+      ],
+      action: 'Open discount codes',
+    },
     wunschliste: {
       title: 'Set up and share a wishlist',
       intro:

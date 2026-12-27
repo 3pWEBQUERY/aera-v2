@@ -66,6 +66,13 @@ export async function announce(
       ${actor}::uuid, t.id, ${comment_id}::uuid
     from forum_threads t, lateral (
       select unnest(${mentionedIn(entry.blocks)}::uuid[]) as user_id, 'mention' as kind
+      union all select m.user_id, case when ${comment_id}::uuid is not null then 'reply'
+        when t.is_announcement then 'announcement' else 'topic' end
+        from forum_members m where m.forum_id = t.forum_id and t.type <> 'chat' and (
+          m.notifications = 'all' or (${comment_id}::uuid is null and (
+            m.notifications = 'topics' or (t.is_announcement and m.notifications = 'announcements')
+          ))
+        )
       union all select p.user_id, 'reply' from forum_comments c join forum_comments p on p.id = c.parent_id
         where c.id = ${comment_id}::uuid and p.deleted_at is null
       union all select f.user_id, 'reply' from forum_thread_follows f

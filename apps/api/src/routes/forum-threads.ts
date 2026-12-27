@@ -1,5 +1,6 @@
 import {
   COMMENT_SORTS,
+  FORUM_ALERTS,
   THREAD_IMAGES_MAX,
   THREAD_PERIODS,
   THREAD_SORTS,
@@ -72,6 +73,7 @@ const title = z.string().trim().min(1).max(THREAD_TITLE_MAX);
 const author_name = z.string().trim().min(1).max(80).optional();
 
 const base = {
+  announcement: z.boolean().optional(),
   title,
   blocks: forumBlocks.default([]),
   flair_id: z.uuid().nullable().optional(),
@@ -323,6 +325,32 @@ export async function forumThreadRoutes(app: App) {
     return view;
   };
 
+  app.put(
+    '/forums/:forumId/notifications',
+    {
+      config: write,
+      schema: { params: forumParams, body: z.strictObject({ notifications: z.enum(FORUM_ALERTS) }) },
+    },
+    async (request, reply) => {
+      const { userId: user_id } = requireAuth(request);
+      const { forum, viewer } = await openForum(db, request, { id: request.params.forumId });
+      if (forum.kind !== 'forum' || !viewer.userId) throw notFound();
+      const { notifications } = request.body;
+      const key = { forum_id: forum.id, user_id };
+      if (notifications === 'personal') {
+        await db.forum_members.updateMany({ where: key, data: { notifications } });
+      } else {
+        if (!(await forumRights(db, viewer, [forum.id])).get(forum.id)?.read) throw notFound();
+        await db.forum_members.upsert({
+          where: { forum_id_user_id: key },
+          create: { ...key, creator_id: forum.creator_id, notifications },
+          update: { notifications },
+        });
+      }
+      return reply.code(204).send();
+    },
+  );
+
   app.post(
     '/forums/:forumId/threads',
     { config: write, schema: { params: forumParams, body: threadBody } },
@@ -332,6 +360,8 @@ export async function forumThreadRoutes(app: App) {
       const { body } = request;
       const { forum, creator, viewer } = await openForum(db, request, { id: request.params.forumId });
       if (forum.kind !== 'forum') throw notFound();
+      if (body.announcement && viewer.role !== 'creator')
+        throw new Problem(403, 'forbidden', 'Nur der Creator kann eine Ankündigung veröffentlichen');
       await requireRight(db, forum, viewer, 'thread');
       await requireFlair(db, forum.id, body.flair_id);
       const media = 'media_ids' in body ? body.media_ids : [];
@@ -365,6 +395,7 @@ export async function forumThreadRoutes(app: App) {
             user_id: userId,
             type: body.type,
             title: body.title,
+            is_announcement: body.announcement,
             slug: `${toSlug(body.title) || 'thema'}-${newCode()}`,
             blocks,
             search_text: [plainText(blocks), ...options].join('\n').trim(),

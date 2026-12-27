@@ -2,6 +2,7 @@ import {
   clickUntil,
   expect,
   expectAccessible,
+  expectFullScreen,
   expectCreatorLayout,
   newEmail,
   openArea,
@@ -36,8 +37,11 @@ test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, ba
   await page.getByLabel('Kennzeichen 1', { exact: true }).last().fill('Stammgast');
   await expectAccessible(page);
   await shot(page, 'forum-einstellungen', true);
-  await page.getByRole('button', { name: 'Forum erstellen' }).click();
-  await expect(page.getByText('Forum erstellt.')).toBeVisible();
+  // Die Bestätigung kann beim Wechsel von /neu zum gespeicherten Forum verschwinden.
+  await Promise.all([
+    page.waitForFunction(() => document.querySelector('.toast')?.textContent?.includes('Forum erstellt.')),
+    page.getByRole('button', { name: 'Forum erstellen' }).click(),
+  ]);
   await expect(page).toHaveURL(/\/studio\/forum\/[0-9a-f-]{36}$/);
   await expectAccessible(page);
 
@@ -173,6 +177,10 @@ test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, ba
   await expectAccessible(page);
   await shot(page, 'forum-studio');
   await expect(page.getByText('Es gibt gemeldete Einträge.')).toBeVisible();
+  await page.getByRole('link', { name: /Forenmeldungen/ }).click();
+  await expect(page.getByText('Lea Brunner: Gehört nicht hierher')).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, 'forum-studio-meldungen', true);
   await page.goto(`${site}/moderation?ansicht=gemeldet`);
   await expect(page.getByText('Lea Brunner: Gehört nicht hierher')).toBeVisible();
   await expectAccessible(page);
@@ -250,4 +258,64 @@ test('zeigt ohne Zugang nur Titel und Milchglas', async ({ page, browser, baseUR
   await expectAccessible(visitor);
   await shot(visitor, 'forum-thema-gesperrt', true);
   await visitor.context().close();
+});
+
+test('veröffentlicht eine Ankündigung und benachrichtigt Abonnenten', async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const forum = await send(page, 'POST', '/forums', { name: 'Termine' });
+  const fan = await openFan(browser, page, '10.74.1.2');
+  await signIn(fan, newEmail());
+  await expect(fan).toHaveURL('/uebersicht');
+  await send(fan, 'POST', '/creators/' + handle + '/follow', { email_opt_in: false });
+  await fan.goto('/c/' + handle + '/forum/' + forum.slug);
+  const watch = fan.getByLabel('Benachrichtigungen in diesem Forum');
+  await expect(watch).toHaveValue('personal');
+  await expect(async () => {
+    await watch.selectOption('announcements');
+    await expect(watch).toHaveValue('announcements', { timeout: 1500 });
+  }).toPass();
+  await fan.reload();
+  await expect(watch).toHaveValue('announcements');
+  await expectAccessible(fan);
+  await page.goto('/studio/forum');
+  const editor = page.getByRole('dialog');
+  await clickUntil(page.getByRole('button', { name: 'Ankündigung erstellen' }), () =>
+    expect(editor).toBeVisible({ timeout: 1000 }),
+  );
+  await expectFullScreen(editor);
+  await editor.getByLabel('Titel', { exact: true }).fill('Live am Sonntag');
+  await editor.getByLabel('Text', { exact: true }).fill('Wir starten um zehn.');
+  await expectAccessible(page);
+  await shot(page, 'forum-news', true);
+  await editor.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(editor).toBeHidden();
+  await fan.goto('/mitteilungen');
+  await expect(fan.getByText(/Ankündigung.*Live am Sonntag/)).toBeVisible();
+  await fan.goto('/c/' + handle + '/forum/' + forum.slug);
+  await fan
+    .getByRole('link', { name: /Live am Sonntag/ })
+    .first()
+    .click();
+  const report = fan.getByRole('button', { name: 'Melden', exact: true });
+  await clickUntil(fan.getByRole('button', { name: 'Mehr zu diesem Thema' }), () =>
+    expect(report).toBeVisible({ timeout: 1000 }),
+  );
+  await report.click();
+  const sheet = fan.getByRole('dialog');
+  await expectFullScreen(sheet);
+  await sheet.getByLabel('Kategorie (freiwillig)').selectOption('Regelverstoss');
+  await sheet.getByLabel('Grund (freiwillig)').fill('Termin prüfen');
+  await sheet.getByRole('button', { name: 'Melden' }).click();
+  await expect(sheet).toBeHidden();
+  await page.goto('/studio/forum/meldungen');
+  await expect(page.getByText(/Regelverstoss · Termin prüfen/)).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, 'forum-meldung', true);
+  await page.getByRole('button', { name: /^Behalten/ }).click();
+  await expect(page.getByText('Es gibt keine offenen Meldungen.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Es gibt keine offenen Meldungen.')).toBeVisible();
+  await fan.context().close();
 });

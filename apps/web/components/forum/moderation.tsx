@@ -22,12 +22,14 @@ import { useSaid } from './said';
 /** Einträge, die auf einen Entscheid warten, auch mehrere auf einmal (FO-14). */
 export function Queue({
   first,
+  channel,
   status,
   handle,
   home,
   self,
 }: {
   first: Page<QueueItem>;
+  channel?: 'forum' | 'chat';
   status: 'pending' | 'reported' | 'removed';
   handle: string;
   /** Adresse der Seite des Creators. */
@@ -140,7 +142,10 @@ export function Queue({
                 {item.reports.length > 0 && (
                   <ul className="reported-by">
                     {item.reports.map((report, i) => (
-                      <li key={i}>{m.reportedBy(report.reporter || t.comments.unnamed, report.reason)}</li>
+                      <li key={i}>
+                        {m.reportedBy(report.reporter || t.comments.unnamed, report.reason)} ·{' '}
+                        <Time at={report.created_at} locale={locale} />
+                      </li>
                     ))}
                   </ul>
                 )}
@@ -166,7 +171,10 @@ export function Queue({
           aria-disabled={pending !== null}
           onClick={() =>
             run('more', async () => {
-              const next = await api<Page<QueueItem>>('GET', withQuery(`${base}/queue`, { status, cursor }));
+              const next = await api<Page<QueueItem>>(
+                'GET',
+                withQuery(`${base}/queue`, { status, cursor, channel }),
+              );
               setItems((all) => [...all, ...next.items]);
               setCursor(next.next_cursor);
             })

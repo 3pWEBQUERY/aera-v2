@@ -2,6 +2,26 @@ import type { forumDe } from '../forum-de';
 
 export const forumFr: typeof forumDe = {
   forum: {
+    inbox: {
+      reports: 'Signalements du forum',
+      makeNews: 'Créer une annonce',
+      publishNews: 'Publier une annonce',
+      audience: 'Tous les lecteurs verront cette annonce. Les abonnés recevront une notification.',
+      alerts: 'Notifications de ce forum',
+      levels: {
+        personal: 'Alertes personnelles et sujets suivis',
+        announcements: 'Aussi les annonces',
+        topics: 'Nouveaux sujets et annonces',
+        all: 'Tous les sujets et réponses',
+      },
+      category: 'Catégorie (facultative)',
+      categories: [
+        'Spam ou publicité',
+        'Insulte ou harcèlement',
+        'Informations privées',
+        'Infraction aux règles',
+      ],
+    },
     title: 'Forum',
     of: (name) => `${name}Forums`,
     trail: 'Chemin à travers les forums',
@@ -338,6 +358,8 @@ export const forumFr: typeof forumDe = {
       fresh: 'Nouveau',
       readAll: 'Marquez tout comme suit :',
       kinds: {
+        topic: (name: string, title: string) => 'Nouveau sujet · ' + name + ' · ' + title,
+        announcement: (name: string, title: string) => 'Annonce · ' + name + ' · ' + title,
         reply: (name, title) => `${name} répondu en ${title}`,
         mention: (name, title) => `${name} vous a mentionné en ${title}`,
         approved: (_, title) => `Votre entrée dans le numéro ${title} a été approuvée`,

@@ -1,3 +1,4 @@
+import type { ForumAlerts } from '@aera/core/forum';
 import type {
   COMMENT_SORTS,
   ForumAction,
@@ -52,6 +53,7 @@ export interface ForumOffer {
 }
 /** Forum, wie Besucher es sehen. */
 export interface Forum extends ForumBase {
+  notifications: ForumAlerts;
   links: LinkRule;
   read_public: boolean;
   can_read: boolean;
@@ -255,7 +257,7 @@ export interface CommunityLogEntry {
 }
 export interface CommunityNotice {
   id: string;
-  kind: 'reply' | 'mention' | 'approved' | 'removed' | 'post_comment' | 'question';
+  kind: 'topic' | 'announcement' | 'reply' | 'mention' | 'approved' | 'removed' | 'post_comment' | 'question';
   creator: { id: string; name: string; handle: string };
   actor: string | null;
   actor_avatar: MemberImage | null;

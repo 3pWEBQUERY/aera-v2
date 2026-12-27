@@ -152,10 +152,14 @@ function applied(promo: promo_codes, { what, amount: full, fixed, post }: Purcha
 
 const appliesTo = (promo: promo_codes, kind: string, id: string) =>
   ['all', kind].includes(promo.applies_to) &&
-  [null, id].includes(promo.tier_id ?? promo.post_id ?? promo.product_id);
+  [null, id].includes(
+    promo.tier_id ?? promo.post_id ?? promo.product_id ?? promo.course_id ?? promo.bundle_id ?? promo.pass_id,
+  );
 
 /** Um so viel wird der Preis günstiger. */
 function saved(promo: promo_codes, kind: string, full: number) {
+  if (promo.percent_off === 10000)
+    return promo.code && kind !== 'tier' && promo.applies_to === kind ? full : 0;
   if (kind !== 'tier') return full - reduced(full, promo.percent_off / 100, PRICE_MIN);
   // Bei Mitgliedschaften rechnet Stripe den Anteil selbst, dort lässt sich der Betrag nicht anheben.
   const amount = discountOn(promo, full);
@@ -235,6 +239,7 @@ export async function claimPromo(tx: DbLike, discount: Discount | null, userId: 
   const promo = await tx.promo_codes.findUniqueOrThrow({ where: { id } });
   if (!promo.code && (promo.archived_at || promo.ends_at! <= new Date())) throw saleOver();
   if (promo.archived_at) throw refused('unknown', 'Diesen Code gibt es nicht');
+  if (promo.ends_at && promo.ends_at <= new Date()) throw refused('expired', 'Der Code ist abgelaufen');
   await requireUnused(tx, promo, userId);
   return promo;
 }

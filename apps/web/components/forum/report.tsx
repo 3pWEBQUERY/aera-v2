@@ -2,7 +2,7 @@
 import { COMMUNITY_REASON_MAX } from '@aera/core/forum';
 import { useId, useState } from 'react';
 import { api } from '@/lib/api';
-import { Dialog } from '../dialog';
+import { Sheet } from '../area/sheet';
 import { useMessages } from '../i18n';
 import { useAction } from '../use-action';
 
@@ -16,6 +16,7 @@ export function ReasonDialog({
   danger = false,
   required = false,
   extra,
+  categories = false,
   onSend,
   onClose,
 }: {
@@ -26,6 +27,7 @@ export function ReasonDialog({
   required?: boolean;
   /** Weitere Felder über der Begründung. */
   extra?: React.ReactNode;
+  categories?: boolean;
   onSend: (reason: string | undefined) => Promise<unknown>;
   onClose: () => void;
 }) {
@@ -34,38 +36,21 @@ export function ReasonDialog({
   const [reason, setReason] = useState('');
   const [missing, setMissing] = useState(false);
   const { run, pending, error } = useAction();
+  const [category, setCategory] = useState('');
+  const prefix = category ? category + ' · ' : '';
   return (
-    <Dialog title={title} onClose={onClose}>
-      <form
-        className="stack"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          setMissing(required && !reason.trim());
-          if (required && !reason.trim()) return document.getElementById(id)?.focus();
-          void run('send', async () => {
-            await onSend(reason.trim() || undefined);
-            onClose();
-          });
-        }}
-      >
-        <p>{text}</p>
-        {extra}
-        <div className="field">
-          <label htmlFor={id}>{required ? t.forum.reason : t.forum.reasonOptional}</label>
-          <textarea
-            id={id}
-            rows={3}
-            maxLength={COMMUNITY_REASON_MAX}
-            value={reason}
-            aria-invalid={missing}
-            aria-describedby={`${id}-fehler`}
-            onChange={({ target }) => setReason(target.value)}
-          />
-          <p className="err" role="alert" id={`${id}-fehler`}>
-            {missing ? t.forum.reasonMissing : error}
-          </p>
-        </div>
+    <Sheet
+      title={title}
+      onClose={onClose}
+      onSubmit={() => {
+        setMissing(required && !reason.trim());
+        if (required && !reason.trim()) return document.getElementById(id)?.focus();
+        void run('send', async () => {
+          await onSend([category, reason.trim()].filter(Boolean).join(' · ') || undefined);
+          onClose();
+        });
+      }}
+      footer={
         <div className="actions">
           <button type="button" className="btn" onClick={onClose}>
             {t.area.cancel}
@@ -74,8 +59,43 @@ export function ReasonDialog({
             {action}
           </button>
         </div>
-      </form>
-    </Dialog>
+      }
+    >
+      <p>{text}</p>
+      {extra}
+      {categories && (
+        <div className="field">
+          <label htmlFor={id + '-category'}>{t.forum.inbox.category}</label>
+          <select
+            id={id + '-category'}
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+          >
+            <option value="">—</option>
+            {t.forum.inbox.categories.map((value) => (
+              <option key={value} disabled={reason.length + value.length + 3 > COMMUNITY_REASON_MAX}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      <div className="field">
+        <label htmlFor={id}>{required ? t.forum.reason : t.forum.reasonOptional}</label>
+        <textarea
+          id={id}
+          rows={3}
+          maxLength={COMMUNITY_REASON_MAX - prefix.length}
+          value={reason}
+          aria-invalid={missing}
+          aria-describedby={`${id}-fehler`}
+          onChange={({ target }) => setReason(target.value)}
+        />
+        <p className="err" role="alert" id={`${id}-fehler`}>
+          {missing ? t.forum.reasonMissing : error}
+        </p>
+      </div>
+    </Sheet>
   );
 }
 
@@ -95,6 +115,7 @@ export function ReportEntry({
   const f = useMessages().forum;
   return (
     <ReasonDialog
+      categories
       title={f.report.title}
       text={
         <>

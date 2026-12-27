@@ -1,5 +1,9 @@
 'use client';
 import Link from 'next/link';
+import { useState } from 'react';
+import { THREAD_TITLE_MAX, FORUM_TEXT_MAX } from '@aera/core/forum';
+import { FormSheet } from '../area/sheet';
+import { useAction } from '../use-action';
 import { FORUMS_MAX, type ForumKind } from '@aera/core/forum';
 import { api } from '@/lib/api';
 import type { ForumSettings } from '@/lib/community';
@@ -30,6 +34,7 @@ export function Forums({
   const t = useMessages();
   const f = useForumTexts(kind);
   const { data, act } = useArea();
+  const [announcing, setAnnouncing] = useState(false);
   const site = `${data.creator.url}/${kind}`;
   const moderation = `${data.creator.url}/forum/moderation`;
   const area = `/studio/${kind}`;
@@ -54,6 +59,21 @@ export function Forums({
           <FeatureOff feature="forum" />
           <div className="actions start">
             {own && forums.length < FORUMS_MAX && add}
+            {kind === 'forum' && live && (
+              <>
+                {own && (
+                  <button type="button" className="btn" onClick={() => setAnnouncing(true)}>
+                    <Icon name="bell" size={18} />
+                    {t.forum.inbox.makeNews}
+                  </button>
+                )}
+                <Link className="btn" href="/studio/forum/meldungen">
+                  <Icon name="shield" size={18} />
+                  {t.forum.inbox.reports}
+                  {reported && <span className="tag">{t.forum.notices.fresh}</span>}
+                </Link>
+              </>
+            )}
             {kind === 'forum' && (
               <Link className="btn" href="/studio/forum/auswertung">
                 <Icon name="poll" size={18} />
@@ -69,10 +89,20 @@ export function Forums({
           </div>
         </>
       )}
-      {(pending || reported) && (
+      {announcing && <Announcement forums={forums} onClose={() => setAnnouncing(false)} />}
+      {pending && (
         <p className="notice">
-          {pending ? f.waiting : f.reported}{' '}
-          <a href={moderation + (pending ? '' : '?ansicht=gemeldet')}>{f.look}</a>
+          {f.waiting} <a href={moderation}>{f.look}</a>
+        </p>
+      )}
+      {reported && (
+        <p className="notice">
+          {f.reported}{' '}
+          {kind === 'forum' ? (
+            <Link href="/studio/forum/meldungen">{f.look}</Link>
+          ) : (
+            <a href={moderation + '?ansicht=gemeldet'}>{f.look}</a>
+          )}
         </p>
       )}
       <section className="panel spill" aria-label={t.studio[kind]}>
@@ -129,5 +159,86 @@ export function Forums({
         )}
       </section>
     </Shell>
+  );
+}
+
+function Announcement({ forums, onClose }: { forums: ForumSettings[]; onClose: () => void }) {
+  const { forum: f, forumStudio } = useMessages();
+  const { run, error, pending } = useAction();
+  const { say, data } = useArea();
+  const [selected, setSelected] = useState(forums[0]!.id);
+  const [missing, setMissing] = useState(false);
+  const forum = forums.find((row) => row.id === selected)!;
+  const send = (form: FormData) => {
+    const title = String(form.get('title') ?? '').trim();
+    const text = String(form.get('text') ?? '').trim();
+    if (!title) {
+      setMissing(true);
+      document.getElementById('news-title')?.focus();
+      return;
+    }
+    void run('publish', async () => {
+      await api('POST', '/forums/' + forum.id + '/threads', {
+        type: 'text',
+        title,
+        announcement: true,
+        blocks: text ? [{ kind: 'paragraph', content: { text } }] : [],
+      });
+      say(data.creator.name + ' · ' + title);
+      onClose();
+    });
+  };
+  return (
+    <FormSheet
+      title={f.inbox.makeNews}
+      action={f.form.send}
+      onSubmit={send}
+      onClose={onClose}
+      error={error}
+      pending={pending !== null}
+    >
+      <p className="notice">{f.inbox.audience}</p>
+      <div className="field">
+        <label htmlFor="news-forum">{forumStudio.stats.which}</label>
+        <select id="news-forum" value={selected} onChange={(e) => setSelected(e.target.value)}>
+          {forums.map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.name}
+            </option>
+          ))}
+        </select>
+        <small>
+          {forumStudio.readers(
+            forum.access.filter((rule) => rule.action === 'read').map((rule) => rule.kind),
+          )}
+        </small>
+        {forum.titles_public && <p className="sub">{f.form.titlesPublic}</p>}
+      </div>
+      <div className="field">
+        <label htmlFor="news-title">{f.form.title}</label>
+        <input
+          id="news-title"
+          name="title"
+          maxLength={THREAD_TITLE_MAX}
+          aria-invalid={missing}
+          onChange={() => setMissing(false)}
+        />
+        {missing && (
+          <p className="err" role="alert">
+            {f.form.titleMissing}
+          </p>
+        )}
+      </div>
+      <div className="field">
+        <label htmlFor="news-text">{f.form.text}</label>
+        <textarea
+          id="news-text"
+          name="text"
+          rows={9}
+          maxLength={FORUM_TEXT_MAX}
+          placeholder={f.form.textHint}
+        />
+      </div>
+    </FormSheet>
   );
 }

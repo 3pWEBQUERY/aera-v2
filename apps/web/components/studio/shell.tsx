@@ -169,7 +169,7 @@ function menu({ creator, features, user, football }: AreaData): { group?: GroupK
         ITEMS.wishlist,
         on('inbox') && ITEMS.requests,
         on('inbox') && ITEMS.calls,
-        selling && ITEMS.promos,
+        ITEMS.promos,
         selling && ITEMS.buttons,
         ITEMS.collab,
         ITEMS.income,
@@ -298,7 +298,7 @@ export function Shell({
           : key === 'tariff'
             ? t.tariff.title
             : key === 'promos'
-              ? promos.title
+              ? promos.nav
               : key === 'postDisplay'
                 ? postDisplay.title
                 : key === 'avatars'

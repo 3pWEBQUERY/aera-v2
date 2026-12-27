@@ -25,6 +25,26 @@ export const helpEs = {
     keywords: 'vídeos videos videotutoriales guías paso a paso',
   },
   articles: {
+    forenmeldungen: {
+      title: 'Anuncios, notificaciones y reportes del foro',
+      intro: 'Gestiona anuncios y reportes en el estudio. Los miembros eligen los avisos de cada foro.',
+      steps: [
+        'Crea un anuncio, revisa el foro y su público y publica.',
+        'Activa los avisos de anuncios, temas o todas las respuestas. Los avisos personales y temas seguidos siguen activos.',
+        'Reporta un tema o una respuesta. Los moderadores ven tu nombre y pueden mantener el contenido o eliminarlo indicando el motivo.',
+      ],
+      action: 'Abrir foro',
+    },
+    rabattcodes: {
+      title: 'Crear códigos de descuento y regalos',
+      intro: 'Cada persona puede usar el código una vez. Comparte el código o el enlace.',
+      steps: [
+        'En el estudio aplica un descuento del 5 al 90 % a todas las ofertas de precio fijo aptas, una categoría o una oferta. Elige los meses con descuento. Los planes anuales tienen descuento el primer año.',
+        'Para el 100 % crea un código de regalo para una oferta digital concreta. El límite inicial es un uso. El destinatario inicia sesión sin suscribirse.',
+        'Configura fechas y límite y comparte el código. Comprueba los usos, cambia el plazo o desactiva el código.',
+      ],
+      action: 'Abrir códigos',
+    },
     wunschliste: {
       title: 'Crear y compartir una lista de deseos',
       intro:

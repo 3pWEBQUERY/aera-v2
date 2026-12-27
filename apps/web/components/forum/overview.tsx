@@ -1,3 +1,4 @@
+import { ForumSubscriptions } from './alerts';
 import type { Forum, ForumHit, ForumList, ForumThread } from '@/lib/community';
 import { moderates, PERIOD_PARAMS, SORT_PARAMS, withQuery, type CommunityAuthor } from '@/lib/community';
 import { imagePath } from '@/lib/images';
@@ -236,6 +237,7 @@ export function ForumBoard({
         </a>
       )}
       <BanNote viewer={viewer} t={t} locale={locale} />
+      {forum.can_read && viewer.user_id && <ForumSubscriptions forum={forum} />}
       {forum.rules && (
         <details className="forum-rules">
           <summary>{f.rules}</summary>

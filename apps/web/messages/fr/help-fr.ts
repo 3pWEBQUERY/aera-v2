@@ -25,6 +25,27 @@ export const helpFr = {
     keywords: 'vidéos tutoriels guide pas à pas',
   },
   articles: {
+    forenmeldungen: {
+      title: 'Annonces, notifications et signalements du forum',
+      intro:
+        'Gérez les annonces et signalements dans le studio. Les membres choisissent les notifications de chaque forum.',
+      steps: [
+        'Créez une annonce, vérifiez le forum et son public puis publiez.',
+        'Abonnez-vous aux annonces, aux sujets ou à toutes les réponses. Les alertes personnelles et sujets suivis restent actifs.',
+        'Signalez un sujet ou une réponse aux modérateurs. Ils voient votre nom et peuvent conserver le contenu ou le supprimer en indiquant le motif.',
+      ],
+      action: 'Ouvrir le forum',
+    },
+    rabattcodes: {
+      title: 'Créer un code de réduction ou un cadeau',
+      intro: 'Chaque personne peut utiliser le code une fois. Partagez le code ou le lien.',
+      steps: [
+        'Dans le studio, choisissez une remise de 5 à 90 % pour les offres éligibles à prix fixe, une catégorie ou une offre. Réglez la durée des mensualités réduites. La remise annuelle couvre la première année.',
+        'Créez un code cadeau à 100 % pour une offre numérique précise. Une utilisation par défaut. Le destinataire se connecte sans souscrire d’abonnement.',
+        'Réglez les dates et la limite puis partagez le code. Consultez les utilisations, changez la date de fin ou désactivez le code.',
+      ],
+      action: 'Voir les codes',
+    },
     wunschliste: {
       title: 'Créer et partager une liste de souhaits',
       intro:

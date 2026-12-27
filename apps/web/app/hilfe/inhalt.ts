@@ -76,6 +76,7 @@ export function helpContent(t: Messages['help']) {
       { slug: 'suchmaschinen', path: '/studio/suche', ...t.articles['suchmaschinen'] },
     ]),
     topic('verkaufen', t.topics['verkaufen'], 'shop', 'Creator', [
+      { slug: 'rabattcodes', path: '/studio/rabatte', ...t.articles.rabattcodes },
       { slug: 'auszahlung', path: '/seite', ...t.articles['auszahlung'] },
       { slug: 'waren', path: '/studio/versand', ...t.articles['waren'] },
       { slug: 'monatspaket', path: '/studio/angebote', ...t.articles['monatspaket'] },
@@ -84,6 +85,7 @@ export function helpContent(t: Messages['help']) {
       { slug: 'finanzierungsziel', path: '/studio/ziel', ...t.articles.finanzierungsziel },
     ]),
     topic('community', t.topics['community'], 'community', 'Creator', [
+      { slug: 'forenmeldungen', path: '/studio/forum', ...t.articles.forenmeldungen },
       { slug: 'mitglieder', path: '/studio/mitglieder', ...t.articles['mitglieder'] },
       { slug: 'postfach', path: '/studio/postfach', ...t.articles['postfach'] },
       { slug: 'willkommensnachricht', path: '/studio/automationen', ...t.articles.willkommensnachricht },

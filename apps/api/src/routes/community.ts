@@ -69,13 +69,15 @@ export async function communityRoutes(app: App) {
       schema: {
         params,
         querystring: pageQuery.extend({
+          channel: z.enum(['forum', 'chat']).optional(),
           status: z.enum(['pending', 'reported', 'removed']).default('pending'),
         }),
       },
     },
     async (request) => {
       const { creator } = await moderation(request);
-      const { status, limit } = request.query;
+      const { status, limit, channel } = request.query;
+      const forums = { deleted_at: null, kind: channel };
       const { where, ...args } = pageArgs(request.query);
       const reports = { some: { resolved_at: null } };
       const filter = {
@@ -93,14 +95,14 @@ export async function communityRoutes(app: App) {
       } as const;
       const [threads, comments] = await Promise.all([
         db.forum_threads.findMany({
-          where: { ...filter, type: { not: 'chat' }, forums: { deleted_at: null } },
+          where: { ...filter, type: { not: 'chat' }, forums },
           include: { ...include, forums: true },
           ...args,
         }),
         db.forum_comments.findMany({
           where: {
             ...filter,
-            forum_threads_forum_comments_creator_id_thread_idToforum_threads: { deleted_at: null },
+            forum_threads_forum_comments_creator_id_thread_idToforum_threads: { deleted_at: null, forums },
           },
           include: {
             ...include,
@@ -502,13 +504,11 @@ export async function communityRoutes(app: App) {
       if (!entry || ('type' in entry && entry.type === 'chat') || !(await canOpenThread(db, userId, at!)))
         throw notFound();
       const ref = comment_id ? { comment_id } : { thread_id };
-      const known = await db.community_reports.count({
-        where: { ...ref, user_id: userId, resolved_at: null },
-      });
-      if (known) throw new Problem(409, 'already_reported', 'Das hast du schon gemeldet');
-      await db.community_reports.create({
+      const { count } = await db.community_reports.createMany({
         data: { ...ref, creator_id: entry.creator_id, user_id: userId, reason },
+        skipDuplicates: true,
       });
+      if (!count) throw new Problem(409, 'already_reported', 'Das hast du schon gemeldet');
       return reply.code(204).send();
     },
   );

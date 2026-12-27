@@ -163,3 +163,35 @@ it('führt befristete Aktionen ohne Code und zeigt ihren Preis auf der Seite', a
   await mira.request('DELETE', `/v1/promo-codes/${id}`);
   expect((await shown()).sale).toBeUndefined();
 });
+
+it('bindet Geschenkcodes an ein eigenes Angebot zum Festpreis und begrenzt die Stückzahl', async () => {
+  const mira = await make.creator();
+  const pass = await h.db.passes.create({ data: { creator_id: mira.id, hours: 24, status: 'published' } });
+  await h.db.prices.create({
+    data: {
+      creator_id: mira.id,
+      pass_id: pass.id,
+      amount_minor: 900,
+      currency: 'CHF',
+      billing_interval: 'once',
+    },
+  });
+  const body = { code: 'FREITAG', percent: 100, applies_to: 'pass', pass_id: pass.id };
+  const send = (args: object) => mira.request('POST', '/v1/promo-codes', { ...body, ...args });
+  expect((await mira.get('/promo-codes/targets')).pass).toEqual([{ id: pass.id, hours: 24 }]);
+  expect((await (await make.creator()).request('POST', '/v1/promo-codes', body)).statusCode).toBe(422);
+  for (const invalid of [
+    { pass_id: null },
+    { code: undefined, name: 'Alle', ends_at: new Date(Date.now() + 60000).toISOString() },
+    { applies_to: 'course' },
+    { percent: 99 },
+    { max_redemptions: null },
+  ])
+    expect((await send(invalid)).statusCode).toBe(422);
+  const made = await send({});
+  expect(made.statusCode).toBe(201);
+  expect(made.json()).toMatchObject({ ...body, max_redemptions: 1, pass_hours: 24 });
+  expect(
+    (await mira.request('PATCH', '/v1/promo-codes/' + made.json().id, { max_redemptions: null })).statusCode,
+  ).toBe(422);
+});
