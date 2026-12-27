@@ -434,6 +434,38 @@ it('berücksichtigt Vorabzugang, Mitgliederrabatt, Personalisierung und Gratisve
   expect((await quote()).json().total.amount_minor).toBe(1530);
 });
 
+it('speichert mehrere Folgen pro Creator und lässt nur eine gleichzeitig live gehen', async () => {
+  const c = await creator();
+  const enabled = await c.request('PATCH', '/v1/creators/me/features/stream_tools', { enabled: true });
+  expect(enabled.statusCode).toBe(200);
+  const { blank } = await import('@aera/core/episodes');
+  const publish = async (title: string) => {
+    const content = { ...blank('beauty'), title, question: 'Welche Farbe?', choices: ['Rot', 'Blau'] };
+    const result = await c.request('POST', '/v1/episodes/save', { content, prior: null, publish: true });
+    expect(result.statusCode, result.body).toBe(200);
+    return result.json().id as string;
+  };
+  const control = (id: string, action: 'start' | 'end', version: number) =>
+    c.request('POST', '/v1/episodes/control', { id, action, version });
+  const first = await publish('Tageslook');
+  const second = await publish('Abendlook');
+  expect((await control(first, 'start', 1)).statusCode).toBe(200);
+  expect((await control(second, 'start', 1)).statusCode).toBe(409);
+  // Auch unabhängig von der Vorprüfung in der API muss PostgreSQL den zweiten Start verhindern.
+  await expect(
+    h.db.creator_episodes.update({ where: { id: second }, data: { started_at: new Date() } }),
+  ).rejects.toMatchObject({ code: 'P2002' });
+  expect((await control(first, 'end', 2)).statusCode).toBe(200);
+  expect((await control(second, 'start', 1)).statusCode).toBe(200);
+  const studio = await c.request('GET', '/v1/episodes/studio');
+  expect(studio.json().items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: first, ended: true }),
+      expect.objectContaining({ id: second, live: true }),
+    ]),
+  );
+});
+
 it('schützt Folgen, zählt Stimmen und berechnet den Live-Preis einer Variante bis zur Kasse', async () => {
   const { p, c, input, buy, item, buyer, goods, v } = await fixture();
   // Auch bei halben Rappen muss die Rundung der regulären Aktionspreise gelten.

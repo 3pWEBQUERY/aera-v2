@@ -103,6 +103,7 @@ test('verkauft eine Mitgliedschaft über die OBS-Einblendung und verlinkt die Au
   await expect(obs.getByAltText('QR-Code')).toBeVisible({ timeout: 15000 });
   await expect(obs.getByText('Backstage')).toBeVisible();
   await expect(obs.getByText(/6[.,]40.*danach.*8/)).toBeVisible();
+  await expectAccessible(obs);
   const qr = await checkQr(obs, handle);
   expect(new URL(qr).origin).toBe(new URL(home).origin);
   expect(qr.split('?')[0]).toBe(address);
