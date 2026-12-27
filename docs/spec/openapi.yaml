@@ -16704,6 +16704,54 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/highlights/{highlightRunId}/clips:
+    post:
+      operationId: createHighlightClip
+      tags:
+      - Medien
+      summary: Eigenes Highlight aus einem fertig ausgewerteten Video schneiden
+      x-requirements:
+      - HL-1
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      security:
+      - session: []
+      parameters:
+      - name: highlightRunId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HighlightClipCreate'
+      responses:
+        '201':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HighlightClip'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/creators/me/highlight-clips/{highlightClipId}:
     patch:
       operationId: updateHighlightClip
@@ -37552,6 +37600,46 @@ components:
       - revision
       - size_bytes
       - url
+    HighlightClipCreate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        post_text:
+          type: string
+          maxLength: 2200
+          description: Fertiger Text für den Beitrag, samt Hashtags
+        starts_at_ms:
+          type: integer
+          minimum: 0
+          description: Beginn im ganzen Video
+        ends_at_ms:
+          type: integer
+          description: 5 bis 90 Sekunden nach dem Beginn
+        framing:
+          type: string
+          enum:
+          - follow
+          - fill
+          - fit
+          description: fill = Bild gefüllt und beschnitten, fit = ganzes Bild vor unscharfem Hintergrund
+        focus:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Bei fill der sichtbare Teil, 0 = ganz links, 100 = ganz rechts
+        show_captions:
+          type: boolean
+        show_link:
+          type: boolean
+          description: Adresse der Seite oben im Bild
+      additionalProperties: false
+      required:
+      - title
+      - starts_at_ms
+      - ends_at_ms
     HighlightClipUpdate:
       type: object
       properties:

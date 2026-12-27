@@ -25,7 +25,10 @@ test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, ba
   const site = `/c/${handle}/forum`;
 
   // Der Creator legt ein Forum an, mit Kennzeichen.
-  await page.goto('/studio/forum/neu');
+  await page.goto('/studio/forum');
+  await page.getByRole('button', { name: 'Neues Forum' }).click();
+  await expectFullScreen(page.getByRole('dialog', { name: 'Neues Forum' }));
+  await expect(page).toHaveURL('/studio/forum');
   await page.getByLabel('Name', { exact: true }).fill('Allgemein');
   await page.getByLabel('Kurze Beschreibung').fill('Alles rund um die Videos');
   await page.getByLabel('Symbol').fill('💬');

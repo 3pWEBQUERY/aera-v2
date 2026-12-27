@@ -15,18 +15,27 @@ import { useArea } from '../area/area';
 import { PriceField } from '../area/offer-editors';
 import { OtherPrices, otherPriceForm, readOtherPrices } from '../area/other-prices';
 import { inRange } from '../area/price-range';
-import { Confirm } from '../area/sheet';
+import { Confirm, Sheet } from '../area/sheet';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
-import { OFFERS } from './requests';
 import { Shell } from './shell';
 
 const TYPES = ['short', 'long', 'link'] as const;
 const DAYS = [1, 2, 3, 5, 7, 10, 14, 21, 30];
 
+export const OFFERS = '/studio/anfragen/angebote';
+
 /** Angebot für Wunsch-Anfragen: Art, Fragen, Preis und Frist (D-6). */
-export function RequestOfferEditor({ offer, sponsor = false }: { offer?: RequestType; sponsor?: boolean }) {
+export function RequestOfferEditor({
+  onClose,
+  offer,
+  sponsor = false,
+}: {
+  onClose?: () => void;
+  offer?: RequestType;
+  sponsor?: boolean;
+}) {
   const de = useLocale() === 'de';
   const { requests, area, onboarding } = useMessages();
   const t = requests.studio;
@@ -115,15 +124,16 @@ export function RequestOfferEditor({ offer, sponsor = false }: { offer?: Request
       set(value);
     };
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || !offer) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     addEventListener('beforeunload', warn);
     return () => removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  }, [dirty, offer]);
 
   const leave = () => {
     setDirty(false);
-    router.push(sponsor ? '/studio/erweiterungen?bereich=sponsoring' : OFFERS);
+    if (onClose) onClose();
+    else router.replace(sponsor ? '/studio/erweiterungen?bereich=sponsoring' : OFFERS);
     refresh();
   };
   const pick = (next: RequestKind) => {
@@ -173,8 +183,196 @@ export function RequestOfferEditor({ offer, sponsor = false }: { offer?: Request
       leave();
     });
   };
+  const formFields = (
+    <>
+      <div className="inner">
+        <fieldset>
+          <legend>{t.kind}</legend>
+          <div className="radios">
+            {REQUEST_KINDS.map((value) => (
+              <label key={value}>
+                <input type="radio" name="kind" checked={kind === value} onChange={() => pick(value)} />
+                {requests.kind[value]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="field">
+          <label htmlFor="request-title">{t.title}</label>
+          <input
+            id="request-title"
+            maxLength={80}
+            autoComplete="off"
+            value={title}
+            onChange={({ target }) => change(setTitle, true)(target.value)}
+            aria-invalid={Boolean(errors.title)}
+            aria-describedby="request-title-error"
+          />
+          <p className="err" id="request-title-error">
+            {errors.title}
+          </p>
+        </div>
+        <div className="field">
+          <label htmlFor="request-description">{t.description}</label>
+          <textarea
+            id="request-description"
+            rows={3}
+            maxLength={600}
+            value={description}
+            onChange={({ target }) => change(setDescription)(target.value)}
+            aria-describedby="request-description-hint"
+          />
+          <small id="request-description-hint">{t.descriptionHint}</small>
+        </div>
+      </div>
+      <div className="inner" role="group" aria-labelledby="request-form">
+        <div>
+          <h2 id="request-form">{t.form}</h2>
+          <p className="sub">{t.formText}</p>
+        </div>
+        {fields.map((field, i) => (
+          <div className="question" key={field.id}>
+            <div className="field">
+              <label htmlFor={`question-${field.id}`}>{t.question(i + 1)}</label>
+              <input
+                id={`question-${field.id}`}
+                maxLength={120}
+                autoComplete="off"
+                value={field.label}
+                onChange={({ target }) => setField(field.id, { label: target.value })}
+                aria-invalid={errors.field === field.id}
+                aria-describedby={`question-${field.id}-error`}
+              />
+              <p className="err" id={`question-${field.id}-error`}>
+                {errors.field === field.id && t.questionMissing}
+              </p>
+            </div>
+            <div className="question-tools">
+              <select
+                aria-label={t.questionType(i + 1)}
+                value={field.type}
+                onChange={({ target }) =>
+                  setField(field.id, { type: TYPES.find((type) => type === target.value)! })
+                }
+              >
+                {TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {t.types[type]}
+                  </option>
+                ))}
+              </select>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  aria-label={t.requiredLabel(i + 1)}
+                  checked={field.required}
+                  onChange={({ target }) => setField(field.id, { required: target.checked })}
+                />
+                <span>{t.required}</span>
+              </label>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t.removeQuestion(i + 1)}
+                onClick={() => {
+                  change(setFields, true)(fields.filter(({ id }) => id !== field.id));
+                  document.getElementById('add-question')?.focus();
+                }}
+              >
+                <Icon name="trash" size={18} />
+              </button>
+            </div>
+          </div>
+        ))}
+        <button
+          type="button"
+          id="add-question"
+          className="btn small self-start"
+          aria-disabled={fields.length >= FIELDS_MAX}
+          onClick={() => {
+            if (fields.length < FIELDS_MAX)
+              change(
+                setFields,
+                true,
+              )([...fields, { id: crypto.randomUUID(), label: '', type: 'short', required: false }]);
+          }}
+        >
+          <Icon name="plus" size={16} />
+          {t.addQuestion}
+        </button>
+      </div>
+      <div className="inner">
+        <PriceField
+          id="request-price"
+          label={t.price}
+          currency={main}
+          value={price}
+          error={errors.price}
+          onChange={change(setPrice)}
+        />
+        <OtherPrices
+          value={others}
+          main={{ price, suggested: '' }}
+          wrong={wrong}
+          onChange={change(setOthers)}
+        />
+        <div className="field">
+          <label htmlFor="request-days">{t.deliveryDays}</label>
+          <select
+            id="request-days"
+            value={days}
+            onChange={({ target }) => change(setDays)(Number(target.value))}
+            aria-describedby="request-days-hint"
+          >
+            {[...new Set([...DAYS, days])]
+              .sort((a, b) => a - b)
+              .map((n) => (
+                <option key={n} value={n}>
+                  {t.dayCount(n)}
+                </option>
+              ))}
+          </select>
+          <small id="request-days-hint">{t.deliveryHint(Math.min(days, REQUEST_DECISION_DAYS))}</small>
+        </div>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={published}
+            disabled={!paid && !published}
+            onChange={({ target }) => change(setPublished)(target.checked)}
+          />
+          <span>
+            <strong>{t.publish}</strong>
+            <small>{paid ? t.publishText : t.publishPayout}</small>
+          </span>
+        </label>
+      </div>
+    </>
+  );
+  if (!offer)
+    return (
+      <Sheet
+        title={t.create}
+        dirty={dirty}
+        cancel
+        onSubmit={save}
+        onClose={leave}
+        footer={
+          <>
+            <p className="err" role="alert">
+              {error}
+            </p>
+            <button className="btn primary" disabled={!!pending}>
+              {t.save}
+            </button>
+          </>
+        }
+      >
+        <div className="broadcast-form">{formFields}</div>
+      </Sheet>
+    );
   return (
-    <Shell view="requests" title={offer ? t.edit : t.create} back={{ href: OFFERS, label: t.offers }}>
+    <Shell view="requests" title={t.edit} back={{ href: OFFERS, label: t.offers }}>
       <form
         className="panel broadcast-form"
         noValidate
@@ -183,167 +381,8 @@ export function RequestOfferEditor({ offer, sponsor = false }: { offer?: Request
           if (!pending) save();
         }}
       >
+        {formFields}
         <div className="inner">
-          <fieldset>
-            <legend>{t.kind}</legend>
-            <div className="radios">
-              {REQUEST_KINDS.map((value) => (
-                <label key={value}>
-                  <input type="radio" name="kind" checked={kind === value} onChange={() => pick(value)} />
-                  {requests.kind[value]}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <div className="field">
-            <label htmlFor="request-title">{t.title}</label>
-            <input
-              id="request-title"
-              maxLength={80}
-              autoComplete="off"
-              value={title}
-              onChange={({ target }) => change(setTitle, true)(target.value)}
-              aria-invalid={Boolean(errors.title)}
-              aria-describedby="request-title-error"
-            />
-            <p className="err" id="request-title-error">
-              {errors.title}
-            </p>
-          </div>
-          <div className="field">
-            <label htmlFor="request-description">{t.description}</label>
-            <textarea
-              id="request-description"
-              rows={3}
-              maxLength={600}
-              value={description}
-              onChange={({ target }) => change(setDescription)(target.value)}
-              aria-describedby="request-description-hint"
-            />
-            <small id="request-description-hint">{t.descriptionHint}</small>
-          </div>
-        </div>
-        <div className="inner" role="group" aria-labelledby="request-form">
-          <div>
-            <h2 id="request-form">{t.form}</h2>
-            <p className="sub">{t.formText}</p>
-          </div>
-          {fields.map((field, i) => (
-            <div className="question" key={field.id}>
-              <div className="field">
-                <label htmlFor={`question-${field.id}`}>{t.question(i + 1)}</label>
-                <input
-                  id={`question-${field.id}`}
-                  maxLength={120}
-                  autoComplete="off"
-                  value={field.label}
-                  onChange={({ target }) => setField(field.id, { label: target.value })}
-                  aria-invalid={errors.field === field.id}
-                  aria-describedby={`question-${field.id}-error`}
-                />
-                <p className="err" id={`question-${field.id}-error`}>
-                  {errors.field === field.id && t.questionMissing}
-                </p>
-              </div>
-              <div className="question-tools">
-                <select
-                  aria-label={t.questionType(i + 1)}
-                  value={field.type}
-                  onChange={({ target }) =>
-                    setField(field.id, { type: TYPES.find((type) => type === target.value)! })
-                  }
-                >
-                  {TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {t.types[type]}
-                    </option>
-                  ))}
-                </select>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    aria-label={t.requiredLabel(i + 1)}
-                    checked={field.required}
-                    onChange={({ target }) => setField(field.id, { required: target.checked })}
-                  />
-                  <span>{t.required}</span>
-                </label>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={t.removeQuestion(i + 1)}
-                  onClick={() => {
-                    change(setFields, true)(fields.filter(({ id }) => id !== field.id));
-                    document.getElementById('add-question')?.focus();
-                  }}
-                >
-                  <Icon name="trash" size={18} />
-                </button>
-              </div>
-            </div>
-          ))}
-          <button
-            type="button"
-            id="add-question"
-            className="btn small self-start"
-            aria-disabled={fields.length >= FIELDS_MAX}
-            onClick={() => {
-              if (fields.length < FIELDS_MAX)
-                change(
-                  setFields,
-                  true,
-                )([...fields, { id: crypto.randomUUID(), label: '', type: 'short', required: false }]);
-            }}
-          >
-            <Icon name="plus" size={16} />
-            {t.addQuestion}
-          </button>
-        </div>
-        <div className="inner">
-          <PriceField
-            id="request-price"
-            label={t.price}
-            currency={main}
-            value={price}
-            error={errors.price}
-            onChange={change(setPrice)}
-          />
-          <OtherPrices
-            value={others}
-            main={{ price, suggested: '' }}
-            wrong={wrong}
-            onChange={change(setOthers)}
-          />
-          <div className="field">
-            <label htmlFor="request-days">{t.deliveryDays}</label>
-            <select
-              id="request-days"
-              value={days}
-              onChange={({ target }) => change(setDays)(Number(target.value))}
-              aria-describedby="request-days-hint"
-            >
-              {[...new Set([...DAYS, days])]
-                .sort((a, b) => a - b)
-                .map((n) => (
-                  <option key={n} value={n}>
-                    {t.dayCount(n)}
-                  </option>
-                ))}
-            </select>
-            <small id="request-days-hint">{t.deliveryHint(Math.min(days, REQUEST_DECISION_DAYS))}</small>
-          </div>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={published}
-              disabled={!paid && !published}
-              onChange={({ target }) => change(setPublished)(target.checked)}
-            />
-            <span>
-              <strong>{t.publish}</strong>
-              <small>{paid ? t.publishText : t.publishPayout}</small>
-            </span>
-          </label>
           <p className="err" role="alert">
             {error}
           </p>

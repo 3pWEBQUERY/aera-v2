@@ -13,10 +13,12 @@ import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
 import { FeatureOff } from './feature-off';
+import { CALL_OFFERS, CallOfferEditor } from './call-offer-editor';
 import { Shell } from './shell';
 
 export const CALLS = '/studio/calls';
-export const CALL_OFFERS = `${CALLS}/angebote`;
+export { CALL_OFFERS };
+
 const TIMES = `${CALLS}/zeiten`;
 export const GROUPS = `${CALLS}/gruppen`;
 
@@ -110,22 +112,34 @@ export function Calls({
 }
 
 /** Was Fans buchen können. `open`: Es gibt Zeiten. */
-export function CallOffers({ offers, open }: { offers: CallType[]; open: boolean }) {
+export function CallOffers({
+  create = false,
+  offers,
+  open,
+}: {
+  create?: boolean;
+  offers: CallType[];
+  open: boolean;
+}) {
   const { studio: t, duration } = useMessages().calls;
-  const router = useRouter();
+  const [adding, setAdding] = useState(false);
   const { data } = useArea();
   const adult = data.guardian === 'not_required';
   const { default_currency: main } = data.creator;
   return (
     <Shell
+      overlay={
+        adult &&
+        (create || adding) && <CallOfferEditor onClose={create ? undefined : () => setAdding(false)} />
+      }
       view="calls"
       actions={
         adult &&
         offers.length > 0 && (
-          <Link className="btn" href={`${CALL_OFFERS}/neu`}>
+          <button type="button" className="btn" onClick={() => setAdding(true)}>
             <Icon name="plus" size={18} />
             {t.create}
-          </Link>
+          </button>
         )
       }
     >
@@ -157,7 +171,7 @@ export function CallOffers({ offers, open }: { offers: CallType[]; open: boolean
           </ul>
         </section>
       ) : (
-        adult && <Blank text={t.noOffers} onClick={() => router.push(`${CALL_OFFERS}/neu`)} />
+        adult && <Blank text={t.noOffers} onClick={() => setAdding(true)} />
       )}
     </Shell>
   );

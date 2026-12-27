@@ -2413,3 +2413,26 @@ dialog.find::backdrop {
     transition: none;
   }
 }
+
+.promo-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 1.1vw, 14px);
+}
+.promo-actions .btn {
+  padding: 10px 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .promo-actions .btn {
+    font-size: 14px;
+    display: grid;
+    grid-template-rows: 18px auto;
+    justify-items: center;
+    align-items: start;
+    gap: 6px;
+    hyphens: auto;
+  }
+}

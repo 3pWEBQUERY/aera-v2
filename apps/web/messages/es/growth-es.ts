@@ -62,6 +62,7 @@ export const growthEs: typeof growthDe = {
     unpublished: 'Una vez que su página esté en línea, puede preguntar a otros creadores.',
   },
   campaigns: {
+    headline: 'Tu próximo lanzamiento',
     text: 'Anuncie una oferta en una página propia. Una cuenta regresiva corre hasta que comience, y la gente puede unirse a una lista de espera para obtener un correo electrónico cuando lo hace.',
     add: 'Nueva página de campaña',
     edit: (title: string) => `Edición ${title}`,

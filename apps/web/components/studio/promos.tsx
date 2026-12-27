@@ -340,7 +340,8 @@ export function Promos({ first, targets }: { first: Page<PromoCode>; targets: Pr
     </>
   );
   return (
-    <Shell view="promos" actions={promos.length ? add : undefined}>
+    <Shell view="promos">
+      <div className="promo-actions">{add}</div>
       <section className="panel" aria-label={t.title}>
         {promos.length ? (
           <ul>
@@ -415,7 +416,6 @@ export function Promos({ first, targets }: { first: Page<PromoCode>; targets: Pr
         ) : (
           <div className="nothing">
             <p>{t.none}</p>
-            {add}
           </div>
         )}
       </section>

@@ -2,6 +2,7 @@ import { creatorUrl } from '@aera/core/page';
 import {
   expect,
   expectAccessible,
+  expectFullScreen,
   mailsTo,
   newEmail,
   openArea,
@@ -35,6 +36,7 @@ test('Ein Fan bestellt ein persönliches Video, der Creator sagt zu und liefert'
   await expect(page.getByText('Noch kein Angebot')).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Angebot erstellen' }).click();
+  await expectFullScreen(page.getByRole('dialog'));
   await expect(page.getByLabel('Frage 1', { exact: true })).toHaveValue('Für wen ist das Video?');
   await page.getByLabel('Feedback', { exact: true }).check();
   await expect(page.getByLabel('Titel')).toHaveValue('Feedback zu deiner Arbeit');

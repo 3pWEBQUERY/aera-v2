@@ -13,6 +13,7 @@ import { Icon } from '../icons';
 import { useAction } from '../use-action';
 import { uploaded } from './links-fields';
 import { PicturePicker } from './picture-picker';
+import { GrowthHero } from './growth-hero';
 import { Shell } from './shell';
 
 type OfferKind = Campaign['offer']['kind'];
@@ -200,16 +201,29 @@ export function Campaigns({ first, posts, home }: { first: Campaign[]; posts: Po
     );
   const time = (at: string) => postTime(at, data.user.time_zone, locale);
   const add = (
-    <button type="button" className="btn" onClick={() => setEditing('new')}>
+    <button type="button" className="btn primary" onClick={() => setEditing('new')}>
       <Icon name="plus" size={18} />
       {t.add}
     </button>
   );
   return (
-    <Shell view="campaigns" actions={items.length && choices.length ? add : undefined}>
-      <p className="sub">{t.text}</p>
-      <section className="panel" aria-label={studio.campaigns}>
-        {items.length ? (
+    <Shell view="campaigns">
+      <GrowthHero
+        image="aktionsseiten"
+        title={t.headline}
+        description={choices.length ? t.text : t.noOffer}
+        compact={items.length > 0 && choices.length > 0}
+      >
+        {choices.length ? (
+          add
+        ) : (
+          <Link className="btn primary" href="/studio/angebote">
+            {t.toOffers}
+          </Link>
+        )}
+      </GrowthHero>
+      {items.length > 0 && (
+        <section className="panel" aria-label={studio.campaigns}>
           <ul>
             {items.map((item) => {
               const url = `${home}/aktion/${item.slug}`;
@@ -298,19 +312,8 @@ export function Campaigns({ first, posts, home }: { first: Campaign[]; posts: Po
               );
             })}
           </ul>
-        ) : (
-          <div className="nothing">
-            <p>{choices.length ? t.none : t.noOffer}</p>
-            {choices.length ? (
-              add
-            ) : (
-              <Link className="btn" href="/studio/angebote">
-                {t.toOffers}
-              </Link>
-            )}
-          </div>
-        )}
-      </section>
+        </section>
+      )}
       <p className="err" role="alert">
         {error}
       </p>

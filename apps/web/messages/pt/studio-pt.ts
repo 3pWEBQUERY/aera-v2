@@ -235,6 +235,7 @@ export const studioPt: typeof studioDe = {
     lookText: 'Cores, fonte, logotipo e layout de sua página',
     lookAction: 'Ir para o desenho',
     shortLinks: {
+      headline: 'De onde vêm os seus fãs?',
       none: 'Crie um link curto para cada lugar que você compartilha sua página. Dessa forma você vê de onde seus fãs vêm.',
       add: 'Criar um link curto',
       create: 'Criar e copiar',

@@ -2,6 +2,12 @@ import type { membersDe } from '../members-de';
 
 export const membersPt: typeof membersDe = {
   members: {
+    invite: 'Convidar membros',
+    inviteText: 'Este link permite seguir a sua página gratuitamente.',
+    inviteLink: 'Link de convite',
+    inviteShare: 'Partilhar convite',
+    inviteEmail: 'Preparar e-mail',
+    inviteDraft: 'Publique a página antes de convidar membros.',
     back: 'Todos os membros',
     locked: [
       'Segundo fator primeiro',

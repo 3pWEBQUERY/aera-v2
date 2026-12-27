@@ -62,6 +62,7 @@ export const growthIt: typeof growthDe = {
     unpublished: 'Una volta che la tua pagina è online, puoi chiedere ad altri creatori.',
   },
   campaigns: {
+    headline: 'Il tuo prossimo lancio',
     text: "Un conto alla rovescia viene eseguito fino all'inizio, e le persone possono unirsi a una lista di attesa per ottenere un'e-mail quando lo fa.",
     add: 'Nuova pagina della campagna',
     edit: (title: string) => `Modifica ${title}`,

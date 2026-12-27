@@ -234,6 +234,7 @@ export const studioEn: typeof studioDe = {
     lookText: 'Colours, font, logo and layout of your page',
     lookAction: 'Go to design',
     shortLinks: {
+      headline: 'Where do your fans come from?',
       none: 'Create a short link for every place you share your page. That way you see where your fans come from.',
       add: 'Create short link',
       create: 'Create and copy',

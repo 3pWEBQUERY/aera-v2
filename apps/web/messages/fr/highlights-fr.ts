@@ -4,7 +4,8 @@ export const highlightsFr: typeof highlightsDe = {
   highlights: {
     title: 'Faits marquants',
     intro:
-      'Transformez une longue vidéo en courts clips verticaux pour TikTok, Bobines et Shorts, avec sous-titres et votre adresse. Une AI suggère les moments, vous décidez.',
+      'Transformez une longue vidéo en clips verticaux pour TikTok, Reels et Shorts, avec sous-titres et adresse de votre page.',
+    addClip: 'Créer un extrait',
     fresh: 'Nouveaux faits saillants',
     left: (free: string, all: string) => `${free} de ${all} minutes à gauche`,
     minutes: 'Minutes à gauche',
@@ -114,6 +115,7 @@ export const highlightsFr: typeof highlightsDe = {
   },
 };
 export const highlightErrorsFr: typeof highlightErrorsDe = {
+  highlight_clips_full: 'Cette vidéo contient déjà 20 extraits. Supprimez-en un.',
   highlights_unavailable: 'Les points forts ne sont pas encore disponibles.',
   highlights_running: "Une recherche pour cela est déjà en cours. Attendez jusqu'à ce que ça soit fait.",
   highlight_limit_reached: 'Il ne vous reste pas tant de minutes.',

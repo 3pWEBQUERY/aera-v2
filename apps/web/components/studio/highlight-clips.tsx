@@ -14,6 +14,7 @@ import { clock, exactClock, parseClock } from '@/lib/clip-time';
 import { imagePath } from '@/lib/images';
 import type { HighlightClip, HighlightRunDetail, HighlightSource } from '@/lib/types';
 import { Segments } from '../alerts/segments';
+import { Menu } from '../area/menu';
 import { useArea } from '../area/area';
 import { Confirm, FormSheet } from '../area/sheet';
 import { useMessages } from '../i18n';
@@ -63,17 +64,30 @@ function FocusPicker({
 }
 
 function ClipForm({
-  clip,
+  clip: existing,
+  runId,
   source,
   onDone,
   onClose,
 }: {
-  clip: HighlightClip;
+  clip?: HighlightClip;
+  runId: string;
   source: HighlightSource;
   onDone: (clip: HighlightClip) => void;
   onClose: () => void;
 }) {
   const t = useMessages().highlights;
+  const clip = existing ?? {
+    title: '',
+    post_text: '',
+    starts_at_ms: 0,
+    ends_at_ms: Math.min(30000, source.duration_ms),
+    framing: 'follow' as const,
+    focus: 50,
+    show_captions: true,
+    show_link: true,
+    captions: [],
+  };
   const id = useId();
   const [framing, setFraming] = useState<Framing>(clip.framing);
   const [focus, setFocus] = useState(clip.focus);
@@ -85,8 +99,8 @@ function ClipForm({
   const to = exactClock(clip.ends_at_ms);
   return (
     <FormSheet
-      title={t.editTitle}
-      action={t.save}
+      title={existing ? t.editTitle : t.addClip}
+      action={existing ? t.save : t.addClip}
       changed={framing !== clip.framing}
       onChange={() => setWrong({})}
       pending={pending !== null}
@@ -108,14 +122,24 @@ function ClipForm({
         const title = text('title') ? undefined : t.titleMissing;
         setWrong({ title, time });
         if (title || time) return document.getElementById(`${id}-${title ? 'title' : 'from'}`)?.focus();
+        const data = {
+          title: text('title'),
+          post_text: text('post_text'),
+          starts_at_ms: start,
+          ends_at_ms: end,
+          framing,
+          focus,
+          show_captions: captions,
+          show_link: link,
+        };
         void run('save', async () =>
           onDone(
-            await api<HighlightClip>('PATCH', `/creators/me/highlight-clips/${clip.id}`, {
-              ...{ title: text('title'), post_text: text('post_text') },
-              ...{ starts_at_ms: start, ends_at_ms: end, framing, focus },
-              ...{ show_captions: captions, show_link: link },
-              captions: clip.captions.map((_, i) => text(`line-${i}`)),
-            }),
+            existing
+              ? await api<HighlightClip>('PATCH', `/creators/me/highlight-clips/${existing.id}`, {
+                  ...data,
+                  captions: existing.captions.map((_, i) => text(`line-${i}`)),
+                })
+              : await api<HighlightClip>('POST', `/creators/me/highlights/${runId}/clips`, data),
           ),
         );
       }}
@@ -323,7 +347,8 @@ function ClipCard({
 export function HighlightClips({ run: found }: { run: HighlightRunDetail }) {
   const t = useMessages().highlights;
   const { say, refresh } = useArea();
-  const [editing, setEditing] = useState<HighlightClip | null>(null);
+  const { create } = useMessages().area;
+  const [editing, setEditing] = useState<HighlightClip | 'new' | null>(null);
   const [removing, setRemoving] = useState<HighlightClip | null>(null);
   const { run, pending, error } = useAction();
   const waiting =
@@ -335,7 +360,32 @@ export function HighlightClips({ run: found }: { run: HighlightRunDetail }) {
     return () => clearInterval(timer);
   }, [waiting, refresh]);
   return (
-    <Shell view="highlights" title={found.source.title} back={{ href: '/studio/highlights', label: t.title }}>
+    <Shell
+      view="highlights"
+      createMenu={
+        found.status === 'ready' && (
+          <Menu
+            className="btn primary"
+            button={
+              <>
+                <Icon name="plus" size={18} />
+                {create}
+              </>
+            }
+          >
+            <button type="button" onClick={() => setEditing('new')}>
+              <Icon name="film" />
+              <span>
+                <strong>Highlight</strong>
+                <small>{t.addClip}</small>
+              </span>
+            </button>
+          </Menu>
+        )
+      }
+      title={found.source.title}
+      back={{ href: '/studio/highlights', label: t.title }}
+    >
       <p className="sub">{t.clipsText}</p>
       {/* Clips aus der Zeit, als es nur den festen Ausschnitt gab. */}
       {!waiting && fixed.length > 0 && found.clips.every((clip) => clip.framing !== 'follow') && (
@@ -385,7 +435,8 @@ export function HighlightClips({ run: found }: { run: HighlightRunDetail }) {
       )}
       {editing && (
         <ClipForm
-          clip={editing}
+          clip={editing === 'new' ? undefined : editing}
+          runId={found.id}
           source={found.source}
           onClose={() => setEditing(null)}
           onDone={(next) => {

@@ -177,6 +177,23 @@ describe('Highlights', () => {
     await h.redis.set(HIGHLIGHTS_READY_KEY, '1', 'EX', 300);
   });
 
+  it('schneidet eigene Highlights nur aus fertigen eigenen Videos und übernimmt die passenden Wörter', async () => {
+    const c = await creator();
+    const { run } = await found(c);
+    const url = `/v1/creators/me/highlights/${run.id}/clips`;
+    const input = { title: 'Mein Schnitt', starts_at_ms: 2000, ends_at_ms: 7000 };
+    expect((await (await creator()).request('POST', url, input)).statusCode).toBe(404);
+    expect((await c.request('POST', url, { ...input, ends_at_ms: 6000 })).statusCode).toBe(422);
+    expect((await c.request('POST', url, { ...input, ends_at_ms: 61000 })).statusCode).toBe(422);
+    const made = await c.request('POST', url, input);
+    expect(made.statusCode).toBe(201);
+    expect(made.json()).toMatchObject({ ...input, status: 'queued' });
+    expect(made.json().captions[0].text).toBe('w4 w5 w6 w7.');
+    expect(h.jobs).toContainEqual(['cut_1', made.json().id]);
+    await c.request('DELETE', `/v1/creators/me/highlights/${run.id}`);
+    expect((await c.request('POST', url, input)).statusCode).toBe(404);
+  });
+
   it('ändert Texte sofort und schneidet nur neu, wenn sich das Bild ändert', async () => {
     const c = await creator();
     const { run, clip } = await found(c);

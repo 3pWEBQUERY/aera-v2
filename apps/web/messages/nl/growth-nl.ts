@@ -62,6 +62,7 @@ export const growthNl: typeof growthDe = {
     unpublished: 'Zodra uw pagina online is, kunt u andere makers vragen.',
   },
   campaigns: {
+    headline: 'Je volgende lancering',
     text: 'Kondig een offerte aan op een eigen pagina. Een aftellen loopt tot het begint, en mensen kunnen deelnemen aan een wachtlijst om een e-mail te krijgen wanneer het dat doet.',
     add: 'Nieuwe campagnepagina',
     edit: (title: string) => `${title} bewerken`,

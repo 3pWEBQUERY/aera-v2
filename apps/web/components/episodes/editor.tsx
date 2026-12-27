@@ -8,7 +8,8 @@ import {
   type Step,
   type Field,
 } from '@aera/core/episodes';
-import { useState, useEffect } from 'react';
+import { Sheet } from '../area/sheet';
+import { useState } from 'react';
 import { mediaPath } from '@/lib/images';
 import { useUpload } from '../use-upload';
 import { useLocale } from '../i18n';
@@ -61,11 +62,12 @@ type Props = {
   prior?: Episode;
   initial: Content;
   busy: boolean;
+  error: string;
   save: (content: Content, publish: boolean) => void;
   cancel: () => void;
 };
 const emptyStep: Step = { title: '', note: '', amount: 0, unit: '', seconds: 0, image: null, link: '' };
-export function Editor({ desk, prior, initial, busy, save, cancel }: Props) {
+export function Editor({ desk, prior, initial, busy, error, save, cancel }: Props) {
   const de = useLocale() === 'de';
   const [draft, setDraft] = useState(initial);
   const [problem, setProblem] = useState('');
@@ -85,21 +87,28 @@ export function Editor({ desk, prior, initial, busy, save, cancel }: Props) {
   };
   const patch = (index: number, d: Partial<Step>) =>
     setDraft((prev) => ({ ...prev, steps: prev.steps.map((s, i) => (i === index ? { ...s, ...d } : s)) }));
-  const dirty = draft !== initial;
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  const dirty = draft !== initial || publish !== (prior?.published ?? false);
   const timed = ['fitness', 'music', 'podcast', 'gaming'].includes(draft.field);
   const missing = draft.offers.filter((id) => !desk.offers.some((o) => o.id === id));
   return (
-    <form
-      className={styles.stack}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (e.currentTarget.querySelector('input[type=file]:disabled'))
+    <Sheet
+      title={prior ? (de ? 'Folge bearbeiten' : 'Edit episode') : de ? 'Neue Folge' : 'New episode'}
+      dirty={dirty}
+      cancel
+      onClose={cancel}
+      footer={
+        <>
+          <p role="alert" className="err">
+            {problem || error}
+          </p>
+          <button className="btn primary" disabled={busy}>
+            {publish ? (de ? 'Veröffentlichen' : 'Publish') : de ? 'Als Entwurf speichern' : 'Save draft'}
+          </button>
+        </>
+      }
+      onSubmit={(form) => {
+        if (busy) return;
+        if (form.querySelector('input[type=file]:disabled'))
           return setProblem(de ? 'Bitte warte auf den Upload.' : 'Please wait for the upload.');
         const parsed = episodeContent.safeParse(draft);
         if (!parsed.success)
@@ -126,18 +135,7 @@ export function Editor({ desk, prior, initial, busy, save, cancel }: Props) {
     >
       <fieldset className={styles.stack} disabled={busy}>
         <section className={styles.card}>
-          <div className={styles.row}>
-            <h2>{prior ? (de ? 'Folge bearbeiten' : 'Edit episode') : de ? 'Neue Folge' : 'New episode'}</h2>
-            <button
-              className="btn quiet"
-              type="button"
-              onClick={() => {
-                if (!dirty || confirm(de ? 'Änderungen verwerfen?' : 'Discard changes?')) cancel();
-              }}
-            >
-              {de ? 'Abbrechen' : 'Cancel'}
-            </button>
-          </div>
+          <h2>{f.name}</h2>
           {prior?.sponsor && (
             <p>
               {de
@@ -553,12 +551,8 @@ export function Editor({ desk, prior, initial, busy, save, cancel }: Props) {
                 ? 'Die Folge selbst ist öffentlich. Exklusive Inhalte gehören in den verknüpften Beitrag.'
                 : 'The episode itself is public. Keep exclusive content in the linked post.'}
           </p>
-          {problem && <p role="alert">{problem}</p>}
-          <button className="btn primary">
-            {publish ? (de ? 'Veröffentlichen' : 'Publish') : de ? 'Als Entwurf speichern' : 'Save draft'}
-          </button>
         </section>
       </fieldset>
-    </form>
+    </Sheet>
   );
 }

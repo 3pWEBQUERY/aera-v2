@@ -4,7 +4,8 @@ export const highlightsIt: typeof highlightsDe = {
   highlights: {
     title: 'Punti salienti',
     intro:
-      'Girare un lungo video in brevi clip verticali per TikTok, Reels e Shorts, con sottotitoli e il tuo indirizzo.',
+      'Trasforma un video lungo in brevi clip verticali per TikTok, Reels e Shorts, con sottotitoli e indirizzo della tua pagina.',
+    addClip: 'Crea highlight',
     fresh: 'Nuovi punti salienti',
     left: (free: string, all: string) => `${free} di ${all} minuti sinistra`,
     minutes: 'Minuti a sinistra',
@@ -110,6 +111,7 @@ export const highlightsIt: typeof highlightsDe = {
   },
 };
 export const highlightErrorsIt: typeof highlightErrorsDe = {
+  highlight_clips_full: 'Questo video ha già 20 clip. Eliminane una.',
   highlights_unavailable: 'I punti salienti non sono ancora disponibili.',
   highlights_running: 'Una ricerca di questo è già in esecuzione. Attendere fino a quando non è fatto.',
   highlight_limit_reached: 'Non hai ancora così tanti minuti.',

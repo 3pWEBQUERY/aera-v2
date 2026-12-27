@@ -13,27 +13,25 @@ import { Icon } from '../icons';
 import { FeatureOff } from './feature-off';
 import { Shell } from './shell';
 
-/** Texte im Studio. Kanäle weichen nur dort ab, wo etwas anders heisst. */
-export function useForumTexts(kind: ForumKind) {
-  const { forumStudio, chatStudio } = useMessages();
-  return kind === 'chat' ? { ...forumStudio, ...chatStudio } : forumStudio;
-}
-
+import { ForumForm, useForumTexts } from './forum-form';
 /** Alle Foren oder alle Kanäle mit Reihenfolge und dem Weg zur Moderation. */
 export function Forums({
   kind = 'forum',
   forums,
   pending,
   reported,
+  create = false,
 }: {
   kind?: ForumKind;
   forums: ForumSettings[];
   pending: boolean;
   reported: boolean;
+  create?: boolean;
 }) {
   const t = useMessages();
   const f = useForumTexts(kind);
   const { data, act } = useArea();
+  const [adding, setAdding] = useState(false);
   const [announcing, setAnnouncing] = useState(false);
   const site = `${data.creator.url}/${kind}`;
   const moderation = `${data.creator.url}/forum/moderation`;
@@ -47,13 +45,20 @@ export function Forums({
     return act(() => api('PUT', '/forums/order', { forum_ids: ids }), t.area.saved);
   };
   const add = (
-    <Link className="btn" href={`${area}/neu`}>
+    <button type="button" className="btn" onClick={() => setAdding(true)}>
       <Icon name="plus" size={18} />
       {f.add}
-    </Link>
+    </button>
   );
   return (
-    <Shell view={kind}>
+    <Shell
+      overlay={
+        own &&
+        forums.length < FORUMS_MAX &&
+        (create || adding) && <ForumForm kind={kind} onClose={create ? undefined : () => setAdding(false)} />
+      }
+      view={kind}
+    >
       {forums.length > 0 && (
         <>
           <FeatureOff feature="forum" />

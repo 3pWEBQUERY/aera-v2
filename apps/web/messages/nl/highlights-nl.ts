@@ -4,7 +4,8 @@ export const highlightsNl: typeof highlightsDe = {
   highlights: {
     title: 'Hoogtepunten',
     intro:
-      'Maak van een lange video korte verticale clips voor TikTok, Reels en Shorts, met ondertiteling en uw adres. Een AI stelt de momenten voor, u beslist.',
+      'Maak van een lange video korte verticale clips voor TikTok, Reels en Shorts, met ondertiteling en je pagina-adres.',
+    addClip: 'Highlight maken',
     fresh: 'Nieuwe hoogtepunten',
     left: (free: string, all: string) => `${free} van ${all} minuten over`,
     minutes: 'Nog minuten te gaan',
@@ -111,6 +112,7 @@ export const highlightsNl: typeof highlightsDe = {
   },
 };
 export const highlightErrorsNl: typeof highlightErrorsDe = {
+  highlight_clips_full: 'Deze video heeft al 20 clips. Verwijder eerst een clip.',
   highlights_unavailable: 'Hoogtepunten zijn nog niet beschikbaar.',
   highlights_running: 'Een zoekopdracht hiervoor loopt al. Wacht tot het klaar is.',
   highlight_limit_reached: 'Je hebt niet zoveel minuten meer over.',

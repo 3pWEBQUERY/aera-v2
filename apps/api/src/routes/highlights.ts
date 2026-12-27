@@ -8,6 +8,8 @@ import {
   FRAMINGS,
   moveBounds,
   wordsSchema,
+  wordsBetween,
+  HIGHLIGHT_CLIPS_MAX,
 } from '@aera/core/highlights';
 import { downloadName } from '@aera/core/uploads';
 import { z } from 'zod';
@@ -54,6 +56,12 @@ const clipInput = z
     captions: z.array(text(CAPTION_LINE_MAX)).max(500),
   })
   .partial();
+function checkBounds(starts_at_ms: number, ends_at_ms: number, duration: number) {
+  const length = ends_at_ms - starts_at_ms;
+  if (length < CLIP_MIN_MS || length > CLIP_MAX_MS)
+    throw invalidField('ends_at_ms', 'invalid_length', 'Ein Clip dauert 5 bis 90 Sekunden');
+  if (ends_at_ms > duration) throw invalidField('ends_at_ms', 'too_late', 'Das Video ist vorher zu Ende');
+}
 const config = { access: 'user', team: ['editorial'] } as const;
 
 /** Highlights: kurze Clips im Hochformat aus einem langen Video. */
@@ -168,6 +176,52 @@ export async function highlightRoutes(app: App) {
     },
   );
 
+  // Weitere Ausschnitte verwenden das bereits vorhandene Transkript dieser Suche.
+  app.post(
+    '/creators/me/highlights/:highlightRunId/clips',
+    {
+      ...access,
+      schema: {
+        params: runParams,
+        body: clipInput
+          .omit({ captions: true })
+          .required({ title: true, starts_at_ms: true, ends_at_ms: true }),
+      },
+    },
+    async (request, reply) => {
+      const { highlightRunId: run_id } = request.params;
+      const { starts_at_ms, ends_at_ms } = request.body;
+      const clip = await editing(request, async (tx, { id: creator_id }) => {
+        await requireFlag(tx, 'uploads');
+        // Auch beim gleichzeitigen Löschen der Suche darf kein verwaister Clip entstehen.
+        await tx.$queryRaw`select id from highlight_runs where id = ${run_id}::uuid and creator_id = ${creator_id}::uuid for update`;
+        const run = await tx.highlight_runs.findFirst({
+          where: { id: run_id, creator_id, deleted_at: null, status: 'ready' },
+        });
+        if (!run) throw notFound();
+        checkBounds(starts_at_ms, ends_at_ms, Number(run.source_ms));
+        const { _count, _max } = await tx.highlight_clips.aggregate({
+          where: { run_id },
+          _count: true,
+          _max: { position: true },
+        });
+        if (_count >= 2 * HIGHLIGHT_CLIPS_MAX)
+          throw new Problem(409, 'highlight_clips_full', 'Lösche zuerst einen Clip aus diesem Video');
+        return tx.highlight_clips.create({
+          data: {
+            ...request.body,
+            run_id,
+            creator_id,
+            position: (_max.position ?? 0) + 1,
+            words: wordsBetween(wordsSchema.parse(run.words ?? []), starts_at_ms, ends_at_ms),
+          },
+        });
+      });
+      await ctx.cutClip({ id: clip.id }, clip.revision);
+      return reply.code(201).send(await clipView(ctx, clip));
+    },
+  );
+
   const findClip = async (id: string, creator_id: string, tx: Pick<typeof db, 'highlight_clips'> = db) => {
     const clip = await tx.highlight_clips.findFirst({
       where: { id, creator_id },
@@ -186,11 +240,7 @@ export async function highlightRoutes(app: App) {
       const clip = await editing(request, async (tx, { id: creator_id }) => {
         const before = await findClip(request.params.highlightClipId, creator_id, tx);
         const { starts_at_ms = before.starts_at_ms, ends_at_ms = before.ends_at_ms } = look;
-        const length = ends_at_ms - starts_at_ms;
-        if (length < CLIP_MIN_MS || length > CLIP_MAX_MS)
-          throw invalidField('ends_at_ms', 'invalid_length', 'Ein Clip dauert 5 bis 90 Sekunden');
-        if (ends_at_ms > Number(before.highlight_runs.source_ms))
-          throw invalidField('ends_at_ms', 'too_late', 'Das Video ist vorher zu Ende');
+        checkBounds(starts_at_ms, ends_at_ms, Number(before.highlight_runs.source_ms));
         const old = wordsSchema.parse(before.words);
         const edited = captions ? editLines(old, captions) : old;
         if (!edited) throw invalidField('captions', 'line_count', 'Die Zahl der Zeilen hat sich geändert');

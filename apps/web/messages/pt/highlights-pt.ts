@@ -4,7 +4,8 @@ export const highlightsPt: typeof highlightsDe = {
   highlights: {
     title: 'Destaques',
     intro:
-      'Transforme um vídeo longo em clipes verticais curtos para TikTok, Reels and Shorts, com legendas e seu endereço. Uma IA sugere os momentos, você decide.',
+      'Transforme um vídeo longo em clipes verticais para TikTok, Reels e Shorts, com legendas e o endereço da sua página.',
+    addClip: 'Criar destaque',
     fresh: 'Novos destaques',
     left: (free: string, all: string) => `${free} de ${all} minutos restantes`,
     minutes: 'Minutos restantes',
@@ -112,6 +113,7 @@ export const highlightsPt: typeof highlightsDe = {
   },
 };
 export const highlightErrorsPt: typeof highlightErrorsDe = {
+  highlight_clips_full: 'Este vídeo já tem 20 clipes. Elimine um primeiro.',
   highlights_unavailable: 'Os destaques ainda não estão disponíveis.',
   highlights_running: 'Uma busca por isso já está em execução. Espere até que esteja feito.',
   highlight_limit_reached: 'Você não tem tantos minutos sobrando.',

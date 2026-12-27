@@ -62,6 +62,7 @@ export const growthDe = {
     unpublished: 'Sobald deine Seite online ist, kannst du andere Creator anfragen.',
   },
   campaigns: {
+    headline: 'Dein nächster Launch',
     text: 'Kündige ein Angebot auf einer eigenen Seite an. Bis zum Start läuft dort ein Countdown, und wer mag, trägt sich in die Warteliste ein und bekommt zum Start eine E-Mail.',
     add: 'Neue Aktionsseite',
     edit: (title: string) => `${title} bearbeiten`,

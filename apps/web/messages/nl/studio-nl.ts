@@ -235,6 +235,7 @@ export const studioNl: typeof studioDe = {
     lookText: 'Kleuren, lettertype, logo en lay-out van uw pagina',
     lookAction: 'Ga naar ontwerp',
     shortLinks: {
+      headline: 'Waar komen je fans vandaan?',
       none: 'Maak een korte link voor elke plek waar je je pagina deelt. Zo zie je waar je fans vandaan komen.',
       add: 'Korte koppeling aanmaken',
       create: 'Aanmaken en kopiëren',

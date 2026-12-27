@@ -46,7 +46,15 @@ export function Members({
       router.push(membersPath(next));
     });
   return (
-    <Shell view="people" actions={<ExportLink />}>
+    <Shell
+      view="people"
+      actions={
+        <>
+          <InviteMembers />
+          <ExportLink />
+        </>
+      }
+    >
       {segments.length > 0 && (
         <nav className="chips" aria-label={t.segments}>
           {segments.map((segment) => (
@@ -269,5 +277,111 @@ function SegmentDialog({
         </div>
       </form>
     </Dialog>
+  );
+}
+
+function InviteMembers() {
+  const {
+    data: { creator },
+  } = useArea();
+  const { members: t, area, site } = useMessages();
+  const [open, setOpen] = useState(false);
+  const [notice, setNotice] = useState('');
+  const url = open ? new URL('/folgen/' + creator.handle, window.location.origin).href : '';
+  const subject = site.followTitle(creator.name);
+  const close = () => {
+    setOpen(false);
+    setNotice('');
+  };
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice(area.copied);
+    } catch {
+      setNotice(area.copyFailed(url));
+    }
+  }
+  async function share() {
+    try {
+      await navigator.share({ title: subject, text: subject, url });
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'AbortError')) await copy();
+    }
+  }
+  return (
+    <>
+      <button type="button" className="btn" onClick={() => setOpen(true)}>
+        <Icon name="plus" size={18} />
+        {t.invite}
+      </button>
+      {open && (
+        <Dialog title={t.invite} onClose={close}>
+          {creator.status === 'published' ? (
+            <>
+              <p className="sub">{t.inviteText}</p>
+              <label className="field">
+                {t.inviteLink}
+                <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
+              </label>
+              <div className="actions start">
+                <button type="button" className="btn primary" onClick={copy}>
+                  <Icon name="copy" size={17} />
+                  {area.copy}
+                </button>
+                {typeof navigator.share === 'function' && (
+                  <button type="button" className="btn" onClick={share}>
+                    <Icon name="share" size={17} />
+                    {t.inviteShare}
+                  </button>
+                )}
+              </div>
+              <p role="status" className="sub" hidden={!notice}>
+                {notice}
+              </p>
+              <form
+                className="stack"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const email = String(new FormData(e.currentTarget).get('email')).trim();
+                  window.location.href =
+                    'mailto:' +
+                    encodeURIComponent(email).replace('%40', '@') +
+                    '?subject=' +
+                    encodeURIComponent(subject) +
+                    '&body=' +
+                    encodeURIComponent(subject + '\n\n' + url);
+                }}
+              >
+                <label className="field">
+                  {t.email}
+                  <input type="email" name="email" autoComplete="off" required maxLength={254} />
+                </label>
+                <div className="actions">
+                  <button type="button" className="btn" onClick={close}>
+                    {area.close}
+                  </button>
+                  <button className="btn">
+                    <Icon name="inbox" size={17} />
+                    {t.inviteEmail}
+                  </button>
+                </div>
+              </form>
+            </>
+          ) : (
+            <>
+              <p>{t.inviteDraft}</p>
+              <div className="actions">
+                <button type="button" className="btn" onClick={close}>
+                  {area.close}
+                </button>
+                <Link className="btn primary" href="/seite">
+                  {area.publish}
+                </Link>
+              </div>
+            </>
+          )}
+        </Dialog>
+      )}
+    </>
   );
 }

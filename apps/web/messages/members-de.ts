@@ -1,6 +1,12 @@
 /** Texte zu Mitgliedern im Studio. */
 export const membersDe = {
   members: {
+    invite: 'Mitglieder einladen',
+    inviteText: 'Wer den Link öffnet, kann deiner Seite kostenlos folgen.',
+    inviteLink: 'Einladungslink',
+    inviteShare: 'Einladung teilen',
+    inviteEmail: 'E-Mail vorbereiten',
+    inviteDraft: 'Veröffentliche zuerst deine Seite, damit du Mitglieder einladen kannst.',
     back: 'Alle Mitglieder',
     locked: [
       'Zuerst der zweite Faktor',

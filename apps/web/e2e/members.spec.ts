@@ -26,11 +26,16 @@ test('zeigt Mitglieder, speichert Segmente und Notizen und gibt Zugang', async (
   await page.goto('/studio/mitglieder');
   await expect(page.getByText(/Noch niemand da/)).toBeVisible();
 
+  await page.getByRole('button', { name: 'Mitglieder einladen' }).click();
+  const invitation = await dialog.getByLabel('Einladungslink').inputValue();
+  expect(invitation).toBe(new URL('/folgen/' + handle, page.url()).href);
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Schliessen' }).click();
   const context = await browser.newContext({ locale: 'de-CH', baseURL: 'http://localhost:3100' });
   const fan = await context.newPage();
   await signIn(fan, newEmail());
   await expect(fan).toHaveURL('/uebersicht');
-  await fan.goto(`/folgen/${handle}`);
+  await fan.goto(invitation);
   await fan.getByRole('button', { name: 'Kostenlos folgen' }).click();
   await expect(fan.getByRole('heading', { name: 'Du folgst Mira Vale' })).toBeVisible();
   const lea = await payingFan(handle, 'Lea Brunner', { months: 7 });

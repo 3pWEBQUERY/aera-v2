@@ -1,4 +1,13 @@
-import { expect, expectAccessible, fillAddress, newHandle, newEmail, signIn, test } from './helpers';
+import {
+  expect,
+  expectAccessible,
+  expectFullScreen,
+  fillAddress,
+  newHandle,
+  newEmail,
+  signIn,
+  test,
+} from './helpers';
 import { create } from 'qrcode';
 import type { Page } from '@playwright/test';
 import { openShop, visitor } from './shop';
@@ -74,6 +83,7 @@ test('verkauft eine Mitgliedschaft über die OBS-Einblendung und verlinkt die Au
     { timeout: 10000 },
   );
   await page.getByRole('button', { name: /Kochen.*Rezepte/ }).click();
+  await expectFullScreen(page.getByRole('dialog', { name: 'Neue Folge' }));
   await page.getByLabel('Titel', { exact: true }).fill('Zitronenrisotto');
   await page.getByRole('button', { name: '+ Zutat' }).click();
   await page.getByLabel('Zutat', { exact: true }).fill('Reis');
@@ -213,6 +223,7 @@ test('verkauft eine Mitgliedschaft über die OBS-Einblendung und verlinkt die Au
   await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
   await page.getByLabel(/Aufzeichnung · YouTube/).fill('https://youtu.be/example');
   await page.getByRole('button', { name: 'Veröffentlichen', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Folge bearbeiten' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Bearbeiten', exact: true })).toBeVisible();
   await fan.reload();
   await expect(fan.getByRole('link', { name: /00:\d\d · Backstage/ })).toHaveAttribute(

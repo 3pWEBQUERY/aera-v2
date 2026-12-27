@@ -235,6 +235,7 @@ export const studioDe = {
     lookText: 'Farben, Schrift, Logo und Ansicht deiner Seite',
     lookAction: 'Zum Design',
     shortLinks: {
+      headline: 'Woher kommen deine Fans?',
       none: 'Lege für jeden Ort, an dem du deine Seite teilst, einen Kurzlink an. Dann siehst du, woher deine Fans kommen.',
       add: 'Kurzlink anlegen',
       create: 'Anlegen und kopieren',

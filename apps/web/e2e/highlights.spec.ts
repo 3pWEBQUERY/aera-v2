@@ -127,6 +127,19 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await page.getByRole('button', { name: 'Der beste Rat meiner Lehrerin löschen' }).click();
   await page.getByRole('button', { name: 'Clip löschen' }).click();
   await expect(clips).toHaveCount(1);
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Beitrag / })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Highlight / }).click();
+  const custom = page.getByRole('dialog', { name: 'Highlight erstellen' });
+  await expectFullScreen(custom);
+  await custom.getByLabel('Titel', { exact: true }).fill('Eigener Ausschnitt');
+  await custom.getByLabel('Beginn im Video').fill('0:03');
+  await custom.getByLabel('Ende im Video').fill('0:09');
+  await custom.getByRole('button', { name: 'Highlight erstellen' }).click();
+  await expect(custom).toBeHidden();
+  await expect(clips).toHaveCount(2);
+  await expect(clips.getByRole('heading', { name: 'Eigener Ausschnitt' })).toBeVisible();
+  await expect(videos).toHaveCount(2, { timeout: 60_000 });
   await page.goto('/studio/highlights');
   await expect(page.getByRole('meter', { name: 'Freie Minuten' })).toHaveAttribute(
     'aria-valuetext',

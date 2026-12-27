@@ -62,6 +62,7 @@ export const growthEn: typeof growthDe = {
     unpublished: 'Once your page is online, you can ask other creators.',
   },
   campaigns: {
+    headline: 'Your next launch',
     text: 'Announce an offer on a page of its own. A countdown runs until it starts, and people can join a waitlist to get an email when it does.',
     add: 'New campaign page',
     edit: (title: string) => `Edit ${title}`,

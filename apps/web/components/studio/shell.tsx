@@ -231,6 +231,8 @@ export function Shell({
   back,
   beside,
   actions,
+  createMenu,
+  overlay,
   children,
 }: {
   view: StudioView;
@@ -241,6 +243,8 @@ export function Shell({
   /** Steht gleich neben der Überschrift. */
   beside?: React.ReactNode;
   actions?: React.ReactNode;
+  createMenu?: React.ReactNode;
+  overlay?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const {
@@ -397,11 +401,12 @@ export function Shell({
           {beside}
           <div className="heading-actions">
             {actions}
-            <CreateMenu primary />
+            {createMenu === undefined ? <CreateMenu primary /> : createMenu}
           </div>
         </div>
         {children}
       </main>
+      {overlay}
       <nav className="dock" aria-label={t.nav}>
         {dock.map((entry) => (
           <NavLink key={entry.key} item={entry} view={view} />

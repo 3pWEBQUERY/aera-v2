@@ -7,8 +7,11 @@ import { serverApi } from './server';
 import type { Page } from './types';
 
 /** Foren oder Kanäle im Studio, dazu ob in der Moderation etwas wartet. */
-export async function loadCommunityArea(kind: ForumKind) {
-  const [data, forums] = await Promise.all([loadArea(`/studio/${kind}`), loadForumSettings(kind)]);
+export async function loadCommunityArea(kind: ForumKind, create = false) {
+  const [data, forums] = await Promise.all([
+    loadArea(`/studio/${kind}${create ? '/neu' : ''}`),
+    loadForumSettings(kind),
+  ]);
   const { handle, status } = data.creator;
   const waits = async (state: QueueItem['status'] | 'reported') =>
     Boolean(

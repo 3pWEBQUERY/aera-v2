@@ -5,6 +5,7 @@ import { DATABASE_URL } from '../playwright.config';
 import {
   expect,
   expectAccessible,
+  expectFullScreen,
   mailsTo,
   newEmail,
   openArea,
@@ -69,6 +70,7 @@ test('Ein Fan bucht einen Video-Call, verschiebt ihn und trifft den Creator im R
   // Angebot und Zeiten.
   await page.goto('/studio/calls');
   await page.getByRole('button', { name: 'Angebot erstellen' }).click();
+  await expectFullScreen(page.getByRole('dialog'));
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByLabel('Titel')).toBeFocused();
   await page.getByLabel('Titel').fill('Portfolio besprechen');

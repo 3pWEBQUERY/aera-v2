@@ -500,7 +500,13 @@ export function WishManager({
             ['proposals', t.suggestions, list.proposals.length],
           ] as const
         ).map(([id, title, count]) => (
-          <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>
+          <button
+            key={id}
+            className={tab === id ? 'btn primary' : 'btn'}
+            type="button"
+            aria-pressed={tab === id}
+            onClick={() => setTab(id)}
+          >
             {title} · {count}
           </button>
         ))}

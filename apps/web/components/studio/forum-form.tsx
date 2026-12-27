@@ -18,14 +18,19 @@ import { api } from '@/lib/api';
 import type { ForumFlair, ForumRule, ForumSettings } from '@/lib/community';
 import type { ApiImage } from '@/lib/types';
 import { useArea } from '../area/area';
-import { Confirm } from '../area/sheet';
+import { Confirm, Sheet } from '../area/sheet';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
-import { useForumTexts } from './forums';
 import { PicturePicker } from './picture-picker';
 import { Shell } from './shell';
 import { Toggle } from './toggle';
+
+/** Texte im Studio. Kanäle weichen nur dort ab, wo etwas anders heisst. */
+export function useForumTexts(kind: ForumKind) {
+  const { forumStudio, chatStudio } = useMessages();
+  return kind === 'chat' ? { ...forumStudio, ...chatStudio } : forumStudio;
+}
 
 type FlairDraft = Omit<ForumFlair, 'id'> & { id?: string };
 type ForumDraft = Omit<ForumSettings, 'id' | 'slug' | 'flairs'> & { flairs: FlairDraft[] };
@@ -51,7 +56,15 @@ const NUMBERS = {
 const COLORS = ['#3057ee', '#0a7a52', '#b8253b', '#a2430f', '#7a3fd1', '#0f7c8f'];
 
 /** Einstellungen eines Forums (FO-1, FO-2, FO-7, FO-10, FO-14) oder eines Kanals (C-1, C-3). Gesichert wird mit der Schaltfläche. */
-export function ForumForm({ forum, kind = 'forum' }: { forum?: ForumSettings; kind?: ForumKind }) {
+export function ForumForm({
+  forum,
+  kind = 'forum',
+  onClose,
+}: {
+  forum?: ForumSettings;
+  kind?: ForumKind;
+  onClose?: () => void;
+}) {
   const t = useMessages();
   const f = useForumTexts(kind);
   const chat = kind === 'chat';
@@ -68,14 +81,13 @@ export function ForumForm({ forum, kind = 'forum' }: { forum?: ForumSettings; ki
     setDirty(true);
   };
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || !forum) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     addEventListener('beforeunload', warn);
     return () => removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  }, [dirty, forum]);
 
-  function save(event: React.FormEvent) {
-    event.preventDefault();
+  function save() {
     setMissing(!draft.name.trim());
     if (!draft.name.trim()) return document.getElementById('forum-name')?.focus();
     void run('save', async () => {
@@ -111,7 +123,10 @@ export function ForumForm({ forum, kind = 'forum' }: { forum?: ForumSettings; ki
       setDraft(saved);
       setDirty(false);
       say(forum ? t.area.saved : f.created);
-      if (!forum) router.replace(`${area}/${saved.id}`);
+      if (!forum) {
+        onClose?.();
+        router.replace(`${area}/${saved.id}`);
+      }
       router.refresh();
     });
   }
@@ -136,13 +151,156 @@ export function ForumForm({ forum, kind = 'forum' }: { forum?: ForumSettings; ki
     (key) => !chat || key !== 'min_reputation',
   );
   const readable = draft.access.some((r) => r.action === 'read' && r.kind === 'public');
+  const fields = (
+    <div className="stack wide forum-form">
+      <section className="panel inner stack wide" aria-labelledby="forum-basics">
+        <h2 id="forum-basics">{f.basics}</h2>
+        {text('name', FORUM_NAME_MAX)}
+        {text('description', FORUM_DESCRIPTION_MAX)}
+        {text('icon', 16)}
+        {!chat && (
+          <div className="field">
+            <span>{f.cover}</span>
+            <PicturePicker
+              image={draft.cover}
+              className="forum-cover-small"
+              texts={f.coverTexts}
+              testId="forum-cover"
+              onChange={async (id) =>
+                change({ cover: id ? ({ media_id: id, url: coverUrl(id), alt: null } as ApiImage) : null })
+              }
+            />
+          </div>
+        )}
+        <div className="field">
+          <label htmlFor="forum-rules">{chat ? t.chat.rules : t.forum.rules}</label>
+          <textarea
+            id="forum-rules"
+            rows={5}
+            maxLength={FORUM_RULES_MAX}
+            value={draft.rules ?? ''}
+            aria-describedby="forum-rules-hint"
+            onChange={({ target }) => change({ rules: target.value || null })}
+          />
+          <small id="forum-rules-hint">{f.rulesHint}</small>
+        </div>
+      </section>
+      <section className="panel inner stack wide" aria-labelledby="forum-access">
+        <h2 id="forum-access">{f.access}</h2>
+        {FORUM_ACTIONS.filter((action) => !chat || action !== 'thread').map((action) => (
+          <Access
+            key={action}
+            action={action}
+            label={f.actions[action]}
+            rules={draft.access.filter((rule) => rule.action === action)}
+            onChange={(rules) =>
+              change({ access: [...draft.access.filter((rule) => rule.action !== action), ...rules] })
+            }
+          />
+        ))}
+        {!chat && !readable && (
+          <Toggle
+            title={f.titles}
+            text={f.titlesHint}
+            checked={draft.titles_public}
+            onChange={(titles_public) => change({ titles_public })}
+          />
+        )}
+      </section>
+      <section className="panel inner stack wide" aria-labelledby="forum-auto">
+        <h2 id="forum-auto">{f.auto}</h2>
+        <p className="sub">{f.autoHint}</p>
+        {numbers.map((key) => (
+          <div className="field" key={key}>
+            <label htmlFor={`forum-${key}`}>{f.rule[key][0]}</label>
+            <input
+              id={`forum-${key}`}
+              className="number"
+              type="number"
+              min={0}
+              max={NUMBERS[key]}
+              value={draft.auto[key]}
+              aria-describedby={`forum-${key}-hint`}
+              onChange={({ target }) =>
+                change({
+                  auto: {
+                    ...draft.auto,
+                    [key]: Math.min(NUMBERS[key], Math.max(0, Math.round(Number(target.value) || 0))),
+                  },
+                })
+              }
+            />
+            <small id={`forum-${key}-hint`}>{f.rule[key][1]}</small>
+          </div>
+        ))}
+        <fieldset>
+          <legend>{f.links}</legend>
+          <div className="radios">
+            {LINK_RULES.map((key) => (
+              <label key={key}>
+                <input
+                  type="radio"
+                  name="links"
+                  checked={draft.auto.links === key}
+                  onChange={() => change({ auto: { ...draft.auto, links: key } })}
+                />
+                {f.linkRules[key]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </section>
+      <section className="panel inner stack wide" aria-labelledby="forum-flairs">
+        <h2 id="forum-flairs">{f.flairs}</h2>
+        {(['thread', 'member'] as const)
+          .filter((kind) => !chat || kind === 'member')
+          .map((kind) => (
+            <Flairs
+              key={kind}
+              kind={kind}
+              flairs={draft.flairs}
+              onChange={(flairs) => change({ flairs } as object)}
+            />
+          ))}
+        {!chat && (
+          <Toggle
+            title={f.ranking}
+            text={f.rankingHint}
+            checked={draft.show_ranking}
+            onChange={(show_ranking) => change({ show_ranking })}
+          />
+        )}
+      </section>
+    </div>
+  );
+  if (!forum)
+    return (
+      <Sheet
+        title={f.add}
+        dirty={dirty}
+        cancel
+        onSubmit={save}
+        onClose={onClose ?? (() => router.replace(area))}
+        footer={
+          <>
+            <p className="err" role="alert">
+              {error}
+            </p>
+            <button className="btn primary" disabled={!!pending}>
+              {f.create}
+            </button>
+          </>
+        }
+      >
+        {fields}
+      </Sheet>
+    );
   return (
     <Shell
       view={kind}
-      title={forum ? forum.name : f.add}
+      title={forum.name}
       back={{ href: area, label: t.studio[kind] }}
       actions={
-        forum &&
         data.creator.status === 'published' && (
           <a className="btn" href={`${data.creator.url}/${kind}/${forum.slug}`}>
             <Icon name="external" size={18} />
@@ -151,125 +309,15 @@ export function ForumForm({ forum, kind = 'forum' }: { forum?: ForumSettings; ki
         )
       }
     >
-      <form className="stack wide forum-form" noValidate onSubmit={save}>
-        <section className="panel inner stack wide" aria-labelledby="forum-basics">
-          <h2 id="forum-basics">{f.basics}</h2>
-          {text('name', FORUM_NAME_MAX)}
-          {text('description', FORUM_DESCRIPTION_MAX)}
-          {text('icon', 16)}
-          {!chat && (
-            <div className="field">
-              <span>{f.cover}</span>
-              <PicturePicker
-                image={draft.cover}
-                className="forum-cover-small"
-                texts={f.coverTexts}
-                testId="forum-cover"
-                onChange={async (id) =>
-                  change({ cover: id ? ({ media_id: id, url: coverUrl(id), alt: null } as ApiImage) : null })
-                }
-              />
-            </div>
-          )}
-          <div className="field">
-            <label htmlFor="forum-rules">{chat ? t.chat.rules : t.forum.rules}</label>
-            <textarea
-              id="forum-rules"
-              rows={5}
-              maxLength={FORUM_RULES_MAX}
-              value={draft.rules ?? ''}
-              aria-describedby="forum-rules-hint"
-              onChange={({ target }) => change({ rules: target.value || null })}
-            />
-            <small id="forum-rules-hint">{f.rulesHint}</small>
-          </div>
-        </section>
-        <section className="panel inner stack wide" aria-labelledby="forum-access">
-          <h2 id="forum-access">{f.access}</h2>
-          {FORUM_ACTIONS.filter((action) => !chat || action !== 'thread').map((action) => (
-            <Access
-              key={action}
-              action={action}
-              label={f.actions[action]}
-              rules={draft.access.filter((rule) => rule.action === action)}
-              onChange={(rules) =>
-                change({ access: [...draft.access.filter((rule) => rule.action !== action), ...rules] })
-              }
-            />
-          ))}
-          {!chat && !readable && (
-            <Toggle
-              title={f.titles}
-              text={f.titlesHint}
-              checked={draft.titles_public}
-              onChange={(titles_public) => change({ titles_public })}
-            />
-          )}
-        </section>
-        <section className="panel inner stack wide" aria-labelledby="forum-auto">
-          <h2 id="forum-auto">{f.auto}</h2>
-          <p className="sub">{f.autoHint}</p>
-          {numbers.map((key) => (
-            <div className="field" key={key}>
-              <label htmlFor={`forum-${key}`}>{f.rule[key][0]}</label>
-              <input
-                id={`forum-${key}`}
-                className="number"
-                type="number"
-                min={0}
-                max={NUMBERS[key]}
-                value={draft.auto[key]}
-                aria-describedby={`forum-${key}-hint`}
-                onChange={({ target }) =>
-                  change({
-                    auto: {
-                      ...draft.auto,
-                      [key]: Math.min(NUMBERS[key], Math.max(0, Math.round(Number(target.value) || 0))),
-                    },
-                  })
-                }
-              />
-              <small id={`forum-${key}-hint`}>{f.rule[key][1]}</small>
-            </div>
-          ))}
-          <fieldset>
-            <legend>{f.links}</legend>
-            <div className="radios">
-              {LINK_RULES.map((key) => (
-                <label key={key}>
-                  <input
-                    type="radio"
-                    name="links"
-                    checked={draft.auto.links === key}
-                    onChange={() => change({ auto: { ...draft.auto, links: key } })}
-                  />
-                  {f.linkRules[key]}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </section>
-        <section className="panel inner stack wide" aria-labelledby="forum-flairs">
-          <h2 id="forum-flairs">{f.flairs}</h2>
-          {(['thread', 'member'] as const)
-            .filter((kind) => !chat || kind === 'member')
-            .map((kind) => (
-              <Flairs
-                key={kind}
-                kind={kind}
-                flairs={draft.flairs}
-                onChange={(flairs) => change({ flairs } as object)}
-              />
-            ))}
-          {!chat && (
-            <Toggle
-              title={f.ranking}
-              text={f.rankingHint}
-              checked={draft.show_ranking}
-              onChange={(show_ranking) => change({ show_ranking })}
-            />
-          )}
-        </section>
+      <form
+        className="stack wide"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        {fields}
         <p className="err" role="alert">
           {error}
         </p>
@@ -280,11 +328,11 @@ export function ForumForm({ forum, kind = 'forum' }: { forum?: ForumSettings; ki
             </button>
           )}
           <button className="btn primary" aria-disabled={pending !== null}>
-            {forum ? t.area.save : f.create}
+            {t.area.save}
           </button>
         </div>
       </form>
-      {asking && forum && (
+      {asking && (
         <Confirm
           title={f.removeTitle(forum.name)}
           text={f.removeText}

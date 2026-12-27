@@ -62,6 +62,7 @@ export const growthFr: typeof growthDe = {
     unpublished: "Une fois votre page en ligne, vous pouvez demander à d'autres créateurs.",
   },
   campaigns: {
+    headline: 'Votre prochain lancement',
     text: "Annoncez une offre sur une page de sa propre. Un compte à rebours s'exécute jusqu'à ce qu'il commence, et les gens peuvent rejoindre une liste d'attente pour obtenir un courriel quand il le fait.",
     add: 'Nouvelle page de campagne',
     edit: (title: string) => `Modifier ${title}`,

@@ -14,6 +14,7 @@ export function Sheet({
   onClose,
   side,
   footer,
+  cancel = false,
   children,
 }: {
   title: string;
@@ -23,6 +24,7 @@ export function Sheet({
   onClose?: () => void;
   side?: React.ReactNode;
   footer?: React.ReactNode;
+  cancel?: boolean;
   children: React.ReactNode;
 }) {
   const t = useMessages().area;
@@ -85,7 +87,16 @@ export function Sheet({
           <div className="stack wide">{children}</div>
           {side && <aside className="stack wide">{side}</aside>}
         </div>
-        {footer && <footer>{footer}</footer>}
+        {footer && (
+          <footer>
+            {cancel && (
+              <button type="button" className="btn" onClick={leave}>
+                {t.cancel}
+              </button>
+            )}
+            {footer}
+          </footer>
+        )}
       </form>
       {asking && (
         <Dialog title={t.editor.discardTitle} onClose={() => setAsking(false)}>

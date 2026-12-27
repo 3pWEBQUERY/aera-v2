@@ -48,10 +48,10 @@ export default async function Page({ params, searchParams }: Props) {
     if (second && second !== 'neu' && !offer) notFound();
     return (
       <AreaProvider data={data}>
-        {second ? (
-          <CallOfferEditor key={second} offer={offer} />
+        {offer ? (
+          <CallOfferEditor key={offer.id} offer={offer} />
         ) : (
-          <CallOffers offers={offers} open={hours.length > 0} />
+          <CallOffers offers={offers} create={second === 'neu'} open={hours.length > 0} />
         )}
       </AreaProvider>
     );

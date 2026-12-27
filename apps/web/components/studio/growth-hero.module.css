@@ -1,0 +1,79 @@
+.hero {
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-l);
+  background: linear-gradient(110deg, #fff5e9, #ffcc9e 65%);
+  color: #331b15;
+}
+.hero[data-image='kurzlinks'] {
+  background: linear-gradient(110deg, #f0f7ff, #bdd9f7 65%);
+  color: #11264a;
+}
+.photo {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 56%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 60% center;
+  mask-image: linear-gradient(90deg, transparent, black 24%);
+}
+.copy {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  width: 51%;
+  padding: 4.6cqi 0 4.6cqi 4.6cqi;
+  min-height: 33cqi;
+  gap: clamp(16px, 2cqi, 28px);
+}
+.copy h2 {
+  font-size: clamp(32px, 4.65cqi, 68px);
+  line-height: 1.02;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+.copy p {
+  max-width: 43ch;
+  line-height: 1.5;
+  font-size: clamp(15px, 1.45cqi, 18px);
+  text-wrap: pretty;
+}
+.copy :is(button, a) {
+  min-height: 44px;
+  padding-inline: 19px;
+  white-space: normal;
+}
+.hero[data-compact] .copy {
+  min-height: 23cqi;
+  padding-block: 3cqi;
+}
+.hero[data-compact] h2 {
+  font-size: clamp(29px, 3.7cqi, 49px);
+}
+.hero[data-compact] .photo {
+  width: 48%;
+}
+@container (width < 680px) {
+  .hero .photo,
+  .hero[data-compact] .photo {
+    position: static;
+    display: block;
+    width: 100%;
+    height: 52cqi;
+    mask-image: none;
+  }
+  .hero .copy,
+  .hero[data-compact] .copy {
+    width: 100%;
+    padding: clamp(20px, 6cqi, 40px);
+  }
+  .copy h2 {
+    font-size: clamp(29px, 8.4cqi, 44px);
+  }
+  .hero[data-compact] .photo {
+    height: 38cqi;
+  }
+}

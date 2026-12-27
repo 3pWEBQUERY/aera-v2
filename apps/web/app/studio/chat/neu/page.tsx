@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { AreaProvider } from '@/components/area/area';
-import { ForumForm } from '@/components/studio/forum-form';
-import { loadArea } from '@/lib/area';
+import { Forums } from '@/components/studio/forums';
+import { loadCommunityArea } from '@/lib/community-area';
 import { getMessages } from '@/lib/server';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -9,9 +9,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page() {
+  const { data, view } = await loadCommunityArea('chat', true);
   return (
-    <AreaProvider data={await loadArea('/studio/chat/neu')}>
-      <ForumForm kind="chat" />
+    <AreaProvider data={data}>
+      <Forums {...view} create />
     </AreaProvider>
   );
 }

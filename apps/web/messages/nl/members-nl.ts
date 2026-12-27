@@ -2,6 +2,12 @@ import type { membersDe } from '../members-de';
 
 export const membersNl: typeof membersDe = {
   members: {
+    invite: 'Leden uitnodigen',
+    inviteText: 'Via deze link kan iedereen je pagina gratis volgen.',
+    inviteLink: 'Uitnodigingslink',
+    inviteShare: 'Uitnodiging delen',
+    inviteEmail: 'E-mail opstellen',
+    inviteDraft: 'Publiceer eerst je pagina om leden uit te nodigen.',
     back: 'Alle leden',
     locked: [
       'Eerste factor',

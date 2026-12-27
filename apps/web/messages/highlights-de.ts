@@ -3,7 +3,8 @@ export const highlightsDe = {
   highlights: {
     title: 'Highlights',
     intro:
-      'Aus einem langen Video werden kurze Clips im Hochformat für TikTok, Reels und Shorts, mit Untertiteln und deiner Adresse. Eine KI schlägt die Stellen vor, du entscheidest.',
+      'Aus einem langen Video werden kurze Clips im Hochformat für TikTok, Reels und Shorts, mit Untertiteln und deiner Adresse.',
+    addClip: 'Highlight erstellen',
     fresh: 'Neue Highlights',
     left: (free: string, all: string) => `Noch ${free} von ${all} Minuten frei`,
     minutes: 'Freie Minuten',
@@ -111,6 +112,7 @@ export const highlightsDe = {
   },
 };
 export const highlightErrorsDe = {
+  highlight_clips_full: 'Für dieses Video sind schon 20 Clips gespeichert. Lösche zuerst einen Clip.',
   highlights_unavailable: 'Highlights sind noch nicht verfügbar.',
   highlights_running: 'Dafür läuft schon eine Suche. Warte, bis sie fertig ist.',
   highlight_limit_reached: 'So viele Minuten hast du nicht mehr frei.',

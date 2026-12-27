@@ -9,14 +9,15 @@ import { useArea } from '../area/area';
 import { PriceField } from '../area/offer-editors';
 import { OtherPrices, otherPriceForm, readOtherPrices } from '../area/other-prices';
 import { inRange } from '../area/price-range';
-import { Confirm } from '../area/sheet';
+import { Confirm, Sheet } from '../area/sheet';
 import { useMessages } from '../i18n';
 import { useAction } from '../use-action';
-import { CALL_OFFERS } from './calls';
 import { Shell } from './shell';
 
+export const CALL_OFFERS = '/studio/calls/angebote';
+
 /** Angebot für Video-Calls: Titel, Dauer und Preis (D-7). */
-export function CallOfferEditor({ offer }: { offer?: CallType }) {
+export function CallOfferEditor({ onClose, offer }: { onClose?: () => void; offer?: CallType }) {
   const { calls, area, onboarding } = useMessages();
   const t = calls.studio;
   const { data, say, refresh } = useArea();
@@ -49,15 +50,16 @@ export function CallOfferEditor({ offer }: { offer?: CallType }) {
       set(value);
     };
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || !offer) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     addEventListener('beforeunload', warn);
     return () => removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  }, [dirty, offer]);
 
   const leave = () => {
     setDirty(false);
-    router.push(CALL_OFFERS);
+    if (onClose) onClose();
+    else router.replace(CALL_OFFERS);
     refresh();
   };
   const save = () => {
@@ -88,8 +90,104 @@ export function CallOfferEditor({ offer }: { offer?: CallType }) {
       leave();
     });
   };
+  const fields = (
+    <>
+      <div className="field">
+        <label htmlFor="call-title">{t.title}</label>
+        <input
+          id="call-title"
+          maxLength={80}
+          autoComplete="off"
+          value={title}
+          onChange={({ target }) => change(setTitle)(target.value)}
+          aria-invalid={Boolean(errors.title)}
+          aria-describedby="call-title-hint call-title-error"
+        />
+        <small id="call-title-hint">{t.titleHint}</small>
+        <p className="err" id="call-title-error">
+          {errors.title}
+        </p>
+      </div>
+      <div className="field">
+        <label htmlFor="call-description">{t.description}</label>
+        <textarea
+          id="call-description"
+          rows={3}
+          maxLength={600}
+          value={description}
+          onChange={({ target }) => change(setDescription)(target.value)}
+          aria-describedby="call-description-hint"
+        />
+        <small id="call-description-hint">{t.descriptionHint}</small>
+      </div>
+      <div className="field">
+        <label htmlFor="call-minutes">{t.minutes}</label>
+        <select
+          id="call-minutes"
+          value={minutes}
+          onChange={({ target }) => change(setMinutes)(Number(target.value))}
+        >
+          {BOOKING_MINUTES.map((n) => (
+            <option key={n} value={n}>
+              {calls.duration(n)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <PriceField
+        id="call-price"
+        label={t.price}
+        currency={main}
+        value={price}
+        error={errors.price}
+        onChange={change(setPrice)}
+      />
+      <OtherPrices
+        value={others}
+        main={{ price, suggested: '' }}
+        wrong={wrong}
+        onChange={change(setOthers)}
+      />
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={published}
+          disabled={!paid && !published}
+          onChange={({ target }) => change(setPublished)(target.checked)}
+        />
+        <span>
+          <strong>{t.publish}</strong>
+          <small>{paid ? t.publishText : t.publishPayout}</small>
+        </span>
+      </label>
+    </>
+  );
+  if (!offer)
+    return (
+      <Sheet
+        title={t.create}
+        dirty={dirty}
+        cancel
+        onSubmit={save}
+        onClose={leave}
+        footer={
+          <>
+            <p className="err" role="alert">
+              {error}
+            </p>
+            <button className="btn primary" disabled={!!pending}>
+              {t.save}
+            </button>
+          </>
+        }
+      >
+        <div className="broadcast-form">
+          <div className="inner">{fields}</div>
+        </div>
+      </Sheet>
+    );
   return (
-    <Shell view="calls" title={offer ? t.edit : t.create} back={{ href: CALL_OFFERS, label: t.offers }}>
+    <Shell view="calls" title={t.edit} back={{ href: CALL_OFFERS, label: t.offers }}>
       <form
         className="panel broadcast-form"
         noValidate
@@ -99,74 +197,7 @@ export function CallOfferEditor({ offer }: { offer?: CallType }) {
         }}
       >
         <div className="inner">
-          <div className="field">
-            <label htmlFor="call-title">{t.title}</label>
-            <input
-              id="call-title"
-              maxLength={80}
-              autoComplete="off"
-              value={title}
-              onChange={({ target }) => change(setTitle)(target.value)}
-              aria-invalid={Boolean(errors.title)}
-              aria-describedby="call-title-hint call-title-error"
-            />
-            <small id="call-title-hint">{t.titleHint}</small>
-            <p className="err" id="call-title-error">
-              {errors.title}
-            </p>
-          </div>
-          <div className="field">
-            <label htmlFor="call-description">{t.description}</label>
-            <textarea
-              id="call-description"
-              rows={3}
-              maxLength={600}
-              value={description}
-              onChange={({ target }) => change(setDescription)(target.value)}
-              aria-describedby="call-description-hint"
-            />
-            <small id="call-description-hint">{t.descriptionHint}</small>
-          </div>
-          <div className="field">
-            <label htmlFor="call-minutes">{t.minutes}</label>
-            <select
-              id="call-minutes"
-              value={minutes}
-              onChange={({ target }) => change(setMinutes)(Number(target.value))}
-            >
-              {BOOKING_MINUTES.map((n) => (
-                <option key={n} value={n}>
-                  {calls.duration(n)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <PriceField
-            id="call-price"
-            label={t.price}
-            currency={main}
-            value={price}
-            error={errors.price}
-            onChange={change(setPrice)}
-          />
-          <OtherPrices
-            value={others}
-            main={{ price, suggested: '' }}
-            wrong={wrong}
-            onChange={change(setOthers)}
-          />
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={published}
-              disabled={!paid && !published}
-              onChange={({ target }) => change(setPublished)(target.checked)}
-            />
-            <span>
-              <strong>{t.publish}</strong>
-              <small>{paid ? t.publishText : t.publishPayout}</small>
-            </span>
-          </label>
+          {fields}
           <p className="err" role="alert">
             {error}
           </p>

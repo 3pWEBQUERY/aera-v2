@@ -10,6 +10,7 @@ import { Confirm, FormSheet } from '../area/sheet';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
+import { GrowthHero } from './growth-hero';
 import { Shell } from './shell';
 
 const UTM = ['utm_source', 'utm_medium', 'utm_campaign'] as const;
@@ -128,15 +129,18 @@ export function ShortLinks({ first, posts }: { first: Page<TrackingLink>; posts:
         ? studio.links
         : (posts.find((post) => path === `/beitrag/${post.slug}`)?.title ?? path);
   const add = (
-    <button type="button" className="btn" onClick={() => setAdding(true)}>
+    <button type="button" className="btn primary" onClick={() => setAdding(true)}>
       <Icon name="plus" size={18} />
       {t.add}
     </button>
   );
   return (
-    <Shell view="tracking" actions={links.length ? add : undefined}>
-      <section className="panel" aria-label={studio.tracking}>
-        {links.length ? (
+    <Shell view="tracking">
+      <GrowthHero image="kurzlinks" title={t.headline} description={t.none} compact={links.length > 0}>
+        {add}
+      </GrowthHero>
+      {links.length > 0 && (
+        <section className="panel" aria-label={studio.tracking}>
           <ul>
             {links.map((link) => (
               <li className="post-row short-link" key={link.id}>
@@ -176,13 +180,8 @@ export function ShortLinks({ first, posts }: { first: Page<TrackingLink>; posts:
               </li>
             ))}
           </ul>
-        ) : (
-          <div className="nothing">
-            <p>{t.none}</p>
-            {add}
-          </div>
-        )}
-      </section>
+        </section>
+      )}
       {cursor && (
         <button
           type="button"

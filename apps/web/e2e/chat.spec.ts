@@ -2,6 +2,7 @@ import {
   clickUntil,
   expect,
   expectAccessible,
+  expectFullScreen,
   expectCreatorLayout,
   newEmail,
   openArea,
@@ -28,7 +29,10 @@ test('schreibt in Echtzeit in einem Kanal, antwortet und moderiert', async ({
   const site = `/c/${handle}/chat`;
 
   // Der Creator legt einen Kanal an. Themen gibt es darin nicht.
-  await page.goto('/studio/chat/neu');
+  await page.goto('/studio/chat');
+  await page.getByRole('button', { name: 'Neuer Kanal' }).click();
+  await expectFullScreen(page.getByRole('dialog', { name: 'Neuer Kanal' }));
+  await expect(page).toHaveURL('/studio/chat');
   await page.getByLabel('Name', { exact: true }).fill('Allgemein');
   await page.getByLabel('Kurze Beschreibung').fill('Alles, was gerade läuft');
   await expect(page.getByRole('group', { name: 'Schreiben und reagieren' })).toBeVisible();

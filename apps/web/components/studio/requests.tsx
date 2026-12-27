@@ -15,10 +15,11 @@ import { nothingAttached, useAttach } from '../inbox/attachments';
 import { amountOf, Answers, RequestLists, RequestTag, useRequestTimes } from '../requests/parts';
 import { useAction } from '../use-action';
 import { FeatureOff } from './feature-off';
+import { OFFERS, RequestOfferEditor } from './request-offer-editor';
 import { Shell } from './shell';
 
 export const REQUESTS = '/studio/anfragen';
-export const OFFERS = `${REQUESTS}/angebote`;
+export { OFFERS };
 
 const Tabs = ({ here }: { here: 'requests' | 'offers' }) => {
   const t = useMessages().requests;
@@ -89,22 +90,36 @@ export function Requests({
 }
 
 /** Was Fans bestellen können. */
-export function RequestOffers({ offers }: { offers: RequestType[] }) {
+export function RequestOffers({
+  create = false,
+  sponsor = false,
+  offers,
+}: {
+  create?: boolean;
+  sponsor?: boolean;
+  offers: RequestType[];
+}) {
   const t = useMessages().requests;
-  const router = useRouter();
+  const [adding, setAdding] = useState(false);
   const { data } = useArea();
   const adult = data.guardian === 'not_required';
   const { default_currency: main } = data.creator;
   return (
     <Shell
+      overlay={
+        adult &&
+        (create || adding) && (
+          <RequestOfferEditor sponsor={sponsor} onClose={create ? undefined : () => setAdding(false)} />
+        )
+      }
       view="requests"
       actions={
         adult &&
         offers.length > 0 && (
-          <Link className="btn" href={`${OFFERS}/neu`}>
+          <button type="button" className="btn" onClick={() => setAdding(true)}>
             <Icon name="plus" size={18} />
             {t.studio.create}
-          </Link>
+          </button>
         )
       }
     >
@@ -135,7 +150,7 @@ export function RequestOffers({ offers }: { offers: RequestType[] }) {
           </ul>
         </section>
       ) : (
-        adult && <Blank text={t.studio.noOffers} onClick={() => router.push(`${OFFERS}/neu`)} />
+        adult && <Blank text={t.studio.noOffers} onClick={() => setAdding(true)} />
       )}
     </Shell>
   );
