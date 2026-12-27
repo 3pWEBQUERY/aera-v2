@@ -231,6 +231,19 @@ export const helpEn = {
       action: 'Editing social profiles',
       hint: 'The profile import only takes over your public address. Ovateo does not publish any contributions for you.',
     },
+    'live-shopping': {
+      title: 'Set up live shopping in OBS or Streamlabs',
+      intro: 'Show an offer, its price, a countdown and a QR code on Twitch, Kick or YouTube.',
+      steps: [
+        'Open Series & live shopping in the studio. To get started, choose Apply page template, select your industry and choose Sell on stream. Your design changes only if you opt in.',
+        'Check that payouts are enabled. Publish your page and offer. Create an episode, select the offer, tick Show on my public page and publish the episode.',
+        'Select Copy source and paste the address into a 960 × 260 pixel browser source in OBS or Streamlabs. It stays transparent until you pin an offer.',
+        'Go live on your channel and select Start session at the same time. Pick a duration and select Pin next to the offer. Use your phone to scan the QR code in the preview.',
+        'Select End session when you finish. Choose Edit, paste the recording link into Replay and save. YouTube, Twitch and Vimeo timestamps take viewers to the moments you featured each offer.',
+      ],
+      hint: 'Live discounts also apply in the shop. Hiding or replacing the offer, reaching the time limit or ending the session ends the discount. Ovateo does not record the stream.',
+      action: 'Open Series & live shopping',
+    },
     streaming: {
       title: 'Twitch, YouTube or Kick',
       intro: 'With a channel shortcut, fans can find your channel on your page even when you’re offline.',

@@ -232,6 +232,19 @@ export const helpNl = {
       action: 'Sociale profielen bewerken',
       hint: 'De profielimport neemt alleen uw publieke adres over. Ovateo publiceert geen bijdragen voor u.',
     },
+    'live-shopping': {
+      title: 'Live verkopen via OBS of Streamlabs',
+      intro: 'Toon een aanbod met prijs, resterende tijd en QR-code op Twitch, Kick of YouTube.',
+      steps: [
+        'Open \u2018Series & live shopping\u2019 in de studio. Kies onder \u2018Apply page template\u2019 je vakgebied en \u2018Sell on stream\u2019. Je bepaalt zelf of je het ontwerp wilt aanpassen.',
+        'Controleer of uitbetalingen actief zijn. Publiceer je pagina en je aanbod. Maak een aflevering, selecteer het aanbod, vink \u2018Show on my public page\u2019 aan en publiceer de aflevering.',
+        'Klik op \u2018Copy source\u2019 en plak het adres in een browserbron van 960 \u00d7 260 pixels in OBS of Streamlabs. De bron blijft transparant tot je een aanbod vastzet.',
+        'Ga live op je kanaal en klik tegelijk op \u2018Start session\u2019. Kies een duur en klik op \u2018Pin\u2019 naast het aanbod. Scan de QR-code in het voorbeeld met je telefoon.',
+        'Klik na de stream op \u2018End session\u2019 en dan op \u2018Edit\u2019. Plak de link naar de opname in \u2018Replay\u2019 en sla de wijzigingen op. Op YouTube, Twitch en Vimeo brengen de tijdcodes kijkers naar het moment waarop je elk aanbod liet zien.',
+      ],
+      hint: 'De korting geldt ook in de winkel. Ze stopt zodra je het aanbod verbergt of vervangt, de tijd om is of je de sessie be\u00ebindigt. Ovateo neemt de stream niet op.',
+      action: 'Series en liveverkoop openen',
+    },
     streaming: {
       title: 'Twitch, YouTube of Kick',
       intro:

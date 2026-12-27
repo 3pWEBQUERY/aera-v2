@@ -9,6 +9,7 @@ import {
   PRICE_MIN,
   suggestedFeatures,
 } from '@aera/core/onboarding';
+import { blueprint, starter } from '@aera/core/episodes';
 import { FEES } from '@aera/core/fees';
 import { coverCrop } from '@aera/core/page';
 import type { DbLike, Prisma } from '@aera/db';
@@ -42,7 +43,11 @@ const step1 = z.strictObject({
   /** Code aus einem Werbelink (W-2). Zählt nur, wenn der Creator jetzt entsteht. */
   referral_code: z.string().max(40).optional(),
 });
-const step2 = z.strictObject({ creator_types: z.array(z.enum(CREATOR_TYPES)).max(CREATOR_TYPES.length) });
+const step2 = z.strictObject({
+  blueprint: blueprint.nullable().optional(),
+  fast: z.boolean().optional(),
+  creator_types: z.array(z.enum(CREATOR_TYPES)).max(CREATOR_TYPES.length),
+});
 const step3 = z.strictObject({
   features: z
     .array(z.strictObject({ key: z.enum(FEATURES), enabled: z.boolean(), available: z.boolean().optional() }))
@@ -196,7 +201,48 @@ export async function onboardingRoutes(app: App) {
         const update: Prisma.creatorsUncheckedUpdateInput = {};
         let skipped = false;
         if (step === 2) {
-          update.creator_types = [...new Set(parseBody(step2, request.body).creator_types)];
+          const input = parseBody(step2, request.body);
+          const data = dataSchema.parse(creator.onboarding_data);
+          const plan = input.blueprint;
+          update.creator_types = [...new Set(input.creator_types)];
+          if (plan) {
+            const {
+              theme: { color, ...style },
+              types,
+              features,
+            } = starter(plan);
+            update.creator_types = types;
+            update.onboarding_data = {
+              ...data,
+              blueprint: plan,
+              from_patreon: data.from_patreon || plan.goal === 'patreon',
+            };
+            if (data.blueprint?.field !== plan.field || data.blueprint.goal !== plan.goal) {
+              await tx.creator_features.deleteMany({ where: { creator_id: creatorId } });
+              await tx.creator_features.createMany({
+                data: FEATURES.map((feature) => ({
+                  creator_id: creatorId,
+                  feature,
+                  enabled: features.includes(feature),
+                })),
+              });
+              const theme = { ...style, accent_color: color };
+              await tx.themes.upsert({
+                where: { creator_id: creatorId },
+                create: { creator_id: creatorId, ...theme },
+                update: theme,
+              });
+            }
+          } else if (plan === null && data.blueprint) {
+            delete data.blueprint;
+            update.onboarding_data = data;
+            await tx.creator_features.deleteMany({ where: { creator_id: creatorId } });
+            await tx.themes.updateMany({
+              where: { creator_id: creatorId },
+              data: { accent_color: '#3057ee', layout: 'split', mode: 'auto', font: 'system' },
+            });
+          }
+          if (plan && complete && input.fast) update.onboarding_step = LAST_STEP;
         } else if (step === 3) {
           const { features } = parseBody(step3, request.body);
           if (features.some((f) => f.enabled && !isAvailable(f.key))) {
@@ -252,12 +298,19 @@ export async function onboardingRoutes(app: App) {
             update.onboarding_completed_at = new Date();
           }
         }
-        if (complete) update.onboarding_step = Math.max(creator.onboarding_step, step + 1);
+        if (complete)
+          update.onboarding_step = Math.max(
+            creator.onboarding_step,
+            step + 1,
+            Number(update.onboarding_step ?? 0),
+          );
         await tx.creators.update({ where: { id: creatorId }, data: update });
         if (measure) {
           await track(tx, creatorId, [
             [step, complete ? (skipped ? 'skipped' : 'completed') : 'saved'],
-            ...(complete && step < LAST_STEP ? [[step + 1, 'entered'] as [number, 'entered']] : []),
+            ...(complete && step < LAST_STEP
+              ? [[Number(update.onboarding_step), 'entered'] as [number, 'entered']]
+              : []),
           ]);
         }
       };

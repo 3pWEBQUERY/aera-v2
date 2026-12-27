@@ -45,7 +45,7 @@ export default async function Page({ params, searchParams }: Props) {
   const { query, collection } = filterQuery(filter, collections);
   const { cursor } = search;
   const page = await loadSite(handle);
-  const [t, locale, posts, user, football] = await Promise.all([
+  const [t, locale, posts, user, football, episodes] = await Promise.all([
     getMessages(),
     getLocale(),
     loadPosts(
@@ -61,6 +61,12 @@ export default async function Page({ params, searchParams }: Props) {
       '/fm/index?handle=' + encodeURIComponent(handle),
       'null',
     ),
+    !filter
+      ? serverApi<{ items: import('@aera/core/episodes').Summary[] }>(
+          '/episodes/index?handle=' + encodeURIComponent(handle),
+          'null',
+        )
+      : null,
   ]);
   // Im Feed merkt man sich Beiträge gleich dort.
   const reading =
@@ -96,7 +102,7 @@ export default async function Page({ params, searchParams }: Props) {
         {filter ? (
           <SiteList {...shared} filter={filter} collection={collection} />
         ) : (
-          <Site {...shared} collections={collections} football={football?.items} />
+          <Site {...shared} collections={collections} football={football?.items} episodes={episodes?.items} />
         )}
       </CheckoutProvider>
     </>

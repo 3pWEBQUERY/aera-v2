@@ -305,6 +305,7 @@ model creator_statements {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model creators {
+  creator_episodes creator_episodes[]
   id                                                                   String                    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   owner_user_id                                                        String                    @unique @db.Uuid
   handle                                                               String                    @unique @db.Citext
@@ -2178,6 +2179,7 @@ model transfers {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model users {
+  episode_votes episode_votes[]
   id                                                                     String                    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   email                                                                  String?                   @unique @db.Citext
   email_verified_at                                                      DateTime?                 @db.Timestamptz(6)
@@ -2813,6 +2815,7 @@ model forum_reactions {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model promo_codes {
+  creator_episodes creator_episodes[]
   id              String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   creator_id      String    @db.Uuid
   code            String?   @db.Citext
@@ -4748,4 +4751,35 @@ model wish_contributions {
   wishes       wishes  @relation(fields: [wish_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([wish_id])
+}
+
+model creator_episodes {
+  id String @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String @db.Uuid
+  content Json
+  version Int @default(1)
+  published_at DateTime? @db.Timestamptz(6)
+  started_at DateTime? @db.Timestamptz(6)
+  ended_at DateTime? @db.Timestamptz(6)
+  moments Json @default("[]")
+  active_until DateTime? @db.Timestamptz(6)
+  sale_id String? @db.Uuid
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  creators creators @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  promo_codes promo_codes? @relation(fields: [creator_id,sale_id], references: [creator_id,id], onDelete: NoAction,onUpdate: NoAction)
+  episode_votes episode_votes[]
+
+  @@unique([creator_id], map: "one_live_episode", where: raw("((started_at IS NOT NULL) AND (ended_at IS NULL))"))
+  @@index([creator_id,published_at])
+}
+
+model episode_votes {
+  episode_id String @db.Uuid
+  user_id String @db.Uuid
+  choice Int
+  creator_episodes creator_episodes @relation(fields:[episode_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+  users users @relation(fields:[user_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+
+  @@id([episode_id,user_id])
+  @@index([user_id])
 }

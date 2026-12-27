@@ -64,6 +64,7 @@ export function helpContent(t: Messages['help']) {
     topic('netzwerke', t.topics['netzwerke'], 'stream_tools', 'Creator', [
       { slug: 'social-media', path: '/studio/design#netzwerke', ...t.articles['social-media'] },
       { slug: 'streaming', path: '/studio/kanaele', ...t.articles['streaming'] },
+      { slug: 'live-shopping', path: '/studio/serien', ...t.articles['live-shopping'] },
       { slug: 'linkseite', path: '/studio/links', ...t.articles['linkseite'] },
     ]),
     topic('domains', t.topics['domains'], 'globe', 'Creator', [

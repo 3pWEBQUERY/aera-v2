@@ -27,7 +27,9 @@ const offerSchema = z.object({
 export type Offer = z.infer<typeof offerSchema>;
 
 /** Inhalt von `creators.onboarding_data`: was noch keinen Platz in den eigentlichen Tabellen hat. */
+import { blueprint } from '@aera/core/episodes';
 export const dataSchema = z.object({
+  blueprint: blueprint.optional(),
   from_patreon: z.boolean().default(false),
   offer: offerSchema.nullable().default(null),
 });
@@ -84,6 +86,7 @@ export async function onboardingView(db: DbLike, env: Env, userId: string) {
     offer: data.offer,
     guardian_consent_status: guardian,
     from_patreon: data.from_patreon,
+    blueprint: data.blueprint,
     suggested_price: {
       amount_minor: suggestedPrices(types).price,
       currency: creator?.default_currency ?? 'CHF',
@@ -159,13 +162,19 @@ export async function finishOnboarding(db: DbLike, creatorId: string, userId: st
   });
 
   const on = (...keys: string[]) => features.some((f) => f.enabled && keys.includes(f.feature));
+  const goal = dataSchema.parse(creator.onboarding_data).blueprint?.goal;
   const sections = [
     'header',
     'about',
     ...(on('memberships', 'tips') ? ['offers'] : []),
     ...(on('shop') ? ['shop'] : []),
+    ...(goal && on('courses') ? ['courses'] : []),
     ...(on('posts') ? ['posts'] : []),
   ];
+  if ((goal === 'shop' || goal === 'stream') && sections.includes('shop')) {
+    sections.splice(sections.indexOf('shop'), 1);
+    sections.splice(1, 0, 'shop');
+  }
   const page = await db.pages.create({ data: { creator_id: creatorId, kind: 'home' } });
   await db.page_sections.createMany({
     data: sections.map((kind, position) => ({ creator_id: creatorId, page_id: page.id, kind, position })),

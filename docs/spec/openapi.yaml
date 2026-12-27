@@ -16786,6 +16786,488 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/episodes/template:
+    post:
+      operationId: applyEpisodeTemplate
+      summary: Vorlage auf bestehende Creator-Seite anwenden
+      tags: [Community]
+      x-requirements: [Episodes]
+      security: [{session: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [blueprint, appearance]
+              properties:
+                blueprint: {$ref: '#/components/schemas/Blueprint'}
+                appearance: {type: boolean}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [blueprint]}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /v1/episodes/studio:
+    get:
+      operationId: episodeStudio
+      security: [{session: []}]
+      summary: Folgen und Auswertung im Studio
+      tags: [Community]
+      x-requirements: [Episodes]
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [items, offers, revenue]}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /v1/episodes/save:
+    post:
+      operationId: episodeSave
+      security: [{session: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      summary: Folge als Entwurf oder öffentlich speichern
+      tags: [Community]
+      x-requirements: [Episodes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content, publish, prior]
+              properties:
+                content: {type: object, required: [title, field, intro, cover, replay, steps, servings, question, choices, closed, offers, extra]}
+                prior: {type: [object, 'null']}
+                publish: {type: boolean}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [id]}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /v1/episodes/control:
+    post:
+      operationId: episodeControl
+      security: [{session: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      summary: Live-Regie und Entwürfe verwalten
+      tags: [Community]
+      x-requirements: [Episodes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, version, action]
+              properties:
+                id: {type: string, format: uuid}
+                version: {type: integer}
+                action: {enum: [start, end, pin, hide, delete]}
+                offer: {type: string, format: uuid}
+                minutes: {type: integer, minimum: 1, maximum: 240}
+                discount: {type: integer, minimum: 5, maximum: 90}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [id]}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /v1/episodes/index:
+    get:
+      operationId: episodeIndex
+      summary: Öffentliche Folgen
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {name: handle, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [items]}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /v1/episodes/signal:
+    get:
+      operationId: episodeSignal
+      summary: Aktuell angeheftetes Angebot für OBS
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {name: handle, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [signal]}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /v1/episodes/read:
+    get:
+      operationId: episodeRead
+      summary: Einzelne Folge mit Angeboten und Abstimmung
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {name: handle, in: query, required: true, schema: {type: string}}
+        - {name: id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [episode, offers]}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /v1/episodes/vote:
+    post:
+      operationId: episodeVote
+      security: [{session: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      summary: Eigene Stimme setzen oder ändern
+      tags: [Community]
+      x-requirements: [Episodes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, version, choice]
+              properties:
+                id: {type: string, format: uuid}
+                version: {type: integer}
+                choice: {type: integer, minimum: 0, maximum: 5}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [choice]}
+        '400':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '413':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '429':
+          description: Anfrage abgelehnt
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
   /v1/fm/index:
     get:
       operationId: getFootballIndex
@@ -25476,9 +25958,16 @@ components:
       - teaser_length
       - show
       description: Stärke des Milchglases, Länge des Anrisses und sichtbare Angaben.
+    Blueprint:
+      type: object
+      required: [goal, field]
+      properties:
+        goal: {enum: [community, shop, stream, courses, patreon, site]}
+        field: {enum: [gaming, beauty, fitness, cooking, music, podcast, photo, art, travel, dev]}
     Onboarding:
       type: object
       properties:
+        blueprint: {$ref: '#/components/schemas/Blueprint'}
         step:
           type: integer
           minimum: 1
@@ -25583,6 +26072,11 @@ components:
     OnboardingStep2:
       type: object
       properties:
+        fast: {type: boolean}
+        blueprint:
+          anyOf:
+          - {$ref: '#/components/schemas/Blueprint'}
+          - {type: 'null'}
         creator_types:
           type: array
           items:

@@ -1,4 +1,5 @@
-import { PRICE_MAX } from '@aera/core/onboarding';
+import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
+import { reduced } from '@aera/core/promo';
 import {
   emptyShop,
   shopConfig,
@@ -89,14 +90,30 @@ export async function checkGoods(db: DbLike, product: products) {
 
 import { inventory } from '@aera/db/shop';
 export { inventory };
-export async function goodsViews(db: DbLike, rows: products[], viewer: string | null) {
+/** A timed live price is applied both in the storefront and when repricing a basket.
+ * Keep a lower existing sale price and the separate membership benefit. */
+async function livePrice(db: DbLike, creator_id: string) {
+  const now = new Date();
+  const live = await db.creator_episodes.findFirst({
+    where: { creator_id, ended_at: null, active_until: { gt: now }, sale_id: { not: null } },
+    select: { promo_codes: true },
+  });
+  const sale = live?.promo_codes;
+  return (product: string, base: number, variant: number | null) =>
+    sale?.product_id === product && !sale.archived_at && sale.ends_at && sale.ends_at > now
+      ? reduced(variant ?? base, sale.percent_off / 100, PRICE_MIN)
+      : variant;
+}
+
+export async function goodsViews(db: DbLike, rows: import('./products').ProductRow[], viewer: string | null) {
   const first = rows.find((p) => physical(p.kind));
   const views = new Map<string, PublicGoods>();
   if (!first) return views;
-  const [config, tiers, left] = await Promise.all([
+  const [config, tiers, left, live] = await Promise.all([
     settings(db, first.creator_id),
     memberTiers(db, first.creator_id, viewer),
     inventory(db, rows),
+    livePrice(db, first.creator_id),
   ]);
   const boxes = rows.flatMap((p) => (p.goods as Goods | null)?.box_tier ?? []);
   const names = boxes.length
@@ -121,7 +138,7 @@ export async function goodsViews(db: DbLike, rows: products[], viewer: string | 
       variants: variants.map((v) => ({
         id: v.id,
         name: v.name,
-        price: v.price,
+        price: live(p.id, Number(p.prices[0]?.amount_minor ?? 0), v.price),
         image: v.image,
         left: left(p.id, v),
       })),
@@ -137,13 +154,14 @@ export async function priceCart(
   userId?: string,
 ): Promise<Parcel> {
   const ids = [...new Set(cart.lines.map((l) => l.product))];
-  const [rows, config, tiers] = await Promise.all([
+  const [rows, config, tiers, live] = await Promise.all([
     db.products.findMany({
       where: { id: { in: ids }, creator_id, status: 'published', deleted_at: null },
       include: { prices: { where: { currency, valid_until: null } } },
     }),
     settings(db, creator_id),
     memberTiers(db, creator_id, userId),
+    livePrice(db, creator_id),
   ]);
   const member = tiers.length > 0;
   const rate = config.rates.find((r) => r.id === cart.rate && r.countries.includes(cart.address.country));
@@ -208,8 +226,9 @@ export async function priceCart(
       extras += o.extra;
       return [{ label: o.label, value, image: o.kind === 'image' }];
     });
-    const unit = unitPrice(base, v.price, g.sale, member ? g.discount : 0, extras);
-    discount += qty * (unitPrice(base, v.price, g.sale, 0, extras) - unit);
+    const variantPrice = live(p.id, base, v.price);
+    const unit = unitPrice(base, variantPrice, g.sale, member ? g.discount : 0, extras);
+    discount += qty * (unitPrice(base, variantPrice, g.sale, 0, extras) - unit);
     return {
       ...common,
       unit,

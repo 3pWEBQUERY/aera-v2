@@ -566,7 +566,7 @@ export async function publicPageRoutes(app: App) {
       const on = await features(db, creator.id);
       const selling = !cursor && (await paidOffersVisible(db, creator.id));
       const shop = selling && on.has('shop');
-      const [pages, products, courses, bundles, campaigns, forums, posts] = await Promise.all([
+      const [pages, products, courses, bundles, campaigns, forums, episodes, posts] = await Promise.all([
         cursor
           ? []
           : db.pages.findMany({
@@ -607,6 +607,13 @@ export async function publicPageRoutes(app: App) {
               orderBy: { id: 'desc' },
             }),
         cursor ? [] : openForums(creator),
+        cursor
+          ? []
+          : db.creator_episodes.findMany({
+              where: { creator_id: creator.id, published_at: { not: null } },
+              select: { id: true, updated_at: true },
+              orderBy: { id: 'desc' },
+            }),
         base
           ? db.posts.findMany({
               where: { ...base, ...where },
@@ -638,6 +645,7 @@ export async function publicPageRoutes(app: App) {
             .filter(isComplete)
             .map((bundle) => ({ path: `/bundle/${bundle.slug}`, updated_at: bundle.updated_at })),
           ...forums,
+          ...episodes.map((episode) => ({ path: '/serie/' + episode.id, updated_at: episode.updated_at })),
           ...campaigns.map((campaign) => ({
             path: `/aktion/${campaign.slug}`,
             updated_at: campaign.updated_at,

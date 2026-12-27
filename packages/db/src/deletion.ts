@@ -493,6 +493,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.highlight_runs.deleteMany({ where: { creator_id: creator.id } });
     await tx.avatar_packs.deleteMany({ where: { creator_id: creator.id } });
     await tx.funding_goals.deleteMany({ where: { creator_id: creator.id } });
+    await tx.creator_episodes.deleteMany({ where: { creator_id: creator.id } });
     await tx.overlay_widgets.deleteMany({ where: { creator_id: creator.id } });
     await tx.stream_message_settings.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_events.deleteMany({ where: { creator_id: creator.id, platform: { not: null } } });
@@ -563,6 +564,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     },
   });
   // Mit dem neuen Status zählen die Stimmen nicht mehr; erst danach dürfen die Zeilen weg.
+  await tx.episode_votes.deleteMany({ where: { user_id } });
   await tx.fm_previews.deleteMany({ where: { user_id } });
   await tx.fm_entries.deleteMany({ where: { user_id } });
   await tx.fm_eligible.deleteMany({ where: { user_id } });

@@ -179,6 +179,30 @@ Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Da
 - Treue-Belohnungen (B-5): `grantLoyalty` (`@aera/db/loyalty`) vergibt jede Minute, was nach den Regeln in `loyalty_rules` fällig ist, je Regel und Person einmal (`loyalty_grants`). Pausen zählen nicht mit. Beiträge und Produkte werden als `entitlements` der Art `loyalty` dauerhaft freigeschaltet. Ein Rabatt läuft als Gutschein bei Stripe und wartet, solange ein anderer gilt oder jemand jährlich zahlt. Abzeichen liefert `loyaltyBadges`; sie zeigen sich, solange die Mitgliedschaft läuft.
 - E-Mails mit Angeboten haben die Art `offer` und lassen sich je Creator abbestellen.
 
+## Serien und Live Shopping
+
+### Eine Serie veröffentlichen
+
+1. Wähle bei der Einrichtung unter «Was machst du?» eine Branche und dein erstes Ziel. Mit «Weiter» prüfst du die einzelnen Einstellungen. «Direkt zum Angebot» übernimmt die Vorlage. Eine neue Seite bleibt bis zur Veröffentlichung ein Entwurf.
+2. Bei einer bestehenden Seite öffnest du im Studio «Serien & Live Shopping» unter `/studio/serien`. «Seitenvorlage anwenden» ergänzt die für dein Ziel fehlenden Funktionen. Farben, Schrift und Layout ändern sich nur auf ausdrücklichen Wunsch. Auf einer veröffentlichten Seite wirken Änderungen sofort.
+3. Erstelle eine Folge. Das Format bestimmt die Eingaben. Bei Rezepten rechnet die Einkaufsliste die Mengen pro Portion um. Übungen können einen Timer haben. Reiserouten zeigen die eingetragenen Koordinaten und verlinken die Etappen. Verknüpfe Produkte direkt mit den passenden Schritten. Fans speichern den Fortschritt in diesem Browser.
+4. Ergänze bei Bedarf eine Frage mit zwei bis sechs Antworten. Angemeldete Fans können ihre Stimme ändern. Ab der ersten Stimme sind Frage und Antwortoptionen fest. Zum Abschliessen bearbeitest du die Folge und wählst «Abstimmung beenden».
+5. Die Folge selbst ist öffentlich, sobald «Auf meiner öffentlichen Seite zeigen» aktiviert und gespeichert ist. Für exklusive Inhalte verknüpfst du einen Beitrag mit den gewünschten Zugriffsregeln. Mit «Als Vorlage nutzen» erstellst du die nächste Folge ohne bisherige Stimmen und Zeitmarken.
+
+### Angebote im Stream zeigen
+
+1. Aktiviere die Streaming-Funktionen, veröffentliche deine Angebote und richte die Auszahlung ein. Kopiere die Quellenadresse aus dem Studio in eine Browserquelle in OBS oder Streamlabs. Verwende 960 × 260 Pixel. Die Adresse zeigt ausschliesslich öffentliche Inhalte, enthält keine Steuerung und bleibt für alle Folgen desselben Handles gleich.
+2. Starte die Übertragung auf deinem Kanal und die Live-Regie zur gleichen Zeit. Die Regie zeichnet selbst kein Video auf. Je Creator kann eine Folge gleichzeitig laufen.
+3. Lege die Dauer und optional den Rabatt fest und wähle «Einblenden». Die Quelle fragt alle drei Sekunden nach Änderungen. Ohne verfügbares Angebot ist sie transparent. Der QR-Code führt zum Angebot. Der Bestand wird vor dem Kauf neu geprüft.
+4. Ein Live-Rabatt gilt auch für Besucher, die direkt im Shop kaufen. Für Waren gilt der günstigere Preis aus Aktionspreis und rabattiertem Variantenpreis. Mitgliedervorteile können hinzukommen. Bundles und frei wählbare Preise erhalten keinen zusätzlichen Live-Rabatt. «Ausblenden», ein neues Angebot oder das Ende der Regie beendet die vorherige Aktion.
+5. Beende die Regie und ergänze den Link zur Aufzeichnung. YouTube, Twitch und Vimeo unterstützen Zeitmarken. Bei anderen HTTPS-Links wird die Aufzeichnung ohne Positionswechsel geöffnet.
+
+### Auswertung und Betrieb
+
+Die Statistik gruppiert bezahlte Käufe nach Angebotslink, Folge, Währung und Live- oder Replay-Aufruf. Sie verwendet die an der Kasse gespeicherten UTM-Parameter und zieht erfolgreiche Erstattungen ab. Bei Mitgliedschaften zählt die erste Zahlung. Bei gemischten Warenkörben ist der Betrag der Bestellung dem angeklickten Angebot zugeordnet. Das ist eine Zuordnung über Links, kein Nachweis für die Wirkung einer Einblendung.
+
+Die Migration `20261228130000_creator_episodes` muss vor dem Einsatz der neuen API eingespielt sein. Für OBS und die Fan-Ansicht wird keine eigene Infrastruktur benötigt. Die bestehende Stripe-Testbeschränkung bleibt bestehen.
+
 ## Stream-Alerts
 
 Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs an. Die Quelle selbst ist die Seite `/stream-alerts#<Token>`: durchsichtig, ohne Anmeldung, verbunden über `/v1/alert-stream`.

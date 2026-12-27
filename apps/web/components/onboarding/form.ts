@@ -1,3 +1,4 @@
+import { industries } from '@aera/core/episodes';
 import { DEFAULT_COLOR, suggestedPrices, type Feature } from '@aera/core/onboarding';
 import { parsePrice, priceText } from '@/lib/money';
 import type { Onboarding } from '@/lib/types';
@@ -23,6 +24,7 @@ export interface Picture {
   crop?: NonNullable<Onboarding['avatar']>['crop'];
 }
 export interface Form {
+  blueprint?: Onboarding['blueprint'] | null;
   name: string;
   handle: string;
   /** Solange die Adresse nicht von Hand geändert wurde, folgt sie dem Namen. */
@@ -60,6 +62,7 @@ export function toForm(data: Onboarding, t: Messages): Form {
   const suggested = suggestOffer(tiles, data.features, t);
   const { offer } = data;
   return {
+    blueprint: data.blueprint,
     name: data.name ?? '',
     handle: data.handle ?? '',
     handleTouched: data.handle !== null,
@@ -101,7 +104,11 @@ export function stepBody(step: number, form: Form): object {
       from_patreon: form.fromPatreon,
     };
   }
-  if (step === 2) return { creator_types: typesOf(form.tiles) };
+  if (step === 2)
+    return {
+      creator_types: typesOf(form.tiles),
+      ...(form.blueprint !== undefined && { blueprint: form.blueprint }),
+    };
   if (step === 3) {
     return {
       features: form.features.filter((f) => f.available).map(({ key, enabled }) => ({ key, enabled })),
@@ -133,6 +140,7 @@ export function previewOf(form: Form, step: number): PageContent {
   const offering = step === 5;
   const extra: Feature = kind === 'tier' ? 'memberships' : 'tips';
   return {
+    ...(form.blueprint && { template: industries[form.blueprint.field] }),
     name: form.name,
     avatar: form.avatar?.url ?? null,
     cover: form.cover?.url ?? null,
