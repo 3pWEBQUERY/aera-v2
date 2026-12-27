@@ -45,6 +45,9 @@ export async function serverApi<T>(
   return (await response.json()) as T;
 }
 
+export const marketActivity = cache(() =>
+  serverApi<import('@aera/core/market').MarketActivity>('/me/partnerships/activity', 'null'),
+);
 export const getUser = cache(() => serverApi<User>('/me'));
 
 /** Farben, die das Konto gewählt hat. Ohne Anmeldung, oder wenn die API nicht antwortet, gilt das Gerät. */

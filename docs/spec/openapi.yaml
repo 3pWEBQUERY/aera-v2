@@ -17000,6 +17000,128 @@ paths:
         '413': {$ref: '#/components/responses/BadRequest'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/sponsoring/campaigns:
+    get:
+      operationId: brandBoard
+      security: []
+      summary: Öffentliche Ausschreibungen mit Frist und freiem Budget. Einzelansicht nur mit id.
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {in: query, name: id, schema: {type: string, format: uuid}}
+        - {in: query, name: q, schema: {type: string, maxLength: 80}}
+        - {in: query, name: field, schema: {type: string}}
+        - {in: query, name: currency, schema: {type: string, enum: [CHF, EUR, USD]}}
+        - {in: query, name: minimum, description: 'Rappen oder Cent, benötigt currency', schema: {type: integer, minimum: 1, maximum: 99999999}}
+        - {in: query, name: sort, schema: {type: string, enum: [deadline, budget, new]}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 10000}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [items, more], additionalProperties: false, properties: {items: {type: array, maxItems: 12, items: {type: object, required: [id, title, brand, budget, currency, available, deadline, deliverables, brief, rights, field]}}, more: {type: boolean}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/me/partnerships/activity:
+    get:
+      operationId: partnershipActivity
+      security: [{session: []}]
+      summary: Ungelesene Vorgänge im eigenen Konto
+      tags: [Community]
+      x-requirements: [Episodes]
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: false, required: [brand, creator], properties: {brand: {type: boolean}, creator: {type: boolean}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/me/partnerships:
+    get:
+      operationId: myPartnerships
+      security: [{session: []}]
+      summary: Private Kampagnen, Bewerbungen und Verlauf für beteiligte Konten
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {in: query, name: campaign, schema: {type: string, format: uuid}}
+        - {in: query, name: thread, schema: {type: string, format: uuid}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 10000}}
+        - {in: query, name: tab, schema: {type: string, enum: [brand, creator, review]}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, oneOf: [{required: [items, more, reports, staff, creator]}, {required: [row, owner, canApply, offers, proposals, reported, creator]}]}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/sponsoring/manage:
+    post:
+      operationId: managePartnership
+      security: [{session: []}]
+      summary: Kampagnen, Bewerbungen, Rückfragen, bezahlte Anfragen und Meldungen verwalten
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [save, publish, close, archive, delete, apply, shortlist, select, withdraw, decline, read, note, link, report, hide, clear]}
+                campaign: {type: string, format: uuid}
+                proposal: {type: string, format: uuid}
+                revision: {type: integer, minimum: 1}
+                data: {type: object, required: [brand, title, field, brief, deliverables, rights, budget, currency, deadline]}
+                prior: {type: [object, 'null']}
+                authorized: {const: true}
+                amount: {type: integer, minimum: 1}
+                days: {type: integer, minimum: 1, maximum: 30}
+                package_id: {type: string, format: uuid}
+                package_title: {type: string}
+                pitch: {type: string, minLength: 20, maxLength: 1200}
+                request: {type: string, format: uuid}
+                body: {type: string, minLength: 1, maxLength: 800}
+                reason: {type: string, minLength: 8, maxLength: 500}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object, required: [id], properties: {id: {type: string, format: uuid}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /v1/sponsoring/packages:
     get:
       operationId: sponsorPackages

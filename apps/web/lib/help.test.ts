@@ -8,7 +8,7 @@ it('findet Live Shopping, Fan-Pass, Sponsoring und Entwicklerzugänge in jeder S
   for (const locale of PAGE_LOCALES) {
     const { help } = await loadMessages(locale);
     const { articles, search } = helpContent(help);
-    for (const slug of ['fan-pass', 'sponsoring', 'erweiterungen']) {
+    for (const slug of ['fan-pass', 'sponsoring', 'erweiterungen', 'marktplatz']) {
       expect(articles.filter((a) => a.slug === slug)).toHaveLength(1);
     }
     expect(search('OVATEO_KEY')[0]?.slug).toBe('erweiterungen');

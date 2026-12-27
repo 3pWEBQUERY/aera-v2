@@ -243,6 +243,19 @@ export const helpNl = {
       hint: 'Elke voltooide en opgeslagen lijst telt één keer mee. Notities en datums blijven privé.',
       action: 'Fan Pass openen',
     },
+    marktplatz: {
+      title: 'Een campagne plaatsen of een voorstel indienen',
+      intro: 'Vind partners en beheer samenwerkingen in je account.',
+      steps: [
+        'Maak een campagne. Vul doelgroep, inhoud, data, gebruiksrechten, budget en valuta in. Bewaar het concept.',
+        'Controleer de voorwaarden en bevestig dat je het merk mag vertegenwoordigen. Gepubliceerde voorwaarden liggen vast. Je kunt de inschrijving sluiten.',
+        'Open als maker een campagne. Beschrijf je idee en kies een boekbaar pakket in de juiste valuta uit je openbare mediakit.',
+        'Maak een shortlist om privé vragen te stellen. De definitieve selectie reserveert budget. Betaal het pakket en koppel de juiste bestelling.',
+        'Lever via Aanvragen. Archiveer de gesloten campagne zodra alle bestellingen zijn afgehandeld. Openstaande voorstellen worden dan afgewezen.',
+      ],
+      hint: 'Controleer de betaling in de studio voordat je begint. Je kunt een verdachte campagne melden op de campagnepagina.',
+      action: 'Samenwerkingen openen',
+    },
     sponsoring: {
       title: 'Sponsoring en mediakit instellen',
       intro: 'Kies wat merken kunnen zien en boeken.',

@@ -245,6 +245,20 @@ export const helpDe = {
       hint: 'Bei einem Community-Ziel zählt jede vollständig gespeicherte Liste einmal. Notizen und Termine bleiben privat.',
       action: 'Fan-Pass öffnen',
     },
+    marktplatz: {
+      title: 'Kampagnen ausschreiben und sich bewerben',
+      intro:
+        'Im Marken-Marktplatz finden sich Marken und Creator. Im Konto verwaltest du deine Kooperationen.',
+      steps: [
+        'Öffne «Kooperationen» und wähle «Kampagne erstellen». Beschreibe Zielgruppe, Inhalte, Termine und Nutzungsrechte. Wähle Gesamtbudget, Währung und Bewerbungsfrist. Speichere den Entwurf.',
+        'Prüfe die Vorschau. Bestätige, dass du die Marke vertreten darfst, und veröffentliche die Kampagne. Ihr Briefing bleibt danach unverändert. Teile den Link oder beende die Bewerbungsphase vorzeitig.',
+        'Als Creator öffnest du im Marktplatz ein Briefing und wählst «Jetzt bewerben». Nutze ein buchbares Paket aus deinem öffentlichen Media-Kit in der passenden Währung. Die Marke sieht deine Idee und den Paketpreis.',
+        'Als Marke kannst du Bewerbungen in die engere Auswahl nehmen und privat Rückfragen stellen. «Auswählen» reserviert Budget. Öffne «Buchung und Rückfragen», prüfe das Paket an der Kasse und verknüpfe nach der Zahlung den passenden Auftrag.',
+        'Die Lieferung läuft über «Anfragen». Sobald die Aufträge erledigt sind, kannst du die geschlossene Kampagne archivieren. Offene Bewerbungen werden dabei abgelehnt.',
+      ],
+      hint: 'Eine Zusage allein ist keine Zahlung. Prüfe den Auftrag im Studio, bevor du loslegst. Verdächtige Ausschreibungen kannst du direkt im Briefing melden.',
+      action: 'Kooperationen öffnen',
+    },
     sponsoring: {
       title: 'Sponsoring und Media-Kit einrichten',
       intro: 'Entscheide selbst, was Marken sehen und buchen können.',

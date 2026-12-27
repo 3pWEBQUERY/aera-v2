@@ -30,6 +30,34 @@ Externe Verzeichnisse können den öffentlichen Katalog über [GET /v1/sponsorin
 - **Suche** mit `currency` (CHF, EUR oder USD), `max_minor` in Rappen oder Cent, `days` (1–30), `field` für die Branche, `q` für den Suchtext und `order` (price oder time). `page` beginnt bei 1. Eine Seite enthält bis zu 18 Einträge in `items`. `more` zeigt an, ob es weitere Treffer gibt.
 - **Plan** mit dem einzigen Parameter `plan`. Er enthält bis zu acht durch Komma getrennte Paare aus Paket-UUID und Währung, etwa `823876d6-d10e-44c2-82ae-228359c5dfcf:CHF`. Jede Paket-ID darf einmal vorkommen. Die Antwort enthält die weiterhin buchbaren Positionen in Auswahlreihenfolge.
 
+## Marken-Marktplatz
+
+Unter [Kampagnen](https://sponsoring.ovateo.com/kampagnen) können Besucher nach Marke oder Stichwort, Branche, Währung und freiem Budget suchen. Die Frist gilt bis zum Ende des gewählten Tages in UTC. Ein Kampagnenlink enthält die ID der Ausschreibung. Die Plattform prüft den Kontozugang. Die Berechtigung, für eine Marke zu handeln, bestätigt das ausschreibende Konto selbst.
+
+### Ausschreiben
+
+Öffne [Kooperationen](https://ovateo.com/kooperationen) im persönlichen Konto. Erstelle einen Entwurf mit Budget und Nutzungsrechten, prüfe ihn und veröffentliche die Ausschreibung. Die Inhalte bleiben danach unverändert. **Bewerbungsphase beenden** entfernt die Kampagne aus dem Verzeichnis. Das passiert bei Fristablauf auch automatisch. Bereits eingereichte Vorschläge bleiben für die Beteiligten zugänglich.
+
+### Bewerben und auswählen
+
+Für eine Bewerbung brauchst du ein eigenes öffentliches Media-Kit mit einem buchbaren Paket. Die Währung muss stimmen und der Preis ins freie Budget passen. Mit deiner Idee erhält die Marke eine Momentaufnahme von Paketname, Preis und Lieferfrist. Pro Kampagne und Creator ist eine Bewerbung möglich. **Zurückziehen** beendet sie endgültig.
+
+Über **In die engere Auswahl** können beide Seiten Rückfragen in der Bewerbung klären. Die Nachrichten bleiben im Bereich **Kooperationen**. Ein Punkt im Konto und die Kennzeichnung **Neu** zeigen neue Bewerbungen, Nachrichten und Entscheidungen an. Mit **Als gelesen markieren** entfernst du den Hinweis für deinen eigenen Zugang. **Auswählen** reserviert den Betrag im Plan. Mehrere Zusagen sind möglich. Die Auswahl zieht kein Geld ein. Eine Absage oder ein Rückzug vor der Zuordnung gibt den Planbetrag wieder frei.
+
+### Bezahlung und Lieferung
+
+Die Marke öffnet **Buchung und Rückfragen** und nutzt die bestehende Kasse. Kehre nach der Zahlung zur Bewerbung zurück und wähle **Zahlung erneut prüfen**. Prüfe den verlinkten Auftrag und ordne ihn einmalig zu. Nur eine bezahlte Anfrage desselben Kontos an denselben Creator kommt infrage. Sie muss nach der Auswahl erstellt worden sein und Paket, Titel, Lieferfrist, Währung und Preis müssen übereinstimmen. Bei Änderungen am Angebot klären die Beteiligten die Bedingungen vor der Buchung.
+
+Der Auftrag in **Anfragen** ist für Lieferung, Frist und Rückerstattung massgebend. Ein Rückzug auf dem Marktplatz storniert keinen Kauf. Die Budgetübersicht bildet die ursprünglichen Zuordnungen ab. Um eine geschlossene Kampagne zu archivieren, müssen alle Zusagen und laufenden Aufträge geklärt sein. Verbleibende Bewerbungen werden beim Archivieren abgelehnt.
+
+### Moderation und Schnittstellen
+
+Angemeldete Personen melden offene Ausschreibungen über das Briefing. Moderation und Administration können im persönlichen Konto mit zweitem Faktor unter **Kooperationen → Meldungen** die Meldung schliessen oder die Ausschreibung ausblenden. Die Moderationsansicht enthält das Briefing und die Gründe der Meldungen. Bewerbungen und Rückfragen sind den Beteiligten vorbehalten.
+
+- `GET /v1/sponsoring/campaigns` liefert zwölf offene Angebote je Seite. Mit `id` allein rufst du das öffentliche Briefing ab. Der Filter `minimum` verwendet Rappen oder Cent und benötigt `currency`.
+- `GET /v1/me/partnerships` liefert die persönliche Übersicht. Nutze `campaign` für die Details und `thread` für die Rückfragen einer Bewerbung.
+- `POST /v1/sponsoring/manage` benötigt Sitzung und CSRF-Token. Die möglichen Aktionen beschreibt [OpenAPI](spec/openapi.yaml). Gespeicherte Revisionen schützen vor doppelten Entscheidungen. Bei Konflikten den Stand neu laden.
+
 ## Leseschnittstelle für externe Anwendungen
 
 Unter **Entwicklerzugänge** pro Anwendung einen eigenen Zugang anlegen, höchstens zwölf je Seite. Den einmalig angezeigten Schlüssel in der Laufzeitumgebung der Anwendung hinterlegen. Schlüssel gehören weder in die URL noch in öffentliche Webseiten, Repositorys, Bildschirmaufnahmen oder Protokolle.

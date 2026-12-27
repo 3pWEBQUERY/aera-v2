@@ -37,10 +37,10 @@ export async function findPackages(db: DbLike, query: z.infer<typeof packageQuer
     join payout_accounts a on a.creator_id=c.id and a.payouts_enabled
     join request_types r on r.creator_id=c.id and r.id=any(e.package_ids) and r.status='published'
     join request_type_prices p on p.creator_id=c.id and p.request_type_id=r.id
-    where e.listed and (u.birth_date is null or u.birth_date <= (now() at time zone 'UTC')::date - interval '18 years')
+    where e.listed and u.status='active' and (u.birth_date is null or u.birth_date <= (now() at time zone 'UTC')::date - interval '18 years')
       and not exists(select 1 from deletion_requests d where d.user_id=u.id and d.status='scheduled')
       and ${Prisma.join(filters, ' and ')}
-    order by ${by},r.id limit 19 offset ${offset}`);
+    order by ${by},r.id limit 20 offset ${offset}`);
   if ('plan' in query) {
     const lookup = new Map(rows.map((row) => [row.id, row]));
     return { items: query.plan.flatMap((p) => lookup.get(p.id) ?? []), more: false };

@@ -94,7 +94,7 @@ export async function proxy(request: NextRequest) {
   const main = new URL(webOrigin());
   // Nur das öffentliche HTML-Widget darf von einer fremden Website eingebettet werden.
   if (sponsor && /^\/einbetten\/[a-z0-9-]{3,40}$/.test(pathname)) return NextResponse.next();
-  const market = sponsor && (pathname === '/pakete' || pathname === '/plan');
+  const market = sponsor && (pathname === '/pakete' || pathname === '/plan' || pathname === '/kampagnen');
   const kit = sponsor && pathname.match(/^\/kit\/([a-z0-9-]{1,40})$/);
   const directory = new URL(sponsoringUrl(webOrigin()));
   if (

@@ -836,6 +836,7 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
       planned_on: null,
     },
     removeGuide: { id: ids.episode_id, revision: 1 },
+    managePartnership: { action: 'close', campaign: ids.episode_id, revision: 1 },
     ecosystemSetup: {
       revision: 0,
       listed: false,

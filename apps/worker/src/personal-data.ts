@@ -50,6 +50,13 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from discord_members m join discord_servers s on s.creator_id = m.creator_id join creators c on c.id = m.creator_id where m.user_id = ${user}`,
     fan_pass: Prisma.sql`select p.episode_id,p.done,p.servings,p.planned_on,p.note,p.completed_at,p.updated_at
       from episode_progress p where p.user_id = ${user}`,
+    markenkampagnen: Prisma.sql`select id,brand,title,field,brief,deliverables,rights,currency,budget,deadline,state,created_at,updated_at from brand_campaigns where user_id=${user}`,
+    bewerbungen: Prisma.sql`select p.id,p.campaign_id,p.pitch,p.package_title,p.amount,b.currency,p.state,p.created_at,p.updated_at
+      from brand_proposals p join creators c on c.id=p.creator_id join brand_campaigns b on b.id=p.campaign_id where c.owner_user_id=${user}`,
+    kooperationsnachrichten: Prisma.sql`select n.proposal_id,n.body,n.created_at from brand_notes n join brand_proposals p on n.proposal_id=p.id
+      join brand_campaigns b on p.campaign_id=b.id join creators c on p.creator_id=c.id
+      where (n.from_brand and b.user_id=${user}) or (not n.from_brand and c.owner_user_id=${user})`,
+    kampagnenmeldungen: Prisma.sql`select campaign_id,reason,created_at from brand_reports where user_id=${user}`,
     erweiterungen: Prisma.sql`select a.name, a.scopes, a.created_at, a.last_used_at
       from creator_apps a join creators c on a.creator_id=c.id where c.owner_user_id = ${user}`,
     benachrichtigungen: Prisma.sql`select c.name as creator, n.kind, n.email_enabled, n.push_enabled, n.updated_at

@@ -57,6 +57,7 @@ export function helpContent(t: Messages['help']) {
       { slug: 'sammlung', path: '/studio/sammlungen', ...t.articles['sammlung'] },
     ]),
     topic('angebote', t.topics['angebote'], 'memberships', 'Creator', [
+      { slug: 'marktplatz', path: '/kooperationen', ...t.articles['marktplatz'] },
       { slug: 'sponsoring', path: '/studio/erweiterungen?bereich=sponsoring', ...t.articles['sponsoring'] },
       { slug: 'mitgliedschaft', path: '/studio/angebote', ...t.articles['mitgliedschaft'] },
       { slug: 'probezeit', path: '/studio/angebote', ...t.articles['probezeit'] },
@@ -141,6 +142,7 @@ export function helpContent(t: Messages['help']) {
             article.hint,
             article.video ? [t.guides.title, t.guides.nav, t.guides.keywords].join(' ') : '',
             article.slug === 'erweiterungen' ? 'API developer extensions' : '',
+            article.slug === 'marktplatz' ? 'Sponsoring brand marketplace collaborations' : '',
             article.slug === 'sponsoring' ? 'sponsoring media kit' : '',
             article.slug === 'zweiter-faktor' ? '2FA MFA' : '',
           ].join(' '),

@@ -16,7 +16,11 @@ import { Budget } from './budget';
 import styles from './ecosystem.module.css';
 import portal from './sponsoring.module.css';
 
-export function marketLink(area: 'pakete' | 'plan', plan: Selection[] = [], compared: string[] = []) {
+export function marketLink(
+  area: 'pakete' | 'plan' | 'kampagnen',
+  plan: Selection[] = [],
+  compared: string[] = [],
+) {
   const target = new URL(sponsoringUrl(webOrigin()));
   if (target.pathname === '/') target.pathname = '/' + area;
   else target.searchParams.set('bereich', area);

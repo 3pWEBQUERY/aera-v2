@@ -24,6 +24,7 @@ const VISITOR = [
   '/warteliste',
 ];
 const FAN = [
+  '/kooperationen',
   '/fan-pass',
   '/anfragen',
   '/bestellungen',
@@ -255,6 +256,10 @@ test('zeigt alle Seiten im Studio gleich breit wie das Postfach', async ({ page,
     // Die Bestellliste ersetzt beim Laden den Platzhalter, der dann keine Breite mehr hat.
     if (path === '/studio/bestellungen') {
       await expect(page.getByRole('combobox', { name: 'Status' })).toBeVisible();
+    }
+    // Auch beim Versand wird der Platzhalter durch ein nachgeladenes Formular ersetzt.
+    if (path === '/studio/versand') {
+      await expect(page.locator('main form.shipping-setup')).toBeVisible();
     }
     // Alles unter der Überschrift; einzelne Reiter und Hinweise dürfen schmaler sein.
     const content = page.locator('main > :not(.heading)');

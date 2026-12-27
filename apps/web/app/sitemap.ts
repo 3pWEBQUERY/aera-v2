@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const url = new URL(sponsoringUrl(webOrigin()));
   if (url.pathname === '/' && (await headers()).get('host') === url.host)
-    return [{ url: url.href }, { url: url.origin + '/pakete' }];
+    return [{ url: url.href }, { url: url.origin + '/pakete' }, { url: url.origin + '/kampagnen' }];
   return ['', 'entdecken', 'registrieren', ...LEGAL_PAGES].map((path) => ({
     url: `${webOrigin()}/${path}`,
   }));

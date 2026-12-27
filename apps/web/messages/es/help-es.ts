@@ -243,6 +243,19 @@ export const helpEs = {
       hint: 'Cada lista completada y guardada cuenta una vez. Las notas y fechas son privadas.',
       action: 'Abrir Fan Pass',
     },
+    marktplatz: {
+      title: 'Publicar una campaña o presentar una propuesta',
+      intro: 'Encuentra colaboradores y gestiona las propuestas desde tu cuenta.',
+      steps: [
+        'Crea una campaña. Indica público, contenidos, fechas, derechos, presupuesto y moneda. Guarda el borrador.',
+        'Revisa las condiciones y confirma que representas a la marca antes de publicar. Las condiciones publicadas son fijas. Puedes cerrar las solicitudes.',
+        'Para participar, abre la campaña y presenta tu idea con un paquete disponible de tu kit de medios público en la moneda solicitada.',
+        'Preselecciona propuestas para hablar en privado. La selección final reserva presupuesto. Paga el paquete y vincula el pedido correspondiente.',
+        'Entrega el trabajo en Solicitudes. Archiva la campaña cerrada cuando terminen los pedidos. Las propuestas pendientes se rechazarán.',
+      ],
+      hint: 'Verifica el pago en el estudio antes de empezar. Puedes denunciar una campaña sospechosa desde su ficha.',
+      action: 'Abrir colaboraciones',
+    },
     sponsoring: {
       title: 'Configurar patrocinios y el kit de prensa',
       intro: 'Elige qué pueden ver y reservar las marcas.',

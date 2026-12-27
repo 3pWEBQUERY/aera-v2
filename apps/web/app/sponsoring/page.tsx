@@ -1,3 +1,5 @@
+import { brandUrl } from '@aera/core/market';
+import { MarketBoard } from '@/components/ecosystem/board';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { creatorUrl, sponsoringUrl } from '@aera/core/page';
@@ -20,26 +22,44 @@ export async function generateMetadata({ searchParams }: { searchParams: SearchP
   const params = await searchParams;
   const handle = typeof params.creator === 'string' && isHandle(params.creator) ? params.creator : undefined;
   const de = (await getLocale()) === 'de';
-  const section = params.bereich === 'plan' ? 'plan' : params.bereich === 'pakete' ? 'pakete' : null;
+  const section =
+    params.bereich === 'kampagnen'
+      ? 'kampagnen'
+      : params.bereich === 'plan'
+        ? 'plan'
+        : params.bereich === 'pakete'
+          ? 'pakete'
+          : null;
   const title =
-    section === 'plan'
+    section === 'kampagnen'
       ? de
-        ? 'Kampagnenplan'
-        : 'Campaign plan'
-      : section === 'pakete'
+        ? 'Marken-Marktplatz'
+        : 'Brand marketplace'
+      : section === 'plan'
         ? de
-          ? 'Sponsoring-Pakete'
-          : 'Sponsorship packages'
-        : 'Sponsoring';
+          ? 'Kampagnenplan'
+          : 'Campaign plan'
+        : section === 'pakete'
+          ? de
+            ? 'Sponsoring-Pakete'
+            : 'Sponsorship packages'
+          : 'Sponsoring';
   return {
     title: handle ? '@' + handle + ' · Media-Kit' : title,
     description: de
       ? 'Vergleiche Creator, finde passende Sponsoring-Pakete und bereite dein Briefing vor.'
       : 'Compare creators, find sponsorship packages and prepare a campaign brief.',
-    alternates: { canonical: section ? marketLink(section).href : url(handle) },
+    alternates: {
+      canonical: section
+        ? section === 'kampagnen' && typeof params.id === 'string'
+          ? brandUrl(url(), params.id).href
+          : marketLink(section).href
+        : url(handle),
+    },
     ...(section === 'plan' ||
     params.plan ||
     params.waehrung ||
+    params.minimum ||
     params.preis ||
     params.tage ||
     params.sortierung ||
@@ -71,11 +91,13 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
       : [];
   const area = handle
     ? 'kit'
-    : params.bereich === 'pakete'
-      ? 'pakete'
-      : params.bereich === 'plan'
-        ? 'plan'
-        : 'creator';
+    : params.bereich === 'kampagnen'
+      ? 'kampagnen'
+      : params.bereich === 'pakete'
+        ? 'pakete'
+        : params.bereich === 'plan'
+          ? 'plan'
+          : 'creator';
   const planInput = planSchema.safeParse(params.plan);
   const plan = planInput.success ? planInput.data : [];
   const common = { de, plan, compared: selected };
@@ -115,11 +137,11 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   };
   const studio = webOrigin() + '/studio/erweiterungen?bereich=sponsoring';
   const localeLink =
-    area === 'pakete' || area === 'plan'
+    area === 'pakete' || area === 'plan' || area === 'kampagnen'
       ? marketLink(area, plan, selected)
       : new URL(handle ? detail(handle) : list().href);
-  if (area === 'pakete')
-    for (const key of ['q', 'waehrung', 'preis', 'tage', 'sortierung', 'branche', 'seite']) {
+  if (area === 'pakete' || area === 'kampagnen')
+    for (const key of ['q', 'id', 'minimum', 'waehrung', 'preis', 'tage', 'sortierung', 'branche', 'seite']) {
       const value = params[key];
       if (typeof value === 'string') localeLink.searchParams.set(key, value);
     }
@@ -154,7 +176,14 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           >
             {de ? 'Kampagnenplan' : 'Campaign plan'} <span>{plan.length}</span>
           </a>
+          <a
+            href={marketLink('kampagnen', plan, selected).href}
+            aria-current={area === 'kampagnen' ? 'page' : undefined}
+          >
+            {de ? 'Marktplatz' : 'Marketplace'}
+          </a>
         </nav>
+        {area === 'kampagnen' && <MarketBoard {...common} params={params} types={types} />}
         {area === 'pakete' && <Catalogue {...common} params={params} types={types} detail={detail} />}
         {area === 'plan' && (
           <Campaign {...common} badPlan={!!params.plan && !planInput.success} detail={detail} />
@@ -429,10 +458,16 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
             </section>
           </>
         )}
-        <Brief de={de} />
+        {area !== 'kampagnen' && <Brief de={de} />}
         <footer className={portal.foot}>
           <a href={webOrigin()}>Ovateo ↗</a>
-          <a href={webOrigin() + '/hilfe/artikel/sponsoring'}>{de ? 'Hilfe' : 'Help'}</a>
+          <a
+            href={
+              webOrigin() + (area === 'kampagnen' ? '/hilfe/artikel/marktplatz' : '/hilfe/artikel/sponsoring')
+            }
+          >
+            {de ? 'Hilfe' : 'Help'}
+          </a>
           <a href={webOrigin() + '/impressum'}>{de ? 'Impressum' : 'Legal notice'}</a>
           <a href={webOrigin() + '/datenschutz'}>{de ? 'Datenschutz' : 'Privacy'}</a>
         </footer>

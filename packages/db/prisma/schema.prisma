@@ -353,6 +353,7 @@ model creators {
   booking_settings                                                     booking_settings?
   booking_types                                                        booking_types[]
   bookings                                                             bookings[]
+  brand_proposals                                                      brand_proposals[]
   broadcasts                                                           broadcasts[]
   bundle_partners                                                      bundle_partners[]
   bundles                                                              bundles[]
@@ -2200,6 +2201,8 @@ model users {
   color_mode                                                             String                    @default("auto")
   automation_runs                                                        automation_runs[]
   bookings                                                               bookings[]
+  brand_campaigns                                                        brand_campaigns[]
+  brand_reports                                                          brand_reports[]
   broadcasts                                                             broadcasts[]
   bundle_partners                                                        bundle_partners[]
   certificates                                                           certificates[]
@@ -3460,30 +3463,31 @@ model request_types {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model requests {
-  id                   String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id           String        @db.Uuid
-  user_id              String        @db.Uuid
-  order_id             String        @unique @db.Uuid
-  request_type_id      String        @db.Uuid
-  conversation_id      String        @db.Uuid
+  id                   String           @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id           String           @db.Uuid
+  user_id              String           @db.Uuid
+  order_id             String           @unique @db.Uuid
+  request_type_id      String           @db.Uuid
+  conversation_id      String           @db.Uuid
   kind                 String
   title                String
-  answers              Json          @default("[]")
-  delivery_days        Int           @db.SmallInt
-  status               String        @default("awaiting_payment")
-  decide_by            DateTime?     @db.Timestamptz(6)
-  due_at               DateTime?     @db.Timestamptz(6)
+  answers              Json             @default("[]")
+  delivery_days        Int              @db.SmallInt
+  status               String           @default("awaiting_payment")
+  decide_by            DateTime?        @db.Timestamptz(6)
+  due_at               DateTime?        @db.Timestamptz(6)
   note                 String?
-  delivered_message_id String?       @unique @db.Uuid
-  reminded_at          DateTime?     @db.Timestamptz(6)
-  closed_at            DateTime?     @db.Timestamptz(6)
-  created_at           DateTime      @default(now()) @db.Timestamptz(6)
-  conversations        conversations @relation(fields: [conversation_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  creators             creators      @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  orders               orders        @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
-  request_types        request_types @relation(fields: [creator_id, request_type_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
-  messages             messages?     @relation(fields: [delivered_message_id], references: [id], onUpdate: NoAction)
-  users                users         @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  delivered_message_id String?          @unique @db.Uuid
+  reminded_at          DateTime?        @db.Timestamptz(6)
+  closed_at            DateTime?        @db.Timestamptz(6)
+  created_at           DateTime         @default(now()) @db.Timestamptz(6)
+  brand_proposals      brand_proposals?
+  conversations        conversations    @relation(fields: [conversation_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators             creators         @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders               orders           @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  request_types        request_types    @relation(fields: [creator_id, request_type_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  messages             messages?        @relation(fields: [delivered_message_id], references: [id], onUpdate: NoAction)
+  users                users            @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([creator_id, order_id], map: "requests_creator_id_order_id_idx")
   @@index([conversation_id])
@@ -4834,4 +4838,77 @@ model episode_progress {
   @@id([user_id, episode_id])
   @@index([episode_id, guide, completed_at])
   @@index([user_id, updated_at])
+}
+
+model brand_campaigns {
+  id              String            @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  user_id         String            @db.Uuid
+  brand           String
+  title           String
+  field           String
+  brief           String
+  deliverables    String
+  rights          String
+  currency        String
+  budget          Int
+  deadline        DateTime          @db.Date
+  state           String            @default("draft")
+  revision        Int               @default(1)
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime          @default(now()) @db.Timestamptz(6)
+  users           users             @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  brand_proposals brand_proposals[]
+  brand_reports   brand_reports[]
+
+  @@index([user_id, updated_at])
+  @@index([state, deadline, id])
+}
+
+model brand_proposals {
+  id              String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  campaign_id     String          @db.Uuid
+  creator_id      String          @db.Uuid
+  package_id      String          @db.Uuid
+  package_title   String
+  days            Int
+  amount          Int
+  pitch           String
+  state           String          @default("submitted")
+  revision        Int             @default(1)
+  new_for_brand   Boolean         @default(true)
+  new_for_creator Boolean         @default(false)
+  selected_at     DateTime?       @db.Timestamptz(6)
+  request_id      String?         @unique @db.Uuid
+  created_at      DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime        @default(now()) @db.Timestamptz(6)
+  brand_notes     brand_notes[]
+  brand_campaigns brand_campaigns @relation(fields: [campaign_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  creators        creators        @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  requests        requests?       @relation(fields: [request_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([campaign_id, creator_id])
+  @@index([creator_id, updated_at])
+}
+
+model brand_notes {
+  id              String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  proposal_id     String          @db.Uuid
+  from_brand      Boolean
+  body            String
+  created_at      DateTime        @default(now()) @db.Timestamptz(6)
+  brand_proposals brand_proposals @relation(fields: [proposal_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([proposal_id, id])
+}
+
+model brand_reports {
+  campaign_id     String          @db.Uuid
+  user_id         String          @db.Uuid
+  reason          String
+  created_at      DateTime        @default(now()) @db.Timestamptz(6)
+  reviewed_at     DateTime?       @db.Timestamptz(6)
+  brand_campaigns brand_campaigns @relation(fields: [campaign_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users           users           @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([campaign_id, user_id])
 }

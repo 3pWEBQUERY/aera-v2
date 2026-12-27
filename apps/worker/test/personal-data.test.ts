@@ -196,3 +196,61 @@ it('bestätigt den Antrag auf Löschung mit dem Datum', async () => {
   expect(await sendDeletionEmail(deps(), { id })).toBe('sent');
   expect(sent.at(-1)!.text).toMatch(/Das Team von Ovateo löscht dein Konto am \d+/);
 });
+
+it('exportiert im Marktplatz nur eigene Beiträge und entfernt private Verläufe bei der Kontolöschung', async () => {
+  const owner = await db.users.create({ data: { email: 'studio-markt@example.test' } });
+  const buyer = await db.users.create({ data: { email: 'marke@example.test' } });
+  const c = await db.creators.create({
+    data: { owner_user_id: owner.id, handle: 'markt-studio', name: 'Studio', status: 'published' },
+  });
+  const campaign = await db.brand_campaigns.create({
+    data: {
+      user_id: buyer.id,
+      brand: 'Lago',
+      title: 'Frühling',
+      field: 'video',
+      brief: 'Briefing für Lago',
+      deliverables: 'Film',
+      rights: 'Web',
+      currency: 'CHF',
+      budget: 50000,
+      deadline: new Date(),
+      state: 'open',
+    },
+  });
+  const p = await db.brand_proposals.create({
+    data: {
+      creator_id: c.id,
+      campaign_id: campaign.id,
+      package_id: randomUUID(),
+      package_title: 'Video',
+      amount: 40000,
+      days: 7,
+      pitch: 'Idee des Creators',
+      state: 'shortlisted',
+    },
+  });
+  await db.brand_notes.createMany({
+    data: [
+      { proposal_id: p.id, from_brand: true, body: 'Frage der Marke' },
+      { proposal_id: p.id, from_brand: false, body: 'Antwort des Creators' },
+    ],
+  });
+  const download = async (requested_by: string) => {
+    const { id } = await db.export_jobs.create({ data: { requested_by, kind: 'personal_data' } });
+    expect(await exportPersonalData(deps(), { id })).toBe('ready');
+    return files.get(`exports/${id}.json`)!.toString();
+  };
+  const brand = await download(buyer.id);
+  expect(brand).toContain('Frage der Marke');
+  expect(brand).not.toMatch(/Antwort des Creators|Idee des Creators/);
+  const creator = await download(owner.id);
+  expect(creator).toContain('Antwort des Creators');
+  expect(creator).toContain('Idee des Creators');
+  expect(creator).not.toContain('Frage der Marke');
+  await db.$transaction((tx) => anonymizeAccount(tx, owner.id));
+  expect(await db.brand_notes.count({ where: { proposal_id: p.id } })).toBe(0);
+  expect(await db.brand_proposals.count({ where: { id: p.id } })).toBe(0);
+  await db.$transaction((tx) => anonymizeAccount(tx, buyer.id));
+  expect(await db.brand_campaigns.count({ where: { id: campaign.id } })).toBe(0);
+}, 30000);

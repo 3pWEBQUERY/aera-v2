@@ -1,3 +1,4 @@
+import { signInStaff } from './staff';
 import { defaults } from '@aera/core/ecosystem';
 import { wire } from './direct';
 import { randomUUID } from 'node:crypto';
@@ -409,4 +410,163 @@ it('prüft Katalog und Kampagnenpläne mit aktuellen Preisen, Lieferzeiten und F
   await h.db.payout_accounts.update({ where: { creator_id: c.id }, data: { payouts_enabled: false } });
   expect(await search(plan)).toEqual([]);
   expect(await search(market)).toEqual([]);
+});
+
+const manage = (account: Client, body: object) => account.request('POST', '/v1/sponsoring/manage', body);
+const board = (account: Client, q = '') => account.request('GET', '/v1/sponsoring/campaigns' + q);
+const desk = (account: Client, id: string, thread = '') =>
+  account.request('GET', '/v1/me/partnerships?campaign=' + id + (thread ? '&thread=' + thread : ''));
+const listing = (title: string) => ({
+  brand: 'Lago',
+  title,
+  brief: 'Wir suchen ein Video über den Frühling im Tessin.',
+  deliverables: 'Ein kurzes Video',
+  rights: 'Nur organisch, 30 Tage',
+  budget: 6500,
+  currency: 'CHF',
+  field: 'video',
+  deadline: new Date(Date.now() + 86400000 * 7).toISOString().slice(0, 10),
+});
+async function launch(f: Client, title: string) {
+  const draft = await manage(f, { action: 'save', prior: null, data: listing(title) });
+  expect(draft.statusCode, draft.body).toBe(200);
+  const campaign = draft.json().id;
+  expect((await board(f, '?id=' + campaign)).statusCode).toBe(404);
+  const res = await manage(f, { action: 'publish', campaign, revision: 1, authorized: true });
+  expect(res.statusCode, res.body).toBe(200);
+  return campaign as string;
+}
+async function candidate(c: Creator, campaign: string) {
+  const o = await offer(c);
+  const setup = await c.request('PUT', '/v1/ecosystem/setup', {
+    ...defaults,
+    listed: true,
+    package_ids: [o.id],
+    pitch: 'Video aus Lugano',
+  });
+  expect(setup.statusCode, setup.body).toBe(200);
+  const details = await desk(c, campaign);
+  expect(details.json().offers).toHaveLength(1);
+  return {
+    action: 'apply',
+    campaign,
+    ...details.json().offers[0],
+    pitch: 'Meine private Idee am See für das Video von ' + c.handle,
+  };
+}
+it('trennt Bewerbungen und Rückfragen, sperrt Fristen und reserviert bei zwei gleichzeitigen Zusagen nur verfügbares Budget', async () => {
+  const f = await fan(),
+    a = await creator(),
+    b = await creator(),
+    outsider = await fan();
+  const campaign = await launch(f, 'Sommer Tessin');
+  const listingResult = await board(outsider, '?currency=CHF&minimum=6000&q=Sommer&field=video');
+  expect(listingResult.statusCode, listingResult.body).toBe(200);
+  expect(listingResult.json().items[0]).toMatchObject({ id: campaign, available: 6500 });
+  expect((await manage(outsider, { action: 'close', campaign, revision: 2 })).statusCode).toBe(404);
+  const one = await candidate(a, campaign),
+    two = await candidate(b, campaign);
+  expect((await manage(a, { ...one, amount: 1 })).statusCode).toBe(409);
+  expect((await manage(a, { ...one, package_id: two.package_id })).statusCode).toBe(409);
+  expect((await manage(a, one)).statusCode).toBe(200);
+  expect((await manage(a, one)).statusCode).toBe(409);
+  expect((await manage(b, two)).statusCode).toBe(200);
+  expect((await desk(outsider, campaign)).json().proposals).toEqual([]);
+  expect((await desk(b, campaign)).body).not.toContain(one.pitch);
+  const ids = (await desk(f, campaign)).json().proposals.map((p: { id: string }) => p.id) as string[];
+  expect(ids).toHaveLength(2);
+  const choice = (proposal: string) => ({ proposal, campaign, action: 'select', revision: 1 });
+  const results = await Promise.all(ids.map((id) => manage(f, choice(id))));
+  expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+  const selected = ids[results.findIndex((r) => r.statusCode === 200)]!;
+  const pick = { proposal: selected, campaign, revision: 2 };
+  expect((await manage(f, { ...pick, action: 'note', body: 'Vertrauliche Rückfrage' })).statusCode).toBe(200);
+  expect((await desk(outsider, campaign, selected)).body).not.toContain('Vertrauliche');
+  const shared = await board(f, '?id=' + campaign);
+  expect(shared.json().items[0].available).toBe(2500);
+  expect(shared.body).not.toMatch(/Vertrauliche|user_id|private Idee|creator_id/);
+  expect((await manage(f, { ...pick, action: 'decline' })).statusCode).toBe(409);
+  expect((await manage(f, { ...pick, action: 'decline', revision: 3 })).statusCode).toBe(200);
+  expect(
+    (await manage(outsider, { action: 'report', campaign, reason: 'Prüft bitte die Rechte' })).statusCode,
+  ).toBe(200);
+  expect((await manage(outsider, { action: 'hide', campaign, revision: 2 })).statusCode).toBe(404);
+  await h.db.brand_campaigns.update({ where: { id: campaign }, data: { deadline: new Date('2020-01-01') } });
+  expect((await board(f, '?id=' + campaign)).statusCode).toBe(404);
+  expect((await desk(outsider, campaign)).statusCode).toBe(404);
+  expect((await manage(f, { campaign, action: 'archive', revision: 2 })).statusCode).toBe(200);
+  expect((await desk(a, campaign)).json().proposals[0].state).toBe('declined');
+});
+it('ordnet nur eine passende bezahlte Anfrage zu und folgt dem tatsächlichen Auftrag', async () => {
+  const f = await fan(),
+    c = await creator(),
+    stranger = await fan();
+  const campaign = await launch(f, 'Wochenende in Bern');
+  const input = await candidate(c, campaign);
+  expect((await manage(c, input)).statusCode).toBe(200);
+  const proposal = (await desk(c, campaign)).json().proposals[0].id;
+  const pair = { campaign, proposal };
+  const activity = async (person: Client) =>
+    (await person.request('GET', '/v1/me/partnerships/activity')).json();
+  expect(await activity(f)).toEqual({ brand: true, creator: false });
+  expect(await activity(stranger)).toEqual({ brand: false, creator: false });
+  expect((await manage(stranger, { ...pair, revision: 1, action: 'read' })).statusCode).toBe(404);
+  expect((await manage(f, { ...pair, revision: 1, action: 'read' })).statusCode).toBe(200);
+  expect(await activity(f)).toEqual({ brand: false, creator: false });
+  expect((await manage(f, { ...pair, revision: 1, action: 'shortlist' })).statusCode).toBe(200);
+  expect((await manage(c, { ...pair, revision: 1, action: 'read' })).statusCode).toBe(409);
+  expect(await activity(c)).toEqual({ brand: false, creator: true });
+  await h.db.request_type_prices.updateMany({
+    where: { request_type_id: input.package_id },
+    data: { amount_minor: 4100 },
+  });
+  const select = { ...pair, revision: 2, action: 'select' };
+  expect((await manage(f, select)).statusCode).toBe(409);
+  await h.db.request_type_prices.updateMany({
+    where: { request_type_id: input.package_id },
+    data: { amount_minor: 4000 },
+  });
+  expect((await manage(f, select)).statusCode).toBe(200);
+  const created = await buy(f, c, input.package_id);
+  expect(created.statusCode, created.body).toBe(201);
+  const order_id = created.json().order_id;
+  const request = (await h.db.requests.findUniqueOrThrow({ where: { order_id } })).id;
+  const link = { ...pair, action: 'link', revision: 3, request };
+  expect((await manage(f, link)).statusCode).toBe(404);
+  await pay(order_id);
+  expect((await manage(stranger, link)).statusCode).toBe(404);
+  expect((await manage(c, link)).statusCode).toBe(404);
+  expect((await desk(f, campaign, proposal)).json().proposals[0].candidates[0].id).toBe(request);
+  const linked = await manage(f, link);
+  expect(linked.statusCode, linked.body).toBe(200);
+  expect((await manage(c, { ...pair, revision: 4, action: 'withdraw' })).statusCode).toBe(409);
+  expect((await desk(c, campaign)).json().proposals[0].order).toMatchObject({ id: request, state: 'open' });
+  expect((await manage(f, { action: 'close', revision: 2, campaign })).statusCode).toBe(200);
+  expect((await manage(f, { action: 'archive', revision: 3, campaign })).statusCode).toBe(409);
+  expect((await c.request('POST', '/v1/requests/' + request + '/accept', {})).statusCode).toBe(200);
+  expect((await desk(f, campaign)).json().proposals[0].order.state).toBe('accepted');
+});
+
+it('beschränkt die Prüfung von Kampagnen auf Moderation mit zweitem Faktor und lässt Bewerbungen privat', async () => {
+  const brand = await creator(),
+    c = await creator(),
+    reporter = await fan();
+  const staff = await signInStaff(h, 'moderator');
+  const campaign = await launch(brand, 'Meldung aus Bern');
+  const application = await candidate(c, campaign);
+  expect((await manage(brand, application)).statusCode).toBe(404);
+  expect((await manage(c, application)).statusCode).toBe(200);
+  const report = { action: 'report', campaign, reason: 'Bitte den Markennamen prüfen' };
+  expect((await manage(reporter, report)).statusCode).toBe(200);
+  expect((await manage(reporter, report)).statusCode).toBe(409);
+  const path = '/v1/me/partnerships?tab=review';
+  expect((await brand.request('GET', path)).statusCode).toBe(404);
+  const inbox = await staff.request('GET', path);
+  expect(inbox.statusCode, inbox.body).toBe(200);
+  expect(inbox.body).toContain(report.reason);
+  expect(inbox.body).not.toContain(application.pitch);
+  expect((await manage(staff, { action: 'hide', campaign, revision: 2 })).statusCode).toBe(200);
+  expect((await board(reporter, '?id=' + campaign)).statusCode).toBe(404);
+  expect((await desk(c, campaign)).json().proposals[0].state).toBe('declined');
+  expect((await staff.request('GET', path)).body).not.toContain(report.reason);
 });

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { imagePath } from '@/lib/images';
 import { unreadPath, hasUnread, type InboxPage } from '@/lib/inbox';
 import { MEMBER_HOME } from '@/lib/paths';
-import { getMessages, serverApi } from '@/lib/server';
+import { getLocale, getMessages, marketActivity, serverApi } from '@/lib/server';
 import type { NoticePage } from '@/lib/community';
 import type { User } from '@/lib/types';
 import { BetaBadge } from './beta-badge';
@@ -17,6 +17,7 @@ import { FanUnread } from './inbox/fan-unread';
 
 export type FanView =
   | 'football'
+  | 'partnerships'
   | 'pass'
   | 'home'
   | 'discover'
@@ -40,6 +41,7 @@ const ITEMS: { key: Exclude<FanView, 'notices'>; href: string; icon: IconName }[
   { key: 'memberships', href: '/mitgliedschaften', icon: 'card' },
   { key: 'purchases', href: '/kaeufe', icon: 'receipt' },
   { key: 'requests', href: '/anfragen', icon: 'smile' },
+  { key: 'partnerships', href: '/kooperationen', icon: 'community' },
   { key: 'calls', href: '/calls', icon: 'camera' },
   { key: 'refer', href: '/empfehlen', icon: 'share' },
   { key: 'account', href: '/konto', icon: 'person' },
@@ -75,19 +77,30 @@ export async function FanShell({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const [messages, unread, notices, football] = await Promise.all([
+  const [messages, unread, notices, football, activity] = await Promise.all([
     getMessages(),
     serverApi<InboxPage>(unreadPath('fan')),
     serverApi<NoticePage>('/community-notices?limit=1'),
     serverApi<{ enabled: boolean }>('/fm/index?status=1', 'null'),
+    user.team ? null : marketActivity(),
   ]);
-  const t = { ...messages.library, pass: 'Fan-Pass', football: messages.fm.mine };
+  const t = {
+    ...messages.library,
+    pass: 'Fan-Pass',
+    partnerships: (await getLocale()) === 'de' ? 'Kooperationen' : 'Partnerships',
+    football: messages.fm.mine,
+  };
   const items = ITEMS.filter((i) => i.key !== 'football' || football?.enabled);
   const link = (item: (typeof ITEMS)[number], here = item.key === view) => (
     <Link key={item.key} href={item.href} className="nav-item" aria-current={here ? 'page' : undefined}>
       <Icon name={item.icon} />
       {t[item.key]}
       {isBeta(item.key) && <BetaBadge decorative />}
+      {item.key === 'partnerships' && (activity?.brand || activity?.creator) && (
+        <i className="news">
+          <span className="vh">{messages.inbox.unread}</span>
+        </i>
+      )}
       {item.key === 'inbox' && <FanUnread initial={hasUnread(unread)} />}
     </Link>
   );

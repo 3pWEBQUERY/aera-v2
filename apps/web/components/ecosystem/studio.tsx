@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { scopes, type Scope, type StudioKit, type Setup } from '@aera/core/ecosystem';
+import { brandUrl } from '@aera/core/market';
 import { creatorUrl, sponsoringUrl } from '@aera/core/page';
 import { api, ApiError } from '@/lib/api';
 import { formatPrice } from '@/lib/money';
@@ -305,6 +306,14 @@ export function Ecosystem({
                   ? 'Beschreibe, wen du erreichst und welche Kooperationen zu deinen Inhalten passen.'
                   : 'Describe your audience and the partnerships that fit your work.'}
               </p>
+              <div className={styles.actions}>
+                <a className="btn" href={brandUrl(sponsoringUrl(origin)).href}>
+                  {de ? 'Offene Kampagnen' : 'Open campaigns'} ↗
+                </a>
+                <a className="btn" href="/kooperationen?tab=creator">
+                  {de ? 'Meine Bewerbungen' : 'My applications'}
+                </a>
+              </div>
               <label className={styles.field}>
                 {de ? 'Kurzprofil für Marken' : 'Brand introduction'}
                 <textarea

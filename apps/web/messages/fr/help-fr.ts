@@ -243,6 +243,19 @@ export const helpFr = {
       hint: 'Chaque liste terminée et enregistrée compte une fois. Les notes et les dates restent privées.',
       action: 'Ouvrir le Fan Pass',
     },
+    marktplatz: {
+      title: 'Publier une campagne ou proposer sa candidature',
+      intro: 'Trouvez des partenaires et gérez vos collaborations depuis votre compte.',
+      steps: [
+        'Créez une campagne. Précisez le public, les contenus, les dates, les droits, le budget et la devise. Enregistrez le brouillon.',
+        'Relisez les conditions et confirmez votre mandat avant de publier. Les conditions publiées sont fixes. Vous pouvez clôturer les candidatures.',
+        'Pour postuler, ouvrez une campagne et proposez votre idée avec une offre disponible de votre kit média public, dans la devise demandée.',
+        'Présélectionnez les candidatures pour échanger en privé. La sélection réserve le budget. Réglez la commande puis associez-la à la candidature.',
+        'Livrez via les demandes. Archivez la campagne clôturée après traitement des commandes. Les candidatures en attente seront refusées.',
+      ],
+      hint: 'Vérifiez le paiement dans le studio avant de commencer. Vous pouvez signaler une campagne suspecte depuis son descriptif.',
+      action: 'Voir les collaborations',
+    },
     sponsoring: {
       title: 'Configurer le sponsoring et le kit média',
       intro: 'Choisissez ce que les marques peuvent voir et réserver.',

@@ -242,6 +242,20 @@ export const helpEn = {
       hint: 'Each completed and saved list counts once towards the community goal. Notes and dates stay private.',
       action: 'Open Fan Pass',
     },
+    marktplatz: {
+      title: 'Post a campaign or apply as a creator',
+      intro:
+        'Find partners on the brand marketplace and manage your campaigns and applications from your account.',
+      steps: [
+        'Open Partnerships and choose Create campaign. Add your audience, deliverables, dates, usage rights, budget, currency and deadline. Save a draft.',
+        'Check your brief, confirm you can represent the brand and publish. Published terms are fixed. You can share the link or close applications early.',
+        'As a creator, open a brief and select Apply now. Choose a bookable package in the matching currency from your public media kit. The brand sees your pitch and price.',
+        'As a brand, shortlist pitches and ask questions privately. Select reserves budget. Open Booking and messages, check the package at checkout and link the matching order after payment.',
+        'Deliver through Requests. Archive the closed campaign after outstanding orders are resolved. This declines remaining applications.',
+      ],
+      hint: 'Selection alone is not payment. Check your studio for a paid order before starting. Report suspicious campaigns from the brief.',
+      action: 'Open partnerships',
+    },
     sponsoring: {
       title: 'Set up sponsorships and a media kit',
       intro: 'Choose what brands can see and book.',
