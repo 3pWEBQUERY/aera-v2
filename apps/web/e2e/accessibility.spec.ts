@@ -182,6 +182,7 @@ const ELSEWHERE: Record<string, string> = {
   '/studio/auswertungen/[postId]': 'income.spec.ts',
   '/studio/chat/[id]': 'chat.spec.ts',
   '/studio/forum/[id]': 'forum.spec.ts',
+  '/studio/forum/meldungen': 'forum.spec.ts',
   '/studio/highlights/[id]': 'highlights.spec.ts',
   '/studio/kurse/[courseId]': 'courses.spec.ts',
   '/studio/mitglieder/[userId]': 'members.spec.ts',
