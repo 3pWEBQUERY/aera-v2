@@ -74,8 +74,10 @@ struct CreatorView: View {
           .horizontal, 16)
         switch section {
         case "Serien":
-          EpisodeLinks(handle: original.handle, items: episodes.rows)
-            .padding(.horizontal, 16)
+          // Beiträge und Folgen dürfen dieselbe ID haben. Die Listen brauchen eigene Identitäten.
+          LazyVStack(alignment: .leading, spacing: 16) {
+            EpisodeLinks(handle: original.handle, items: episodes.rows)
+          }.padding(.horizontal, 16)
         case "Angebote": ProfileOffers(profile: profile) { offer = $0 }
         case "Über": ProfileInfo(profile: profile)
         default: postList

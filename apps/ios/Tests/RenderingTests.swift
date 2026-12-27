@@ -138,8 +138,12 @@ import XCTest
             return AnyView(NavigationStack { MemberDetail(url: url, title: title) })
         }
         transport.responses[EpisodeTests.path] = EpisodeTests.sample
+        // Die Folge teilt die ID mit dem Beitrag. Nur ihre eigene Zeile lädt dieses Titelbild.
+        let episodeCover = UUID().uuidString.lowercased()
+        let episodeImage = "/v1/images/\(episodeCover)/display"
+        transport.imageData[episodeImage] = transport.imageData[picture]
         transport.responses["/v1/episodes/index?handle=lina"] = """
-        {"items":[{"id":"\(TestTransport.id)","title":"Zitronenrisotto mit Salbei","field":"cooking","live":true}]}
+        {"items":[{"id":"\(TestTransport.id)","title":"Zitronenrisotto mit Salbei","field":"cooking","live":true,"cover":"\(episodeCover)"}]}
         """
         let cases: [(String, AnyView, String)] = [
             ("Übersicht", AnyView(MemberTabs(api: session.api, shelf: session.shelf)), "/v1/feed?limit=10"),
@@ -188,7 +192,7 @@ import XCTest
             ("Mitteilungen", AnyView(NavigationStack { NoticesView() }), "/v1/community-notices"),
             ("Profil", AnyView(NavigationStack { ProfileView(user: member) }), "/v1/me"),
             ("Serienfolge", try destination("/c/lina/serie/" + TestTransport.id, title: "Folge"), EpisodeTests.path),
-            ("Folgenliste", AnyView(NavigationStack { CreatorView(original: creator, initialSection: "Serien") }), "/v1/episodes/index?handle=lina")
+            ("Folgenliste", AnyView(NavigationStack { CreatorView(original: creator, initialSection: "Serien") }), episodeImage)
         ]
         for (index, page) in cases.enumerated() {
             let controller = UIHostingController(rootView: page.1.memberSurface().environment(session).environment(community).environment(\.scenePhase, .active).tint(.ovateo))
