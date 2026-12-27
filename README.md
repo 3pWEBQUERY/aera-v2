@@ -199,6 +199,8 @@ Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Da
 
 ### Auswertung und Betrieb
 
+Die OBS-Quelle und die Einblendung auf der Creator-Seite rufen das öffentliche Angebot ohne Anmeldedaten ab. Bleibt eine Anfrage fünf Sekunden lang ohne Antwort, verschwindet die Einblendung. Nach drei Sekunden versucht es die Quelle erneut. Du musst OBS dafür nicht neu laden. Bei abweichender Geräteuhr richtet sich der Countdown nach der Serverzeit.
+
 Die Statistik gruppiert bezahlte Käufe nach Angebotslink, Folge, Währung und Live- oder Replay-Aufruf. Sie verwendet die an der Kasse gespeicherten UTM-Parameter und zieht erfolgreiche Erstattungen ab. Bei Mitgliedschaften zählt die erste Zahlung. Bei gemischten Warenkörben ist der Betrag der Bestellung dem angeklickten Angebot zugeordnet. Das ist eine Zuordnung über Links, kein Nachweis für die Wirkung einer Einblendung.
 
 Die Migration `20261228130000_creator_episodes` muss vor dem Einsatz der neuen API eingespielt sein. Für OBS und die Fan-Ansicht wird keine eigene Infrastruktur benötigt. Die bestehende Stripe-Testbeschränkung bleibt bestehen.

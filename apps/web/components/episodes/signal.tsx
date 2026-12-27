@@ -3,7 +3,6 @@ import type { Offer, Signal } from '@aera/core/episodes';
 import { clock } from '@aera/core/episodes';
 import { useEffect, useState } from 'react';
 import { formatPrice } from '@/lib/money';
-import { api } from '@/lib/api';
 import { useLocale } from '../i18n';
 import styles from './episodes.module.css';
 
@@ -52,38 +51,63 @@ export function Price({ offer: o }: { offer: Offer }) {
   );
 }
 
-/** Never leave the last promotion on air after connection loss or expiry. */
+const pollMs = 3000;
+const timeoutMs = 5000;
+
+// OBS und Fans lesen dieselbe öffentliche Einblendung. Auch ein nicht
+// angemeldeter Browser darf sie abrufen und braucht dafür keine Sitzung.
+async function readSignal(handle: string, signal: AbortSignal): Promise<Signal | null> {
+  const started = Date.now();
+  const response = await fetch('/v1/episodes/signal?handle=' + encodeURIComponent(handle), {
+    credentials: 'omit',
+    cache: 'no-store',
+    signal,
+  });
+  if (!response.ok) return null;
+  const { signal: current }: { signal: Signal | null } = await response.json();
+  if (!current?.until) return current;
+
+  // Der Date-Header hat nur Sekundengenauigkeit. Bei grösserer Zeitabweichung
+  // die Restlaufzeit ab Anfragebeginn rechnen, damit eine langsame Antwort
+  // die Aktion nicht verlängert.
+  const server = Date.parse(response.headers.get('date') ?? '');
+  const expires = Date.parse(current.until);
+  if (!Number.isFinite(expires)) return null;
+  const offset = Number.isFinite(server) && Math.abs(started - server) > 1000 ? started - server : 0;
+  const end = expires + offset;
+  return end > Date.now() ? { ...current, until: new Date(end).toISOString() } : null;
+}
+
 export function useSignal(handle: string, enabled = true) {
-  const [signal, setSignal] = useState<Signal | null>(null);
+  const [last, setLast] = useState<{ handle: string; signal: Signal } | null>(null);
   useEffect(() => {
+    setLast(null);
     if (!enabled) return;
     let stop = false;
     let timer: ReturnType<typeof setTimeout>;
-    let stale: ReturnType<typeof setTimeout>;
+    let pending: AbortController | undefined;
     async function update() {
+      const request = new AbortController();
+      pending = request;
+      const timeout = setTimeout(() => request.abort(), timeoutMs);
       try {
-        const next = await api<{ signal: Signal | null }>(
-          'GET',
-          '/episodes/signal?handle=' + encodeURIComponent(handle),
-        );
-        if (!stop) {
-          setSignal(next.signal);
-          clearTimeout(stale);
-          stale = setTimeout(() => setSignal(null), 9000);
-        }
+        const signal = await readSignal(handle, request.signal);
+        if (!stop) setLast(signal && !request.signal.aborted ? { handle, signal } : null);
       } catch {
-        if (!stop) setSignal(null);
+        if (!stop) setLast(null);
+      } finally {
+        clearTimeout(timeout);
+        if (!stop) timer = setTimeout(update, pollMs);
       }
-      if (!stop) timer = setTimeout(update, 3000);
     }
     void update();
     return () => {
       stop = true;
       clearTimeout(timer);
-      clearTimeout(stale);
+      pending?.abort();
     };
   }, [handle, enabled]);
-  return enabled ? signal : null;
+  return enabled && last?.handle === handle ? last.signal : null;
 }
 export function useSeconds(until: string | null) {
   const [now, setNow] = useState<number>();
