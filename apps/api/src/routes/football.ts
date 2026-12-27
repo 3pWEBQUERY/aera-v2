@@ -10,6 +10,7 @@ import { openForum, forumViews, viewerView } from '../lib/forum';
 import { roundViews as questionRounds } from '../lib/rounds';
 import { createSheet, BOLD, FONT } from '../lib/pdf';
 import { active, bookView, published } from '../lib/fm/access';
+import { album, albumChange, albumQuery } from '../lib/fm/album';
 import { magazine } from '../lib/fm/reader';
 import { action, fanAction, library } from '../lib/fm/fan';
 import { command, design, runCommand, studio, studioQuery, team } from '../lib/fm/studio';
@@ -124,6 +125,18 @@ export async function footballRoutes(app: App) {
     '/fm/library',
     { config: { access: 'user' }, schema: { querystring: z.object({ before: z.uuid().optional() }) } },
     (req) => library(db, requireAuth(req).userId, req.query.before),
+  );
+  app.get('/fm/album', { config: { access: 'user' }, schema: { querystring: albumQuery } }, (req, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    return album(db, requireAuth(req).userId, req.query);
+  });
+  app.post(
+    '/fm/album',
+    { config: { access: 'user', fromPages: true, perMinute: 120 }, schema: { body: albumChange } },
+    (req, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return db.$transaction((tx) => album(tx, requireAuth(req).userId, req.body));
+    },
   );
   app.post(
     '/fm/fan',

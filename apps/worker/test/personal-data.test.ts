@@ -105,7 +105,7 @@ it('trennt Heftdaten im Export und entfernt bei Kontolöschung auch vorgemerkte 
   const { id: book_id } = await db.fm_books.create({
     data: { creator_id, title: 'Heft', slug: 'heft', color: '#144223', mode: 'career' },
   });
-  const { id: snapshot_id } = await db.fm_snapshots.create({
+  const { id: snapshot_id, lineage } = await db.fm_snapshots.create({
     data: {
       book_id,
       digest: 'test',
@@ -128,6 +128,9 @@ it('trennt Heftdaten im Export und entfernt bei Kontolöschung auch vorgemerkte 
     const reader = { user_id, book_id, episode: user_id === fan ? 8 : 21 };
     const quote = user_id === fan ? 'Mein Tipp' : 'Fremder Tipp';
     await db.fm_readers.create({ data: { ...reader, favorite: true, topics: ['results'] } });
+    await db.fm_stickers.create({
+      data: { user_id, book_id, lineage, club: 'FC', season: '2027', player: user_id === fan ? 'p1' : 'p2' },
+    });
     await db.fm_previews.create({ data: reader });
     await db.fm_private.create({
       data: { user_id, content: { name: user_id === fan ? 'Mein Paket' : 'Anderes Paket' } },
@@ -155,6 +158,7 @@ it('trennt Heftdaten im Export und entfernt bei Kontolöschung auch vorgemerkte 
   expect(await exportPersonalData(deps(), { id })).toBe('ready');
   const text = files.get(`exports/${id}.json`)!.toString();
   expect(JSON.parse(text)).toMatchObject({
+    sammelkarten: [{ book_id, club: 'FC', season: '2027', player: 'p1', lineage }],
     vereinshefte: [{ book_id, episode: 8, favorite: true, topics: ['results'] }],
     heftvorschauen: [{ book_id, episode: 8 }],
     heftmeldungen: [{ book_id, kind: 'results' }],
@@ -167,6 +171,7 @@ it('trennt Heftdaten im Export und entfernt bei Kontolöschung auch vorgemerkte 
   for (const user_id of [fan, owner]) {
     const where = { user_id };
     const counts = await Promise.all([
+      db.fm_stickers.count({ where }),
       db.fm_readers.count({ where }),
       db.fm_previews.count({ where }),
       db.fm_private.count({ where }),

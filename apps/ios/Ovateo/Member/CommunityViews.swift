@@ -189,17 +189,57 @@ private struct ChannelChat: View {
 struct FootballView: View {
     let handle: String
     let slug: String
+    var source: URL? = nil
     @State private var selected: String?
     @Environment(Session.self) private var session
+
+    private var link: [URLQueryItem] {
+        guard let source else { return [] }
+        return URLComponents(url: source, resolvingAgainstBaseURL: false)?.queryItems ?? []
+    }
+
     var body: some View {
         if handle.isEmpty || slug.isEmpty {
             MemberList("/fm/library") { library, _, _ in
+                Section("Meine Sammelalben") {
+                    Records(library["albums"].array) { item in
+                        NavigationLink {
+                            FootballAlbumView(
+                                handle: item["handle"].string, slug: item["slug"].string,
+                                stand: item["stand"].string, collectedOnly: true)
+                        } label: {
+                            MemberRow(
+                                title: item.name, subtitle: item["season"].string + " · @" + item["handle"].string,
+                                detail: "Folge \(item["episode"].number) · \(item["day"].string)",
+                                icon: "rectangle.stack.fill")
+                        }
+                    }
+                    NavigationLink {
+                        MemberList("/fm/index") { index, _, _ in
+                            Records(index.items, empty: "Keine Hefte verfügbar") { item in
+                                NavigationLink {
+                                    FootballView(handle: item["handle"].string, slug: item["slug"].string)
+                                        .navigationTitle(item.name)
+                                } label: {
+                                    MemberRow(
+                                        title: item.name, subtitle: "@" + item["handle"].string, icon: "soccerball")
+                                }
+                            }
+                        }.navigationTitle("Vereinshefte")
+                    } label: {
+                        Label("Vereinshefte entdecken", systemImage: "plus.circle")
+                    }
+                }
                 Section("Meine Hefte") {
                     Records(library["books"].array, empty: "Keine Hefte gespeichert") { book in
                         NavigationLink {
                             FootballView(handle: book["handle"].string, slug: book["slug"].string)
                                 .navigationTitle(book.name)
-                        } label: { MemberRow(title: book.name, subtitle: book["handle"].string, detail: "Folge \(book["episode"].number)", icon: "soccerball") }
+                        } label: {
+                            MemberRow(
+                                title: book.name, subtitle: book["handle"].string,
+                                detail: "Folge \(book["episode"].number)", icon: "soccerball")
+                        }
                     }
                 }
                 Section("Meine Beiträge") {
@@ -209,27 +249,52 @@ struct FootballView: View {
                 }
             }
         } else {
-            let params: [(String,String?)] = [("handle",handle),("slug",slug),("stand",selected)]
-            MemberList(Routes.query("/fm/read", params)) { book, _, _ in
-                Section {
-                    Text(book["book"].name).font(.title.bold())
-                    Records(book["archive"].array) { issue in
-                        Button(issue["headline"].string.nonempty ?? "Folge \(issue["episode"].number)") {
-                            selected = issue.id
+            let requested = link.first { $0.name == "stand" }?.value.flatMap { UUID(uuidString: $0) == nil ? nil : $0 }
+            if link.contains(where: { $0.name == "stickers" && $0.value == "1" })
+                && !link.contains(where: { $0.name == "draft" || $0.name == "preview" })
+            {
+                FootballAlbumView(
+                    handle: handle, slug: slug, stand: requested,
+                    collectedOnly: link.contains { $0.name == "albumView" && $0.value == "owned" })
+            } else {
+                let params: [(String, String?)] = [
+                    ("handle", handle), ("slug", slug), ("stand", selected ?? requested),
+                ]
+                MemberList(Routes.query("/fm/read", params)) { book, _, _ in
+                    Section {
+                        Text(book["book"].name).font(.title.bold())
+                        if let frame = book["frames"].array.last, FootballRoster.available(in: frame),
+                            !book["retained"].bool
+                        {
+                            NavigationLink {
+                                FootballAlbumView(handle: handle, slug: slug, stand: frame.id)
+                            } label: {
+                                MemberRow(
+                                    title: "Sammelkarten", subtitle: frame["season"].string,
+                                    detail: "Album im Konto öffnen", icon: "rectangle.stack.fill")
+                            }
+                        }
+                        Records(book["archive"].array) { issue in
+                            Button(issue["headline"].string.nonempty ?? "Folge \(issue["episode"].number)") {
+                                selected = issue.id
+                            }
                         }
                     }
-                }
-                Records(book["frames"].array) { frame in
-                    let text = frame["editorial"]
-                    Section("Folge \(frame["episode"].number) · " + frame["season"].string) {
-                        Text(text["headline"].string).font(.title2.bold())
-                        if let intro = text["teaser"].string.nonempty { Text(intro).font(.headline) }
-                        if let story = text["story"].string.nonempty { Text(story).textSelection(.enabled) }
-                        if let content = text["paper"].string.nonempty { Text(content) }
-                        FileButton(path: Routes.query("/fm/pdf", [("handle",handle),("slug",slug),("stand",frame.id)]), title: "Heft.pdf")
+                    Records(book["frames"].array) { frame in
+                        let text = frame["editorial"]
+                        Section("Folge \(frame["episode"].number) · " + frame["season"].string) {
+                            Text(text["headline"].string).font(.title2.bold())
+                            if let intro = text["teaser"].string.nonempty { Text(intro).font(.headline) }
+                            if let story = text["story"].string.nonempty { Text(story).textSelection(.enabled) }
+                            if let content = text["paper"].string.nonempty { Text(content) }
+                            FileButton(
+                                path: Routes.query(
+                                    "/fm/pdf", [("handle", handle), ("slug", slug), ("stand", frame.id)]),
+                                title: "Heft.pdf")
+                        }
                     }
+                    Records(book["locked"].array) { row in Label(row["teaser"].string, systemImage: "lock") }
                 }
-                Records(book["locked"].array) { row in Label(row["teaser"].string, systemImage: "lock") }
             }
         }
     }

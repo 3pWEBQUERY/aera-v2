@@ -25,7 +25,10 @@ targets:
   Ovateo:
     type: application
     platform: iOS
-    sources: [Ovateo]
+    sources:
+      - path: Ovateo
+      - path: ../web/public/fm-reader/flussstadt/team.webp
+        buildPhase: resources
     dependencies:
       - package: WebRTC
       - package: Stripe

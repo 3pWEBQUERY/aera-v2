@@ -1828,3 +1828,66 @@ it('zeigt das FM27-Stadionpaket nur für freigegebene Bereiche und respektiert d
   await edit({ op: 'rule', book, input: { section: 'club', audience: 'follow' } });
   expect((await read()).body).not.toMatch(/"stadiumPhotos"|"places"/);
 });
+
+it('synchronisiert Sammelkarten nur innerhalb des Kontos und der freigegebenen Saison', async () => {
+  const c = await creator(h),
+    lea = await fan(h),
+    tom = await fan(h, 'Tom'),
+    guest = h.browser();
+  const edit = (body: object) => c.request('POST', '/v1/fm/studio', body);
+  await edit({ op: 'enable', enabled: true });
+  const book = (await edit({ op: 'book', input: { title: 'Mein Album', slug: 'mein-album' } })).json().id;
+  const ingest = async (episode: number) =>
+    (await edit({ op: 'import', book, episode, packet: season(episode), confirm: true })).json().id;
+  const stand = await ingest(8);
+  const url = '/v1/fm/album';
+  const get = (id: string) => url + '?book=' + book + '&stand=' + id;
+  const library = async () => (await lea.request('GET', '/v1/fm/library')).json().albums;
+  const change = (players: string[], collect = true, at = stand) => ({
+    book,
+    stand: at,
+    owner: lea.user.id,
+    players,
+    collect,
+  });
+  const post = (players: string[], collect = true, at = stand) =>
+    lea.request('POST', url, change(players, collect, at));
+  expect((await guest.request('GET', get(stand))).statusCode).toBe(401);
+  expect((await guest.request('POST', url, change(['p0']))).statusCode).toBe(401);
+  expect((await post(['p0'])).statusCode).toBe(404);
+  expect((await edit({ op: 'release', book, stand })).statusCode).toBe(200);
+  expect((await tom.request('POST', url, change(['p0']))).statusCode).toBe(404);
+  expect((await post(['p0', 'unknown'])).statusCode).toBe(404);
+  expect((await lea.request('GET', get(stand))).json().players).toEqual([]);
+  const results = await Promise.all([post(['p0', 'p0']), post(['p1']), post(['p0', 'p2'])]);
+  expect(results.map((x) => x.statusCode)).toEqual([200, 200, 200]);
+  const read = await lea.request('GET', get(stand));
+  expect(read.headers['cache-control']).toContain('no-store');
+  expect(read.json()).toEqual({ owner: lea.user.id, editable: true, players: ['p0', 'p1', 'p2'] });
+  expect((await tom.request('GET', get(stand))).json().players).toEqual([]);
+  expect((await tom.request('GET', '/v1/fm/library')).json().albums).toEqual([]);
+  expect((await post(['p0'], false)).json().players).toEqual(['p1', 'p2']);
+  expect((await post(['p0'], false)).json().players).toEqual(['p1', 'p2']);
+  expect(await library()).toMatchObject([{ title: 'Mein Album', season: '2027/28', episode: 8 }]);
+  expect(await h.db.fm_readers.count({ where: { user_id: lea.user.id, book_id: book } })).toBe(0);
+  const later = await ingest(21);
+  await edit({ op: 'release', book, stand: later });
+  expect((await lea.request('GET', get(later))).json().players).toEqual(['p1', 'p2']);
+  const next = await ingest(22);
+  await edit({ op: 'release', book, stand: next });
+  expect((await lea.request('GET', get(next))).json().players).toEqual([]);
+  expect((await post(['p1'], true, next)).json().players).toEqual(['p1']);
+  await lea.request('POST', '/v1/fm/fan', { op: 'progress', book, episode: 8 });
+  expect((await lea.request('GET', get(next))).statusCode).toBe(404);
+  expect((await post(['p1'], false, next)).statusCode).toBe(404);
+  expect(await library()).toHaveLength(1);
+  await edit({ op: 'rule', book, input: { section: 'squad', audience: 'member' } });
+  expect((await post(['p1'], false)).statusCode).toBe(404);
+  expect((await lea.request('GET', get(stand))).statusCode).toBe(404);
+  expect(await library()).toEqual([]);
+  await edit({ op: 'rule', book, input: { section: 'squad', audience: 'public' } });
+  expect((await lea.request('GET', get(stand))).json().players).toEqual(['p1', 'p2']);
+  await edit({ op: 'withdraw', book, stand, confirm: true });
+  expect((await lea.request('GET', get(stand))).statusCode).toBe(404);
+  expect(await library()).toEqual([]);
+});

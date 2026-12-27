@@ -2242,6 +2242,7 @@ model users {
   fm_previews                                                            fm_previews[]
   fm_private                                                             fm_private?
   fm_readers                                                             fm_readers[]
+  fm_stickers                                                            fm_stickers[]
   fm_seats                                                               fm_seats[]
   follows                                                                follows[]
   forum_comments                                                         forum_comments[]
@@ -4292,6 +4293,7 @@ model fm_books {
   fm_notices                                     fm_notices[]
   fm_previews                                    fm_previews[]
   fm_readers                                     fm_readers[]
+  fm_stickers                                    fm_stickers[]
   fm_rounds                                      fm_rounds[]
   fm_rules                                       fm_rules[]
   fm_sales                                       fm_sales[]
@@ -4372,6 +4374,21 @@ model fm_private {
   content    Json
   updated_at DateTime @default(now()) @db.Timestamptz(6)
   users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model fm_stickers {
+  user_id      String   @db.Uuid
+  book_id      String   @db.Uuid
+  club         String
+  season       String
+  player       String
+  lineage      String   @db.Uuid
+  collected_at DateTime @default(now()) @db.Timestamptz(6)
+  users        users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fm_books     fm_books @relation(fields: [book_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, book_id, club, season, player])
+  @@index([book_id], map: "fm_stickers_book")
 }
 
 model fm_readers {

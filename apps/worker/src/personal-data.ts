@@ -30,6 +30,7 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from users where id = ${user}`,
     heftvorschauen: Prisma.sql`select book_id,episode,created_at from fm_previews where user_id=${user}`,
     heftmeldungen: Prisma.sql`select book_id,kind,created_at,read_at from fm_notices where user_id=${user}`,
+    sammelkarten: Prisma.sql`select book_id,club,season,player,lineage,collected_at from fm_stickers where user_id=${user}`,
     vereinshefte: Prisma.sql`select book_id,episode,saved,topics,favorite from fm_readers where user_id=${user}`,
     mein_heft: Prisma.sql`select content,updated_at from fm_private where user_id=${user}`,
     vereinsbeitraege: Prisma.sql`select kind,body,created_at,state from fm_entries where user_id=${user}`,

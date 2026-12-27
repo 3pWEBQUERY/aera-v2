@@ -86,6 +86,11 @@ export default async function Page({
         v={view}
         origin={webOrigin()}
         signed={!!user && !user.mfa_required && !q.has('preview')}
+        account={
+          user && !user.mfa_required && !q.has('preview') && !q.has('share') && !view.retained
+            ? user.id
+            : undefined
+        }
         preview={q.get('preview') ?? ''}
       />
     </CheckoutProvider>

@@ -30,6 +30,26 @@ export const programmeLabels = {
   missingCardsFM: 'Noch offen|Still missing|Faltan|Manquantes|Mancanti|Nog te verzamelen|Em falta',
   albumFM:
     'Mein Album auf diesem Gerät|My album on this device|Mi álbum en este dispositivo|Mon album sur cet appareil|Il mio album su questo dispositivo|Mijn album op dit apparaat|O meu álbum neste dispositivo',
+  myAlbumsFM: 'Meine Sammelalben|My albums|Mis álbumes|Mes albums|I miei album|Mijn albums|Os meus álbuns',
+  cloudAlbumFM:
+    'Mein Album im Konto|My account album|Mi álbum en la cuenta|Mon album lié au compte|Album del mio account|Mijn accountalbum|Álbum na minha conta',
+  syncAlbumFM:
+    'Auf allen Geräten sammeln|Collect across devices|Colecciona en todos tus dispositivos|Collectionner sur tous les appareils|Colleziona su tutti i dispositivi|Verzamel op alle apparaten|Colecionar em todos os dispositivos',
+  importingFM:
+    'Lokale Karten aus diesem Kader|Local cards in this squad|Cromos locales de esta plantilla|Cartes locales de cet effectif|Figurine locali di questa rosa|Lokale kaarten in deze selectie|Cromos locais deste plantel',
+  importCardsFM:
+    'Ins Konto übernehmen|Add to account|Añadir a la cuenta|Ajouter au compte|Aggiungi al profilo|Aan account toevoegen|Adicionar à conta',
+  syncedCardsFM:
+    'Auf allen Geräten verfügbar|Available on all devices|Disponible en todos los dispositivos|Disponible sur tous les appareils|Disponibile su tutti i dispositivi|Op alle apparaten beschikbaar|Disponível em todos os dispositivos',
+  albumCheckingFM:
+    'Album wird geladen …|Loading album…|Cargando álbum…|Chargement de l’album…|Caricamento album…|Album laden…|A carregar álbum…',
+  albumWritingFM: 'Wird gespeichert …|Saving…|Guardando…|Enregistrement…|Salvataggio…|Opslaan…|A guardar…',
+  albumErrorFM:
+    'Abgleich fehlgeschlagen. Bitte aktualisiere das Album.|Sync failed. Please refresh the album.|Error de sincronización. Actualiza el álbum.|Échec de synchronisation. Actualisez l’album.|Sincronizzazione non riuscita. Aggiorna l’album.|Synchroniseren mislukt. Vernieuw het album.|Falha na sincronização. Atualiza o álbum.',
+  albumRefreshFM:
+    'Album aktualisieren|Refresh album|Actualizar álbum|Actualiser l’album|Aggiorna album|Album vernieuwen|Atualizar álbum',
+  albumReadOnlyFM:
+    'Album nur zum Lesen|Read-only album|Álbum de solo lectura|Album en lecture seule|Album in sola lettura|Alleen-lezen album|Álbum só de leitura',
   albumTempFM:
     'Nur bis zum Schließen dieser Seite gespeichert.|Saved only until you close this page.|Solo hasta cerrar la página.|Enregistré jusqu’à la fermeture de la page.|Solo fino alla chiusura della pagina.|Alleen tot je deze pagina sluit.|Só até fechar a página.',
   cleanDrawFM: 'Remis|Draws|Empates|Nuls|Pareggi|Gelijk|Empates',

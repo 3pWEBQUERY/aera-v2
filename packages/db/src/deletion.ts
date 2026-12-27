@@ -577,6 +577,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   await tx.fm_notices.deleteMany({ where: { user_id } });
   await tx.fm_private.deleteMany({ where: { user_id } });
   await tx.fm_seats.deleteMany({ where: { user_id } });
+  await tx.fm_stickers.deleteMany({ where: { user_id } });
   await tx.fm_readers.deleteMany({ where: { user_id } });
   await tx.forum_votes.deleteMany({ where: { user_id } });
   await tx.deletion_requests.updateMany({

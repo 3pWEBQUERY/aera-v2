@@ -569,7 +569,46 @@
   width: 56px;
   height: 56px;
 }
-/* Album. The gilded edge is reserved for cards saved on this device. */
+/* Album. Gilding indicates cards in the active collection. */
+.fm-album-sync {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--press-accent);
+  font-size: 14px;
+  font-weight: 650;
+}
+.fm-album-import {
+  padding: 12px 16px;
+  border-inline-start: 3px solid var(--press-gold);
+  background: var(--press-wash);
+}
+.fm .fm-album-link {
+  display: grid;
+  gap: 6px;
+  background: linear-gradient(125deg, #123d3a, #0c272a);
+  color: #fffdf6;
+  border-bottom: 4px solid #e8c27a;
+  padding: 18px;
+  border-radius: 8px;
+  text-decoration: none;
+}
+.fm .fm-album-link small {
+  color: #ffdf9a;
+  font-weight: 750;
+}
+.fm .fm-album-link strong {
+  font: 700 22px var(--fm-serif);
+}
+.fm .fm-album-link:hover strong {
+  text-decoration: underline;
+}
+.fm .fm-foil-buttons button:disabled {
+  cursor: wait;
+}
+
 .fm-album-head {
   border-block: 1px solid var(--line);
   padding-block: 16px;

@@ -184,7 +184,7 @@ export const playerOptions = (players: Player[]) =>
 export const local = (iso: string | null | undefined, locale: string, timeZone?: string) =>
   iso ? new Date(iso).toLocaleString(locale, { timeZone, dateStyle: 'short', timeStyle: 'short' }) : '–';
 export const clubName = (s: Snapshot) => s.clubs.find((c) => c.id === s.club)?.name ?? '–';
-export const path = (b: Book) => '/c/' + b.handle + '/vereinsheft/' + b.slug;
+export const path = (b: Pick<Book, 'handle' | 'slug'>) => '/c/' + b.handle + '/vereinsheft/' + b.slug;
 export const options = (frames: Frame[]) =>
   frames.map(
     (f) =>

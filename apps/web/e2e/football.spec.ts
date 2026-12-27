@@ -1163,6 +1163,7 @@ test('Vereinsheft · Karriere, Spielersuche, Datencenter und Entwicklungscenter'
   await expect(ui.locator('.fm-sticker').first()).toBeVisible();
   const card = ui.locator('.fm-foil').first();
   await card.getByRole('button', { name: /Ins Album/ }).click();
+  await expect(card).toHaveAttribute('data-collected', 'true');
   await card.getByRole('button', { name: /Rückseite/ }).click();
   await expect(card.locator('.fm-card-reverse')).toContainText('Einsätze');
   await page.reload();
@@ -1612,4 +1613,72 @@ test('Einsätze der Reserve aus Testspielen, Attributansicht und Mannschaftsfilt
   await page.goBack();
   await expect(page.locator('.fm-matchday select').first()).toHaveValue('reserve');
   await expectAccessible(page);
+});
+
+test('Sammelalbum übernimmt lokale Karten auf Wunsch und synchronisiert zwei angemeldete Geräte', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(90000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const edit = (x: object) => send(page, 'POST', '/fm/studio', x);
+  await edit({ op: 'enable', enabled: true });
+  const { id: book } = await edit({ op: 'book', input: { title: 'Heimkurve', slug: 'heimkurve' } });
+  const { id: stand } = await edit({ op: 'import', book, episode: 8, packet: season(), confirm: true });
+  await edit({ op: 'release', book, stand });
+  const url = '/c/' + handle + '/vereinsheft/heimkurve?section=squad&stickers=1';
+  const email = newEmail();
+  const options = { baseURL, locale: 'de-CH', viewport: page.viewportSize() };
+  const context1 = await browser.newContext(options),
+    context2 = await browser.newContext(options);
+  const first = await context1.newPage(),
+    other = await context2.newPage();
+  first.setDefaultTimeout(12000);
+  other.setDefaultTimeout(12000);
+  try {
+    await first.goto(url);
+    const a = first.locator('.fm-foil').first();
+    await a.getByRole('button', { name: /Ins Album/ }).click();
+    await expect(a).toHaveAttribute('data-collected', 'true');
+    await first.locator('.fm-album-sync a').click();
+    await requestLink(first, email);
+    await first.goto(await linkFor(email));
+    const take = first.getByRole('button', { name: 'Ins Konto übernehmen' });
+    await expect(take).toBeEnabled();
+    await expect(a).toHaveAttribute('data-collected', 'false');
+    await take.click();
+    await expect(a).toHaveAttribute('data-collected', 'true');
+    await expect(take).toHaveCount(0);
+    await expectAccessible(first);
+    await other.goto('/anmelden?weiter=%2Fmein-heft');
+    await requestLink(other, email);
+    await other.goto(await linkFor(email, 2));
+    await expect(other).toHaveURL('/mein-heft');
+    await expect(other.locator('.fm-album-link')).toHaveCount(1);
+    await other.locator('.fm-album-link').filter({ hasText: 'Heimkurve' }).click();
+    const b = other.locator('.fm-foil').first();
+    await expect(b).toHaveAttribute('data-collected', 'true');
+    await other.locator('.fm-album-head').getByRole('button', { name: 'Alle', exact: true }).click();
+    const second = other.locator('.fm-foil').nth(1);
+    await second.getByRole('button', { name: /Ins Album/ }).click();
+    await expect(second).toHaveAttribute('data-collected', 'true');
+    await b.getByRole('button', { name: /Im Album/ }).click();
+    await expect(b).toHaveAttribute('data-collected', 'false');
+    await first.bringToFront();
+    await first.getByRole('button', { name: 'Album aktualisieren' }).click();
+    await expect(a).toHaveAttribute('data-collected', 'false');
+    await expect(first.locator('.fm-foil').nth(1)).toHaveAttribute('data-collected', 'true');
+    await page.goto(url);
+    await expect(page.getByText('Auf allen Geräten verfügbar')).toBeVisible();
+    await expect(page.locator('.fm-foil[data-collected=true]')).toHaveCount(0);
+    await first.context().clearCookies();
+    await first.reload();
+    await expect(first.getByText('Mein Album auf diesem Gerät')).toBeVisible();
+    await expect(first.locator('.fm-foil[data-collected=true]')).toHaveCount(0);
+  } finally {
+    await context1.close();
+    await context2.close();
+  }
 });

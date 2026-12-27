@@ -18375,6 +18375,71 @@ paths:
           content:
             application/problem+json:
               schema: {$ref: '#/components/schemas/Problem'}
+  /v1/fm/album:
+    get:
+      operationId: getFootballAlbum
+      tags: [Community]
+      summary: Persönliche Sammelkarten einer freigegebenen Ausgabe
+      x-requirements: [FM]
+      security: [{session: []}]
+      parameters:
+        - {name: book, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: stand, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Im aktuellen Kader sichtbare Karten des angemeldeten Kontos
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FootballAlbum'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+    post:
+      operationId: changeFootballAlbum
+      tags: [Community]
+      summary: Karten einzeln oder gemeinsam sammeln oder entfernen
+      x-requirements: [FM]
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [book, stand, owner, players, collect]
+              properties:
+                book: {type: string, format: uuid}
+                stand: {type: string, format: uuid}
+                owner: {type: string, format: uuid, description: Muss zum angemeldeten Konto passen}
+                collect: {type: boolean}
+                players:
+                  type: array
+                  minItems: 1
+                  maxItems: 1500
+                  items: {type: string, pattern: '^[a-zA-Z0-9._-]{1,64}$'}
+      responses:
+        '200':
+          description: Im aktuellen Kader sichtbare Karten des angemeldeten Kontos
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FootballAlbum'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '413':
+          description: Anfrage zu gross
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
   /v1/fm/fan:
     post:
       operationId: postFootballFan
@@ -25990,6 +26055,17 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    FootballAlbum:
+      type: object
+      additionalProperties: false
+      required: [owner, editable, players]
+      properties:
+        owner: {type: string, format: uuid}
+        editable: {type: boolean}
+        players:
+          type: array
+          uniqueItems: true
+          items: {type: string}
     Money:
       type: object
       properties:

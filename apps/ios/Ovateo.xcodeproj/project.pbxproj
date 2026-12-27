@@ -64,6 +64,9 @@
 		B010CE659F64FEC661AAB0FA /* MemberTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DCD16767E8919B345308777 /* MemberTabs.swift */; };
 		BC3D046FE0678537DCFF4732 /* ContentViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 740D53AA087E230BEF70CD0C /* ContentViews.swift */; };
 		C57E62344B545F4E34058AF2 /* MemberData.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1A214C67F858C02772E344 /* MemberData.swift */; };
+		C8C73E61574A5CCFC53F5257 /* FootballAlbum.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDC0986CC93F2B47221DB376 /* FootballAlbum.swift */; };
+		C971CE093003FF1B82539C11 /* team.webp in Resources */ = {isa = PBXBuildFile; fileRef = 41A57EEFEEEBF0D1A96B7A02 /* team.webp */; };
+		CD2CC75B2A1B83EA87AB6DF0 /* FootballAlbumTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D1E44F1AEE341E6C71E56F6 /* FootballAlbumTests.swift */; };
 		CE5A77C0AC029FE7C3EA8342 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A876F6229E0F5C564F2FC4 /* SignInView.swift */; };
 		CFAE1A965D32C911C6E5D85E /* CreatorChannels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A5DC22589EF896FE2EBFCB /* CreatorChannels.swift */; };
 		D440CD52CA3E5543CC60BAD8 /* DiscussionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B319C9AF1EE3D1FFA43C40C7 /* DiscussionTests.swift */; };
@@ -107,6 +110,7 @@
 		3AEA3697DA3FD3EDD0E1C20B /* MemberSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberSheet.swift; sourceTree = "<group>"; };
 		3E9B19CFCA6057B87D9B9E14 /* MemberNavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberNavigationTests.swift; sourceTree = "<group>"; };
 		3FEF20C2C730D31485B2E4D6 /* Learning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Learning.swift; sourceTree = "<group>"; };
+		41A57EEFEEEBF0D1A96B7A02 /* team.webp */ = {isa = PBXFileReference; path = team.webp; sourceTree = "<group>"; };
 		4AAFE6DA65A69CE3684C732E /* CallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallView.swift; sourceTree = "<group>"; };
 		51A1580D9643719224AC2578 /* API.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = API.swift; sourceTree = "<group>"; };
 		53159BA88898A6BB18672DE8 /* FanPass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FanPass.swift; sourceTree = "<group>"; };
@@ -121,6 +125,7 @@
 		740D53AA087E230BEF70CD0C /* ContentViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentViews.swift; sourceTree = "<group>"; };
 		748E5322D3CBD119EEF1DC7D /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
 		788A3532BACF58DE778EA58E /* ProposalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProposalView.swift; sourceTree = "<group>"; };
+		7D1E44F1AEE341E6C71E56F6 /* FootballAlbumTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FootballAlbumTests.swift; sourceTree = "<group>"; };
 		7E2ADEC75077E903575D2F6E /* Discussion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Discussion.swift; sourceTree = "<group>"; };
 		823E07A8C79391BD65C55E94 /* ActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityView.swift; sourceTree = "<group>"; };
 		8578D9241DE5023C3E80DC9F /* MemberInfo.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = MemberInfo.json; sourceTree = "<group>"; };
@@ -140,6 +145,7 @@
 		B13FD92FFCD63D2FD595C90B /* BrandMarketView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandMarketView.swift; sourceTree = "<group>"; };
 		B319C9AF1EE3D1FFA43C40C7 /* DiscussionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscussionTests.swift; sourceTree = "<group>"; };
 		BBC5DE70E558A8F117227EF1 /* LiveDirector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveDirector.swift; sourceTree = "<group>"; };
+		BDC0986CC93F2B47221DB376 /* FootballAlbum.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FootballAlbum.swift; sourceTree = "<group>"; };
 		BE0DD3D0ADE73D5018630233 /* Account.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Account.swift; sourceTree = "<group>"; };
 		C2A5DC22589EF896FE2EBFCB /* CreatorChannels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreatorChannels.swift; sourceTree = "<group>"; };
 		C4B86D58A319B83AD25B1A07 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
@@ -189,6 +195,7 @@
 		0BDDB389F599CEE80DD10E9C = {
 			isa = PBXGroup;
 			children = (
+				641930625925AFE26336D070 /* apps */,
 				2C01C9EA12CA9CAACDC188D2 /* DeviceTests */,
 				C27CC019E1E414FEFFB4579A /* Ovateo */,
 				B698E5CE135728D1A5A5C8F6 /* Tests */,
@@ -209,6 +216,7 @@
 				7E2ADEC75077E903575D2F6E /* Discussion.swift */,
 				8CB88A4F4F45A588911E91F4 /* Episodes.swift */,
 				53159BA88898A6BB18672DE8 /* FanPass.swift */,
+				BDC0986CC93F2B47221DB376 /* FootballAlbum.swift */,
 				99331838F2AA362B9DC69E8C /* InboxSync.swift */,
 				3FEF20C2C730D31485B2E4D6 /* Learning.swift */,
 				BBC5DE70E558A8F117227EF1 /* LiveDirector.swift */,
@@ -259,11 +267,37 @@
 			path = Views;
 			sourceTree = "<group>";
 		};
+		5D07F2D1D682FBC88BB8D7B5 /* flussstadt */ = {
+			isa = PBXGroup;
+			children = (
+				41A57EEFEEEBF0D1A96B7A02 /* team.webp */,
+			);
+			path = flussstadt;
+			sourceTree = "<group>";
+		};
+		641930625925AFE26336D070 /* apps */ = {
+			isa = PBXGroup;
+			children = (
+				70E3EF84A14155484EBA18B9 /* web */,
+			);
+			name = apps;
+			path = ..;
+			sourceTree = "<group>";
+		};
+		70E3EF84A14155484EBA18B9 /* web */ = {
+			isa = PBXGroup;
+			children = (
+				C82EA46E8ABB2D90D8FFA719 /* public */,
+			);
+			path = web;
+			sourceTree = "<group>";
+		};
 		B698E5CE135728D1A5A5C8F6 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
 				B319C9AF1EE3D1FFA43C40C7 /* DiscussionTests.swift */,
 				FB6F36FD361AF605BA915F3A /* EpisodeTests.swift */,
+				7D1E44F1AEE341E6C71E56F6 /* FootballAlbumTests.swift */,
 				54B6DDAA4332767F01E5AB48 /* LiveDirectorTests.swift */,
 				275C7006AC545268010A44D7 /* LoginAndPushTests.swift */,
 				9A60C01D1BB5E8928E781447 /* MarketTests.swift */,
@@ -289,6 +323,14 @@
 			path = Ovateo;
 			sourceTree = "<group>";
 		};
+		C82EA46E8ABB2D90D8FFA719 /* public */ = {
+			isa = PBXGroup;
+			children = (
+				E4F0FD07083741415B2E8733 /* fm-reader */,
+			);
+			path = public;
+			sourceTree = "<group>";
+		};
 		DA4F9202F0579B73C03267A5 /* Market */ = {
 			isa = PBXGroup;
 			children = (
@@ -303,6 +345,14 @@
 				AD9B1684AAABCDEFE028FB86 /* RequestPackages.swift */,
 			);
 			path = Market;
+			sourceTree = "<group>";
+		};
+		E4F0FD07083741415B2E8733 /* fm-reader */ = {
+			isa = PBXGroup;
+			children = (
+				5D07F2D1D682FBC88BB8D7B5 /* flussstadt */,
+			);
+			path = "fm-reader";
 			sourceTree = "<group>";
 		};
 		F6057B301B5B8560EBABC0C3 /* Core */ = {
@@ -438,6 +488,7 @@
 			files = (
 				F1F13F37D9925ED92290FE96 /* Assets.xcassets in Resources */,
 				5EECD697800B930E0C49C723 /* MemberInfo.json in Resources */,
+				C971CE093003FF1B82539C11 /* team.webp in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -450,6 +501,7 @@
 			files = (
 				D440CD52CA3E5543CC60BAD8 /* DiscussionTests.swift in Sources */,
 				A4668ACC3BF2B85C07FF7AF2 /* EpisodeTests.swift in Sources */,
+				CD2CC75B2A1B83EA87AB6DF0 /* FootballAlbumTests.swift in Sources */,
 				87B87A2A16DDB2E5269734C2 /* LiveDirectorTests.swift in Sources */,
 				3F8A25E5B6FC2444B6838714 /* LoginAndPushTests.swift in Sources */,
 				795066F84E4BB4CEBA009391 /* MarketTests.swift in Sources */,
@@ -488,6 +540,7 @@
 				878C0CB520D152A2F6E08807 /* Discussion.swift in Sources */,
 				74302E4A7169F8D27DED7784 /* Episodes.swift in Sources */,
 				5456AD5A5BD467E081CB5AE4 /* FanPass.swift in Sources */,
+				C8C73E61574A5CCFC53F5257 /* FootballAlbum.swift in Sources */,
 				833D67D9E3115B0819C85B8B /* HomeView.swift in Sources */,
 				DC2D53C6E46543A8A3FDB7FA /* InboxIdentity.swift in Sources */,
 				E3B6BC2F236E24F0126F498A /* InboxSync.swift in Sources */,

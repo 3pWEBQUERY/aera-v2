@@ -8,6 +8,12 @@ Die Mitglieder-App läuft ab iOS 17 auf Deutsch. Sie stellt Daten der Ovateo-API
 
 Mit ⌘U laufen die Tests. Sie verwenden isolierte Testdaten und erzeugen keine Buchungen, Zahlungen oder Nachrichten auf Ovateo. Die Bildschirmaufnahmen der Ansichten sind im Testbericht unter `RenderingTests` verfügbar. Die Tests für die Sitzungsverwaltung und das Postfach verwenden temporäre Sitzungen und neu erzeugte Schlüssel.
 
+## Sammelalben im Vereinsheft
+
+Unter **Profil → Mein Heft** öffnest du deine Alben oder findest über **Vereinshefte entdecken** ein veröffentlichtes Heft. Bei freigegebenem Kader gelangst du über **Sammelkarten** zum Album. Hier kannst du Spieler suchen, Karten umdrehen und zwischen **Alle**, **Im Album** und **Noch offen** wechseln.
+
+Die Auswahl liegt bei deinem Ovateo-Konto. Sie gilt für dasselbe Heft, denselben Verein und dieselbe Saison in der App und im Web. Der Abgleich erfolgt beim Öffnen, bei der Rückkehr zur App und während der Nutzung. Ziehe das Album nach unten, wenn du es sofort aktualisieren möchtest. Lokale Karten aus früheren Webversionen kannst du im jeweiligen Browser über **Ins Konto übernehmen** ergänzen.
+
 ## Marken-Marktplatz
 
 Öffne in „Entdecken“ die Aktentasche oder im Profil den „Marken-Marktplatz“. Ein Punkt am Tab weist auf neue Bewerbungen, Antworten oder Entscheidungen hin. Unter „Meine Kooperationen“ zeigt die App den Arbeitsbereich der Marke und für Creator zusätzlich die eigenen Bewerbungen. Berechtigte Konten können Meldungen im Bereich „Prüfung“ bearbeiten.

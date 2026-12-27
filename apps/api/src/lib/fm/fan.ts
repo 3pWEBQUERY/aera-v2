@@ -16,6 +16,7 @@ import type { DbLike } from '@aera/db';
 import { reserveSeat, Capacity } from '@aera/db/football';
 import { notFound } from '../problem';
 import { bookView, conflict, filterFrame, gates, windowIds, publicBook, published, rights } from './access';
+import { albumLinks } from './album';
 import { entryView, seatView, roundSection } from './reader';
 
 const uuid = z.uuid(),
@@ -477,6 +478,7 @@ export async function library(db: DbLike, user_id: string, before?: string) {
   return {
     retained,
     before: next,
+    albums: before ? undefined : await albumLinks(db, user_id),
     books: books.map((r) => ({
       ...bookView(r.fm_books, r.fm_books.fm_studios.creators.handle),
       episode: r.episode,

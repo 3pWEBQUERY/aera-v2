@@ -147,6 +147,7 @@ type ReaderProps = {
   v: Magazine;
   origin: string;
   signed: boolean;
+  account?: string;
   preview: string;
 };
 export function Reader(props: ReaderProps) {
@@ -158,7 +159,7 @@ export function Reader(props: ReaderProps) {
     </PlayerMarks>
   );
 }
-function IssueReader({ v, origin, signed, preview }: ReaderProps) {
+function IssueReader({ v, origin, signed, preview, account }: ReaderProps) {
   const { fm: t } = useMessages(),
     q = useSearchParams(),
     { send, message } = useSend();
@@ -673,7 +674,14 @@ function IssueReader({ v, origin, signed, preview }: ReaderProps) {
                 community={has('community')}
               />
             ) : (
-              <Roster book={b.id} frames={frames} route={route} person={person} />
+              <Roster
+                book={b.id}
+                account={account}
+                login={!signed && !preview && !q.has('share') ? login : undefined}
+                frames={frames}
+                route={route}
+                person={person}
+              />
             ))}
           {selected === 'club' && <GroundGuide frames={frames} route={route} />}
           {selected === 'transfers' && (
@@ -1229,6 +1237,8 @@ function Journey({ frames, route, atlas }: { frames: Frame[]; route: Route; atla
   );
 }
 function Roster({
+  account,
+  login,
   book,
   frames,
   person,
@@ -1237,6 +1247,8 @@ function Roster({
   frames: Frame[];
   route: Route;
   book: string;
+  account?: string;
+  login?: string;
   person: (id: string) => ReactNode;
 }) {
   const { fm: t } = useMessages(),
@@ -1442,7 +1454,9 @@ function Roster({
         <SquadPlan frame={current} players={players} route={route} stats={stats} source={scope} />
       ) : cards === '1' && group !== 'old' ? (
         <StickerSheet
-          key={JSON.stringify([book, s.club, current.season])}
+          key={JSON.stringify([book, current.id, account])}
+          account={account}
+          login={login}
           book={book}
           source={scope}
           players={players}

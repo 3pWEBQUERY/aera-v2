@@ -1142,7 +1142,15 @@ export type Studio = {
   queue: number;
   reports: Record<string, string | number | null>[];
 };
+export type Album = { owner: string; editable: boolean; players: string[] };
+export type AlbumLink = Pick<Book, 'title' | 'handle' | 'slug'> & {
+  stand: string;
+  episode: number;
+  season: string;
+  day: string;
+};
 export type Library = {
+  albums?: AlbumLink[];
   before?: string;
   retained?: { handle: string; slug: string; title: string; section: string }[];
   books: (Book & Reader)[];

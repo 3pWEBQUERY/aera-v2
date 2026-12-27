@@ -26,7 +26,10 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 - [x] Das Entwicklungscenter zeigt die aktuelle Rangfolge oder die Veränderung zwischen vergleichbaren Ständen, Spielerbilder, Minuten und Einsätze. Die [Rechentests](../../apps/web/lib/fm-analysis.test.ts) decken auch verliehene Spieler ab.
 - [x] Kader, Spielerakte und Karten zeigen dieselben belegten Einsätze, Startelfplätze, Minuten, Tore, Vorlagen und Noten. [Tests der Spielstatistik](../../apps/web/lib/fm-scorebook.test.ts) prüfen Mannschaft, Testspiele, doppelte Daten und Lücken.
 - [x] Öffentliche Attribute als sortierbare Übersicht und als Profil mit hervorgehobenen Stärken. Die Ansicht übernimmt die Freigaben des Hefts.
-- [x] Sammelalbum mit Vorder- und Rückseiten, Sammlungsstand und Filtern je Heft, Verein und Saison im Browser.
+- [x] Sammelalbum mit Vorder- und Rückseiten, Sammlungsstand und Filtern je Heft, Verein und Saison. Angemeldete Fans sammeln im Konto. Lokale Browserkarten können sie bewusst übernehmen.
+- [x] [Albumzugriff](../../apps/api/src/lib/fm/album.ts) mit Freigaben, Lesestand, Kontotrennung und gleichzeitigen Änderungen. [Persönlicher Export und Löschung](../../apps/worker/test/personal-data.test.ts) umfassen auch die Karten.
+- [x] [Zwei getrennte Browser](../../apps/web/e2e/football.spec.ts) prüfen die Übernahme, das Sammeln und Entfernen sowie die Trennung nach der Abmeldung.
+- [x] [iOS-Sammelalbum](../../apps/ios/Ovateo/Member/FootballAlbum.swift) mit Suche, Filtern und geräteübergreifendem Abgleich. [Tests](../../apps/ios/Tests/FootballAlbumTests.swift) für die Kontobindung, den Ausfall der Verbindung und die iPhone-Ansicht.
 - [x] Das Matchcenter trennt die Mannschaften, zeigt das letzte und das nächste Spiel sowie Monatsbilanzen und verlinkt den Spielbericht.
 - [x] [Private Fotovorschau](../../apps/api/test/football.test.ts) für das Redaktionsteam. Kein automatisches Speichern oder Veröffentlichen von Bildvorschlägen.
 - [x] [Browserabläufe](../../apps/web/e2e/football.spec.ts) für die Mannschaftsauswahl, die Spielerakte, den Wechsel der Kartenansicht, das Wiederöffnen des Albums und den Fototest im Entwurf.

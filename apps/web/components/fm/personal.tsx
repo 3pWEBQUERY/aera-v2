@@ -20,6 +20,28 @@ export function Personal({ library: l }: { library: Library }) {
           {t.manage}
         </a>
       </div>
+      {!!l.albums?.length && (
+        <section className="fm-card fm-stack">
+          <h2>{t.myAlbumsFM}</h2>
+          <div className="fm-grid">
+            {l.albums.map((item) => (
+              <a
+                key={item.stand}
+                className="fm-album-link"
+                href={path(item) + '?section=squad&stickers=1&albumView=owned&stand=' + item.stand}
+              >
+                <small>
+                  {t.keeperBook} · {item.season}
+                </small>
+                <strong>{item.title}</strong>
+                <span>
+                  @{item.handle} · {t.episode} {item.episode} · {item.day} ↗
+                </span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
       {!!l.retained?.length && (
         <section className="fm-card fm-stack">
           <h2>
