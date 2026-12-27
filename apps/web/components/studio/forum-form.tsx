@@ -71,6 +71,12 @@ export function ForumForm({
   const area = `/studio/${kind}`;
   const router = useRouter();
   const { data, say } = useArea();
+  // Erst die Zielansicht meldet die erfolgreiche Erstellung. Beim Neuladen erscheint sie nicht erneut.
+  useEffect(() => {
+    if (!forum || location.hash !== '#erstellt') return;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    say(f.created);
+  }, [forum, f.created, say]);
   const [draft, setDraft] = useState<ForumDraft>(() => forum ?? fresh(kind));
   const [dirty, setDirty] = useState(false);
   const [missing, setMissing] = useState(false);
@@ -122,12 +128,14 @@ export function ForumForm({
       );
       setDraft(saved);
       setDirty(false);
-      say(forum ? t.area.saved : f.created);
-      if (!forum) {
-        onClose?.();
-        router.replace(`${area}/${saved.id}`);
+      if (forum) {
+        say(t.area.saved);
+        router.refresh();
+      } else {
+        const target = `${area}/${saved.id}#erstellt`;
+        if (onClose) router.push(target);
+        else router.replace(target);
       }
-      router.refresh();
     });
   }
   const text = (key: 'name' | 'description' | 'icon', max: number) => (

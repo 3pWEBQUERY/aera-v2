@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [data, forums] = await Promise.all([loadArea(`/studio.chat/${id}`), loadForumSettings('chat')]);
+  const [data, forums] = await Promise.all([loadArea(`/studio/chat/${id}`), loadForumSettings('chat')]);
   return (
     <AreaProvider data={data}>
       <ForumForm kind="chat" forum={forums.find((forum) => forum.id === id) ?? notFound()} />

@@ -40,12 +40,9 @@ test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, ba
   await page.getByLabel('Kennzeichen 1', { exact: true }).last().fill('Stammgast');
   await expectAccessible(page);
   await shot(page, 'forum-einstellungen', true);
-  // Die Bestätigung kann beim Wechsel von /neu zum gespeicherten Forum verschwinden.
-  await Promise.all([
-    page.waitForFunction(() => document.querySelector('.toast')?.textContent?.includes('Forum erstellt.')),
-    page.getByRole('button', { name: 'Forum erstellen' }).click(),
-  ]);
+  await page.getByRole('button', { name: 'Forum erstellen' }).click();
   await expect(page).toHaveURL(/\/studio\/forum\/[0-9a-f-]{36}$/);
+  await expect(page.getByText('Forum erstellt.')).toBeVisible();
   await expectAccessible(page);
 
   // Eine Followerin eröffnet ein Thema.
