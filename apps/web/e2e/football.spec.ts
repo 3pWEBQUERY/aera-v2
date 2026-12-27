@@ -17,6 +17,7 @@ import {
   setUpPayouts,
 } from './helpers';
 import { visitor } from './shop';
+import type { Locator } from '@playwright/test';
 
 test('Alte Studio-Links behalten Heft, Ausgabe und Bilderansicht', async ({ request }) => {
   const query = '?book=club&at=12&view=photos';
@@ -215,27 +216,26 @@ test('Vereinsheft · lokal prüfen, freigeben, Partie und Spielerakte öffnen', 
   await expect(ui.locator('input[name=readerView]:checked')).toHaveCount(3);
   await ui.getByRole('checkbox', { name: 'Entwicklungscenter', exact: true }).uncheck();
   const desk = ui.locator('.fm-desk');
-  await desk.locator('summary').click();
+  await desk.locator(':scope > summary').click();
   await desk.locator('[name="ground.capacity"]').fill('6400');
   await desk.locator('[name="ground.trainingLevel"]').fill('7');
   await desk.locator('[name="ground.stationStory"]').fill('Unser erstes Heimspiel am Fluss.');
   await desk
-    .locator('input[type=file]')
-    .first()
+    .getByLabel('Stadion', { exact: true })
     .setInputFiles({ name: 'Stadion.png', mimeType: 'image/png', buffer: await picture('#234567') });
-  await expect(desk.locator('img')).toHaveCount(1);
+  await expect(desk.locator('.fm-asset-preview img')).toHaveCount(1);
   await desk
     .locator('input[multiple]')
     .setInputFiles({ name: 'p2.png', mimeType: 'image/png', buffer: await picture('#225499') });
-  await expect(desk.locator('img')).toHaveCount(2);
+  await expect(desk.locator('.fm-desk-scroll img')).toHaveCount(1);
   await desk.locator('[name=afterword]').fill('Bis zum nächsten Spiel am Fluss.');
   await desk
-    .locator('input[type=file]:not([multiple])')
-    .nth(3)
+    .getByLabel(/ · Auenpark$/)
     .setInputFiles({ name: 'Nordkurve.png', mimeType: 'image/png', buffer: await picture('#992277') });
-  await expect(desk.locator('img')).toHaveCount(3);
+  await expect(desk.getByRole('img', { name: 'Auenpark', exact: true })).toBeVisible();
+  await expect(desk.locator('img:not(.fm-portrait-desk img)')).toHaveCount(3);
   await desk.getByRole('checkbox', { name: /Emil Wild/ }).check();
-  await desk.locator('summary').click();
+  await desk.locator(':scope > summary').click();
   await ui.locator('input[name=headline]').fill('Später Sieg im Auenpark');
   await ui
     .locator('textarea[name=story]')
@@ -1197,7 +1197,7 @@ test('FM27 ordnet Bilder lokal zu und überträgt erst die bestätigte Auswahl',
   const ui = page.locator('.fm');
   await ui.getByRole('button', { name: 'Redaktion' }).click();
   const desk = ui.locator('.fm-desk');
-  await desk.locator('summary').click();
+  await desk.locator(':scope > summary').click();
   const pack = desk.locator('.fm-pack');
   const png = Buffer.from(
     await page.evaluate(() => {
@@ -1681,4 +1681,161 @@ test('Sammelalbum übernimmt lokale Karten auf Wunsch und synchronisiert zwei an
     await context1.close();
     await context2.close();
   }
+});
+
+test('Profilhintergründe kombinieren Vorlagen, FM-Werte und die Auswahl pro Spieler', async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const edit = (x: object) => send(page, 'POST', '/fm/studio', x);
+  await edit({ op: 'enable', enabled: true });
+  const { id: book } = await edit({ op: 'book', input: { title: 'Meilensteine', slug: 'meilensteine' } });
+  const packet = season();
+  packet.game = 'FM27';
+  packet.build = '27.2.1+2536568';
+  Object.assign(packet.players[0]!, { name: 'Christian Mathenia', born: '1992-03-31', identity: '92021439' });
+  Object.assign(packet.stats[0]!, {
+    appearances: 17,
+    cleanSheets: 7,
+    distanceKm: 36.7,
+    expectedAssists: 0,
+    playerOfMatch: 3,
+    keyPasses: 4,
+  });
+  Object.assign(packet.stats[1]!, { goals: 12, appearances: 33 });
+  Object.assign(packet.stats[2]!, { appearances: 30 });
+  Object.assign(packet.stats[4]!, { assists: 10 });
+  const studio = '/studio/vereinsheft?book=' + book + '&view=photos';
+  await page.goto('/studio/vereinsheft?book=' + book);
+  const ui = page.locator('.fm');
+  await ui.getByRole('button', { name: 'Spielstände', exact: true }).click();
+  await ui.locator('input[type=file]').setInputFiles({
+    name: 'season.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(packet)),
+  });
+  const extra = ui.getByRole('checkbox', { name: /Erweiterte Saisonwerte/ });
+  await expect(extra).toBeChecked();
+  await extra.uncheck();
+  await expect(ui.locator('pre')).not.toContainText('keyPasses');
+  await extra.check();
+  await expect(ui.locator('pre')).toContainText('keyPasses');
+  await ui.locator('[name=episode]').fill('8');
+  await ui.locator('[name=ok]').check();
+  const imported = page.waitForResponse(
+    (r) => r.url().endsWith('/v1/fm/studio') && r.request().method() === 'POST',
+  );
+  await ui.getByRole('button', { name: 'Entwurf speichern' }).click();
+  const responseImport = await imported;
+  expect(responseImport.status(), await responseImport.text()).toBe(200);
+  const { id: stand } = await responseImport.json();
+  await page.goto(studio);
+  const desk = page.locator('.fm-image-studio');
+  await desk.getByRole('button', { name: /Bildvorschläge ·/ }).click();
+  await desk.getByRole('button', { name: 'Alle Spielerfotos auswählen' }).click();
+  const backgrounds = desk.getByRole('button', { name: 'Profilhintergründe', exact: true });
+  await backgrounds.click();
+  const panel = desk.locator('.fm-portrait-desk');
+  const hero = panel.locator('.fm-look-hero .fm-face');
+  async function checkPortrait(frame: Locator) {
+    const photo = frame.locator('img');
+    await photo.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() =>
+        photo.evaluate(
+          (img: HTMLImageElement) =>
+            img.naturalWidth > 0 &&
+            img.clientHeight >= img.closest('.fm-face')!.clientHeight * 0.75 &&
+            img.clientHeight > 0 &&
+            img.clientWidth > 0,
+        ),
+      )
+      .toBe(true);
+  }
+  await checkPortrait(hero);
+  await panel.getByRole('button', { name: 'Blau', exact: true }).click();
+  await expect(hero).toHaveAttribute('data-finish', 'blue');
+  await panel.getByRole('button', { name: /Stufen nach Einsätzen/ }).click();
+  await expect(panel.locator('.fm-look-rule')).toHaveCount(4);
+  await panel.getByText('Regeln durch eine Vorlage ersetzen').click();
+  await panel.getByRole('button', { name: 'Saisonhöhepunkte' }).click();
+  await panel.getByText('Regeln durch eine Vorlage ersetzen').click();
+  await expect(hero).toHaveAttribute('data-finish', 'silver');
+  const rule = panel.locator('.fm-look-rule').first();
+  await rule.getByLabel('Kennzahl').selectOption('cleanSheets');
+  await rule.getByRole('spinbutton').fill('7');
+  await expect(hero).toHaveAttribute('data-finish', 'red');
+  await rule.getByRole('button', { name: 'Niedrigere Priorität' }).click();
+  await expect(rule.getByLabel('Kennzahl')).toHaveValue('assists');
+  const pick = panel.getByLabel('Nur für diesen Spieler', { exact: true });
+  await pick.selectOption('gold');
+  await expect(hero).toHaveAttribute('data-finish', 'gold');
+  await panel.getByLabel('Hintergründe ausblenden').check();
+  await expect(hero).toHaveCount(0);
+  await panel.getByLabel('Hintergründe ausblenden').uncheck();
+  await expect(hero).toHaveAttribute('data-finish', 'gold');
+  await checkPortrait(hero);
+  const capture = async (selector: string, name: string) => {
+    if (!process.env.FM_SCREENSHOTS) return;
+    await mkdir(process.env.FM_SCREENSHOTS, { recursive: true });
+    await page.locator(selector).screenshot({
+      path: join(process.env.FM_SCREENSHOTS, info.project.name + '-' + name + '.png'),
+      animations: 'disabled',
+    });
+  };
+  await capture('.fm-portrait-desk', 'finish');
+  await expectAccessible(page);
+  await panel.getByRole('searchbox').fill('Nico');
+  await expect(hero).toHaveAttribute('data-finish', 'gold');
+  await pick.selectOption('none');
+  await expect(hero).not.toHaveAttribute('data-finish');
+  await panel.getByLabel('Eigenes Bild', { exact: true }).setInputFiles({
+    name: 'mein-bild.webp',
+    mimeType: 'image/webp',
+    buffer: await readFile(join(process.cwd(), 'public/avatare/vereinsheft/blue.webp')),
+  });
+  await expect(panel.getByRole('button', { name: 'Eigenes Bild 1', exact: true })).toBeEnabled({
+    timeout: 20000,
+  });
+  await panel.getByRole('searchbox').fill('Emil');
+  await pick.selectOption({ label: 'Eigenes Bild 1' });
+  await expect(hero).toHaveAttribute('data-finish', 'custom');
+  const pending = page.waitForResponse(
+    (r) => r.url().endsWith('/v1/fm/studio') && r.request().method() === 'POST',
+  );
+  await desk.locator('.fm-desk-save button').click();
+  const response = await pending;
+  expect(response.status(), await response.text()).toBe(200);
+  await page.goto(studio);
+  await backgrounds.click();
+  await expect(hero).toHaveAttribute('data-finish', 'gold');
+  await expect(panel.locator('.fm-look-rule')).toHaveCount(5);
+  await edit({ op: 'release', book, stand });
+  const path = '/c/' + handle + '/vereinsheft/meilensteine?section=';
+  await page.goto(path + 'profiles&detail=p0');
+  const face = page.locator('.fm-profile .fm-face');
+  await expect(face).toHaveAttribute('data-finish', 'gold');
+  await expect(face).toHaveCSS('background-image', /\/avatare\/vereinsheft\/gold\.webp/);
+  await checkPortrait(face);
+  await page.locator('.fm-season-extra summary').click();
+  await expect(page.locator('.fm-season-extra')).toContainText('Schlüsselpässe');
+  await expect(page.locator('.fm-season-extra')).toContainText('36.7');
+  await capture('.fm-profile', 'finish-profile');
+  await expectAccessible(page);
+  await page.goto(path + 'development');
+  await expect(page.locator('.fm-progress-table .fm-face[data-finish="gold"]').first()).toBeVisible();
+  await page.goto(path + 'squad&stickers=1');
+  await expect(page.locator('.fm-foil[aria-label="Nico Blum"] .fm-face')).not.toHaveAttribute('data-finish');
+  await expect(page.locator('.fm-foil[aria-label="Emil Wild"] .fm-face')).toHaveAttribute(
+    'data-finish',
+    'custom',
+  );
+  await expect(page.locator('.fm-foil[aria-label="Leo Gärtner"] .fm-face')).toHaveAttribute(
+    'data-finish',
+    'blue',
+  );
+  await checkPortrait(page.locator('.fm-foil[aria-label="Christian Mathenia"] .fm-face'));
+  await capture('.fm-foil[aria-label="Christian Mathenia"]', 'finish-card');
 });

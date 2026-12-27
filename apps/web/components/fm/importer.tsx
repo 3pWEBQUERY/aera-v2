@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   builds,
+  seasonDetails,
   snapshot,
   datasets,
   entityTypes,
@@ -13,6 +14,8 @@ import {
   type Frame,
   type Round,
 } from '@aera/core/fm';
+import { metricName, sourceName } from './player-print';
+import { scorebook } from '@/lib/fm-scorebook';
 import { useMessages } from '../i18n';
 import { Field, Check, field, form, clubName, options, exportJson, local, type Send } from './common';
 
@@ -48,6 +51,8 @@ function prepare(s: Snapshot, include: Set<string>) {
     if (!include.has('attributes')) delete p.attributes;
   }
   if (!include.has('value')) for (const t of out.transfers) delete t.fee;
+  if (!include.has('seasonDetails'))
+    for (const row of out.stats) for (const field of seasonDetails) delete row[field];
   return out;
 }
 
@@ -100,7 +105,10 @@ export function Importer({
     watchId = useRef(0),
     picker = useRef<HTMLInputElement>(null);
   const job = jobs[0];
-  const [include, setInclude] = useState(new Set<string>(datasets.filter((k) => k !== 'finances')));
+  const [include, setInclude] = useState(
+    new Set<string>([...datasets.filter((k) => k !== 'finances'), 'seasonDetails']),
+  );
+  const extra = seasonDetails.filter((k) => job?.data?.stats.some((row) => row[k] != null));
   const [entity, chooseEntity] = useState<EntityType>('player');
   const [correct, setCorrect] = useState(''),
     [world, setWorld] = useState(''),
@@ -468,6 +476,25 @@ export function Importer({
                     </label>
                   ))}
                 </div>
+                {!!extra.length && include.has('stats') && include.has('players') && (
+                  <label className="fm-check">
+                    <input
+                      type="checkbox"
+                      checked={include.has('seasonDetails')}
+                      onChange={(e) => {
+                        const next = new Set(include);
+                        if (e.target.checked) next.add('seasonDetails');
+                        else next.delete('seasonDetails');
+                        setInclude(next);
+                      }}
+                    />
+                    <span>
+                      {t.seasonMoreFM} · {extra.length}
+                      <br />
+                      <small>{extra.map((k) => metricName(k, t)).join(' · ')}</small>
+                    </span>
+                  </label>
+                )}
               </fieldset>
               <p>
                 {t.importSince} {previous?.day ?? t.sponsorStart} · +{diff.added} {t.importPlayersLabel}{' '}
@@ -614,9 +641,7 @@ export function QuickView({ data }: { data: Snapshot }) {
   const names = data.players.filter((p) =>
     (p.name + ' ' + p.position + ' ' + p.id).toLowerCase().includes(filter.toLowerCase()),
   );
-  const stats = new Map(
-    data.stats.filter((s) => s.kind === 'league' && s.team === data.team).map((s) => [s.player, s]),
-  );
+  const stats = scorebook(data);
   const table = data.tables.find((r) => r.team === data.team && r.competition === data.league);
   const last = data.matches
     .filter((m) => m.homeGoals !== undefined && (m.homeId === data.team || m.awayId === data.team))
@@ -659,11 +684,20 @@ export function QuickView({ data }: { data: Snapshot }) {
         <div className="fm-table" role="region" aria-label={t.squad} tabIndex={0}>
           <table>
             <caption>
-              {t.importLeague} · {data.day}
+              {t.seasonStatsFM} · {data.day}
             </caption>
             <thead>
               <tr>
-                {[t.player, t.labelPosition, t.minutes, t.goals, t.assists, t.rating].map((c) => (
+                {[
+                  t.player,
+                  t.labelPosition,
+                  t.competition,
+                  t.appearances,
+                  t.minutes,
+                  t.goals,
+                  t.assists,
+                  t.rating,
+                ].map((c) => (
                   <th scope="col" key={c}>
                     {c}
                   </th>
@@ -672,13 +706,15 @@ export function QuickView({ data }: { data: Snapshot }) {
             </thead>
             <tbody>
               {names.slice(0, 80).map((p) => {
-                const r = stats.get(p.id);
+                const r = stats.read(p.id);
                 return (
                   <tr key={p.id}>
                     <th scope="row">
                       {p.name} · {p.id}
                     </th>
                     <td>{p.position ?? '–'}</td>
+                    <td>{r ? sourceName(r.kind, t) : '–'}</td>
+                    <td>{r?.appearances ?? '–'}</td>
                     <td>{r?.minutes ?? '–'}</td>
                     <td>{r?.goals ?? '–'}</td>
                     <td>{r?.assists ?? '–'}</td>

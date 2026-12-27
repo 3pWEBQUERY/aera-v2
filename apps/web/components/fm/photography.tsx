@@ -1,5 +1,6 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
-import type { Frame, Magazine, Player, Snapshot, Ground, TeamImages } from '@aera/core/fm';
+import { portraitFinishes } from '@aera/core/fm';
+import type { Book, Frame, Magazine, Player, Snapshot, Ground, TeamImages } from '@aera/core/fm';
 import { photoBySlug, stadiumSrc, type StadiumPhoto } from '@aera/core/fm-stadiums';
 import { StadiumCredit } from './stadium-credit';
 import { mediaPath } from '@/lib/images';
@@ -24,6 +25,13 @@ const demoTeam = [
   'Silvan Widmerli',
 ];
 const path = '/fm-reader/flussstadt/';
+export function demoBook(book: Pick<Book, 'handle' | 'slug'>) {
+  return book.handle === 'gamex' && book.slug === 'demo';
+}
+
+export function demoTile(player: Pick<Player, 'id' | 'name'>) {
+  return demoTeam.findIndex((name, i) => name === player.name && 'p' + (i + 1) === player.id);
+}
 type Photo = {
   src: string;
   name: string;
@@ -41,7 +49,7 @@ const Pictures = createContext<{
   demo: false,
 });
 export function Photography({ v, children }: { v: Magazine; children: ReactNode }) {
-  const demo = !v.retained && v.book.handle === 'gamex' && v.book.slug === 'demo';
+  const demo = !v.retained && demoBook(v.book);
   const { fm: t } = useMessages();
   const dialog = useRef<HTMLDialogElement>(null);
   const [photo, setPhoto] = useState<Photo>();
@@ -176,47 +184,87 @@ export function Face({
 }) {
   const { demo, current, images } = useContext(Pictures);
   const issue = frame ?? current;
-  const [failed, fail] = useState('');
   const approved = issue?.editorial.sections.some((k) => k === 'profiles' || k === 'squad');
   const id = approved ? issue?.editorial.portraits?.find((p) => p.player === player.id)?.image : undefined;
   const index =
-    demo && approved && issue?.data.players.some((p) => p.id === player.id)
-      ? demoTeam.findIndex((name, i) => name === player.name && 'p' + (i + 1) === player.id)
-      : -1;
+    demo && approved && issue?.data.players.some((p) => p.id === player.id) ? demoTile(player) : -1;
   const match = !id && approved ? issue?.teamMatches?.find((p) => p.player === player.id) : undefined;
   const photo = match && images?.[match.image];
   const library =
     photo && issue?.data.players.some((p) => p.id === player.id && p.name === player.name)
       ? photo
       : undefined;
-  const url = id ? mediaPath(id) : (library?.src ?? (index >= 0 ? path + 'team.webp' : ''));
+  const url = id ? mediaPath(id) : library?.src;
+  const backgrounds = issue?.portraitBackgrounds;
+  const background =
+    approved && backgrounds && Object.hasOwn(backgrounds, player.id) ? backgrounds[player.id] : undefined;
+  return (
+    <PortraitImage
+      name={player.name}
+      src={url}
+      tile={index}
+      background={background}
+      title={library && [library.name, library.year, library.credit, library.rights?.license].join(' · ')}
+      fallback={fallback}
+    />
+  );
+}
+
+export function textureUrl(background?: string) {
+  if (!background || background === 'none') return;
+  if (portraitFinishes.some((f) => f === background)) return '/avatare/vereinsheft/' + background + '.webp';
+  if (/^[0-9a-f-]{36}$/i.test(background)) return mediaPath(background);
+}
+
+export function PortraitImage({
+  name,
+  src,
+  tile = -1,
+  background,
+  title,
+  fallback,
+}: {
+  name: string;
+  src?: string;
+  tile?: number;
+  background?: string;
+  title?: string;
+  fallback?: ReactNode;
+}) {
+  const [failed, fail] = useState('');
+  const texture = textureUrl(background);
+  const url = src ?? (tile >= 0 ? path + 'team.webp' : undefined);
   return (
     <span
       className="fm-face"
       aria-hidden="true"
-      title={library && [library.name, library.year, library.credit, library.rights?.license].join(' · ')}
+      title={title}
+      data-finish={texture ? (portraitFinishes.find((f) => f === background) ?? 'custom') : undefined}
+      style={texture ? { backgroundImage: `url("${texture}")` } : undefined}
     >
       {url && url !== failed ? (
-        <img
-          alt=""
-          loading="lazy"
-          src={url}
-          onError={() => fail(url)}
-          style={
-            !id && !library && index >= 0
-              ? {
-                  width: '400%',
-                  height: '400%',
-                  maxWidth: 'none',
-                  transform: 'translate(' + -25 * (index % 4) + '%,' + -25 * Math.floor(index / 4) + '%)',
-                }
-              : undefined
-          }
-        />
+        <span className="fm-face-crop">
+          <img
+            alt=""
+            loading="lazy"
+            src={url}
+            onError={() => fail(url)}
+            style={
+              !src && tile >= 0
+                ? {
+                    width: '400%',
+                    height: '400%',
+                    maxWidth: 'none',
+                    transform: 'translate(' + -25 * (tile % 4) + '%,' + -25 * Math.floor(tile / 4) + '%)',
+                  }
+                : undefined
+            }
+          />
+        </span>
       ) : (
         (fallback ?? (
           <span>
-            {player.name
+            {name
               .trim()
               .split(/\s+/)
               .slice(0, 2)

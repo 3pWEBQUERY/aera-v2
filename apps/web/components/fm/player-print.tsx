@@ -1,4 +1,4 @@
-import { positionUnit, type Frame, type Player } from '@aera/core/fm';
+import { positionUnit, seasonDetails, type Frame, type Player, type PortraitRule } from '@aera/core/fm';
 import { type Attribute, type Route, attributes } from '@/lib/fm-analysis';
 import { fields, type Figures, type Scorebook } from '@/lib/fm-scorebook';
 import { useMessages } from '../i18n';
@@ -19,6 +19,32 @@ export const sourceName = (kind: Figures['kind'], t: Words) =>
   })[kind];
 export const fieldName = (k: (typeof fields)[number], t: Words) =>
   k === 'starts' ? t.labelStartingEleven : t[k];
+export function metricName(metric: PortraitRule['metric'], t: Words) {
+  return {
+    appearances: t.appearances,
+    starts: t.labelStartingEleven,
+    goals: t.goals,
+    assists: t.assists,
+    minutes: t.minutes,
+    rating: t.rating,
+    contributions: t.scoringFM,
+    expectedGoals: 'xG',
+    expectedAssists: 'xA',
+    shots: t.shots,
+    onTarget: t.onTargetFM,
+    passes: t.passesFM,
+    completed: t.completedFM,
+    keyPasses: t.keyPassesFM,
+    interceptions: t.interceptionsFM,
+    tacklesWon: t.tacklesWonFM,
+    cleanSheets: t.cleanSheetsFM,
+    playerOfMatch: t.playerOfMatchFM,
+    distanceKm: t.distanceKmFM,
+    sprints: t.sprintsFM,
+    yellowCards: t.yellowsFM,
+    redCards: t.redsFM,
+  }[metric];
+}
 export const attrName = (k: Attribute, t: Words) => (k === 'heading' ? t.headingFM : t[k]);
 export const formatNumber = (n: number | undefined, t: Words) =>
   n?.toLocaleString(t.intl, { maximumFractionDigits: 2 }) ?? '–';
@@ -43,47 +69,44 @@ export const shortName = (name: string) =>
     .join('')
     .toUpperCase();
 export function Portrait({ p, f }: { p: Player; f: Frame }) {
+  return <Face player={p} frame={f} fallback={<PlayerKit name={p.name} />} />;
+}
+export function PlayerKit({ name }: { name: string }) {
   return (
-    <Face
-      player={p}
-      frame={f}
-      fallback={
-        <svg className="fm-kit" viewBox="0 0 128 124" aria-hidden="true">
-          <path
-            d="M46 7 27 13 4 45l22 14 9-12-2 68q31 6 62 0l-2-68 9 12 22-14-23-32-19-6q-18 20-36 0Z"
-            fill="var(--press-shirt,#126052)"
-            stroke="currentColor"
-            strokeWidth="2"
-          />
-          <path
-            d="m40 11 2 104m13-98 1 99m16-99-1 99M87 11l-2 104"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="7"
-            opacity=".10"
-          />
-          <path
-            d="M43 8q21 28 42 0M9 39l21 14m68 0 21-14M33 109q31 5 62 0"
-            fill="none"
-            stroke="var(--press-gold,#f8d691)"
-            strokeWidth="4"
-          />
-          <path d="M37 12 27 17 14 34m77-22 10 5 13 17" fill="none" stroke="currentColor" strokeWidth="2" />
-          <path d="M76 32h11v8l-5.5 3-5.5-3Z" fill="var(--press-gold,#f8d691)" />
-          <text
-            x="64"
-            y="81"
-            fill="currentColor"
-            fontFamily="system-ui,sans-serif"
-            fontWeight="900"
-            fontSize="28"
-            textAnchor="middle"
-          >
-            {shortName(p.name)}
-          </text>
-        </svg>
-      }
-    />
+    <svg className="fm-kit" viewBox="0 0 128 124" aria-hidden="true">
+      <path
+        d="M46 7 27 13 4 45l22 14 9-12-2 68q31 6 62 0l-2-68 9 12 22-14-23-32-19-6q-18 20-36 0Z"
+        fill="var(--press-shirt,#126052)"
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+      <path
+        d="m40 11 2 104m13-98 1 99m16-99-1 99M87 11l-2 104"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="7"
+        opacity=".10"
+      />
+      <path
+        d="M43 8q21 28 42 0M9 39l21 14m68 0 21-14M33 109q31 5 62 0"
+        fill="none"
+        stroke="var(--press-gold,#f8d691)"
+        strokeWidth="4"
+      />
+      <path d="M37 12 27 17 14 34m77-22 10 5 13 17" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M76 32h11v8l-5.5 3-5.5-3Z" fill="var(--press-gold,#f8d691)" />
+      <text
+        x="64"
+        y="81"
+        fill="currentColor"
+        fontFamily="system-ui,sans-serif"
+        fontWeight="900"
+        fontSize="28"
+        textAnchor="middle"
+      >
+        {shortName(name)}
+      </text>
+    </svg>
   );
 }
 export function PlayerLine({
@@ -129,6 +152,7 @@ export function SeasonStrip({ p, stats }: { p: Player; stats: Scorebook }) {
   const rows = stats.all(p.id),
     value = stats.read(p.id);
   if (!value) return <p className="fm-nofigures">{t.noStatsFM}</p>;
+  const extra = seasonDetails.filter((k) => rows.some((row) => row[k] != null));
   return (
     <section className="fm-season-strip">
       <header>
@@ -145,6 +169,37 @@ export function SeasonStrip({ p, stats }: { p: Player; stats: Scorebook }) {
           </div>
         ))}
       </dl>
+      {extra.length > 0 && (
+        <details className="fm-season-extra">
+          <summary>
+            {t.seasonMoreFM} · {extra.length}
+          </summary>
+          <div className="fm-table" role="region" tabIndex={0} aria-label={t.seasonMoreFM}>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{t.metric}</th>
+                  {rows.map((row) => (
+                    <th scope="col" key={row.kind}>
+                      {sourceName(row.kind, t)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {extra.map((k) => (
+                  <tr key={k}>
+                    <th scope="row">{metricName(k, t)}</th>
+                    {rows.map((row) => (
+                      <td key={row.kind}>{formatNumber(row[k], t)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
       {rows.length > 1 && (
         <details>
           <summary>

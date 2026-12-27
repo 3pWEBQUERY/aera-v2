@@ -21,6 +21,16 @@ Die Spalte Code verwendet die Modulnamen aus [Web](../../apps/web/components/fm/
 | S | [Sprachen](../../apps/web/lib/football.test.ts) und [Meldungen](../../apps/web/messages/fm.ts) |
 | Sichtung | Gegen den Code geprüft. Kein automatisierter Ende-zu-Ende-Nachweis für diese Funktion |
 
+## Profilhintergründe und FM27-Saisonwerte
+
+- [x] Fünf mitgelieferte Motive und bis zu fünf eigene Bilder je Ausgabe. [Studio](../../apps/web/components/fm/portrait-desk.tsx) mit Spielersuche, Kaderstandard, festen Ausnahmen, Vorschau und zwei anpassbaren Vorlagen.
+- [x] [Regeltests](../../packages/core/src/fm-portraits.test.ts) für Vorrang, Wettbewerbe, fehlende oder doppelte Daten, Vorjahre, Mannschaftswechsel, Mindestwerte und neu vergebene Kennungen.
+- [x] [API-Tests](../../apps/api/test/football.test.ts) für Rechte an Bildern, Ausgabegrenzen, Übernahme und Sichtbarkeit. Leser erhalten keine Regeln oder ungenutzten Motive.
+- [x] [Lokaler Import](../../apps/web/public/fm-reader/read.py) mit abwählbaren Zusatzwerten. Zwei Spielstände aus FM27 27.2.1+2536568 lokal eingelesen und gegen das Paketschema geprüft. Die Originale bleiben ausserhalb des Projekts.
+- [x] [Web](../../apps/web/components/fm/photography.tsx) und [iOS](../../apps/ios/Ovateo/Member/FootballAlbum.swift) verwenden pro Spieler und Ausgabe dasselbe zugewiesene Motiv. [Anleitung für Creator](README.md#profilhintergründe).
+- [x] [Browserprüfung](../../apps/web/e2e/football.spec.ts) auf Desktop und Handy mit abgewählten und freigegebenen Daten, Regelwechsel, Foto und Trikot, eigenem Upload, Speichern, erneutem Öffnen, Spielerakte, Entwicklungscenter und Sammelkarte.
+- [x] [iOS-Albumtests](../../apps/ios/Tests/FootballAlbumTests.swift) und [Lesertests](../../apps/ios/Tests/FootballReaderTests.swift) im iPhone-Simulator. Die Rückseite bietet die Saisonwerte pro Wettbewerb an. Eine gemeldete Null bleibt sichtbar, fremde Mannschaftszeilen bleiben draussen.
+
 ## Kader, Spielerakten und Matchcenter
 
 - [x] Das Entwicklungscenter zeigt die aktuelle Rangfolge oder die Veränderung zwischen vergleichbaren Ständen, Spielerbilder, Minuten und Einsätze. Die [Rechentests](../../apps/web/lib/fm-analysis.test.ts) decken auch verliehene Spieler ab.

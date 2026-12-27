@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { carryPictures, facilityFields } from '@aera/core/fm';
+import { carryPictures, facilityFields, maxBackgroundImages, portraitStyle } from '@aera/core/fm';
 import { homePhoto, gamePhoto, stadiumPack, stadiumSrc } from '@aera/core/fm-stadiums';
 import { uploadProblem } from '@aera/core/uploads';
-import type { Edition, Frame, Ground, TeamImages } from '@aera/core/fm';
+import type { Book, Edition, Frame, Ground, TeamImages } from '@aera/core/fm';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { uploadMedia } from '@/lib/upload';
@@ -13,6 +13,8 @@ import { foldName } from '@/lib/fm-analysis';
 import { portraitNames, venueId } from '@/lib/fm-pictures';
 import { PicturePack } from './picture-pack';
 import { TeamSuggestions } from './team-art';
+import { PortraitDesk } from './portrait-desk';
+import { demoBook } from './photography';
 
 const pictures = ['stadiumPhoto', 'trainingPhoto', 'crest'] as const;
 type Asset = (typeof pictures)[number];
@@ -52,6 +54,7 @@ export function readDesk(data: FormData, original?: Edition) {
     pictures: Pictures;
     venues: Venues;
     portraits: Portraits;
+    portraitStyle?: Edition['portraitStyle'];
     favourites: string[];
     hidden?: boolean;
     photoSelection: string[];
@@ -75,6 +78,7 @@ export function readDesk(data: FormData, original?: Edition) {
     venues: files.venues?.length ? files.venues : undefined,
     photoSelection: files.photoSelection?.length ? files.photoSelection : undefined,
     portraits: files.portraits?.length ? files.portraits : undefined,
+    portraitStyle: files.portraitStyle,
     favourites: files.favourites?.length ? files.favourites : undefined,
   };
 }
@@ -136,7 +140,7 @@ export function ImageStudio({
 }: {
   images?: TeamImages;
   frames: Frame[];
-  book: string;
+  book: Book;
   send: Send;
   busy: boolean;
   uploading: (active: boolean) => void;
@@ -164,7 +168,7 @@ export function ImageStudio({
   const save = async (data: FormData) => {
     if (busy) return;
     const input = { ...f.editorial, ...readDesk(data, f.editorial) };
-    const result = await send({ op: 'edit', book, stand: f.id, episode: f.episode, input });
+    const result = await send({ op: 'edit', book: book.id, stand: f.id, episode: f.episode, input });
     if (result?.id) choose(result.id);
   };
   return (
@@ -184,7 +188,7 @@ export function ImageStudio({
       </div>
       <StadiumLibrary f={f} />
       <form className="fm-card fm-stack fm-image-studio" key={f.id} onSubmit={form(save)}>
-        <PhotoDesk f={f} frames={frames} images={images} uploading={uploading} />
+        <PhotoDesk f={f} frames={frames} book={book} images={images} uploading={uploading} />
         <div className="fm-line fm-desk-save">
           <small>{t.uploadGuide}</small>
           <button className="btn primary" disabled={busy}>
@@ -198,11 +202,13 @@ export function ImageStudio({
 
 export function PhotoDesk({
   images,
+  book,
   f,
   frames,
   uploading,
 }: {
   images?: TeamImages;
+  book: Book;
   f: Frame;
   frames: Frame[];
   uploading?: (active: boolean) => void;
@@ -211,7 +217,7 @@ export function PhotoDesk({
   const g = f.editorial.ground;
   const [photos, change] = useState<Pictures>(() => Object.fromEntries(pictures.map((k) => [k, g?.[k]])));
   const [hidden, hide] = useState(g?.hideStadiumPack ?? false);
-  const [section, setSection] = useState<'club' | 'portraits' | 'pack' | 'suggestions'>('club');
+  const [section, setSection] = useState<'club' | 'portraits' | 'backdrops' | 'pack' | 'suggestions'>('club');
   const toolbar = useRef<HTMLDivElement>(null);
   function switchTo(tab: typeof section) {
     setSection(tab);
@@ -222,6 +228,7 @@ export function PhotoDesk({
   const separate = !!uploading;
   const builtIn = hidden || photos.stadiumPhoto ? undefined : homePhoto(f.data);
   const [portraits, save] = useState<Portraits>(f.editorial.portraits ?? []);
+  const [style, setStyle] = useState(f.editorial.portraitStyle);
   const [favourites, pick] = useState(f.editorial.favourites ?? []);
   const venues = new Map(
     f.data.matches.filter((m) => m.stadium).map((m) => [venueId(m), { home: m.home, stadium: m.stadium! }]),
@@ -251,6 +258,7 @@ export function PhotoDesk({
   function reuse() {
     if (!prev) return;
     const old = carryPictures(prev.data, f.data, prev.editorial);
+    if (!style && old.portraitStyle) setStyle(old.portraitStyle);
     change(Object.fromEntries(pictures.map((k) => [k, photos[k] || old.ground?.[k]])));
     const existing = new Set(stadiums.map(venueId));
     saveVenues(
@@ -262,7 +270,7 @@ export function PhotoDesk({
     const used = new Set(portraits.map((p) => p.player));
     save([...portraits, ...(old.portraits ?? []).filter((row) => !used.has(row.player))].slice(0, 120));
   }
-  async function upload(input: HTMLInputElement, field?: Asset | 'venue', player?: string) {
+  async function upload(input: HTMLInputElement, field?: Asset | 'venue' | 'background', player?: string) {
     const files = Array.from(input.files ?? []);
     input.value = '';
     if (!files.length || busy) return;
@@ -287,7 +295,13 @@ export function PhotoDesk({
         try {
           const safe = new File([file], 'bild.' + file.type.slice(6), { type: file.type });
           const image = await uploadMedia(safe, { kind: 'image', purpose: 'public_image' });
-          if (field === 'venue') {
+          if (field === 'background') {
+            const current = style ?? portraitStyle.parse({});
+            setStyle({
+              ...current,
+              custom: [...new Set([...current.custom, image.id])].slice(0, maxBackgroundImages),
+            });
+          } else if (field === 'venue') {
             if (site && venues.has(site))
               saveVenues([
                 ...stadiums.filter((v) => venueId(v) !== site),
@@ -328,6 +342,8 @@ export function PhotoDesk({
   const photoSelection = chosenImages.map(({ image }) => image);
   const badge = chosenImages.find(({ player }) => !player);
   const auto = new Map(chosenImages.filter((m) => m.player).map((m) => [m.player, images![m.image]!]));
+  const byPlayer = new Map(portraits.map((p) => [p.player, mediaPath(p.image)]));
+  for (const [id, item] of auto) if (id) byPlayer.set(id, item.src);
   const pictured = own.size + auto.size;
   const list = [...team.values()].filter(
     (p) =>
@@ -345,6 +361,7 @@ export function PhotoDesk({
         value={JSON.stringify({
           pictures: photos,
           portraits,
+          portraitStyle: style,
           favourites,
           venues: stadiums,
           hidden,
@@ -374,6 +391,18 @@ export function PhotoDesk({
               >
                 <Icon name="camera" size={17} />
                 {t.portraits} · {pictured}/{team.size}
+              </button>
+            )}
+            {!!team.size && (
+              <button
+                type="button"
+                className="btn small"
+                disabled={busy}
+                aria-pressed={section === 'backdrops'}
+                onClick={() => switchTo('backdrops')}
+              >
+                <Icon name="picture" size={17} />
+                {t.portraitBackgrounds}
               </button>
             )}
             {suggestions.length > 0 && (
@@ -413,7 +442,8 @@ export function PhotoDesk({
               busy={busy}
             />
           ) : (
-            section !== 'pack' && (
+            section !== 'pack' &&
+            section !== 'backdrops' && (
               <button
                 className="fm-team-strip"
                 type="button"
@@ -432,7 +462,27 @@ export function PhotoDesk({
               </button>
             )
           ))}
-        {(!separate || section !== 'suggestions') && <small>{t.rightsFM} PNG · JPEG · WebP · 15 MB</small>}
+        {(!separate || (section !== 'suggestions' && section !== 'backdrops')) && (
+          <small>{t.rightsFM} PNG · JPEG · WebP · 15 MB</small>
+        )}
+        {!!team.size && (!separate || section === 'backdrops') && (
+          <PortraitDesk
+            f={f}
+            demo={demoBook(book)}
+            photos={byPlayer}
+            value={style}
+            change={setStyle}
+            busy={busy}
+            separate={separate}
+            upload={
+              <ImagePicker
+                label={t.finishCustom}
+                pick={(input) => void upload(input, 'background')}
+                disabled={(style?.custom.length ?? 0) >= maxBackgroundImages}
+              />
+            }
+          />
+        )}
         {f.data.game === 'FM27' && (
           <div hidden={separate && section !== 'pack'}>
             <PicturePack

@@ -1,5 +1,6 @@
 import {
   sections,
+  resolvePortraits,
   scopeRules,
   type Frame,
   type Rule,
@@ -234,6 +235,13 @@ export function filterFrame(s: fm_snapshots, rules: Rule[], a: Rights) {
   for (const k of Object.keys(d.coverage) as (keyof Snapshot['coverage'])[])
     if (data[k].length) data.coverage[k] = d.coverage[k];
   const pictures = has('club') && !a.retained;
+  const portraits =
+    players && !a.retained && e.portraitStyle ? resolvePortraits(data, e.portraitStyle) : undefined;
+  const backgrounds =
+    portraits &&
+    [...portraits]
+      .filter(([, choice]) => choice.background !== 'none')
+      .map(([id, choice]) => [id, choice.background]);
   const venues = pictures && has('matches') ? e.venues : undefined;
   const illustrated =
     pictures && d.game === 'FM27' && !e.ground?.hideStadiumPack
@@ -245,8 +253,10 @@ export function filterFrame(s: fm_snapshots, rules: Rule[], a: Rights) {
     places: has('journey') ? locateGrounds(d, data, has('club')) : undefined,
     stadiumPhotos: illustrated.stadiumPhotos,
     teamMatches: approvedTeam(d, e, players && !a.retained, pictures),
+    portraitBackgrounds: backgrounds?.length ? Object.fromEntries(backgrounds) : undefined,
     editorial: {
       ...e,
+      portraitStyle: undefined,
       photoSelection: undefined,
       ground: pictures ? e.ground : undefined,
       venues: illustrated.venues,

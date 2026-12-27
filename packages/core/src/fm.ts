@@ -132,6 +132,47 @@ const stats = z.strictObject({
   kind: z.enum(['league', 'cup', 'continental', 'international', 'overall', 'non_competitive']),
   ...counter,
 });
+export const seasonDetails = [
+  'expectedGoals',
+  'expectedAssists',
+  'shots',
+  'onTarget',
+  'passes',
+  'completed',
+  'keyPasses',
+  'interceptions',
+  'tacklesWon',
+  'cleanSheets',
+  'playerOfMatch',
+  'distanceKm',
+  'sprints',
+  'yellowCards',
+  'redCards',
+] as const;
+const fractional = z.number().min(0).max(1000000).optional();
+const seasonStats = stats
+  .extend({
+    expectedGoals: fractional,
+    expectedAssists: fractional,
+    distanceKm: fractional,
+    shots: count.optional(),
+    onTarget: count.optional(),
+    passes: count.optional(),
+    completed: count.optional(),
+    keyPasses: count.optional(),
+    interceptions: count.optional(),
+    tacklesWon: count.optional(),
+    cleanSheets: count.optional(),
+    playerOfMatch: count.optional(),
+    sprints: count.optional(),
+    yellowCards: count.optional(),
+    redCards: count.optional(),
+  })
+  .refine(
+    (r) =>
+      (r.onTarget == null || r.onTarget <= (r.shots ?? -1)) &&
+      (r.completed == null || r.completed <= (r.passes ?? -1)),
+  );
 const event = z.strictObject({
   player: key,
   minute: count.optional(),
@@ -254,7 +295,7 @@ export const snapshot = z
       .partialRecord(z.enum(datasets), z.enum(['read', 'partial', 'missing', 'excluded', 'editorial']))
       .default({}),
     players: z.array(player).max(1500).default([]),
-    stats: z.array(stats).max(12000).default([]),
+    stats: z.array(seasonStats).max(12000).default([]),
     history: z
       .array(stats.extend({ year: z.int().min(1800).max(9999) }))
       .max(12000)
@@ -401,7 +442,70 @@ const ground = z.strictObject({
   coachAwards: text(300).optional(),
 });
 export type Ground = z.infer<typeof ground>;
+export const portraitFinishes = ['blue', 'bronze', 'silver', 'gold', 'red'] as const;
+export const portraitMetrics = [
+  'appearances',
+  'goals',
+  'assists',
+  'contributions',
+  'minutes',
+  'starts',
+  'rating',
+  ...seasonDetails,
+] as const;
+export const portraitScopes = [
+  'season',
+  'league',
+  'cup',
+  'continental',
+  'non_competitive',
+  'clubLeague',
+] as const;
+export const careerMetrics = ['appearances', 'goals', 'assists', 'contributions', 'minutes'] as const;
+const background = z.union([z.enum(['none', ...portraitFinishes]), z.uuid()]);
+export const maxPortraitRules = 16;
+export const maxBackgroundImages = 5;
+export const portraitStyle = z
+  .strictObject({
+    base: background.default('none'),
+    hidden: z.boolean().default(false),
+    carry: z.boolean().default(true),
+    custom: z.array(z.uuid()).max(maxBackgroundImages).refine(unique).default([]),
+    rules: z
+      .array(
+        z
+          .strictObject({
+            scope: z.enum(portraitScopes),
+            metric: z.enum(portraitMetrics),
+            minimum: z.number().positive().max(1000000),
+            background,
+          })
+          .refine(
+            (r) =>
+              (r.scope !== 'clubLeague' || careerMetrics.some((m) => r.metric === m)) &&
+              (r.metric !== 'rating' || r.minimum <= 10) &&
+              (['rating', 'expectedGoals', 'expectedAssists', 'distanceKm'].includes(r.metric) ||
+                Number.isInteger(r.minimum)),
+          ),
+      )
+      .max(maxPortraitRules)
+      .default([]),
+    overrides: z
+      .array(z.strictObject({ player: key, background }))
+      .max(1500)
+      .refine((rows) => unique(rows.map((r) => r.player)))
+      .default([]),
+  })
+  .refine((s) =>
+    [s.base, ...s.rules.map((r) => r.background), ...s.overrides.map((o) => o.background)].every(
+      (id) => id === 'none' || portraitFinishes.some((f) => f === id) || s.custom.includes(id),
+    ),
+  );
+export type PortraitStyle = z.infer<typeof portraitStyle>;
+export type PortraitRule = PortraitStyle['rules'][number];
+export { resolvePortraits, type PortraitResult } from './fm-portraits';
 export const edition = z.strictObject({
+  portraitStyle: portraitStyle.optional(),
   ground: ground.optional(),
   /** Only the exact images reviewed by the editor, never future catalogue additions. */
   photoSelection: z.array(key).max(121).refine(unique).optional(),
@@ -462,6 +566,10 @@ export function carryPictures(before: Snapshot, after: Snapshot, old: Edition) {
           }
         : undefined,
     portraits: old.portraits?.filter((p) => retained.has(p.player)),
+    portraitStyle: old.portraitStyle && {
+      ...old.portraitStyle,
+      overrides: old.portraitStyle.overrides.filter((o) => retained.has(o.player)),
+    },
     favourites: old.favourites?.filter((id) => retained.has(id)),
     venues: old.venues?.filter((v) => {
       const belongs = (m: Match) => m.stadium === v.stadium && m.home === v.home;
@@ -590,6 +698,8 @@ export type TeamImages = Record<string, TeamImage>;
 export type TeamMatch = { image: string; player?: string };
 export type GroundPoint = { lat: number; lon: number; city: string; region: string; stadium: string };
 export type Frame = {
+  /** Resolved from the visible snapshot. Rules and unused uploads stay in Studio. */
+  portraitBackgrounds?: Record<string, string>;
   places?: { home?: GroundPoint; games?: Record<string, GroundPoint> };
   teamMatches?: TeamMatch[];
   id: string;
