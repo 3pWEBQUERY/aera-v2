@@ -50,7 +50,15 @@ Der Reiter **Serien** erscheint, wenn der Creator mindestens eine Folge veröffe
 
 Während eine Folge live ist, aktualisiert die geöffnete Ansicht die Daten alle sechs Sekunden. Du kannst an Abstimmungen teilnehmen und deine Auswahl ändern, solange die Abstimmung offen ist. Ändert sich die Folge während der Stimmabgabe, lädt die App den neuen Stand und wartet auf deine Entscheidung. Nach einem Verbindungsfehler kannst du erst wieder abstimmen, wenn die Daten aktuell sind.
 
-Du kannst Schritte abhaken, bei Rezepten die Portionszahl ändern und in unterstützten Aufzeichnungen zu einer Zeitmarke springen. Häkchen und Portionszahl gelten für die geöffnete Ansicht. Bei einem verknüpften Angebot lädt die App die aktuellen Angaben aus dem Creator-Profil.
+Du kannst Schritte abhaken, bei Rezepten die Portionszahl ändern und in unterstützten Aufzeichnungen zu einer Zeitmarke springen. Bei einem verknüpften Angebot lädt die App die aktuellen Angaben aus dem Creator-Profil.
+
+## Fan-Pass und Einkaufsliste
+
+1. Öffne eine Folge und hake erledigte Schritte ab. Bei einem Rezept wählst du zuerst die Portionszahl. Du kannst auch einen Termin und eine private Notiz ergänzen.
+2. Tippe auf **Im Fan-Pass speichern**. Damit übernimmst du den Stand für dein Konto auf iOS und im Web. Speichere nach jeder Änderung erneut.
+3. Öffne **Bibliothek → Fan-Pass → Einkaufsliste**. Die Liste erscheint, sobald es in einem gespeicherten Rezept offene Zutaten gibt. Steht bei einem Rezept **Anleitung geändert**, prüfe die Schritte und speichere die neue Fassung, bevor du damit einkaufst.
+4. Wähle die Rezepte für deinen Einkauf. Aus 180 g Reis und 120 g Reis werden 300 g Reis. Angaben in anderen Einheiten bleiben getrennt. Wenn sich die Rezeptauswahl ändert, musst du die betroffenen Zutaten im Korb erneut prüfen.
+5. Hake ab, was du schon im Korb hast. **Offene Zutaten teilen** übergibt nur die restlichen Zutaten und Mengen an die ausgewählte App. Notizen und Termine bleiben privat. Die Häkchen im Korb gelten bis zum Schliessen der Liste und ändern den gespeicherten Rezeptfortschritt nicht.
 
 ## Kontoeinstellungen und Geräteprüfung
 
