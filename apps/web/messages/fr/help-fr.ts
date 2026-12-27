@@ -232,6 +232,19 @@ export const helpFr = {
       action: 'Modifier les profils sociaux',
       hint: "L'importation de profile reprend seulement votre adresse publique. Ovateo ne publie aucune contribution pour vous.",
     },
+    'live-shopping': {
+      title: 'Configurer la vente en direct avec OBS ou Streamlabs',
+      intro: 'Affichez une offre, son prix, un compte à rebours et un code QR sur Twitch, Kick ou YouTube.',
+      steps: [
+        'Dans le studio, ouvrez « Series & live shopping ». Sous « Apply page template », choisissez votre secteur puis « Sell on stream ». Le changement de design est facultatif.',
+        'Vérifiez que les versements sont activés. Publiez la page et l’offre. Créez un épisode, sélectionnez l’offre, cochez « Show on my public page » et publiez l’épisode.',
+        'Cliquez sur « Copy source ». Collez l’adresse dans une source navigateur de 960 × 260 pixels dans OBS ou Streamlabs. Elle reste transparente jusqu’à l’affichage de la première offre.',
+        'Lancez le direct sur votre chaîne et cliquez en même temps sur « Start session ». Choisissez la durée et cliquez sur « Pin » à côté de l’offre. Scannez le code QR dans l’aperçu avec votre téléphone.',
+        'À la fin du direct, cliquez sur « End session », puis sur « Edit ». Collez le lien de l’enregistrement dans « Replay » et enregistrez. Sur YouTube, Twitch et Vimeo, les repères renvoient au moment où vous avez présenté chaque offre.',
+      ],
+      hint: 'La réduction s’applique aussi dans la boutique. Elle prend fin si vous masquez ou remplacez l’offre, si le délai expire ou si vous terminez la session. Ovateo n’enregistre pas le direct.',
+      action: 'Ouvrir les séries et la vente en direct',
+    },
     streaming: {
       title: 'Twitch, YouTube ou Kick',
       intro:

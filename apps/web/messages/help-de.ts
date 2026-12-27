@@ -234,6 +234,20 @@ export const helpDe = {
       action: 'Soziale Profile bearbeiten',
       hint: 'Der Profilimport übernimmt nur deine öffentliche Adresse. Ovateo veröffentlicht keine Beiträge für dich.',
     },
+    'live-shopping': {
+      title: 'Live Shopping mit OBS oder Streamlabs einrichten',
+      intro:
+        'Zeige ein Angebot mit Preis, Restzeit und QR-Code direkt in deinem Stream auf Twitch, Kick oder YouTube.',
+      steps: [
+        'Öffne im Studio «Serien & Live Shopping». Für den Einstieg kannst du unter «Seitenvorlage anwenden» deine Branche und «Im Stream verkaufen» wählen. Das Design ändert sich nur, wenn du es auswählst.',
+        'Prüfe, ob deine Auszahlung freigeschaltet ist. Veröffentliche deine Seite und das Angebot. Erstelle eine Folge, wähle das Angebot aus und aktiviere «Auf meiner öffentlichen Seite zeigen». Veröffentliche die Folge.',
+        'Wähle «Quelle kopieren». Füge die Adresse in OBS oder Streamlabs als Browserquelle mit 960 × 260 Pixeln ein. Die Quelle bleibt bis zur ersten Einblendung transparent.',
+        'Starte den Stream auf deinem Kanal und wähle gleichzeitig «Live-Regie starten». Lege die Dauer fest und klicke neben dem Angebot auf «Einblenden». Prüfe in der Vorschau den QR-Code mit deinem Handy.',
+        'Wähle nach dem Stream «Regie beenden». Öffne «Bearbeiten», füge den Link zur Aufzeichnung ein und speichere. Bei YouTube, Twitch und Vimeo führen die Zeitmarken zu den gezeigten Angeboten.',
+      ],
+      hint: 'Ein Live-Rabatt gilt auch im Shop. Er endet beim Ausblenden, beim Wechsel des Angebots, nach Ablauf der Zeit oder mit dem Ende der Regie. Ovateo zeichnet den Stream nicht auf.',
+      action: 'Serien & Live Shopping öffnen',
+    },
     streaming: {
       title: 'Twitch, YouTube oder Kick verbinden',
       intro:

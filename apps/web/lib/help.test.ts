@@ -4,6 +4,15 @@ import { expect, it } from 'vitest';
 import { helpContent, videoLocale } from '../app/hilfe/inhalt';
 import { loadMessages } from '../messages';
 
+it('findet die Anleitung für Live Shopping in jeder Sprache und verlinkt das Studio', async () => {
+  for (const locale of PAGE_LOCALES) {
+    const { help } = await loadMessages(locale);
+    const { articles, search } = helpContent(help);
+    expect(articles.filter((a) => a.slug === 'live-shopping')).toHaveLength(1);
+    expect(search('OBS Streamlabs')[0]).toMatchObject({ slug: 'live-shopping', path: '/studio/serien' });
+  }
+});
+
 it('verknüpft jede Videoanleitung mit genau einem Artikel und einer Zeitmarke pro Schritt', async () => {
   for (const locale of PAGE_LOCALES) {
     const { help } = await loadMessages(locale);

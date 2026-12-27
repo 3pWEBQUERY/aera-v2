@@ -230,6 +230,20 @@ export const helpPt = {
       action: 'Edição de perfis sociais',
       hint: 'A importação de perfil só assume o seu endereço público. Ovateo não publica quaisquer contribuições para você.',
     },
+    'live-shopping': {
+      title: 'Configurar vendas em direto com OBS ou Streamlabs',
+      intro:
+        'Mostra uma oferta com o preço, o tempo restante e um código QR na Twitch, no Kick ou no YouTube.',
+      steps: [
+        'Abre «Series & live shopping» no estúdio. Em «Apply page template», escolhe o teu setor e «Sell on stream». Só alteras o design se escolheres essa opção.',
+        'Confirma que os pagamentos para a tua conta estão ativos. Publica a página e a oferta. Cria um episódio, escolhe a oferta, assinala «Show on my public page» e publica o episódio.',
+        'Seleciona «Copy source» e cola o endereço numa fonte de navegador de 960 × 260 píxeis no OBS ou Streamlabs. A fonte fica transparente até fixares uma oferta.',
+        'Inicia o direto no teu canal e seleciona «Start session» ao mesmo tempo. Define a duração e seleciona «Pin» junto à oferta. Lê o código QR da pré-visualização com o telemóvel.',
+        'No fim do direto, seleciona «End session» e depois «Edit». Cola a ligação para a gravação em «Replay» e guarda as alterações. No YouTube, na Twitch e no Vimeo, as marcas de tempo levam ao momento em que mostraste cada oferta.',
+      ],
+      hint: 'O desconto também se aplica na loja. Termina quando ocultas ou substituis a oferta, o tempo se esgota ou encerras a sessão. A Ovateo não grava o direto.',
+      action: 'Abrir séries e vendas em direto',
+    },
     streaming: {
       title: 'Twitch, YouTube ou Kick',
       intro:
