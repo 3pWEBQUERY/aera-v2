@@ -335,12 +335,12 @@ export async function forumThreadRoutes(app: App) {
       const { userId: user_id } = requireAuth(request);
       const { forum, viewer } = await openForum(db, request, { id: request.params.forumId });
       if (forum.kind !== 'forum' || !viewer.userId) throw notFound();
+      if (!(await forumRights(db, viewer, [forum.id])).get(forum.id)?.read) throw notFound();
       const { notifications } = request.body;
       const key = { forum_id: forum.id, user_id };
       if (notifications === 'personal') {
         await db.forum_members.updateMany({ where: key, data: { notifications } });
       } else {
-        if (!(await forumRights(db, viewer, [forum.id])).get(forum.id)?.read) throw notFound();
         await db.forum_members.upsert({
           where: { forum_id_user_id: key },
           create: { ...key, creator_id: forum.creator_id, notifications },

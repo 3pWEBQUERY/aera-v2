@@ -151,6 +151,11 @@ it('zeigt in gesperrten Foren nur Titel und Milchglas (FO-2, FO-17, M-13)', asyn
   expect(await codeOf(tom, 'POST', `/forums/${forum.id}/threads`, { type: 'text', title: 'x' })).toBe(
     '403 forum_locked',
   );
+  for (const notifications of ['personal', 'announcements', 'topics', 'all']) {
+    expect(await codeOf(tom, 'PUT', `/forums/${forum.id}/notifications`, { notifications })).toBe(
+      '404 not_found',
+    );
+  }
   expect(await codeOf(tom, 'PUT', '/votes', { thread_id: thread.id, value: 1 })).toBe('404 not_found');
   expect(
     await codeOf(tom, 'POST', '/reports', {
