@@ -82,6 +82,17 @@ test('verkauft eine Mitgliedschaft über die OBS-Einblendung und verlinkt die Au
   await page.getByRole('checkbox', { name: /Backstage/ }).check();
   await page.getByRole('checkbox', { name: 'Auf meiner öffentlichen Seite zeigen' }).check();
   await page.getByRole('button', { name: 'Veröffentlichen', exact: true }).click();
+  await page.getByRole('button', { name: 'Einblendung testen' }).click();
+  const preview = page.getByRole('dialog', { name: 'Einblendung testen' });
+  await expect(preview.getByText('VORSCHAU', { exact: true })).toBeVisible();
+  await expect(preview.getByAltText('QR-Code')).toBeVisible();
+  await expect(preview.getByText(/CHF\s*8 \/ Monat/)).toBeVisible();
+  const address = await preview.getByRole('link', { name: /Angebot prüfen/ }).getAttribute('href');
+  expect(address).toMatch(/\/kaufen\/tier\.[\da-f-]+$/);
+  const signal = await page.request.get('/v1/episodes/signal?handle=' + handle);
+  expect(await signal.json()).toEqual({ signal: null });
+  await expectAccessible(page);
+  await preview.getByRole('button', { name: 'Schliessen' }).click();
   await page.getByRole('button', { name: 'Live-Regie starten' }).click();
   await page.getByLabel('Temporärer Rabatt').selectOption('20');
   page.once('dialog', (d) => d.accept());
@@ -94,6 +105,7 @@ test('verkauft eine Mitgliedschaft über die OBS-Einblendung und verlinkt die Au
   await expect(obs.getByText(/6[.,]40.*danach.*8/)).toBeVisible();
   const qr = await checkQr(obs, handle);
   expect(new URL(qr).origin).toBe(new URL(home).origin);
+  expect(qr.split('?')[0]).toBe(address);
   expect(new URL(qr).pathname).toMatch(/^\/kaufen\/tier\./);
   expect(new URL(qr).searchParams.get('utm_source')).toBe('ovateo-live');
   const guest = await visitor(page);
@@ -138,7 +150,7 @@ test('verkauft eine Mitgliedschaft über die OBS-Einblendung und verlinkt die Au
   await expect(fan.getByRole('link', { name: /Backstage/ })).toContainText(/CHF\s*8 \/ Monat/);
   await expect(fan.getByText(/6[.,]40/)).toHaveCount(0);
   await expect(page.getByText(/Live · Backstage/)).toBeVisible();
-  await expect(page.getByText(/1 .+ · CHF\s*6[.,]40/)).toBeVisible();
+  await expect(page.getByText(/1 Kauf · CHF\s*6[.,]40/)).toBeVisible();
   await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
   await page.getByLabel(/Aufzeichnung · YouTube/).fill('https://youtu.be/example');
   await page.getByRole('button', { name: 'Veröffentlichen', exact: true }).click();

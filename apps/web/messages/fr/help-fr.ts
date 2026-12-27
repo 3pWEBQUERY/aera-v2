@@ -238,6 +238,7 @@ export const helpFr = {
       steps: [
         'Dans le studio, ouvrez « Series & live shopping ». Sous « Apply page template », choisissez votre secteur puis « Sell on stream ». Le changement de design est facultatif.',
         'Vérifiez que les versements sont activés. Publiez la page et l’offre. Créez un épisode, sélectionnez l’offre, cochez « Show on my public page » et publiez l’épisode.',
+        'Sous « Live controls », sélectionnez « Preview overlay ». Vérifiez le prix et scannez le code QR. Il ouvre l’offre réelle. L’aperçu reste privé et ne déclenche aucune réduction.',
         'Cliquez sur « Copy source ». Collez l’adresse dans une source navigateur de 960 × 260 pixels dans OBS ou Streamlabs. Elle reste transparente jusqu’à l’affichage de la première offre.',
         'Lancez le direct sur votre chaîne et cliquez en même temps sur « Start session ». Choisissez la durée et cliquez sur « Pin » à côté de l’offre. Scannez le code QR dans l’aperçu avec votre téléphone.',
         'À la fin du direct, cliquez sur « End session », puis sur « Edit ». Collez le lien de l’enregistrement dans « Replay » et enregistrez. Sur YouTube, Twitch et Vimeo, les repères renvoient au moment où vous avez présenté chaque offre.',

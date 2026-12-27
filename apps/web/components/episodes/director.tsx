@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { blank, clock, type Desk, type Content, type Episode } from '@aera/core/episodes';
+import { blank, clock, type Desk, type Content, type Episode, type Reading } from '@aera/core/episodes';
 import { api, ApiError } from '@/lib/api';
 import { formatPrice } from '@/lib/money';
 import { mediaPath } from '@/lib/images';
@@ -10,7 +10,8 @@ import { Shell } from '../studio/shell';
 import { Template } from './template';
 import { Editor } from './editor';
 import { formats, goalsText, nextStep } from './formats';
-import { Price, Banner, useSignal } from './signal';
+import { Dialog } from '../dialog';
+import { Price, Banner, OfferBanner, useSignal } from './signal';
 import styles from './episodes.module.css';
 
 function Copy({ address, label }: { address: string; label: string }) {
@@ -35,6 +36,104 @@ function Copy({ address, label }: { address: string; label: string }) {
         {state || label}
       </button>
     </div>
+  );
+}
+
+/** This is a read-only rehearsal. The QR goes directly to the offer without attributing a sale to a broadcast. */
+function Rehearsal({ item, handle }: { item: Episode; handle: string }) {
+  const de = useLocale() === 'de';
+  const [open, show] = useState(false);
+  const [selected, choose] = useState('');
+  const [reading, load] = useState<Reading | null>();
+  useEffect(() => {
+    if (!open) return;
+    let stop = false;
+    const path = '/episodes/read?' + new URLSearchParams({ handle, id: item.id });
+    void api<Reading>('GET', path)
+      .then((data) => {
+        if (!stop) load(data);
+      })
+      .catch(() => {
+        if (!stop) load(null);
+      });
+    return () => {
+      stop = true;
+    };
+  }, [open, handle, item.id]);
+  if (!item.content.offers.length) return null;
+  const eligible = reading?.offers.filter((o) => !o.restricted && o.left !== 0) ?? [];
+  const offer = eligible.find((o) => o.id === selected) ?? eligible[0];
+  const title = de ? 'Einblendung testen' : 'Preview overlay';
+  return (
+    <>
+      <button
+        className="btn"
+        onClick={() => {
+          load(undefined);
+          show(true);
+        }}
+      >
+        {title}
+      </button>
+      {open && (
+        <Dialog
+          title={title}
+          onClose={() => show(false)}
+          style={{ width: 'min(1060px, calc(100vw - 32px))' }}
+        >
+          <div className={styles.stack}>
+            {reading === undefined ? (
+              <p role="status">{de ? 'Angebote werden geprüft …' : 'Checking offers…'}</p>
+            ) : !reading || reading.episode.live || reading.episode.ended ? (
+              <p role="alert">
+                {de
+                  ? 'Die Folge ist nicht mehr für die Vorschau verfügbar. Lade die Seite neu.'
+                  : 'Preview is no longer available. Reload the episode.'}
+              </p>
+            ) : !offer ? (
+              <p role="status">
+                {de
+                  ? 'Kein Angebot ist öffentlich verfügbar. Prüfe Bestand, Freigabe und Auszahlung.'
+                  : 'No public offer is available. Check stock, visibility and payouts.'}
+              </p>
+            ) : (
+              <>
+                {eligible.length > 1 && (
+                  <label>
+                    {de ? 'Angebot' : 'Offer'}
+                    <select value={offer.id} onChange={(e) => choose(e.target.value)}>
+                      {eligible.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <div className={styles.stage}>
+                  <OfferBanner
+                    offer={offer}
+                    url={reading.home + offer.path}
+                    label={de ? 'VORSCHAU' : 'PREVIEW'}
+                  />
+                </div>
+                <p>
+                  {de
+                    ? 'Nur du siehst die Vorschau. OBS bleibt unverändert und es wird kein Rabatt gestartet. Der QR-Code führt zum echten Angebot.'
+                    : 'Only you can see this preview. OBS stays unchanged and no discount starts. The QR code opens the actual offer.'}
+                </p>
+                <a href={reading.home + offer.path} target="_blank" rel="noopener noreferrer">
+                  {de ? 'Angebot prüfen' : 'Check offer'} ↗
+                </a>
+              </>
+            )}
+            <button className="btn" onClick={() => show(false)}>
+              {de ? 'Schliessen' : 'Close'}
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </>
   );
 }
 
@@ -66,7 +165,8 @@ function Numbers({ desk, item }: { desk: Desk; item: Episode }) {
                     (de ? 'Früheres Angebot' : 'Previous offer')}
                 </span>
                 <b>
-                  {r.count} {de ? 'Käufe' : 'sales'} · {formatPrice(r.amount, r.currency)}
+                  {r.count} {de ? (r.count === 1 ? 'Kauf' : 'Käufe') : r.count === 1 ? 'sale' : 'sales'} ·{' '}
+                  {formatPrice(r.amount, r.currency)}
                 </b>
               </div>
             ))
@@ -390,6 +490,7 @@ export function Director({ initial, origin, welcome }: { initial: Desk; origin: 
                                   ? 'Starte deinen Stream wie gewohnt. Starte hier gleichzeitig die Regie, damit die Zeitmarken zur Aufzeichnung passen.'
                                   : 'Start your broadcast as usual. Start this session at the same time to sync the replay timestamps.'}
                               </p>
+                              <Rehearsal key={item.id} item={item} handle={desk.handle} />
                               <button
                                 className="btn primary"
                                 disabled={busy}

@@ -117,15 +117,19 @@ export function Banner({ signal }: { signal: Signal | null }) {
   const seconds = useSeconds(signal?.until ?? null);
   const offer = signal?.offer;
   if (!offer || !seconds || !signal || offer.restricted || offer.left === 0) return null;
+  return <OfferBanner offer={offer} url={signal.url} label={'LIVE · ' + clock(seconds)} />;
+}
+
+export function OfferBanner({ offer, url, label }: { offer: Offer; url: string; label: string }) {
   return (
     <div className={styles.banner}>
       {offer.image && <img className={styles.photo} src={offer.image} alt="" />}
       <div>
-        <small>LIVE · {clock(seconds)}</small>
+        <small>{label}</small>
         <strong>{offer.name}</strong>
         <Price offer={offer} />
       </div>
-      <Qr key={signal.url} url={signal.url} />
+      <Qr key={url} url={url} />
     </div>
   );
 }

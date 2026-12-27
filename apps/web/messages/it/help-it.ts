@@ -237,6 +237,7 @@ export const helpIt = {
       steps: [
         'Apri «Series & live shopping» nello studio. In «Apply page template» scegli il settore e «Sell on stream». La modifica del design è facoltativa.',
         'Verifica che gli accrediti siano attivi. Pubblica la pagina e l’offerta. Crea un episodio, scegli l’offerta, seleziona «Show on my public page» e pubblica l’episodio.',
+        'In «Live controls» seleziona «Preview overlay». Verifica il prezzo e scansiona il codice QR. Si apre l’offerta reale. L’anteprima è privata e non attiva sconti.',
         'Seleziona «Copy source» e incolla l’indirizzo in una sorgente browser da 960 × 260 pixel in OBS o Streamlabs. La sorgente resta trasparente fino alla prima offerta.',
         'Avvia la diretta sul tuo canale e seleziona «Start session» nello stesso momento. Imposta la durata e premi «Pin» accanto all’offerta. Scansiona il codice QR nell’anteprima con il telefono.',
         'Al termine della diretta seleziona «End session», poi «Edit». Incolla il link alla registrazione in «Replay» e salva. Su YouTube, Twitch e Vimeo i riferimenti temporali rimandano al momento in cui hai mostrato ciascuna offerta.',
