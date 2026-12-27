@@ -460,7 +460,7 @@ export function EpisodePage({
         <section className={styles.card}>
           <small>
             {c.closed ? (de ? 'Abgeschlossen' : 'Voting closed') : de ? 'Abstimmung' : 'Poll'} · {votes}{' '}
-            {de ? 'Stimmen' : 'votes'}
+            {de ? (votes === 1 ? 'Stimme' : 'Stimmen') : votes === 1 ? 'vote' : 'votes'}
           </small>
           <h2>{c.question}</h2>
           {c.choices.map((answer, i) => {
