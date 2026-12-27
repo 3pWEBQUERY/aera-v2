@@ -553,6 +553,17 @@ it('lässt auch das Team moderieren, solange der Tarif es enthält (ST-9)', asyn
     where: { user_id: helper.user.id },
     data: { mfa_verified_at: new Date() },
   });
+  const notifications = `/forums/${forum.id}/notifications`;
+  await ok(lea, 'PUT', notifications, { notifications: 'topics' });
+  await ok(helper, 'PUT', notifications, { notifications: 'announcements' });
+  await ok(helper, 'PUT', notifications, { notifications: 'personal' });
+  const preference = (client: Client) =>
+    h.db.forum_members.findUniqueOrThrow({
+      where: { forum_id_user_id: { forum_id: forum.id, user_id: client.user.id } },
+      select: { notifications: true },
+    });
+  expect(await preference(helper)).toEqual({ notifications: 'personal' });
+  expect(await preference(lea)).toEqual({ notifications: 'topics' });
   const said = await answer(helper, thread, 'Ruhig bitte');
   expect(said.author).toMatchObject({ name: 'Tom', role: 'moderator' });
   await ok(helper, 'POST', `${at}/decisions`, {
@@ -562,6 +573,8 @@ it('lässt auch das Team moderieren, solange der Tarif es enthält (ST-9)', asyn
   });
   expect(await codeOf(helper, 'PATCH', `/forums/${forum.id}`, { name: 'Neu' })).toMatch(/^40[34]/);
   await h.db.creator_plans.update({ where: { id: plan.id }, data: { ended_at: new Date() } });
+  expect(await codeOf(helper, 'PUT', notifications, { notifications: 'all' })).toBe('404 not_found');
+  expect(await preference(helper)).toEqual({ notifications: 'personal' });
   expect(await codeOf(helper, 'GET', `${at}/queue`)).toBe('403 forbidden');
 });
 

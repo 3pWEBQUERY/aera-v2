@@ -23973,9 +23973,11 @@ paths:
     put:
       operationId: setForumNotifications
       tags: [Community]
-      summary: Eigene Benachrichtigungen für ein Forum einstellen
+      summary: Eigene Benachrichtigungen für ein lesbares Forum einstellen
       x-requirements: [FO-12]
       x-role: Angemeldet
+      x-team-roles:
+      - moderation
       security:
       - session: []
       parameters:
