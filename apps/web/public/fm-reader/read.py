@@ -20,7 +20,7 @@ def date(d):
     return d.isoformat() if d else None
 
 
-def season_details(row):
+def season_details(row, requested):
     # Optional FM27 season counters. Older builds can omit a field entirely.
     values = {}
     for key, attr in (
@@ -38,13 +38,15 @@ def season_details(row):
         n = getattr(row, attr, None)
         if type(n) in (float, int) and 0 <= n <= 1_000_000:
             values[key] = round(n, 2)
+    if requested is not None:
+        values = {k: v for k, v in values.items() if k in requested}
     for part, total in (("completed", "passes"), ("onTarget", "shots")):
         if part in values and values[part] > values.get(total, -1):
             del values[part]
     return values
 
 
-def extract(save):
+def extract(save, season_fields=None):
     info = save.info
     if info.build not in supported.split(",") or info.game not in ("FM26", "FM27"):
         return {"error": "build"}
@@ -108,7 +110,7 @@ def extract(save):
     update(51)
     stats = [fields(player=uid(s.player_uid), team=uid(s.team_id), kind=s.kind.value, minutes=s.minutes, goals=s.goals,
                     assists=s.assists, appearances=s.starts+s.substitute_appearances, starts=s.starts, rating=s.average_rating,
-                    **(season_details(s) if info.game == "FM27" else {}))
+                    **(season_details(s, season_fields) if info.game == "FM27" else {}))
              for s in read("stats", save.player_season_stats) if s.player_uid in ids and s.team_id is not None and not s.kind.value.startswith("calendar")]
     update(63)
     tables = [fields(competitionId=uid(t.competition_id),competition=t.competition_name or f"#{t.competition_id}", team=uid(r.team_id), name=r.club_name or f"#{r.team_id}",
@@ -256,5 +258,7 @@ def extract(save):
 
 
 with fmsave.open("/input/save.fm",strict=True) as source:
-    result = json.dumps(extract(source),allow_nan=False)
+    # Older web workers know only the base counters. The bundled Mac reader calls extract directly.
+    requested = set(globals().get("season_fields", "").split(","))
+    result = json.dumps(extract(source, requested),allow_nan=False)
 result

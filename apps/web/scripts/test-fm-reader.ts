@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadPyodide } from 'pyodide';
-import { builds, snapshot } from '@aera/core/fm';
+import { builds, seasonDetails, snapshot } from '@aera/core/fm';
 const reader = new URL('../public/fm-reader/', import.meta.url);
 const py = await loadPyodide();
 py.unpackArchive(new Uint8Array(await readFile(new URL('runtime/fmsave.zip', reader))), 'zip', {
@@ -53,6 +53,7 @@ fmsave.open=lambda file,strict: nullcontext(save)
 `);
 for (const build of builds) {
   py.globals.set('build', build);
+  py.globals.set('season_fields', seasonDetails.join(','));
   py.runPython('info.build=build;info.game="FM"+build[:2]');
   const text = py.runPython(source);
   const data = snapshot.parse(JSON.parse(text).packet);
@@ -68,6 +69,29 @@ for (const build of builds) {
     assert.equal(data.stats[0]?.onTarget, undefined);
     assert.equal(data.stats[0]?.tacklesWon, undefined);
     assert.equal(data.stats[0]?.redCards, undefined);
+    // A page opened before the update still validates each row against the original strict schema.
+    const base = {
+      player: '17',
+      team: '8',
+      kind: 'league',
+      minutes: 270,
+      goals: 1,
+      assists: 1,
+      starts: 3,
+      appearances: 3,
+      rating: 7.3,
+    };
+    const readStats = () => snapshot.parse(JSON.parse(py.runPython(source)).packet).stats;
+    py.globals.delete('season_fields');
+    assert.deepEqual(readStats(), [base]);
+    py.globals.set('season_fields', '');
+    assert.deepEqual(readStats(), [base]);
+    // A completed-pass count needs its total. Unrelated keys must never opt in extra data.
+    py.globals.set('season_fields', 'expectedAssists,completed,ability');
+    assert.deepEqual(readStats(), [{ ...base, expectedAssists: 0 }]);
+    const native = JSON.parse(py.runPython('json.dumps(extract(save))')).packet;
+    assert.deepEqual(snapshot.parse(native).stats, data.stats);
+    py.globals.set('season_fields', seasonDetails.join(','));
   } else assert.equal(data.stats[0]?.expectedGoals, undefined);
   assert.equal(data.players[0]?.identity, '311');
   assert.equal(data.clubs[0]?.identity, '904');
