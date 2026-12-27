@@ -105,7 +105,7 @@ const RESERVED = new Set(
   dashboard datenschutz demo dev developer docs einwilligung email explore faq feedback fotos ftp help hilfe home
   images imap impressum info intern jobs kontakt konto kurse legal live login mail media moderation news
   nutzungsbedingungen payments pop postmaster presse press preview privacy pro registrieren root security seite
-  shop sicherheit smtp staging start static status stripe studio support system team terms test webhooks
+  shop sicherheit smtp sponsoring staging start static status stripe studio support system team terms test webhooks
   webmail webmaster www`
     .split(/\s+/)
     .filter(Boolean),

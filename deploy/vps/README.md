@@ -153,3 +153,15 @@ Die beiden Migrationen für Waren und Monatspakete werden mit dem üblichen Depl
 Vor dem Anlegen physischer Produkte oder Auftragsarbeiten speichern Creator unter `/studio/versand` mindestens ein Profil für Standardversand, Express oder Abholung. Zielgebiete, Preise, Lieferzeiten und Abholhinweise pflegen sie im Studio. Porto und Versand organisieren sie selbst. Unter `/studio/bestellungen` tragen sie den Status und bei Bedarf die Sendungsnummer und den Link zur Sendungsverfolgung ein. Dafür werden keine externen Versandzugänge benötigt.
 
 Wird das letzte Profil entfernt, bleiben bestehende Produkte und Bestellungen erhalten. Neue Waren, das erneute Veröffentlichen von Waren und Bestellungen mit Versand oder Abholung sind bis zur erneuten Einrichtung gesperrt. Digitale Produkte bleiben davon unabhängig.
+
+## Sponsoring-Portal
+
+Der Host `sponsoring.ovateo.com` ist für die Plattform reserviert. Vor der ersten Aktivierung prüfen, dass es keinen gleichnamigen Creator gibt und die DNS-Adresse auf den Webserver zeigt.
+
+1. Mit dem vorhandenen ACME-Webroot das Zertifikat ausstellen. Auf dem Ovateo-VPS verwendet der bestehende Erneuerungsdienst `/opt/pulsr/certbot/bin/certbot`.
+2. [ovateo-sponsoring.conf](ovateo-sponsoring.conf) separat unter `/etc/nginx/conf.d/` installieren, mit `nginx -t` prüfen und Nginx neu laden. Die automatisch erzeugten Creator-Konfigurationen bleiben unverändert.
+3. Nach dem Rollout `https://sponsoring.ovateo.com/`, die Weiterleitung von `/sponsoring` mit Suchfiltern und die Sitemap prüfen. Login, Studio, Briefing-Anfragen und Entwicklerzugänge liegen weiterhin auf der Hauptdomain. Das Portal bietet den öffentlichen PDF-Download unter `/v1/sponsoring/kit.pdf` an.
+
+```sh
+/opt/pulsr/certbot/bin/certbot certonly --webroot -w /var/www/pulsr-acme --cert-name ovateo-sponsoring -d sponsoring.ovateo.com
+```

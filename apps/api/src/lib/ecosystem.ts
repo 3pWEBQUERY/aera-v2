@@ -1,3 +1,4 @@
+import { sponsoringUrl } from '@aera/core/page';
 import { defaults, type Kit, type StudioKit } from '@aera/core/ecosystem';
 import type { DbLike, creators } from '@aera/db';
 import { features } from './creators';
@@ -16,9 +17,15 @@ export async function statistics(db: DbLike, creator_id: string) {
   return { followers, posts, episodes };
 }
 export async function mediaKit(db: DbLike, handle: string): Promise<Kit> {
+  const kit = await publicKit(db, handle);
+  if (!kit) throw notFound();
+  return kit;
+}
+
+export async function publicKit(db: DbLike, handle: string, creatorId?: string): Promise<Kit | null> {
   const c = await db.creators.findUnique({ where: { handle }, include: { creator_ecosystems: true } });
   const setup = c?.creator_ecosystems;
-  if (!c || c.status !== 'published' || !setup?.listed) throw notFound();
+  if (!c || (creatorId && c.id !== creatorId) || c.status !== 'published' || !setup?.listed) return null;
   const creator_id = c.id;
   const [stats, channels, offers] = await Promise.all([
     setup.show_stats ? statistics(db, c.id) : null,
@@ -93,7 +100,7 @@ export function kitPDF(kit: Kit, origin: string, de: boolean) {
     if (offer.description)
       pdf.font(FONT).fontSize(11).fillColor('#131d39').text(offer.description, { lineGap: 2 });
   }
-  const url = origin + '/sponsoring?creator=' + encodeURIComponent(kit.handle);
+  const url = sponsoringUrl(origin, kit.handle);
   pdf.moveDown().font(FONT).fontSize(10).fillColor('#354fd2').text(url, { link: url, underline: true });
   return finish();
 }

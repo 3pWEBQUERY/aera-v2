@@ -6,7 +6,7 @@ import { ProductGallery } from './shop/product-gallery';
 import { ShareButton } from './link-parts';
 import { PageLogo, PageName } from './page-logo';
 import { CoverImage } from './cover-image';
-import type { PageEvent, Question } from '@aera/core/page';
+import { sponsoringUrl, type PageEvent, type Question } from '@aera/core/page';
 import { pageLook } from '@/lib/color';
 import { siteSections } from '@/lib/site-sections';
 import { duration, fileSize } from '@/lib/files';
@@ -924,7 +924,11 @@ export function Site({
           {page.sponsoring && (
             <a
               className="bbtn line"
-              href={(links.platform ?? '') + '/sponsoring?creator=' + page.creator.handle}
+              href={
+                links.platform
+                  ? sponsoringUrl(links.platform, page.creator.handle)
+                  : '/sponsoring?creator=' + page.creator.handle
+              }
             >
               {shared.locale === 'de' ? 'Media-Kit & Kooperationen' : 'Media kit & partnerships'} ↗
             </a>

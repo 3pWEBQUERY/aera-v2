@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { scopes, type Scope, type StudioKit, type Setup } from '@aera/core/ecosystem';
-import { creatorUrl } from '@aera/core/page';
+import { creatorUrl, sponsoringUrl } from '@aera/core/page';
 import { api, ApiError } from '@/lib/api';
 import { formatPrice } from '@/lib/money';
 import { useLocale, useMessages } from '../i18n';
@@ -36,24 +36,28 @@ export function Ecosystem({
   const [brand, setBrand] = useState(posts[0]?.sponsor_name ?? '');
   const [name, setName] = useState('');
   const [rights, setRights] = useState<Scope[]>([]);
-  const [token, reveal] = useState('');
+  const [issued, reveal] = useState<{ id: string; token: string; scopes: Scope[] } | null>(null);
+  const [report, setReport] = useState('');
+  const token = issued?.token;
   const [busy, setBusy] = useState(false);
   const [error, fail] = useState('');
   const [message, say] = useState('');
   const [copied, copy] = useState(false);
   const homepage = creatorUrl(origin, handle);
-  const kit = '/sponsoring?creator=' + encodeURIComponent(handle);
+  const kit = sponsoringUrl(origin, handle);
   const feed = origin + '/v1/extensions/feed';
   const names: Record<string, string> = de
     ? {
         profile: 'Name, Handle und Link',
         episodes: 'Veröffentlichte Folgen und Live-Status',
         activity: 'Follower, Beiträge und Fortschritt als Summen',
+        sponsoring: 'Öffentliches Media-Kit und buchbare Pakete',
       }
     : {
         profile: 'Name, handle and link',
         episodes: 'Published episodes and live status',
         activity: 'Follower, post and progress totals',
+        sponsoring: 'Public media kit and bookable packages',
       };
   const tabs = [
     ['community', de ? 'Community-Ziele' : 'Community goals'],
@@ -83,6 +87,72 @@ export function Ecosystem({
             : de
               ? 'Änderung fehlgeschlagen. Bitte prüfe die Eingaben und versuche es erneut.'
               : 'Could not save. Check your entries and try again.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function checkAccess() {
+    if (!issued || disabled) return;
+    setBusy(true);
+    fail('');
+    say('');
+    setReport('');
+    try {
+      // Der Schlüssel allein muss genügen. Eine Studio-Sitzung darf den Test nicht beeinflussen.
+      const response = await fetch('/v1/extensions/feed', {
+        headers: { Authorization: 'Bearer ' + issued.token },
+        credentials: 'omit',
+        redirect: 'error',
+        cache: 'no-store',
+      });
+      if (response.status === 401) {
+        fail(
+          de
+            ? 'Schlüssel inaktiv. Prüfe, ob die Seite veröffentlicht und der Zugang noch gültig ist.'
+            : 'Inactive key. Check that your page is published and the key is still valid.',
+        );
+        return;
+      }
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (
+        data.version !== 1 ||
+        Object.keys(data).length !== issued.scopes.length + 1 ||
+        !issued.scopes.every((scope) => Object.hasOwn(data, scope))
+      ) {
+        fail(
+          de
+            ? 'Die Antwort stimmt nicht mit den erteilten Rechten überein.'
+            : 'The response does not match the granted permissions.',
+        );
+        return;
+      }
+      const count = (n: number, singular: string, plural: string) => n + ' ' + (n === 1 ? singular : plural);
+      const areas = issued.scopes.map((scope) => {
+        if (scope === 'episodes')
+          return count(data.episodes.length, de ? 'Folge' : 'episode', de ? 'Folgen' : 'episodes');
+        if (scope === 'activity')
+          return count(data.activity.followers, de ? 'Follower' : 'follower', de ? 'Follower' : 'followers');
+        if (scope === 'sponsoring')
+          return data.sponsoring
+            ? count(data.sponsoring.packages.length, de ? 'Paket' : 'package', de ? 'Pakete' : 'packages')
+            : de
+              ? 'Media-Kit ist privat'
+              : 'Media kit is private';
+        return '@' + data.profile.handle;
+      });
+      setReport((de ? 'Verbindung bestätigt' : 'Connection verified') + ' · ' + areas.join(' · '));
+      const now = new Date().toISOString();
+      setCurrent((value) => ({
+        ...value,
+        apps: value.apps.map((app) => (app.id === issued.id ? { ...app, last_used_at: now } : app)),
+      }));
+    } catch {
+      fail(
+        de
+          ? 'Verbindungstest fehlgeschlagen. Versuche es später erneut.'
+          : 'Connection check failed. Try again later.',
       );
     } finally {
       setBusy(false);
@@ -125,7 +195,7 @@ export function Ecosystem({
                 select(id);
                 say('');
                 fail('');
-                reveal('');
+                reveal(null);
               }}
             >
               {title}
@@ -219,7 +289,7 @@ export function Ecosystem({
             >
               <div className={styles.row}>
                 <h2>Media-Kit</h2>
-                <a className="btn" href="/sponsoring">
+                <a className="btn" href={sponsoringUrl(origin)}>
                   {de ? 'Verzeichnis' : 'Directory'} ↗
                 </a>
               </div>
@@ -415,7 +485,8 @@ export function Ecosystem({
                     name,
                     scopes: rights,
                   });
-                  reveal(result.token);
+                  reveal({ ...result, scopes: rights });
+                  setReport('');
                   copy(false);
                   setName('');
                   setRights([]);
@@ -503,10 +574,24 @@ export function Ecosystem({
                     >
                       {copied ? (de ? 'Kopiert' : 'Copied') : de ? 'Kopieren' : 'Copy'}
                     </button>
-                    <button type="button" className="btn" onClick={() => reveal('')}>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={disabled || !online}
+                      onClick={() => void checkAccess()}
+                    >
+                      {de ? 'Zugang testen' : 'Test connection'}
+                    </button>
+                    <button type="button" disabled={busy} className="btn" onClick={() => reveal(null)}>
                       {de ? 'Schliessen' : 'Close'}
                     </button>
                   </div>
+                  <strong role="status">{report}</strong>
+                  <small>
+                    {de
+                      ? 'Der Test ruft den Feed mit diesem Schlüssel ab und zählt als Zugriff.'
+                      : 'The check calls the feed with this key and counts as an access.'}
+                  </small>
                 </div>
               )}
             </form>
@@ -529,7 +614,12 @@ export function Ecosystem({
                         <small>
                           {app.last_used_at
                             ? (de ? 'Letzter Zugriff am ' : 'Last used ') +
-                              new Date(app.last_used_at).toISOString().slice(0, 10)
+                              new Date(app.last_used_at).toLocaleString(de ? 'de-CH' : 'en-GB', {
+                                dateStyle: 'medium',
+                                timeStyle: 'short',
+                                timeZone: 'UTC',
+                              }) +
+                              ' UTC'
                             : de
                               ? 'Noch nicht verwendet'
                               : 'Not used yet'}
@@ -548,7 +638,7 @@ export function Ecosystem({
                           )
                             void run(async () => {
                               await api('POST', '/extensions/revoke', { id: app.id });
-                              reveal('');
+                              if (issued?.id === app.id) reveal(null);
                               setCurrent({ ...current, apps: apps.filter((x) => x.id !== app.id) });
                             });
                         }}
@@ -580,6 +670,18 @@ export function Ecosystem({
                   : 'Set the OVATEO_KEY environment variable on the streaming computer. Run this command from the download folder and select the displayed file as a text source in OBS.'}
               </p>
               <code className={styles.code}>node ovateo-live.mjs</code>
+            </section>
+            <section className={styles.box}>
+              <h2>{de ? 'Bestehenden Zugang prüfen' : 'Check an existing key'}</h2>
+              <p>
+                {de
+                  ? 'Starte die Prüfung auf dem Rechner deiner Anwendung mit Node.js ab Version 22 und gesetzter Umgebungsvariable OVATEO_KEY. Die Ausgabe nennt die aktiven Rechte. Der Schlüssel bleibt verborgen.'
+                  : 'Run the check on the computer hosting your app with Node.js 22 or later and OVATEO_KEY set. It prints active permissions and keeps your key hidden.'}
+              </p>
+              <a href="/erweiterungen/ovateo-check.mjs" download>
+                {de ? 'Prüfprogramm herunterladen' : 'Download checker'} ↓
+              </a>
+              <code className={styles.code}>node ovateo-check.mjs</code>
             </section>
             <section className={styles.box}>
               <h2>{de ? 'Daten abrufen' : 'Read data'}</h2>

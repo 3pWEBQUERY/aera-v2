@@ -121,3 +121,105 @@ it('beschränkt Erweiterungen auf einzelne Leserechte und sperrt widerrufene Sch
     expect((await feed()).statusCode).toBe(401);
   }
 });
+
+it('liefert alle 15 Kombinationen über HTTP und beendet jede Freigabe beim Widerruf', async () => {
+  const origin = await h.app.listen({ host: '127.0.0.1', port: 0 });
+  const scopes = ['profile', 'episodes', 'activity', 'sponsoring'];
+  // Zwei unabhängige Konten mit jeweils eigenem Media-Kit.
+  const creators = [await creator(h), await creator(h)];
+  for (const c of creators) {
+    const setup = await c.request('PUT', '/v1/ecosystem/setup', {
+      ...defaults,
+      listed: true,
+      pitch: 'Angebot von ' + c.handle,
+      show_stats: true,
+    });
+    expect(setup.statusCode).toBe(200);
+    const saved = await c.request('POST', '/v1/episodes/save', {
+      prior: null,
+      content: {
+        ...blank('cooking'),
+        title: 'Folge von ' + c.handle,
+        steps: [{ title: 'Reis', note: '', link: '', image: null, amount: 25, unit: 'g', seconds: 0 }],
+      },
+      publish: true,
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+  }
+  for (let mask = 1; mask < 16; mask++) {
+    const c = creators[mask % 2]!;
+    const granted = scopes.filter((_, i) => mask & (1 << i));
+    const issued = await c.request('POST', '/v1/extensions/create', { name: 'App ' + mask, scopes: granted });
+    expect(issued.statusCode).toBe(200);
+    expect(issued.headers['cache-control']).toContain('no-store');
+    const { id, token } = issued.json();
+    const feed = () =>
+      fetch(origin + '/v1/extensions/feed', { headers: { authorization: 'Bearer ' + token } });
+    const result = await feed();
+    expect(result.status).toBe(200);
+    expect(result.headers.get('cache-control')).toContain('no-store');
+    const data = await result.json();
+    expect(data).toEqual({
+      version: 1,
+      ...(granted.includes('profile') && {
+        profile: { name: 'Mira Vale', handle: c.handle, url: 'https://' + c.handle + '.aera.example' },
+      }),
+      ...(granted.includes('episodes') && {
+        episodes: [
+          {
+            id: expect.any(String),
+            title: 'Folge von ' + c.handle,
+            field: 'cooking',
+            live: false,
+            url: expect.stringContaining('https://' + c.handle + '.aera.example/serie/'),
+          },
+        ],
+      }),
+      ...(granted.includes('activity') && {
+        activity: { saved: 0, completed: 0, followers: 0, posts: 1, episodes: 1 },
+      }),
+      ...(granted.includes('sponsoring') && {
+        sponsoring: {
+          url: 'https://sponsoring.aera.example/kit/' + c.handle,
+          pitch: 'Angebot von ' + c.handle,
+          fields: [],
+          packages: [],
+        },
+      }),
+    });
+    const studio = await c.request('GET', '/v1/ecosystem/studio');
+    expect(studio.json().apps).toMatchObject([{ id, last_used_at: expect.any(String) }]);
+    expect(studio.body).not.toContain(token);
+    if (mask === 15) {
+      expect((await c.request('PUT', '/v1/ecosystem/setup', { ...defaults, revision: 1 })).statusCode).toBe(
+        200,
+      );
+      const hidden = await (await feed()).json();
+      expect(hidden).toMatchObject({ sponsoring: null, profile: { handle: c.handle } });
+      await h.db.creators.update({ where: { id: c.id }, data: { status: 'draft' } });
+      expect((await feed()).status).toBe(401);
+      await h.db.creators.update({ where: { id: c.id }, data: { status: 'published' } });
+    }
+    expect((await c.request('POST', '/v1/extensions/revoke', { id })).statusCode).toBe(200);
+    expect((await feed()).status).toBe(401);
+  }
+}, 30000);
+
+it('filtert nur veröffentlichte Media-Kits nach Branche und wörtlichen Suchbegriffen', async () => {
+  const c = await creator(h);
+  await h.db.creators.update({ where: { id: c.id }, data: { creator_types: ['gaming', 'streamer'] } });
+  const list = async (query: string) => (await c.request('GET', '/v1/sponsoring?' + query)).json().items;
+  const query = 'field=gaming&q=%40' + c.handle;
+  expect(await list(query)).toEqual([]);
+  expect(
+    (await c.request('PUT', '/v1/ecosystem/setup', { ...defaults, listed: true, pitch: 'Gaming aus Bern' }))
+      .statusCode,
+  ).toBe(200);
+  expect(await list(query)).toMatchObject([{ handle: c.handle }]);
+  expect(await list('field=streamer&q=bern')).toMatchObject([{ handle: c.handle }]);
+  expect(await list('field=video&q=bern')).toEqual([]);
+  expect(await list('field=gaming&q=%25')).toEqual([]);
+  expect((await c.request('GET', '/v1/sponsoring?field=unknown')).statusCode).toBe(400);
+  expect((await c.request('PUT', '/v1/ecosystem/setup', { ...defaults, revision: 1 })).statusCode).toBe(200);
+  expect(await list(query)).toEqual([]);
+});

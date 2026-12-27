@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { appPath, creatorUrl, handleOf, sectionContent, toSlug, webAddress } from './page';
+import { isReserved } from './onboarding';
+import { appPath, sponsoringUrl, creatorUrl, handleOf, sectionContent, toSlug, webAddress } from './page';
 
 describe('toSlug', () => {
   it('macht aus Titeln lesbare Adressen', () => {
@@ -68,4 +69,18 @@ it('hält Creator-Seiten in der Web-App auf der Hauptdomain', () => {
   expect(path('https://mira.aera.example/konto')).toBe('/konto');
   for (const other of ['https://aera.example/', 'https://example.com/', 'https://a.b.aera.example/', 'x'])
     expect(path(other), other).toBeNull();
+});
+
+it('trennt das Sponsoring-Portal von Creator-Seiten und erhält lokale Entwicklungspfade', () => {
+  const origin = 'https://ovateo.com';
+  const kit = sponsoringUrl(origin, 'mira');
+  expect(kit).toBe('https://sponsoring.ovateo.com/kit/mira');
+  expect(sponsoringUrl('http://localhost:3100')).toBe('http://sponsoring.localhost:3100/');
+  expect(sponsoringUrl('http://127.0.0.1:3100', 'mira')).toBe(
+    'http://127.0.0.1:3100/sponsoring?creator=mira',
+  );
+  expect(appPath(origin, kit)).toBeNull();
+  expect(handleOf(origin, kit)).toBe('mira');
+  expect(handleOf(origin, sponsoringUrl(origin))).toBeNull();
+  expect(isReserved('sponsoring')).toBe(true);
 });

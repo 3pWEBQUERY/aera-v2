@@ -141,6 +141,12 @@ import XCTest
             XCTAssertFalse(Routes.allowed(try XCTUnwrap(URL(string: url))), url)
         }
         XCTAssertNil(Routes.url("//evil.test"))
+        XCTAssertTrue(Routes.sponsoringPortal(Routes.sponsoring))
+        XCTAssertTrue(Routes.sponsoringPortal(try XCTUnwrap(URL(string: "https://sponsoring.ovateo.com/kit/lina"))))
+        XCTAssertFalse(Routes.sponsoringPortal(try XCTUnwrap(URL(string: "https://sponsoring.ovateo.com/konto"))))
+        XCTAssertFalse(Routes.sponsoringPortal(try XCTUnwrap(URL(string: "http://sponsoring.ovateo.com/"))))
+        XCTAssertNil(Routes.memberLink("https://sponsoring.ovateo.com/"))
+        XCTAssertNil(Routes.memberLink("https://sponsoring.ovateo.com/kit/lina"))
         XCTAssertTrue(Routes.allowed(try XCTUnwrap(URL(string: "https://lina.ovateo.com/forum/thema"))))
         XCTAssertFalse(Routes.allowed(try XCTUnwrap(Routes.url("/anmelden"))))
     }

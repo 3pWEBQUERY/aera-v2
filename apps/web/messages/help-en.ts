@@ -258,7 +258,7 @@ export const helpEn = {
       intro: 'Choose what an application can read.',
       steps: [
         'In the studio, open Extensions and Developer access. Name the app and grant only the permissions it needs.',
-        'Create a key, copy it immediately and store it in the OVATEO_KEY environment variable on the computer running the app.',
+        'Create a key and choose Test connection. Before closing, copy it into the OVATEO_KEY environment variable on the computer running the app. For existing keys, download the checker from the studio.',
         'The OBS live title only needs episode access. Download the extension, run it with Node.js 22 or later and use the displayed file as a text source.',
       ],
       hint: 'Never share keys in links. Revoke access when you no longer need it.',

@@ -1,40 +1,102 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { creatorUrl } from '@aera/core/page';
+import { creatorUrl, sponsoringUrl } from '@aera/core/page';
+import { CREATOR_TYPES, isHandle } from '@aera/core/onboarding';
 import type { Kit } from '@aera/core/ecosystem';
 import { Brand } from '@/components/brand';
+import { Brief } from '@/components/ecosystem/brief';
 import styles from '@/components/ecosystem/ecosystem.module.css';
+import portal from '@/components/ecosystem/sponsoring.module.css';
 import { getLocale, getMessages, serverApi } from '@/lib/server';
 import { webOrigin } from '@/lib/config';
 import { formatPrice } from '@/lib/money';
 import type { SearchParams } from '@/lib/paths';
 
 type Directory = { items: Pick<Kit, 'name' | 'handle' | 'pitch' | 'fields'>[]; more: boolean };
-export const metadata = { title: 'Sponsoring' };
+const kitApi = (handle: string) => '/sponsoring/kit?handle=' + encodeURIComponent(handle);
+const url = (handle?: string) => sponsoringUrl(webOrigin(), handle);
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
+  const params = await searchParams;
+  const handle = typeof params.creator === 'string' && isHandle(params.creator) ? params.creator : undefined;
+  const de = (await getLocale()) === 'de';
+  return {
+    title: handle ? '@' + handle + ' · Media-Kit' : 'Sponsoring',
+    description: de
+      ? 'Vergleiche Creator, finde passende Sponsoring-Pakete und bereite dein Briefing vor.'
+      : 'Compare creators, find sponsorship packages and prepare a campaign brief.',
+    alternates: { canonical: url(handle) },
+    ...(params.q || params.auswahl || params.seite || params.branche
+      ? { robots: { index: false, follow: true } }
+      : {}),
+  };
+}
+
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const [params, lang, t] = await Promise.all([searchParams, getLocale(), getMessages()]);
   const de = lang === 'de';
   const types: Record<string, string> = t.onboarding.types;
   const topics = (fields: string[]) => fields.map((x) => types[x] ?? x).join(' · ');
   const handle = typeof params.creator === 'string' ? params.creator : '';
-  if (handle.length > 40) notFound();
+  if (handle && !isHandle(handle)) notFound();
   const q = typeof params.q === 'string' ? params.q.trim().slice(0, 80) : '';
+  const field = CREATOR_TYPES.find((x) => x === params.branche);
   const page =
-    typeof params.seite === 'string' && /^[1-9]\d{0,3}$/.test(params.seite) ? Number(params.seite) : 1;
-  const link = (n: number) => '/sponsoring?' + new URLSearchParams({ q, seite: String(n) });
-  const kit = handle ? await serverApi<Kit>('/sponsoring/kit?handle=' + encodeURIComponent(handle)) : null;
-  const results = !handle
-    ? await serverApi<Directory>('/sponsoring?' + new URLSearchParams({ q, page: String(page) }))
-    : null;
+    typeof params.seite === 'string' && /^(?:[1-9]\d{0,3}|10000)$/.test(params.seite)
+      ? Number(params.seite)
+      : 1;
+  const selected =
+    typeof params.auswahl === 'string'
+      ? [...new Set(params.auswahl.slice(0, 122).split(',').filter(isHandle))].slice(0, 3)
+      : [];
+  const apiQuery = new URLSearchParams({ q, page: String(page) });
+  if (field) apiQuery.set('field', field);
+  const [kit, results, selection] = await Promise.all([
+    handle ? serverApi<Kit>(kitApi(handle)) : null,
+    handle ? null : serverApi<Directory>('/sponsoring?' + apiQuery),
+    handle ? [] : Promise.all(selected.map((name) => serverApi<Kit>(kitApi(name), 'null'))),
+  ]);
   if (!kit && !results) notFound();
+  const list = (names = selected, n = page, filter = true) => {
+    const target = new URL(url());
+    if (filter && q) target.searchParams.set('q', q);
+    if (filter && field) target.searchParams.set('branche', field);
+    if (n > 1) target.searchParams.set('seite', String(n));
+    if (names.length) target.searchParams.set('auswahl', names.join(','));
+    return target;
+  };
+  const detail = (name: string) => {
+    const target = new URL(url(name));
+    if (selected.length) target.searchParams.set('auswahl', selected.join(','));
+    return target.href;
+  };
+  const toggle = (name: string) => {
+    const added = selected.includes(name);
+    if (!added && selected.length === 3) return null;
+    const next = added ? selected.filter((x) => x !== name) : [...selected, name];
+    return (
+      <a className={portal.toggle} href={list(next).href + (next.length ? '#vergleich' : '#profile')}>
+        {added ? (de ? 'Entfernen' : 'Remove') : de ? '+ Vergleichen' : '+ Compare'}
+        <span className={portal.sr}> @{name}</span>
+      </a>
+    );
+  };
+  const studio = webOrigin() + '/studio/erweiterungen?bereich=sponsoring';
+  const localeLink = new URL(handle ? detail(handle) : list().href);
+  localeLink.searchParams.set('sprache', de ? 'en' : 'de');
   return (
     <>
-      <header className="mast">
+      <header className={portal.head}>
         <Brand />
-        <a className="btn" href={kit ? '/sponsoring' : '/entdecken'}>
-          {kit ? (de ? 'Alle Profile' : 'All profiles') : de ? 'Entdecken' : 'Discover'}
-        </a>
+        <nav aria-label={de ? 'Sponsoring-Navigation' : 'Sponsorship navigation'}>
+          <a href={localeLink.href} hrefLang={de ? 'en' : 'de'} lang={de ? 'en' : 'de'}>
+            {de ? 'English' : 'Deutsch'}
+          </a>
+          <a className="btn" href={kit ? list().href : studio}>
+            {kit ? (de ? 'Alle Profile' : 'All profiles') : de ? 'Media-Kit erstellen' : 'Create media kit'} ↗
+          </a>
+        </nav>
       </header>
-      <main id="inhalt" className={styles.directory}>
+      <main id="inhalt" className={styles.directory + ' ' + portal.page}>
         {kit && (
           <>
             <div className={styles.cover}>
@@ -69,6 +131,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
                 </strong>
               ))}
               <div className={styles.actions}>
+                {toggle(kit.handle)}
                 <a
                   className="btn primary"
                   href={
@@ -106,7 +169,10 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
                       <strong>
                         {o.prices.map((x) => formatPrice(x.amount_minor, x.currency)).join(' / ')}
                       </strong>
-                      <a href={'/anfragen/neu/' + kit.handle + '/' + o.id} className="btn primary">
+                      <a
+                        href={webOrigin() + '/anfragen/neu/' + kit.handle + '/' + o.id}
+                        className="btn primary"
+                      >
                         {de ? 'Briefing erstellen' : 'Start brief'} ↗
                       </a>
                     </article>
@@ -116,78 +182,193 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
             )}
           </>
         )}
+
         {results && (
           <>
-            <div className={styles.intro}>
-              <b>OVATEO &nbsp; / &nbsp; SPONSORING</b>
+            <div className={portal.hero}>
+              <span>Ovateo &nbsp; / &nbsp; Sponsoring</span>
               <h1>{de ? 'Creator für deine Marke' : 'Creators for your brand'}</h1>
               <p>
                 {de
-                  ? 'Lies die Media-Kits, vergleiche Pakete und schicke dein Briefing direkt an den Creator.'
-                  : 'Explore media kits, compare packages and send your brief directly to the creator.'}
+                  ? 'Vergleiche Media-Kits und Preise. Wähle ein Paket und sende dein Briefing direkt an den Creator.'
+                  : 'Compare media kits and prices. Choose a package and send your brief directly to the creator.'}
               </p>
+              <svg className={portal.art} viewBox="0 0 400 340" aria-hidden="true" fill="none">
+                <defs>
+                  <linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="1">
+                    <stop stopColor="#b5eafc" />
+                    <stop offset=".44" stopColor="#a5a6ff" />
+                    <stop offset="1" stopColor="#7663ff" />
+                  </linearGradient>
+                </defs>
+                <g transform="rotate(-26 200 170)" stroke="url(#ribbon)" strokeWidth="1.6">
+                  {Array.from({ length: 36 }, (_, i) => (
+                    <ellipse
+                      key={i}
+                      cx={150 + i * 3}
+                      cy={170}
+                      rx={113}
+                      ry={58 + i * 1.4}
+                      transform={'rotate(' + i * 3 + ' ' + (150 + i * 3) + ' 170)'}
+                    />
+                  ))}
+                </g>
+              </svg>
             </div>
-            <form className={styles.actions} action="/sponsoring" role="search">
-              <input
-                className={styles.search}
-                defaultValue={q}
-                name="q"
-                maxLength={80}
-                type="search"
-                aria-label={de ? 'Creator suchen' : 'Search creators'}
-                placeholder={de ? 'Name, Handle oder Stichwort' : 'Name, handle or keyword'}
-              />
-              <button className="btn primary">{de ? 'Suchen' : 'Search'}</button>
-            </form>
-            {results.items.length ? (
-              <div className={styles.grid}>
-                {results.items.map((row) => (
-                  <a className={styles.person} href={'/sponsoring?creator=' + row.handle} key={row.handle}>
-                    <small>
-                      @{row.handle} · {topics(row.fields)}
-                    </small>
-                    <h2>{row.name}</h2>
-                    <p>{row.pitch}</p>
-                    <strong>{de ? 'Media-Kit ansehen' : 'View media kit'} ↗</strong>
-                  </a>
-                ))}
-              </div>
-            ) : (
-              <section className={styles.box}>
-                <h2>
-                  {q || page > 1
-                    ? de
-                      ? 'Keine passenden Profile'
-                      : 'No matches'
-                    : de
-                      ? 'Noch keine öffentlichen Media-Kits'
-                      : 'No public media kits yet'}
-                </h2>
-                <div>
-                  {q || page > 1 ? (
-                    <a href="/sponsoring">{de ? 'Alle Profile' : 'All profiles'}</a>
-                  ) : (
-                    <a className="btn" href="/studio/erweiterungen?bereich=sponsoring">
-                      {de ? 'Eigenes Media-Kit erstellen' : 'Create a media kit'}
-                    </a>
-                  )}
+            {!!selected.length && (
+              <section id="vergleich" className={styles.stack}>
+                <div className={styles.row}>
+                  <h2>
+                    {de ? 'Dein Vergleich' : 'Your comparison'} · {selected.length} / 3
+                  </h2>
+                  <a href={list([]).href + '#profile'}>{de ? 'Auswahl leeren' : 'Clear selection'}</a>
+                </div>
+                <div className={styles.grid}>
+                  {selection.map((row, i) => (
+                    <article className={styles.box} key={selected[i]}>
+                      {row ? (
+                        <>
+                          <h3>
+                            <a href={detail(row.handle)}>{row.name} ↗</a>
+                          </h3>
+                          <small>
+                            @{row.handle} · {topics(row.fields)}
+                          </small>
+                          {row.stats && (
+                            <b>
+                              {row.stats.followers} {de ? 'Follower' : 'followers'} · {row.stats.posts}{' '}
+                              {de ? 'Beiträge' : 'posts'}
+                            </b>
+                          )}
+                          {row.channels.length > 0 && (
+                            <span>{row.channels.map((c) => c.platform + ' · ' + c.title).join(' / ')}</span>
+                          )}
+                          {row.packages.length ? (
+                            row.packages.map((o) => (
+                              <div key={o.id} className={portal.offer}>
+                                <b>{o.title}</b>
+                                <span>
+                                  {o.prices.map((p) => formatPrice(p.amount_minor, p.currency)).join(' / ')}
+                                </span>
+                                <small>
+                                  {de ? 'Lieferfrist in Tagen' : 'Delivery in days'} · {o.delivery_days}
+                                </small>
+                              </div>
+                            ))
+                          ) : (
+                            <p>{de ? 'Keine öffentlichen Pakete' : 'No public packages'}</p>
+                          )}
+                        </>
+                      ) : (
+                        <p>
+                          {de
+                            ? 'Dieses Media-Kit ist nicht mehr verfügbar.'
+                            : 'This media kit is no longer available.'}
+                        </p>
+                      )}
+                      {toggle(selected[i]!)}
+                    </article>
+                  ))}
                 </div>
               </section>
             )}
-            <nav className={styles.actions} aria-label={de ? 'Weitere Profile' : 'More profiles'}>
-              {page > 1 && (
-                <a className="btn" href={link(page - 1)}>
-                  ← {de ? 'Zurück' : 'Back'}
-                </a>
+            <section id="profile" className={styles.stack}>
+              <div className={styles.row}>
+                <h2>{de ? 'Creator finden' : 'Find creators'}</h2>
+                <small>{de ? 'Bis zu drei Profile vergleichen' : 'Compare up to three profiles'}</small>
+              </div>
+              <form action={url()} role="search" className={portal.filter}>
+                {selected.length > 0 && <input type="hidden" name="auswahl" value={selected.join(',')} />}
+                <input
+                  className={styles.search}
+                  defaultValue={q}
+                  name="q"
+                  maxLength={80}
+                  type="search"
+                  aria-label={de ? 'Creator suchen' : 'Search creators'}
+                  placeholder={de ? 'Name, @Handle oder Stichwort' : 'Name, @handle or keyword'}
+                />
+                <select
+                  className={styles.search}
+                  name="branche"
+                  aria-label={de ? 'Branche' : 'Category'}
+                  defaultValue={field ?? ''}
+                >
+                  <option value="">{de ? 'Alle Branchen' : 'All categories'}</option>
+                  {CREATOR_TYPES.map((x) => (
+                    <option key={x} value={x}>
+                      {types[x] ?? x}
+                    </option>
+                  ))}
+                </select>
+                <button className="btn primary">{de ? 'Suchen' : 'Search'}</button>
+              </form>
+              {results.items.length ? (
+                <div className={styles.grid}>
+                  {results.items.map((row) => (
+                    <article key={row.handle} className={portal.person}>
+                      <a className={styles.person} href={detail(row.handle)}>
+                        <small>
+                          @{row.handle} · {topics(row.fields)}
+                        </small>
+                        <h3>{row.name}</h3>
+                        <p>{row.pitch}</p>
+                        <strong>{de ? 'Media-Kit ansehen' : 'View media kit'} ↗</strong>
+                      </a>
+                      {!selected.includes(row.handle) && toggle(row.handle)}
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className={portal.empty}>
+                  {q || field || page > 1 ? (
+                    <>
+                      <h3>{de ? 'Keine passenden Profile' : 'No matching profiles'}</h3>
+                      <a href={list(selected, 1, false).href}>
+                        {de ? 'Filter zurücksetzen' : 'Clear filters'}
+                      </a>
+                    </>
+                  ) : (
+                    <>
+                      <div>
+                        <h3>{de ? 'Noch keine öffentlichen Media-Kits' : 'No public media kits yet'}</h3>
+                        <p>
+                          {de
+                            ? 'Hier erscheinen nur freigegebene Profile. Du kannst dein Briefing schon vorbereiten oder auf Ovateo nach Creatorn suchen.'
+                            : 'Only published profiles appear here. Prepare your brief below or explore creators on Ovateo.'}
+                        </p>
+                      </div>
+                      <a className="btn" href={webOrigin() + '/entdecken'}>
+                        {de ? 'Creator entdecken' : 'Explore creators'} ↗
+                      </a>
+                    </>
+                  )}
+                </div>
               )}
-              {results.more && (
-                <a className="btn" href={link(page + 1)}>
-                  {de ? 'Weiter' : 'Next'} →
-                </a>
+              {(page > 1 || results.more) && (
+                <nav className={styles.actions} aria-label={de ? 'Weitere Profile' : 'More profiles'}>
+                  {page > 1 && (
+                    <a className="btn" href={list(selected, page - 1).href}>
+                      ← {de ? 'Zurück' : 'Back'}
+                    </a>
+                  )}
+                  {results.more && page < 10000 && (
+                    <a className="btn" href={list(selected, page + 1).href}>
+                      {de ? 'Weiter' : 'Next'} →
+                    </a>
+                  )}
+                </nav>
               )}
-            </nav>
+            </section>
           </>
         )}
+        <Brief de={de} />
+        <footer className={portal.foot}>
+          <a href={webOrigin()}>Ovateo ↗</a>
+          <a href={webOrigin() + '/hilfe/artikel/sponsoring'}>{de ? 'Hilfe' : 'Help'}</a>
+          <a href={webOrigin() + '/impressum'}>{de ? 'Impressum' : 'Legal notice'}</a>
+          <a href={webOrigin() + '/datenschutz'}>{de ? 'Datenschutz' : 'Privacy'}</a>
+        </footer>
       </main>
     </>
   );

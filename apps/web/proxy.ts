@@ -1,5 +1,5 @@
 import { isLocale } from '@aera/core/translation';
-import { footballPath } from '@aera/core/page';
+import { footballPath, sponsoringUrl } from '@aera/core/page';
 import { NextResponse, type NextRequest } from 'next/server';
 import { hostname as readHostname, domainUrl } from '@aera/core/domain';
 import { PLAYER_ORIGINS } from '@aera/core/channels';
@@ -90,6 +90,27 @@ export async function proxy(request: NextRequest) {
   const own = sub || isShort ? null : await ownDomain(host);
   const help = sub === 'help';
   const handle = sub || own?.handle;
+  const sponsor = sub === 'sponsoring';
+  const main = new URL(webOrigin());
+  const kit = sponsor && pathname.match(/^\/kit\/([a-z0-9-]{1,40})$/);
+  const directory = new URL(sponsoringUrl(webOrigin()));
+  if (
+    directory.host !== main.host &&
+    (host === main.host || sponsor) &&
+    (pathname === '/sponsoring' ||
+      (sponsor && pathname === '/' && request.nextUrl.searchParams.has('creator')))
+  ) {
+    const name = request.nextUrl.searchParams.get('creator') ?? '';
+    const target = /^[a-z0-9-]{1,40}$/.test(name) ? new URL(sponsoringUrl(webOrigin(), name)) : directory;
+    target.search = search;
+    target.searchParams.delete('creator');
+    const language = request.cookies.get('locale')?.value;
+    if (isLocale(language) && !target.searchParams.has('sprache'))
+      target.searchParams.set('sprache', language);
+    const response = NextResponse.redirect(target, 307);
+    response.headers.set('cache-control', 'private, no-store');
+    return response;
+  }
   if (!handle && !isShort && /^\/hilfe(?:\/|$)/.test(pathname)) {
     // Das Hilfecenter hat eine eigene Domain. Eine persönliche Weiterleitung darf nicht im Cache bleiben.
     const url = new URL(helpOrigin() + (pathname.slice(6) || '/') + search);
@@ -102,15 +123,21 @@ export async function proxy(request: NextRequest) {
   const football =
     sub === 'fm' ||
     (host === 'fm.localhost:' + new URL(webOrigin()).port && process.env.NODE_ENV === 'development');
-  const site = football
-    ? footballPath(pathname)
-    : help
-      ? '/hilfe' + (pathname === '/' ? '' : pathname)
-      : isShort
-        ? shortPath(pathname)
-        : handle
-          ? creatorPath(handle, pathname)
-          : '';
+  const site = sponsor
+    ? kit || pathname === '/'
+      ? '/sponsoring'
+      : ['/sitemap.xml', '/robots.txt'].includes(pathname)
+        ? pathname
+        : null
+    : football
+      ? footballPath(pathname)
+      : help
+        ? '/hilfe' + (pathname === '/' ? '' : pathname)
+        : isShort
+          ? shortPath(pathname)
+          : handle
+            ? creatorPath(handle, pathname)
+            : '';
   if (own && domainUrl(webOrigin(), own.primary) !== domainUrl(webOrigin(), host.replace(/:\d+$/, '')))
     return NextResponse.redirect(new URL(pathname + search, domainUrl(webOrigin(), own.primary)), 308);
   if (site === null) return NextResponse.redirect(new URL(pathname + search, webOrigin()));
@@ -151,8 +178,10 @@ export async function proxy(request: NextRequest) {
   const wanted = request.nextUrl.searchParams.get('sprache');
   const locale = isLocale(wanted) ? wanted : null;
   if (locale) headers.set(LOCALE_HEADER, locale);
-  const response = site
-    ? NextResponse.rewrite(new URL(site + search, request.url), { request: { headers } })
+  const target = site ? new URL(site + search, request.url) : null;
+  if (kit && target) target.searchParams.set('creator', kit[1]!);
+  const response = target
+    ? NextResponse.rewrite(target, { request: { headers } })
     : NextResponse.next({ request: { headers } });
   response.headers.set('content-security-policy', policy);
   // Auf der Adresse des Creators bleibt die Wahl. Auf der Hauptdomain gilt weiter die Sprache des Kontos.

@@ -261,7 +261,7 @@ export const helpDe = {
       intro: 'Gib einer Anwendung gezielt Leserechte.',
       steps: [
         'Öffne im Studio «Erweiterungen» und dann «Entwicklerzugänge». Benenne die Anwendung und wähle nur die benötigten Rechte.',
-        'Erstelle einen Schlüssel. Kopiere ihn sofort und speichere ihn als Umgebungsvariable OVATEO_KEY auf dem verwendeten Rechner.',
+        'Erstelle einen Schlüssel und wähle «Zugang testen». Kopiere ihn vor dem Schliessen und speichere ihn als Umgebungsvariable OVATEO_KEY. Bereits eingerichtete Schlüssel prüfst du mit dem Prüfprogramm im Studio.',
         'Für den Live-Titel in OBS genügt das Leserecht für Folgen. Lade die Erweiterung herunter, starte sie mit Node.js ab Version 22 und verwende die angezeigte Datei als Textquelle.',
       ],
       hint: 'Gib den Schlüssel nie in einem Link weiter. Wähle «Widerrufen», sobald du den Zugang nicht mehr brauchst.',

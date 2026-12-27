@@ -30,7 +30,7 @@ export const defaults: Setup = {
   package_ids: [],
   challenge_goal: 0,
 };
-export const scopes = ['profile', 'episodes', 'activity'] as const;
+export const scopes = ['profile', 'episodes', 'activity', 'sponsoring'] as const;
 export type Scope = (typeof scopes)[number];
 export const appSchema = z.strictObject({
   name: plain(68).refine(Boolean),

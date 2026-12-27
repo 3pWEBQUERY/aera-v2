@@ -5,9 +5,17 @@
 Die Inhaberin oder der Inhaber öffnet `/studio/erweiterungen`. Teammitglieder können dort keine Schlüssel erstellen und keine Kennzahlen veröffentlichen.
 
 - **Community-Ziele** gelten für jede veröffentlichte Folge mit Schritten. Der Wert 0 blendet das Ziel aus. Ein gespeicherter Abschluss zählt einmal pro Person und Folge. Wer einen Schritt zurücknimmt und erneut speichert oder den Eintrag entfernt, verlässt die Zählung. Bei Änderungen an Format, Grundportionen oder Schritten müssen Fans die Liste erneut prüfen. Eine Live-Schaltung oder ein neuer Aufzeichnungslink lässt die Häkchen bestehen.
-- **Sponsoring** ist zunächst privat. Erst nach Freigabe erscheinen das Media-Kit im Verzeichnis unter `/sponsoring`, der Link auf der Creator-Seite und die PDF-Version. Das Profil umfasst Anzeigename, Handle, Kategorien und Kurzprofil. Statistiken, verknüpfte Kanäle und Pakete lassen sich einzeln auswählen. Bereits heruntergeladene PDF-Dateien bleiben bei den Empfängern.
+- **Sponsoring** ist zunächst privat. Erst nach Freigabe erscheinen das Media-Kit im [Sponsoring-Portal](https://sponsoring.ovateo.com/), der Link auf der Creator-Seite und die PDF-Version. Das Profil umfasst Anzeigename, Handle, Kategorien und Kurzprofil. Statistiken, verknüpfte Kanäle und Pakete lassen sich einzeln auswählen. Bereits heruntergeladene PDF-Dateien bleiben bei den Empfängern.
 - **Pakete** sind reguläre Angebote für bezahlte Anfragen. Sie benötigen Postfach, freigeschaltete Auszahlungen und ein veröffentlichtes Angebot. Marken nutzen den bestehenden Checkout und verfolgen Anfragen in ihrem Konto. Entfernen aus dem Kit entfernt keine Angebote aus dem Shop und storniert keine Bestellungen. Im Studio bleiben frühere Aufträge über `/studio/anfragen` erreichbar. Die Kennzeichnung eines veröffentlichten Beitrags wird separat gespeichert.
 - **Fan-Pass** liegt unter `/fan-pass` und in der iOS-Bibliothek. Die Synchronisation erfolgt beim Speichern. Private Notizen und Kalendertage bleiben im eigenen Konto. Die Einkaufsliste kombiniert offene Mengen mit gleichem Zutatennamen und gleicher Einheit. Im Web kannst du die Liste drucken. [Auf iOS](../apps/ios/README.md#fan-pass-und-einkaufsliste) kannst du Zutaten im Korb abhaken und die übrigen teilen. Der Pass verleiht selbst keine Zugriffsrechte.
+
+## Marken und Agenturen
+
+Unter [sponsoring.ovateo.com](https://sponsoring.ovateo.com/) suchst du nach Name, @Handle oder Stichwort. Der Branchenfilter lässt sich mit der Suche kombinieren. Über **Vergleichen** wählst du bis zu drei Profile. Teile die Adresse, um die Auswahl weiterzugeben. Sie enthält die Handles und Suchfilter. Preise und Sichtbarkeit werden beim Öffnen neu abgefragt.
+
+Unter **Briefing vorbereiten** hältst du Ziele, Formate, Termine und Nutzungsrechte fest. Mit **Im Tab speichern** liegt der Entwurf im Sitzungsspeicher dieses Browser-Tabs. **Löschen** entfernt ihn dort. Eine heruntergeladene Textdatei bleibt auf deinem Gerät. Kopiere das Briefing und öffne beim gewünschten Paket **Briefing erstellen**, um den Text in die Anfrage zu übernehmen.
+
+Creator teilen ihr Media-Kit über `https://sponsoring.ovateo.com/kit/<handle>`. Die bisherige Adresse `https://ovateo.com/sponsoring?creator=<handle>` funktioniert weiterhin.
 
 ## Leseschnittstelle für externe Anwendungen
 
@@ -26,6 +34,15 @@ Ein erfolgreicher Abruf liefert JSON mit `version: 1` und nur den freigegebenen 
 | `profile` | `name`, `handle` und `url` der Creator-Seite |
 | `episodes` | Liste veröffentlichter Folgen mit `id`, `title`, `field`, `live` und `url` |
 | `activity` | Summen für `followers`, `posts`, `episodes`, `saved` und `completed` |
+| `sponsoring` | `url`, `pitch`, `fields` und buchbare `packages` aus dem öffentlichen Media-Kit. Ohne veröffentlichtes Kit ist der Wert `null`. |
+
+Bestehende Schlüssel behalten ihre bisherigen Rechte. Beim Erstellen prüft **Zugang testen** den Schlüssel direkt am Feed, ohne die Sitzung im Studio mitzuschicken. Für einen bereits eingerichteten Zugang das [Prüfprogramm](../apps/web/public/erweiterungen/ovateo-check.mjs) auf dem Rechner der Anwendung mit Node.js ab Version 22 ausführen. Es verwendet `OVATEO_KEY` und zeigt nur die Rechte und den Verbindungsstatus an. Beide Tests zählen als Abruf.
+
+```sh
+node ovateo-check.mjs
+```
+
+Bei HTTP 401 den Schlüssel und den Veröffentlichungsstatus der Creator-Seite prüfen. Bei HTTP 429 eine Minute warten. Das Limit für den Feed gilt pro IP-Adresse und liegt bei 90 Anfragen pro Minute.
 
 Beispiel für einen Zugang mit dem Recht `episodes`
 
@@ -63,5 +80,5 @@ Vor dem Start der neuen API und des Workers die Migration `20261228150000_fan_ec
 Die Referenztests stehen in [ecosystem.test.ts](../apps/api/test/ecosystem.test.ts), [ecosystem.spec.ts](../apps/web/e2e/ecosystem.spec.ts) und [EpisodeTests.swift](../apps/ios/Tests/EpisodeTests.swift). Für den OBS-Test werden alle Antworten lokal simuliert.
 
 ```sh
-node --test apps/web/scripts/ovateo-live.test.mjs
+node --test apps/web/scripts/ovateo-live.test.mjs apps/web/scripts/ovateo-check.test.mjs
 ```

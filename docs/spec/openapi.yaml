@@ -16983,6 +16983,7 @@ paths:
       tags: [Community]
       x-requirements: [Episodes]
       parameters:
+        - {in: query, name: field, schema: {type: string, enum: [streamer, video, podcast, music, art, photography, writing, gaming, education, coaching, fitness, community, other]}}
         - {in: query, name: q, schema: {type: string, maxLength: 80}}
         - {in: query, name: page, schema: {type: integer, minimum: 1}}
       responses:
@@ -17065,7 +17066,7 @@ paths:
               required: [name, scopes]
               properties:
                 name: {type: string}
-                scopes: {type: array, minItems: 1, uniqueItems: true, items: {type: string, enum: [profile, episodes, activity]}}
+                scopes: {type: array, minItems: 1, uniqueItems: true, items: {type: string, enum: [profile, episodes, activity, sponsoring]}}
       responses:
         '200':
           description: Erfolg
@@ -17117,7 +17118,8 @@ paths:
     get:
       operationId: readExtension
       security: [{extensionBearer: []}]
-      summary: Freigegebene Daten abrufen (profile, episodes, activity)
+      summary: Freigegebene Daten abrufen (profile, episodes, activity, sponsoring)
+      description: Nur erteilte Leserechte werden ausgegeben. Mit sponsoring ist das Feld bei zurückgezogenem Media-Kit null, sonst enthält es url, pitch, fields und öffentlich buchbare packages.
       tags: [Community]
       x-requirements: [Episodes]
       responses:

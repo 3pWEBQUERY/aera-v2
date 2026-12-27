@@ -30,6 +30,13 @@ struct DiscoveryView: View {
             }.padding(.vertical, 12).frame(maxWidth: .infinity)
         }
         .canvas().navigationTitle("Entdecken")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Link(destination: Routes.sponsoring) {
+                    Label("Sponsoring im Browser öffnen", systemImage: "briefcase")
+                }
+            }
+        }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Creator suchen")
         .autocorrectionDisabled()
         .task(id: path + String(session.revision)) {

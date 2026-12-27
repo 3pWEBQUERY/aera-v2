@@ -66,7 +66,7 @@ private struct LinkContent: View {
         if let url = item.mediaURL {
             if Routes.allowed(url) {
                 NavigationLink(item.name.nonempty ?? "In Ovateo öffnen") { MemberDetail(url: url, title: item.name) }
-            } else if !Routes.belongsToOvateo(url) {
+            } else if Routes.sponsoringPortal(url) || !Routes.belongsToOvateo(url) {
                 Link(destination: url) {
                     MemberRow(title: item.name.nonempty ?? url.host ?? "Link öffnen", subtitle: item["note"].string, icon: "arrow.up.right.square")
                 }

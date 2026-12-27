@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { appSchema, setupSchema, progressSchema, forgetSchema, sponsorSchema } from '@aera/core/ecosystem';
 import { createToken, hashToken } from '@aera/core/tokens';
-import { creatorUrl } from '@aera/core/page';
+import { CREATOR_TYPES } from '@aera/core/onboarding';
+import { creatorUrl, sponsoringUrl } from '@aera/core/page';
 import { requireAuth, requireCreator } from '../plugins/sessions';
 import { editing } from '../lib/creators';
 import { invalidField, notFound, Problem, unauthorized } from '../lib/problem';
-import { activity, kitPDF, mediaKit, statistics, studioKit } from '../lib/ecosystem';
+import { activity, kitPDF, mediaKit, publicKit, statistics, studioKit } from '../lib/ecosystem';
 import { fanPass, guideId, progress } from '../lib/fan-pass';
 import { view } from '../lib/episodes';
 import { requestOffers } from '../lib/requests';
@@ -113,16 +114,19 @@ export async function ecosystemRoutes(app: App) {
       schema: {
         querystring: z.object({
           q: z.string().trim().max(80).default(''),
+          field: z.enum(CREATOR_TYPES).optional(),
           page: z.coerce.number().int().min(1).max(10000).default(1),
         }),
       },
     },
     async (req) => {
-      const { q, page } = req.query;
+      const { page, field } = req.query;
+      const q = req.query.q.replace(/^@/, '').replace(/[\\%_]/g, '\\$&');
       const rows = await db.creators.findMany({
         where: {
           status: 'published',
           creator_ecosystems: { listed: true },
+          ...(field && { creator_types: { has: field } }),
           ...(q && {
             OR: [
               { handle: { contains: q, mode: 'insensitive' } },
@@ -207,7 +211,7 @@ export async function ecosystemRoutes(app: App) {
     if (!key || key.creators.status !== 'published') throw unauthorized();
     const { creator_id, scopes, creators: c } = key;
     const home = creatorUrl(env.WEB_ORIGIN, c.handle);
-    const [episodes, metrics] = await Promise.all([
+    const [episodes, metrics, kit] = await Promise.all([
       scopes.includes('episodes')
         ? db.creator_episodes.findMany({
             where: { creator_id, published_at: { not: null } },
@@ -217,12 +221,23 @@ export async function ecosystemRoutes(app: App) {
       scopes.includes('activity')
         ? Promise.all([statistics(db, creator_id), activity(db, creator_id)])
         : null,
+      scopes.includes('sponsoring') ? publicKit(db, c.handle, creator_id) : null,
     ]);
     if (!key.last_used_at || Date.now() - key.last_used_at.getTime() >= 60000)
       await db.creator_apps.updateMany({ where: { id: key.id }, data: { last_used_at: new Date() } });
     return {
       version: 1,
       ...(scopes.includes('profile') && { profile: { name: c.name, handle: c.handle, url: home } }),
+      ...(scopes.includes('sponsoring') && {
+        sponsoring: kit
+          ? {
+              url: sponsoringUrl(env.WEB_ORIGIN, c.handle),
+              pitch: kit.pitch,
+              fields: kit.fields,
+              packages: kit.packages,
+            }
+          : null,
+      }),
       ...(episodes && {
         episodes: episodes.map((row) => {
           const e = view(row);

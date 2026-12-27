@@ -23,6 +23,13 @@ enum Routes {
     static func secure(_ url: URL) -> Bool {
         url.scheme?.lowercased() == "https" && url.user == nil && url.password == nil && (url.port == nil || url.port == 443)
     }
+    static let sponsoring = URL(string: "https://sponsoring.ovateo.com/")!
+    static func sponsoringPortal(_ url: URL) -> Bool {
+        guard secure(url) else { return false }
+        if primary(url) { return url.path == "/sponsoring" }
+        guard url.host?.lowercased() == sponsoring.host else { return false }
+        return url.path.isEmpty || url.path == "/" || url.path.range(of: "^/kit/[a-z0-9-]{1,40}$", options: .regularExpression) != nil
+    }
     static func belongsToOvateo(_ url: URL) -> Bool {
         guard let domain = url.host?.lowercased() else { return false }
         return domain == host || domain.hasSuffix("." + host)
@@ -52,6 +59,8 @@ enum Routes {
             return sections.contains(root)
         }
         if ["help.ovateo.com", "fm.ovateo.com"].contains(hostName) { return true }
+        // Das Sponsoring-Portal öffnet im Browser und hat kein Creator-Profil.
+        if hostName == "sponsoring.ovateo.com" { return false }
         guard hostName.split(separator: ".").count == 3, hostName != "hilfe.ovateo.com" else { return false }
         return creatorPath(parts[...]) || downloadable(path)
     }

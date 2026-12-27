@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { creatorUrl } from '@aera/core/page';
+import { creatorUrl, sponsoringUrl } from '@aera/core/page';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Brand } from '@/components/brand';
@@ -70,9 +70,9 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   );
   const sponsors = (
     <div className="heading-actions">
-      <Link className="btn" href="/sponsoring">
+      <a className="btn" href={sponsoringUrl(webOrigin())}>
         Sponsoring ↗
-      </Link>
+      </a>
     </div>
   );
   const content = (

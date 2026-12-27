@@ -93,7 +93,7 @@ struct RootView: View {
                 .presentationDragIndicator(.hidden)
         }
         .environment(\.openURL, OpenURLAction { url in
-            guard Routes.belongsToOvateo(url) else { return .systemAction }
+            guard Routes.belongsToOvateo(url), !Routes.sponsoringPortal(url) else { return .systemAction }
             guard Routes.allowed(url), session.phase == .signedIn else { return .discarded }
             session.present(url, "Ovateo")
             return .handled

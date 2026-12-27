@@ -187,6 +187,18 @@ export function creatorUrl(origin: string, handle: string) {
   return url.origin;
 }
 
+export function sponsoringUrl(origin: string, handle?: string) {
+  const url = new URL(origin);
+  if (/^[\d.]+$|:/.test(url.hostname)) {
+    url.pathname = '/sponsoring';
+    if (handle) url.searchParams.set('creator', handle);
+  } else {
+    url.hostname = 'sponsoring.' + url.hostname;
+    url.pathname = handle ? '/kit/' + encodeURIComponent(handle) : '/';
+  }
+  return url.href;
+}
+
 const footballRoute = /^\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/;
 
 /** Umkehrung von `creatorUrl`. Nimmt auch den blossen Namen an, so wie ihn jemand abtippt. */
@@ -198,6 +210,7 @@ export function handleOf(origin: string, address: string) {
   if (!URL.canParse(given)) return null;
   const { host, pathname } = new URL(given);
   const suffix = `.${new URL(origin).host}`;
+  if (host === 'sponsoring' + suffix) return pathname.match(/^\/kit\/([a-z0-9-]+)\/?$/)?.[1] ?? null;
   if (host === 'fm' + suffix) return pathname.match(footballRoute)?.[1] ?? null;
   if (host.endsWith(suffix)) return host.slice(0, -suffix.length);
   return (host === suffix.slice(1) && pathname.match(/^\/c\/([a-z0-9-]+)/)?.[1]) || null;
@@ -220,6 +233,7 @@ export function appPath(origin: string, address: string) {
   const { host, pathname, search, hash } = new URL(address);
   const handle = host.endsWith(suffix) ? host.slice(0, -suffix.length) : '';
   if (!/^[a-z0-9-]+$/.test(handle)) return null;
+  if (handle === 'sponsoring') return null;
   if (handle === 'fm') {
     const path = footballPath(pathname);
     return path && path + search + hash;
