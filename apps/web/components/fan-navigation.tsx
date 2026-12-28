@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { api } from '@/lib/api';
 import { MEMBER_HOME } from '@/lib/paths';
 import { Menu } from './area/menu';
 import { Brand } from './brand';
@@ -8,6 +9,7 @@ import type { FanView } from './fan-shell';
 import { LanguageSwitch, useMessages } from './i18n';
 import { Icon, type IconName } from './icons';
 import { useUnread } from './inbox/use-unread';
+import { useAction } from './use-action';
 
 type Destination = Exclude<FanView, 'notices'>;
 const links: Record<Destination, [string, IconName]> = {
@@ -27,6 +29,33 @@ const links: Record<Destination, [string, IconName]> = {
 };
 const primary: Destination[] = ['home', 'discover', 'library', 'inbox'];
 const creators: Destination[] = ['requests', 'calls', 'partnerships', 'refer'];
+
+function SignOut() {
+  const { account } = useMessages();
+  const { run, pending, error } = useAction();
+  return (
+    <>
+      <button
+        type="button"
+        className="icon-btn fan-sign-out"
+        aria-label={account.signOut}
+        title={account.signOut}
+        aria-disabled={pending !== null}
+        onClick={() =>
+          run('out', async () => {
+            await api('POST', '/auth/sign-out');
+            location.replace('/anmelden');
+          })
+        }
+      >
+        <Icon name="signOut" />
+      </button>
+      <p className="err" role="alert">
+        {error}
+      </p>
+    </>
+  );
+}
 
 export function FanNavigation({
   view,
@@ -166,13 +195,13 @@ export function FanNavigation({
                   <strong>{name}</strong>
                   <small>{t.accountLanguage}</small>
                 </span>
-                <Icon name="dots" size={18} />
               </>
             }
           >
             {link('account')}
             <LanguageSwitch className="nav-item" />
           </Menu>
+          <SignOut />
         </div>
       </header>
       {children}
@@ -207,6 +236,7 @@ export function FanNavigation({
               <div className="fan-account">
                 {link('account')}
                 <LanguageSwitch className="nav-item" />
+                <SignOut />
               </div>
             </nav>
           </div>

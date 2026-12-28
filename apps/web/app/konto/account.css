@@ -1,9 +1,42 @@
+.account-mast {
+  gap: 12px;
+  padding-inline: max(20px, (100% - 1000px) / 2);
+}
+.account-mast .mast-tools {
+  align-items: center;
+  min-width: 0;
+}
+.account-mast a.btn {
+  min-width: 0;
+}
+.account-mast a.btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-mast .account-sign-out {
+  flex: none;
+}
 .account {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: 24px;
   width: min(1040px, 100%);
   margin-inline: auto;
-  padding: 36px 20px 72px;
+  padding: 24px 20px 72px;
+}
+.account-hero {
+  display: flex;
+  align-items: center;
+  min-height: clamp(144px, 20vw, 200px);
+  padding: 24px 40% 24px clamp(22px, 4vw, 48px);
+  background: #07132b url('/konto.webp') 80% 41% / cover no-repeat;
+  border-radius: var(--r-l);
+  color: #fff;
+  font-size: clamp(30px, 4.5vw, 44px);
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
 }
 .account-nav {
   display: grid;
@@ -52,9 +85,9 @@
     top: 88px;
   }
   .account-nav a[aria-current] {
-    background: var(--press);
-    border-color: var(--control);
-    color: var(--text);
+    background: var(--accent-soft);
+    border-color: transparent;
+    color: var(--accent-text);
   }
 }
 
@@ -95,12 +128,15 @@
   .account.chosen .account-nav {
     display: none;
   }
-  .account.chosen h1 {
+  .account.chosen .account-hero {
     position: absolute;
+    padding: 0;
+    min-height: 0;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+    background: none;
   }
   .account.chosen .account-back {
     display: inline-flex;
@@ -115,4 +151,149 @@
   }
 }
 
-/* Darstellung */
+@media (max-width: 600px) {
+  .account-mast .account-sign-out span {
+    display: none;
+  }
+  .account-mast .account-sign-out .icon {
+    display: block;
+  }
+  .account-hero {
+    min-height: 128px;
+    background-image: linear-gradient(90deg, #07132b 0%, transparent 70%), url('/konto.webp');
+  }
+}
+
+/* Die Spalten richten sich nach dem Platz im Kontobereich, auch neben der Navigation. */
+.notification-settings {
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+}
+.notify-device:not(:has(.switch-row)) {
+  display: none;
+}
+.notify-search {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.notify-search .icon {
+  position: absolute;
+  left: 14px;
+  color: var(--secondary);
+  pointer-events: none;
+}
+.notify-search input {
+  padding-left: 42px;
+}
+.notify {
+  display: grid;
+  gap: 16px;
+}
+.notify-card {
+  --channel-width: 108px;
+  --columns: minmax(0, 1fr) var(--channel-width);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.notify-card.has-push {
+  --columns: minmax(0, 1fr) repeat(2, var(--channel-width));
+}
+.notify-head,
+.notify-kind {
+  display: grid;
+  grid-template-columns: var(--columns);
+  align-items: center;
+  padding: 0 8px 0 18px;
+  overflow-wrap: anywhere;
+}
+.notify-head {
+  padding-block: 13px;
+  background: var(--hover);
+}
+.notify-creator {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding-right: 8px;
+}
+.notify-creator strong,
+.notify-creator small {
+  display: block;
+}
+.notify-creator small,
+.notify-head > span,
+.notify-none {
+  color: var(--secondary);
+  font-size: 13px;
+}
+.notify-head > span {
+  display: flex;
+  justify-content: center;
+  text-align: center;
+  align-items: center;
+  gap: 6px;
+  font-weight: 550;
+}
+.notify-kind {
+  min-height: 50px;
+  border-top: 1px solid var(--rule);
+}
+.notify-kind > span:first-child {
+  padding-block: 10px;
+}
+.notify-option,
+.notify-none {
+  display: grid;
+  place-items: center;
+  grid-row: 1;
+  min-height: 44px;
+}
+.notify-kind > span:first-child {
+  grid-area: 1 / 1;
+}
+.notify-kind .err {
+  grid-column: 1 / -1;
+  padding-bottom: 10px;
+}
+.notify-option {
+  cursor: pointer;
+}
+.notify-option input[aria-disabled='true'] {
+  cursor: progress;
+  opacity: 0.7;
+}
+@container (max-width: 490px) {
+  .notify-card {
+    --channel-width: 80px;
+  }
+  .notify-head,
+  .notify-kind {
+    padding-inline: 12px 4px;
+  }
+  .notify-head {
+    row-gap: 10px;
+    padding-block: 12px 8px;
+  }
+  .notify-creator {
+    grid-column: 1 / -1;
+  }
+  .notify-head > span:first-of-type {
+    grid-column: 2;
+  }
+  .notify-head > span {
+    font-size: 12px;
+  }
+  .notify-head > span .icon {
+    display: none;
+  }
+  .notify-kind {
+    font-size: 14px;
+  }
+}
+@container (max-width: 300px) {
+  .notify-card {
+    --channel-width: 68px;
+  }
+}

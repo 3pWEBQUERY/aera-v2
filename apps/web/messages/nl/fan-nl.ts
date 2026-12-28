@@ -225,6 +225,7 @@ export const fanNl: typeof fanDe = {
     retry: 'Opnieuw proberen',
   },
   notifications: {
+    search: 'Makers zoeken',
     hint: 'Kies waar elke maker je over kan e-mailen. Wijzigingen zijn direct van toepassing.',
     hintBoth:
       'Kies wat elke maker u per e-mail en als melding op uw apparaten kan sturen. Wijzigingen zijn onmiddellijk van toepassing.',

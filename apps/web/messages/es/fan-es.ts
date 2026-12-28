@@ -228,6 +228,7 @@ export const fanEs: typeof fanDe = {
     retry: 'Inténtalo de nuevo.',
   },
   notifications: {
+    search: 'Buscar creadores',
     hint: 'Elija lo que cada creador puede enviarle por correo electrónico. Los cambios se aplican de inmediato.',
     hintBoth:
       'Elija lo que cada creador puede enviar por correo electrónico y como una notificación en sus dispositivos. Los cambios se aplican de inmediato.',

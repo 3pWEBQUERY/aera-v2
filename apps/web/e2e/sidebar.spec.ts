@@ -1,4 +1,4 @@
-import { expect, expectAccessible, openArea, shot, test } from './helpers';
+import { expect, expectAccessible, newEmail, openArea, shot, signIn, test } from './helpers';
 
 test('markiert Beta für Mitglieder nur im Seitentitel und im Studio zusätzlich im Menü', async ({
   page,
@@ -199,4 +199,18 @@ test('Mitgliedermenü mit vier Hauptzielen, Belegen und Kontomenü', async ({ pa
   await account.getByRole('link', { name: 'Konto' }).click();
   await expect(page).toHaveURL('/konto');
   await expect(page.getByRole('heading', { level: 1, name: 'Dein Konto' })).toBeVisible();
+});
+
+test('meldet über das separate Symbol im Mitgliedermenü ab', async ({ page, isMobile }) => {
+  await signIn(page, newEmail());
+  await expect(page).toHaveURL('/uebersicht');
+  if (isMobile) await page.locator('.fan > .dock').getByRole('button', { name: 'Mehr' }).click();
+  const profile = page.locator(isMobile ? '.fan-account' : '.fan-profile');
+  const button = profile.getByRole('button', { name: 'Abmelden', exact: true });
+  await expect(button).toHaveText('');
+  await expect(button.locator('svg')).toBeVisible();
+  await button.click();
+  await expect(page).toHaveURL('/anmelden');
+  await page.goto('/konto');
+  await expect(page).toHaveURL('/anmelden?weiter=%2Fkonto');
 });

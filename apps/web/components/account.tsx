@@ -144,7 +144,7 @@ export function Account({
 
   return (
     <>
-      <header className="mast">
+      <header className="mast account-mast">
         <Brand />
         <div className="mast-tools">
           {user.roles.length > 0 && (
@@ -160,11 +160,13 @@ export function Account({
           )}
           <Link className="btn" href={user.team ? '/studio' : user.creator_id ? '/seite' : MEMBER_HOME}>
             <Icon name="back" size={18} />
-            {user.team ? user.team.name : user.creator_id ? t.toPage : t.toMembers}
+            <span>{user.team ? user.team.name : user.creator_id ? t.toPage : t.toMembers}</span>
           </Link>
           <button
             type="button"
-            className="btn"
+            className="btn account-sign-out"
+            aria-label={t.signOut}
+            title={t.signOut}
             onClick={() =>
               run('out', async () => {
                 await api('POST', '/auth/sign-out');
@@ -172,12 +174,13 @@ export function Account({
               })
             }
           >
-            {t.signOut}
+            <Icon name="signOut" size={18} />
+            <span>{t.signOut}</span>
           </button>
         </div>
       </header>
       <main className={chosen ? 'account chosen' : 'account'} id="inhalt">
-        <h1>{t.title}</h1>
+        <h1 className="account-hero">{t.title}</h1>
         <p className="err" role="alert">
           {error}
         </p>

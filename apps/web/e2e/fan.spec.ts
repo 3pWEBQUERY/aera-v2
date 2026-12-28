@@ -237,9 +237,24 @@ test('stellt E-Mails und Mitteilungen je Creator und Art ein', async ({ page, br
     await expect(fan.getByText('Gespeichert', { exact: true })).toBeVisible({ timeout: 1000 });
   }).toPass();
   const push = group.getByRole('checkbox', { name: 'Neue Beiträge: Mitteilung' });
+  // Die E-Mail-Änderung schlägt erst fehl, nachdem die Mitteilung gespeichert wurde.
+  const endpoint = '**/v1/me/notification-prefs';
   const saved = fan.waitForResponse((r) => r.url().endsWith('/me/notification-prefs') && r.ok());
+  await fan.route(
+    endpoint,
+    async (route) => {
+      await saved;
+      await route.fulfill({ status: 500, json: { code: 'internal_error' } });
+    },
+    { times: 1 },
+  );
+  await posts.uncheck();
+  await expect(posts).toBeDisabled();
   await push.uncheck();
   await saved;
+  await expect(group.getByRole('alert')).toBeVisible();
+  await expect(posts).toBeChecked();
+  await expect(push).not.toBeChecked();
   await fan.reload();
   await expect(posts).toBeChecked();
   await expect(push).not.toBeChecked();

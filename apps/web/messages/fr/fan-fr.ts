@@ -229,6 +229,7 @@ export const fanFr: typeof fanDe = {
     retry: 'Essaie encore',
   },
   notifications: {
+    search: 'Rechercher un créateur',
     hint: "Choisissez ce que chaque créateur peut vous envoyer par courriel. Les modifications s'appliquent immédiatement.",
     hintBoth:
       "Choisissez ce que chaque créateur peut vous envoyer par courriel et comme notification sur vos appareils. Les modifications s'appliquent immédiatement.",

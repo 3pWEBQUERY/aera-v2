@@ -226,6 +226,7 @@ export const fanIt: typeof fanDe = {
     retry: 'Riprova',
   },
   notifications: {
+    search: 'Cerca creator',
     hint: 'Scegliere quello che ogni creatore può inviarti una email su.',
     hintBoth: 'Scegliere ciò che ogni creatore può inviare via e-mail e come una notifica sui dispositivi.',
     email: 'E-mail',

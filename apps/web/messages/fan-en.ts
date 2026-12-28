@@ -222,6 +222,7 @@ export const fanEn: typeof fanDe = {
     retry: 'Try again',
   },
   notifications: {
+    search: 'Search creators',
     hint: 'Choose what each creator can email you about. Changes apply right away.',
     hintBoth:
       'Choose what each creator can send you by email and as a notification on your devices. Changes apply right away.',

@@ -225,6 +225,7 @@ export const fanDe = {
     retry: 'Noch einmal versuchen',
   },
   notifications: {
+    search: 'Creator suchen',
     hint: 'Wähle je Creator, was per E-Mail kommt. Jede Änderung gilt sofort.',
     hintBoth:
       'Wähle je Creator, was per E-Mail und als Mitteilung auf deine Geräte kommt. Jede Änderung gilt sofort.',

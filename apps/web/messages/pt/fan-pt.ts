@@ -226,6 +226,7 @@ export const fanPt: typeof fanDe = {
     retry: 'Tenta outra vez.',
   },
   notifications: {
+    search: 'Pesquisar criadores',
     hint: 'Escolha o que cada criador pode lhe enviar por e-mail. As alterações se aplicam imediatamente.',
     hintBoth:
       'Escolha o que cada criador pode enviar por e-mail e como uma notificação em seus dispositivos. As alterações se aplicam imediatamente.',

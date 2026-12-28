@@ -5,8 +5,7 @@
   color: var(--text);
   overflow-wrap: anywhere;
 }
-.fan .nav-item:not([aria-current], .here) > .icon,
-.fan-profile .side-foot > .icon {
+.fan .nav-item:not([aria-current], .here) > .icon {
   color: var(--secondary);
 }
 .fan .nav-item[aria-current] {
@@ -38,9 +37,17 @@
   margin-top: auto;
 }
 .fan-profile {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
   border-top: 1px solid var(--line);
   padding-top: 8px;
   margin-top: -8px;
+}
+.fan-profile .menu {
+  position: static;
 }
 .fan-profile .side-foot {
   width: 100%;
@@ -59,8 +66,17 @@
   background: var(--accent-soft);
   color: var(--accent-text);
 }
-.fan-profile .side-foot > .icon {
-  margin-inline-start: auto;
+.fan-sign-out {
+  width: 42px;
+  height: 44px;
+}
+.fan-sign-out:is(:hover, :focus-visible) {
+  color: var(--danger-text);
+}
+.fan-profile .err,
+.fan-account .err {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
 }
 .fan-profile .menu-list {
   inset: auto 0 calc(100% + 6px);
@@ -193,48 +209,6 @@
   }
   .library-head .search {
     width: 100%;
-  }
-}
-
-/* Benachrichtigungen im Konto */
-.notify fieldset {
-  display: grid;
-  gap: 12px;
-  width: 100%;
-}
-.notify legend {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.notify .check {
-  padding-left: 52px;
-}
-@media (max-width: 480px) {
-  .notify .check {
-    padding-left: 0;
-  }
-}
-
-/* Art, dahinter E-Mail und Mitteilung */
-.notify-kind {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  align-items: center;
-  gap: 8px 24px;
-  padding-left: 52px;
-}
-.notify .notify-kind .check {
-  padding-left: 0;
-}
-@media (max-width: 480px) {
-  .notify-kind {
-    grid-template-columns: auto 1fr;
-    padding-left: 0;
-  }
-  .notify-kind > span {
-    grid-column: 1 / -1;
   }
 }
 
@@ -529,6 +503,7 @@ body:has(.fan-more[open]) {
 }
 .fan-account {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
 }
