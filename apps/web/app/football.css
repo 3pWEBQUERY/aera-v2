@@ -1020,27 +1020,11 @@ body:has(.fm-obs) > :not(.fm-obs) {
 .fm-career .fm-facts {
   margin: 0;
 }
-.fm-career .fm-facts dd,
-.fm-leaders strong {
+.fm-career .fm-facts dd {
   font-size: clamp(22px, 3vw, 32px);
   font-weight: 710;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-}
-.fm-leaders a,
-.fm-leaders summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-}
-.fm-leaders summary {
-  display: list-item;
-}
-.fm-leaders strong {
-  display: block;
-}
-.fm-leaders {
-  align-items: stretch;
 }
 .fm-controls {
   display: grid;
@@ -1220,13 +1204,9 @@ body:has(.fm-obs) > :not(.fm-obs) {
     grid-template-columns: 1fr auto;
     gap: 10px;
   }
-  .fm-leaders,
   .fm-career .fm-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
-  }
-  .fm-leaders .fm-inset {
-    padding: 12px;
   }
   .fm-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));

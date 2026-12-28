@@ -17,7 +17,7 @@ import {
 import { useMessages } from '../i18n';
 import { scorebook, strongest } from '@/lib/fm-scorebook';
 import { Portrait, PlayerLine, sourceName, attrName, teamName } from './player-print';
-import { Face } from './photography';
+import { Icon } from '../icons';
 import { clubName } from './common';
 import { usePlayerMarks } from './navigation';
 import { useReadingFilter } from './reading';
@@ -53,46 +53,115 @@ function Person({ player, frame, route }: Current & { player: Player }) {
   );
 }
 type Performers = ReturnType<typeof performances>['squad'];
-function Best({ list, frame, route }: Current & { list: Performers }) {
+const leaderMetrics = ['goals', 'assists', 'minutes', 'rating'] as const;
+function MetricMark({ metric }: { metric: (typeof leaderMetrics)[number] }) {
+  if (metric === 'minutes') return <Icon name="clock" size={18} />;
+  return (
+    <svg
+      aria-hidden="true"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      fill="none"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {metric === 'goals' ? (
+        <>
+          <circle cx="12" cy="12" r="9.5" />
+          <path d="M12 8l4 3-1.5 4.5h-5L8 11zm0 0V4m4 7 4-1.5m-5.5 6 2.5 3m-7.5-3-2.5 3m1-7.5L4 9.5" />
+        </>
+      ) : metric === 'assists' ? (
+        <>
+          <circle cx="5" cy="18" r="2.5" />
+          <path d="M9 17c7-1 9-5 9-13m-5 5 5-5 4 5M3 12l2-2m3-3 2-2" />
+        </>
+      ) : (
+        <path d="m12 2 3 6.4 7 1-5 4.9 1.2 7L12 18l-6.2 3.3 1.2-7-5-4.9 7-1Z" />
+      )}
+    </svg>
+  );
+}
+
+function Best({ list, frame, route, heading }: Current & { list: Performers; heading?: string }) {
   const { fm: t } = useMessages();
-  const leaders = (['goals', 'assists', 'minutes', 'rating'] as const).flatMap((key) => {
-    const rows = list.filter((r) => r.stats[key] != null).sort((a, b) => b.stats[key]! - a.stats[key]!);
-    const best = rows[0]?.stats[key];
+  const profiles = frame.editorial.sections.includes('profiles');
+  const Profile = profiles ? 'a' : 'div';
+  const href = (p: Player) => (profiles ? route('profiles', p.id, frame) : undefined);
+  const leaders = leaderMetrics.flatMap((metric) => {
+    const best = list.reduce((max, row) => Math.max(max, row.stats[metric] ?? 0), 0);
     if (!best) return [];
-    const winners = rows.filter((r) => r.stats[key] === best);
+    const [first, ...tied] = list.filter((row) => row.stats[metric] === best);
+    if (!first) return [];
+    const { player, stats } = first;
+    const value = num(best, t);
+    const appearances = stats.appearances;
+    const meta = [
+      player.position,
+      appearances != null &&
+        num(appearances, t) + ' ' + (appearances === 1 ? t.labelLeagueAppearance : t.appearances),
+    ]
+      .filter(Boolean)
+      .join(' · ');
     return [
-      <div key={key} className="fm-inset">
-        <small>{t[key]}</small>
-        <strong>{num(best, t)}</strong>
-        <div className="fm-row">
-          <Face player={winners[0]!.player} frame={frame} />
-          <Person player={winners[0]!.player} frame={frame} route={route} />
-        </div>
-        {winners.length > 1 && (
-          <details>
-            <summary>+ {winners.length - 1}</summary>
-            {winners.slice(1).map(({ player }) => (
-              <div key={player.id}>
-                <Person {...{ player, frame, route }} />
-              </div>
+      <article key={metric} className="fm-leader" aria-label={t[metric]} data-unit={positionUnit(player)}>
+        <Profile className="fm-leader-main" href={href(player)}>
+          <div className="fm-leader-art">
+            <div className="fm-leader-figure">
+              <span>
+                <MetricMark metric={metric} />
+                {t[metric]}
+              </span>
+              <strong style={{ fontSize: `min(23cqi, ${72 / value.length}cqi, 4.5rem)` }}>{value}</strong>
+            </div>
+            <Portrait p={player} f={frame} />
+          </div>
+          <div className="fm-leader-name">
+            <span>{player.name}</span>
+            {profiles && <Icon name="right" size={17} />}
+          </div>
+        </Profile>
+        {tied.length ? (
+          <details className="fm-leader-ties">
+            <summary>
+              <span>
+                +{tied.length} · {t.sharedLead}
+              </span>
+              <Icon name="down" size={16} />
+            </summary>
+            {tied.map(({ player: other }) => (
+              <Profile
+                className="fm-leader-peer"
+                key={other.id}
+                data-unit={positionUnit(other)}
+                href={href(other)}
+              >
+                <Portrait p={other} f={frame} />
+                <span>{other.name}</span>
+              </Profile>
             ))}
           </details>
+        ) : (
+          meta && <small className="fm-leader-meta">{meta}</small>
         )}
-      </div>,
+      </article>,
     ];
   });
-  return leaders.length ? <div className="fm-grid fm-leaders">{leaders}</div> : null;
+  if (!leaders.length) return null;
+  return (
+    <div className="fm-standouts">
+      {heading && <h3>{heading}</h3>}
+      <div className="fm-leaders" data-count={leaders.length}>
+        {leaders}
+      </div>
+    </div>
+  );
 }
 export function Leaders({ frame, route }: Current) {
   const { fm: t } = useMessages();
-  const { squad } = performances(frame);
-  if (!squad.some((row) => Object.keys(row.stats).length)) return null;
-  return (
-    <div className="fm-stack">
-      <h3>{t.seasonLeaders}</h3>
-      <Best list={squad} frame={frame} route={route} />
-    </div>
-  );
+  return <Best list={performances(frame).squad} frame={frame} route={route} heading={t.seasonLeaders} />;
 }
 
 function Team({

@@ -24,6 +24,7 @@ export const analysisLabels = {
     'Punkte pro Spiel|Points per game|Puntos por partido|Points par match|Punti a partita|Punten per wedstrijd|Pontos por jogo',
   acrossClubs:
     'Bei mehreren Vereinen|At several clubs|En varios clubes|Dans plusieurs clubs|In più club|Bij meerdere clubs|Em vários clubes',
+  sharedLead: 'Gleichstand|Tied for first|Empate|Ex æquo|A pari merito|Gedeelde eerste plek|Empate',
   seasonLeaders:
     'Beste Ligawerte im Kader|Squad leaders in the league|Líderes de la plantilla en liga|Meilleurs du groupe en championnat|Migliori in campionato in rosa|Beste spelers in de competitie per team|Melhores da equipa na liga',
   venue: 'Spielort|Venue|Sede|Lieu|Sede|Locatie|Local',
