@@ -749,6 +749,12 @@ test('zeigt Mitgliedschaften als Raster oder Slider und lässt den Wechsel zur v
   await expectEqualPlans(track);
   const header = view.locator('.feature.club');
   await expectNavigationAtTitle(header, isMobile);
+  if (!isMobile) {
+    await page.setViewportSize({ width: 1660, height: 1080 });
+    await expect(view.locator('.website')).toHaveAttribute('data-template', 'split');
+    await expectNavigationAtTitle(header, false);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+  }
   await expectMembershipLinkBelowCards(view.locator(club));
   if (!isMobile) await drag(track);
   else await header.getByRole('button', { name: 'Weiter' }).click();

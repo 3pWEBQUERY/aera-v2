@@ -1144,6 +1144,10 @@
       display: grid;
       grid-template-columns: 38% minmax(0, 1fr);
       align-items: start;
+      /* In der rechten Spalte teilen sich Überschrift und Navigation nur 62 % der Seite. */
+      & .feature .ow-copy:has(.ow-slider-controls) h2 {
+        font-size: clamp(27px, 3.6cqi, 58px);
+      }
       & > .site-block:first-child {
         grid-column: 1;
         grid-row: 1 / span 64;

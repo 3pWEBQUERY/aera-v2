@@ -146,6 +146,7 @@ const ELSEWHERE: Record<string, string> = {
   '/anmelden/link': 'sign-in.spec.ts',
   '/bibliothek/kurs/[courseId]': 'courses.spec.ts',
   '/bibliothek/produkt/[productId]': 'products.spec.ts',
+  '/c/[handle]/[slug]': 'website.spec.ts',
   '/c/[handle]/bundle/[slug]': 'packs.spec.ts',
   '/c/[handle]/chat': 'chat.spec.ts',
   '/c/[handle]/chat/[slug]': 'chat.spec.ts',
@@ -186,6 +187,8 @@ const ELSEWHERE: Record<string, string> = {
   '/studio/highlights/[id]': 'highlights.spec.ts',
   '/studio/kurse/[courseId]': 'courses.spec.ts',
   '/studio/mitglieder/[userId]': 'members.spec.ts',
+  // Eigene Arbeitsfläche mit Werkzeugleiste und eingebetteter Desktop- oder Mobilvorschau.
+  '/studio/website': 'website.spec.ts',
   '/termin': 'links-booking.spec.ts',
 };
 
