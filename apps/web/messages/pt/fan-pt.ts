@@ -128,6 +128,7 @@ export const fanPt: typeof fanDe = {
     quiet: 'Seus criadores ainda não postaram nada.',
     empty: 'Siga os criadores que você gosta',
     emptyText: 'É gratuito. Seus novos posts aparecerão aqui.',
+    popular: 'Populares agora',
     suggested: 'Mais criadores',
     newest: 'Novo aqui',
     showAll: 'Ver todos',

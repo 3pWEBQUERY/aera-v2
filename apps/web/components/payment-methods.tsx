@@ -9,8 +9,10 @@ import { appearance } from './checkout/appearance';
 import { useMethodName } from './checkout/method-name';
 import { Dialog } from './dialog';
 import { useLocale, useMessages } from './i18n';
+import { Icon } from './icons';
 import { useAction } from './use-action';
 
+const CARD_LOGOS = new Set(['amex', 'diners', 'discover', 'jcb', 'mastercard', 'unionpay', 'visa']);
 const CURRENCIES = ['CHF', 'EUR', 'USD'] as const;
 type Currency = (typeof CURRENCIES)[number];
 type Type = PaymentMethod['type'];
@@ -84,24 +86,41 @@ export function PaymentMethods({
   }, [open]);
 
   return (
-    <div className="inner">
-      <p className="sub">{t.hint}</p>
+    <div className="inner payment-methods">
       {methods.length > 0 ? (
-        <ul className="rows">
+        <ul className="payment-list">
           {methods.map((method) => {
-            const { exp_month, exp_year } = method;
+            const { exp_month, exp_year, brand } = method;
             // Eine Karte gilt bis zum letzten Tag des Monats.
             const expired =
               exp_month !== null && exp_year !== null && new Date(exp_year, exp_month) <= new Date();
             return (
-              <li className="between" key={method.id}>
-                <span>
+              <li key={method.id}>
+                {method.type === 'card' && brand && CARD_LOGOS.has(brand) ? (
+                  <img src={`/payments/${brand}.svg`} width={58} height={38} alt="" />
+                ) : (
+                  <span className="payment-logo" data-type={method.type} aria-hidden="true">
+                    {method.type === 'card' ? (
+                      <Icon name="card" size={27} />
+                    ) : method.type === 'twint' ? (
+                      'TWINT'
+                    ) : (
+                      'SEPA'
+                    )}
+                  </span>
+                )}
+                <span className="payment-name">
                   <strong>
                     {name(method)}{' '}
                     {expired ? (
                       <span className="tag warn">{t.expired}</span>
                     ) : (
-                      method.is_default && <span className="tag">{t.current}</span>
+                      method.is_default && (
+                        <span className="tag">
+                          <Icon name="ok" size={13} />
+                          {t.current}
+                        </span>
+                      )
                     )}
                   </strong>
                   <small>
@@ -114,7 +133,7 @@ export function PaymentMethods({
                   {!method.is_default && !expired && (
                     <button
                       type="button"
-                      className="btn"
+                      className="btn small"
                       aria-label={t.useLabel(name(method))}
                       aria-disabled={pending !== null}
                       onClick={() =>
@@ -138,14 +157,15 @@ export function PaymentMethods({
                   )}
                   <button
                     type="button"
-                    className="btn"
+                    className="icon-btn"
+                    title={t.remove}
                     aria-label={t.removeLabel(name(method))}
                     onClick={() => {
                       setError('');
                       setRemoving(method);
                     }}
                   >
-                    {t.remove}
+                    <Icon name="trash" size={18} />
                   </button>
                 </span>
               </li>
@@ -153,7 +173,12 @@ export function PaymentMethods({
           })}
         </ul>
       ) : (
-        <p>{t.empty}</p>
+        <div className="payment-empty">
+          <span className="payment-art" aria-hidden="true">
+            <Icon name="card" size={32} />
+          </span>
+          <p>{t.empty}</p>
+        </div>
       )}
       <p className="err" role="alert">
         {!removing && error}
@@ -164,7 +189,7 @@ export function PaymentMethods({
           <button
             ref={addButton}
             type="button"
-            className="btn"
+            className="btn primary"
             aria-disabled={waiting}
             onClick={() => {
               if (waiting) return;
@@ -172,12 +197,18 @@ export function PaymentMethods({
               setAdding(CURRENCIES.find((c) => c === methods[0]?.currency) ?? 'CHF');
             }}
           >
+            <Icon name="plus" size={17} />
             {t.add}
           </button>
         </div>
       ) : (
         <p className="note">{t.unavailable}</p>
       )}
+
+      <p className="payment-hint">
+        <Icon name="lock" size={16} />
+        {t.hint}
+      </p>
 
       {adding && (
         <AddMethod
@@ -271,7 +302,7 @@ function AddMethod({
               ))}
             </select>
           </div>
-          <fieldset className="stack">
+          <fieldset className="stack payment-options">
             <legend>{t.type}</legend>
             {types.map((option) => (
               <label className="check" key={option}>

@@ -1,9 +1,6 @@
 import { expect, expectAccessible, newEmail, openArea, shot, signIn, test } from './helpers';
 
-test('markiert Beta für Mitglieder nur im Seitentitel und im Studio zusätzlich im Menü', async ({
-  page,
-  isMobile,
-}) => {
+test('markiert Beta im Seitentitel, beim Vereinsheft und im Studio-Menü', async ({ page, isMobile }) => {
   test.setTimeout(90_000);
   await openArea(page);
   const heading = page.getByRole('heading', { level: 1 });
@@ -21,7 +18,15 @@ test('markiert Beta für Mitglieder nur im Seitentitel und im Studio zusätzlich
   if (isMobile) await page.locator('.fan > .dock').getByRole('button', { name: 'Mehr' }).click();
   const fanMenu = page.locator(isMobile ? '.fan-more-body' : '.side-nav');
   await expect(fanMenu.getByRole('link', { name: 'Video-Calls' })).toHaveAttribute('aria-current', 'page');
-  await expect(fanMenu.locator('.beta-badge')).toHaveCount(0);
+  await expect(fanMenu.getByRole('link', { name: 'Video-Calls' }).locator('.beta-badge')).toHaveCount(0);
+  await page.goto('/mein-heft');
+  if (isMobile) await page.locator('.fan > .dock').getByRole('button', { name: 'Mehr' }).click();
+  const badge = fanMenu.getByRole('link', { name: 'Mein Vereinsheft' }).locator('.beta-badge');
+  await expect(badge).toBeVisible();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(badge).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(badge).toHaveCSS('color', 'rgb(0, 0, 0)');
 
   await page.goto('/studio');
   await expect(status).toHaveCount(0);

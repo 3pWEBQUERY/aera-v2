@@ -52,12 +52,12 @@
 }
 .beta-badge {
   flex: none;
-  color: light-dark(#2447d0, #acbfff);
+  color: light-dark(#000, #fff);
   vertical-align: middle;
 }
 .beta-badge rect {
-  fill: var(--accent-soft);
-  stroke: light-dark(#c8d4ff, #405389);
+  fill: light-dark(#f4f5f7, #202228);
+  stroke: light-dark(#d3d7df, #52565e);
 }
 .studio h1:has(> .beta-badge) {
   display: flex;

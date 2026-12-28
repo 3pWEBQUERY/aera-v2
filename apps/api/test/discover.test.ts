@@ -155,3 +155,35 @@ it('lässt nach der Registrierung auf einer Seite folgen, erst mit dem Link', as
   // Der eigenen Seite folgt niemand.
   expect(await redeem(c.user.email, true)).toBeNull();
 });
+
+it('trennt neue von beliebten Creatorn und berücksichtigt nur aktive Follows der letzten 30 Tage', async () => {
+  const [a, b, old, left, known, hidden, newest] = await Promise.all([
+    creator(h),
+    creator(h),
+    creator(h),
+    creator(h),
+    creator(h),
+    creator(h),
+    creator(h),
+  ]);
+  const [viewer, first, second, third] = await Promise.all([fan(h), fan(h), fan(h), fan(h)]);
+  await follow(viewer, known);
+  for (const c of [a, b, old, left, hidden]) await follow(first, c);
+  await follow(second, a);
+  await follow(third, a);
+  await follow(second, b);
+  await h.db.creators.update({ where: { id: hidden.id }, data: { review_status: 'rejected' } });
+  await h.db.follows.updateMany({
+    where: { creator_id: old.id },
+    data: { created_at: new Date(Date.now() - 31 * 86400000) },
+  });
+  await h.db.follows.updateMany({ where: { creator_id: left.id }, data: { unfollowed_at: new Date() } });
+  await h.db.creators.update({ where: { id: newest.id }, data: { published_at: new Date('2030-01-01') } });
+  const result = await get(viewer, '/feed/creators');
+  const ids = (rows: { id: string }[]) => rows.map((c) => c.id);
+  expect(ids(result.popular).slice(0, 2)).toEqual([a.id, b.id]);
+  expect(ids(result.newest)[0]).toBe(newest.id);
+  for (const c of [old, left, known, hidden]) expect(ids(result.popular)).not.toContain(c.id);
+  for (const id of [known.id, hidden.id, ...ids(result.popular)])
+    expect(ids(result.newest)).not.toContain(id);
+});

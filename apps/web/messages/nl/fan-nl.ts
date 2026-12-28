@@ -128,6 +128,7 @@ export const fanNl: typeof fanDe = {
     quiet: 'Je makers hebben nog niets gepost.',
     empty: 'Volg de makers die u leuk vindt',
     emptyText: 'Het is gratis. Hun nieuwe berichten zullen hier verschijnen.',
+    popular: 'Nu populair',
     suggested: 'Meer makers',
     newest: 'Nieuw hier',
     showAll: 'Alles zien',

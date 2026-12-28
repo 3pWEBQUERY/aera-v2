@@ -9,6 +9,8 @@ interface After {
 
 /** Seiten, die unter «Entdecken» stehen: online und bei der Sichtung nicht abgelehnt. */
 const listed = Prisma.sql`c.status = 'published' and c.review_status <> 'rejected'`;
+const unknown = (userId: string) =>
+  Prisma.sql`c.owner_user_id <> ${userId}::uuid and c.id not in (${libraryCreators(userId)})`;
 const like = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 
 /** Creator nach Name, Adresse und Beschreibung, die neusten Seiten zuerst (F-11). */
@@ -29,11 +31,7 @@ export function discoverRows(
     where ${listed}
       ${text ? Prisma.sql`and (c.name ilike ${text} or c.handle::text ilike ${text} or c.bio ilike ${text})` : Prisma.empty}
       ${types ? Prisma.sql`and c.creator_types && ${types}::text[]` : Prisma.empty}
-      ${
-        unknownTo
-          ? Prisma.sql`and c.owner_user_id <> ${unknownTo}::uuid and c.id not in (${libraryCreators(unknownTo)})`
-          : Prisma.empty
-      }
+      ${unknownTo ? Prisma.sql`and ${unknown(unknownTo)}` : Prisma.empty}
       ${
         after
           ? Prisma.sql`and (date_trunc('milliseconds', coalesce(c.published_at, c.created_at)), c.id) < (${after.time}::timestamptz, ${after.id}::uuid)`
@@ -41,6 +39,26 @@ export function discoverRows(
       }
     order by at desc, c.id desc
     limit ${limit}`;
+}
+
+/** Für die Übersicht zählen nur neue, weiterhin aktive Follows. Die Zahlen bleiben intern. */
+export async function feedCreators(db: DbLike, userId: string) {
+  const [recent, trending] = await Promise.all([
+    discoverRows(db, { unknownTo: userId, limit: 7 }),
+    db.$queryRaw<{ id: string }[]>`
+      select c.id from creators c join follows f on f.creator_id = c.id
+      where ${listed} and ${unknown(userId)}
+        and f.unfollowed_at is null and f.created_at >= now() - interval '30 days'
+      group by c.id
+      order by count(*) desc, max(f.created_at) desc, c.id desc
+      limit 3`,
+  ]);
+  const popular = trending.map(({ id }) => id);
+  const newest = recent
+    .map(({ id }) => id)
+    .filter((id) => !popular.includes(id))
+    .slice(0, 4);
+  return { newest, popular };
 }
 
 /** Tätigkeiten, zu denen es unter «Entdecken» mindestens eine Seite gibt. */

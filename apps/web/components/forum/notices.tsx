@@ -64,11 +64,54 @@ function NoticeAvatar({ notice }: { notice: CommunityNotice }) {
   );
 }
 
+export function NoticeRow({
+  notice,
+  site,
+  fresh,
+  time,
+}: {
+  notice: CommunityNotice;
+  site: string;
+  fresh: boolean;
+  time?: string;
+}) {
+  const t = useMessages();
+  const n = t.forum.notices;
+  const locale = useLocale();
+  return (
+    <li className={fresh ? 'fresh' : undefined}>
+      <NoticeAvatar notice={notice} />
+      <a href={`${site}${notice.path}`}>
+        <strong>
+          {fresh && <span className="vh">{n.fresh}: </span>}
+          {n.kinds[notice.kind](
+            notice.actor || t.comments.unnamed,
+            (notice.post ?? notice.thread)?.title ?? '',
+          )}
+        </strong>
+        {notice.excerpt && <span className="clamp">{notice.excerpt}</span>}
+        {notice.reason && (
+          <span>
+            {t.forum.reason}: {notice.reason}
+          </span>
+        )}
+        <small>
+          {notice.creator.name},{' '}
+          {time ? (
+            <time dateTime={notice.created_at}>{time}</time>
+          ) : (
+            <Time at={notice.created_at} locale={locale} />
+          )}
+        </small>
+      </a>
+    </li>
+  );
+}
+
 /** Antworten, Erwähnungen und Entscheide der Moderation aus allen Foren, dazu Kommentare zu den eigenen Beiträgen. */
 export function Notices({ first, sites }: { first: NoticePage; sites: Record<string, string> }) {
   const t = useMessages();
   const n = t.forum.notices;
-  const locale = useLocale();
   const router = useRouter();
   const [read, setRead] = useState(false);
   const { run, pending, error } = useAction();
@@ -121,32 +164,14 @@ export function Notices({ first, sites }: { first: NoticePage; sites: Record<str
       </p>
       <section className="panel spill" aria-label={n.title}>
         <ul className="notices">
-          {first.items.map((notice) => {
-            const fresh = !notice.read && !read;
-            return (
-              <li key={notice.id} className={fresh ? 'fresh' : undefined}>
-                <NoticeAvatar notice={notice} />
-                <a href={`${sites[notice.creator.handle]}${notice.path}`}>
-                  <strong>
-                    {fresh && <span className="vh">{n.fresh}: </span>}
-                    {n.kinds[notice.kind](
-                      notice.actor || t.comments.unnamed,
-                      (notice.post ?? notice.thread)?.title ?? '',
-                    )}
-                  </strong>
-                  {notice.excerpt && <span className="clamp">{notice.excerpt}</span>}
-                  {notice.reason && (
-                    <span>
-                      {t.forum.reason}: {notice.reason}
-                    </span>
-                  )}
-                  <small>
-                    {notice.creator.name}, <Time at={notice.created_at} locale={locale} />
-                  </small>
-                </a>
-              </li>
-            );
-          })}
+          {first.items.map((notice) => (
+            <NoticeRow
+              key={notice.id}
+              notice={notice}
+              site={sites[notice.creator.handle]!}
+              fresh={!notice.read && !read}
+            />
+          ))}
         </ul>
       </section>
     </>

@@ -8749,6 +8749,39 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/feed/creators:
+    get:
+      operationId: listFeedCreators
+      tags: [Bibliothek]
+      summary: Neue und aktuell beliebte öffentliche Creator ausserhalb der eigenen Bibliothek
+      x-requirements: [F-10]
+      x-role: Angemeldet
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Getrennte Vorschläge ohne Followerzahlen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [newest, popular]
+                properties:
+                  newest:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CreatorRef'
+                  popular:
+                    type: array
+                    description: Nach aktiven neuen Follows der letzten 30 Tage
+                    items:
+                      $ref: '#/components/schemas/CreatorRef'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/feed:
     get:
       operationId: listFeed
@@ -25859,6 +25892,13 @@ paths:
       security:
       - session: []
       parameters:
+      - name: status
+        in: query
+        required: false
+        description: Filtert die Liste, die Zahl der ungelesenen Mitteilungen bleibt davon unabhängig
+        schema:
+          type: string
+          enum: [read, unread]
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:

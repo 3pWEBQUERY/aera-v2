@@ -348,6 +348,10 @@ export const forumNl: typeof forumDe = {
       settings: 'Notificatieinstellingen',
       unread: (n) => (n === 1 ? '1 nieuwe kennisgeving' : `${n} nieuwe aanmeldingen`),
       fresh: 'Nieuw',
+      unreadLabel: 'Ongelezen',
+      readLabel: 'Gelezen',
+      noRead: 'Nog geen gelezen meldingen',
+      viewAll: 'Alle meldingen',
       readAll: 'Alles als gelezen markeren',
       kinds: {
         topic: (name: string, title: string) => 'Nieuw onderwerp · ' + name + ' · ' + title,

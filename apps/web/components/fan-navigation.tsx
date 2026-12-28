@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { MEMBER_HOME } from '@/lib/paths';
 import { Menu } from './area/menu';
+import { BetaBadge } from './beta-badge';
 import { Brand } from './brand';
 import type { FanView } from './fan-shell';
 import { LanguageSwitch, useMessages } from './i18n';
@@ -120,6 +121,7 @@ export function FanNavigation({
       >
         <Icon name={icon} />
         <span className="nav-name">{t[key]}</span>
+        {key === 'football' && <BetaBadge decorative />}
         {updated && news}
         {detail && <Icon name="right" size={15} />}
       </Link>

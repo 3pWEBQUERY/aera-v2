@@ -112,10 +112,10 @@ test('führt Gespräche mit Bildern, Videos und Smileys, und der Creator verwalt
 
   // An der Glocke im Studio steht, was neu ist, bis er die Kommentare öffnet.
   await page.goto('/studio');
-  await expect(page.getByRole('link', { name: /neue Mitteilung/ })).toBeHidden();
+  await expect(page.getByRole('button', { name: /neue Mitteilung/ })).toBeHidden();
   await tim.getByLabel('Schreib einen Kommentar').fill('Bis bald am See!');
   await tim.getByRole('button', { name: 'Kommentieren' }).click();
-  const bell = page.getByRole('link', { name: '1 neue Mitteilung' });
+  const bell = page.getByRole('button', { name: '1 neue Mitteilung' });
   await expect(bell).toBeVisible({ timeout: 15_000 });
   await expectAccessible(page);
   await shot(page, '94-glocke');
@@ -125,7 +125,7 @@ test('führt Gespräche mit Bildern, Videos und Smileys, und der Creator verwalt
   await shot(page, '94-mitteilungen');
   await page.goto('/studio/kommentare');
   await expect(page.getByText('Bis bald am See!')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Mitteilungen', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mitteilungen', exact: true })).toBeVisible();
 
   // Der Creator löscht im Studio, sperrt eine Person und hebt es wieder auf.
   await tim.getByLabel('Schreib einen Kommentar').fill('Billige Uhren gibt es bei mir!');

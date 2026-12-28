@@ -356,6 +356,10 @@ export const forumFr: typeof forumDe = {
       settings: 'Paramètres de notification',
       unread: (n) => (n === 1 ? '1 nouvelle notification' : `${n} nouvelles notifications`),
       fresh: 'Nouveau',
+      unreadLabel: 'Non lues',
+      readLabel: 'Lues',
+      noRead: 'Aucune notification lue',
+      viewAll: 'Toutes les notifications',
       readAll: 'Marquez tout comme suit :',
       kinds: {
         topic: (name: string, title: string) => 'Nouveau sujet · ' + name + ' · ' + title,

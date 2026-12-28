@@ -349,6 +349,10 @@ export const forumDe = {
       settings: 'Mitteilungen anpassen',
       unread: (n: number) => (n === 1 ? '1 neue Mitteilung' : `${n} neue Mitteilungen`),
       fresh: 'Neu',
+      unreadLabel: 'Ungelesen',
+      readLabel: 'Gelesen',
+      noRead: 'Noch keine gelesenen Mitteilungen',
+      viewAll: 'Alle Mitteilungen',
       readAll: 'Alle als gelesen markieren',
       kinds: {
         topic: (name: string, title: string) => 'Neues Thema · ' + name + ' · ' + title,

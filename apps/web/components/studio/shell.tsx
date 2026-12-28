@@ -382,7 +382,7 @@ export function Shell({
               <strong>{creator.name}</strong>
               <small>{status}</small>
             </span>
-            {!user.team && <NoticeBell initial={data.notices} here={false} />}
+            {!user.team && <NoticeBell initial={data.notices} zone={user.time_zone} />}
           </div>
         }
       />

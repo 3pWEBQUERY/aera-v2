@@ -716,3 +716,177 @@
 .forum-form .field > span:first-child {
   font-weight: 600;
 }
+
+/* Vorschau der Mitteilungen, über Titelbild und Seitenleiste. */
+.notice-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  width: min(456px, 100% - 16px);
+  max-height: calc(100dvh - 24px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-l);
+  text-align: start;
+  white-space: normal;
+  font-size: 15px;
+  font-weight: 400;
+}
+.notice-menu:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+.notice-heading,
+.notice-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 16px;
+}
+.notice-heading h2 {
+  flex: 1;
+  font-size: 22px;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.notice-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 16px 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--hover);
+}
+.notice-filters button {
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--secondary);
+  min-height: 35px;
+  font-size: 14px;
+  font-weight: 550;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+  padding: 4px;
+}
+.notice-filters button:hover {
+  color: var(--text);
+}
+.notice-filters button[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 1px 5px #0002;
+}
+.notice-scroll {
+  padding: 0 16px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 98px;
+}
+.notice-scroll h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 0 9px;
+  color: var(--secondary);
+  font-size: 14px;
+  font-weight: 550;
+}
+.notice-scroll h3 span {
+  padding: 2px 7px;
+  border-radius: 7px;
+  color: var(--body);
+  background: var(--press);
+  font-size: 12px;
+}
+.notice-menu .notices {
+  display: grid;
+  gap: 8px;
+  overflow: visible;
+}
+.notice-menu .notices li {
+  gap: 12px;
+  padding: 14px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.38;
+}
+.notice-menu .notices li:is(:hover, :focus-within) {
+  border-color: var(--accent);
+}
+.notice-menu .notices .face {
+  height: 36px;
+  width: 36px;
+}
+.notice-menu .notices .fresh::before {
+  content: '';
+  position: absolute;
+  top: 18px;
+  right: 12px;
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+.notice-menu .fresh strong {
+  padding-right: 14px;
+}
+.notice-menu .notices small {
+  grid-row: 2;
+  color: var(--secondary);
+}
+.notice-menu .notices .clamp {
+  padding: 8px 11px;
+  background: var(--hover);
+  margin-top: 5px;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.notice-quiet {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 30px 10px 18px;
+  text-align: center;
+  color: var(--secondary);
+  text-wrap: balance;
+}
+.notice-quiet strong {
+  color: var(--text);
+  font-size: 16px;
+}
+.notice-footer {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+}
+.notice-footer .err {
+  width: 100%;
+}
+.notice-footer .btn {
+  min-height: 38px;
+  white-space: normal;
+}
+.notice-footer .btn.primary {
+  margin-left: auto;
+}
+@media (max-width: 475px) {
+  .notice-heading,
+  .notice-footer {
+    padding: 10px 12px;
+  }
+  .notice-filters {
+    margin-inline: 12px;
+  }
+  .notice-scroll {
+    padding: 0 12px 12px;
+  }
+  .notice-footer .btn {
+    flex: 1 1 100%;
+  }
+}

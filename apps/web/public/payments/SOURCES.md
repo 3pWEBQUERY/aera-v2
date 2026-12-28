@@ -1,0 +1,1 @@
+Die unveränderten Kartenmotive stammen aus [SVG Credit Card & Payment Icons von Aaron Fagan](https://github.com/aaronfagan/svg-credit-card-payment-icons/tree/main/flat-rounded). Es gilt die [Apache-Lizenz 2.0](./LICENSE.txt). Die Marken gehören den jeweiligen Inhabern.

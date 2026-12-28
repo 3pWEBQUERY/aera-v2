@@ -20,7 +20,7 @@ export function FanHero({
   return (
     <div className="fan-banner">
       <div className="fan-hero">
-        <img src={`/fan/${view}.webp`} width="720" height="358" alt="" fetchPriority="high" />
+        <img src={`/fan/${view}.webp`} width="2172" height="724" alt="" fetchPriority="high" />
         <div className="fan-copy">
           <h1>{title}</h1>
           <p>{intro}</p>

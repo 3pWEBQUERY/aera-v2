@@ -19,7 +19,7 @@ export const magazineLabels = {
   noticeCheckTheOfferAndIts:
     'Ergänze die Bedingungen oder prüfe das gewählte Angebot.|Check the offer and its terms.|Revisa la oferta y sus condiciones.|Vérifiez l’offre et ses conditions.|Controlla l’offerta e i termini.|Controleer het aanbod en de voorwaarden.|Verifica a oferta e as condições.',
   noticeYouAlreadyEnteredCheckMy:
-    'Du hast bereits teilgenommen. Prüfe deine Auswahl unter Mein Heft.|You already entered. Check My magazine.|Ya has participado. Consulta Mi revista.|Vous avez déjà participé. Voir Ma revue.|Hai già partecipato. Vedi La mia rivista.|Je hebt al meegedaan. Zie Mijn blad.|Já participaste. Vê A minha revista.',
+    'Du hast bereits teilgenommen. Prüfe deine Auswahl unter Mein Vereinsheft.|You already entered. Check My magazine.|Ya has participado. Consulta Mi revista.|Vous avez déjà participé. Voir Ma revue.|Hai già partecipato. Vedi La mia rivista.|Je hebt al meegedaan. Zie Mijn blad.|Já participaste. Vê A minha revista.',
   noticeCheckTheNumberOfPlayers:
     'Prüfe die Auswahl und die Anzahl der Spieler oder Antworten.|Check the number of players or answers.|Revisa la cantidad de jugadores o respuestas.|Vérifiez le nombre de joueurs ou de réponses.|Verifica quanti giocatori o risposte hai scelto.|Controleer het aantal spelers of antwoorden.|Verifica o número de jogadores ou respostas.',
   noticeCheckTheTeamSeasonLeague:
@@ -65,7 +65,7 @@ export const magazineLabels = {
   labelShowMyApprovedNamePublicly:
     'Mein moderierter Name darf öffentlich erscheinen.|Show my approved name publicly.|Mostrar mi nombre aprobado en público.|Afficher mon nom validé en public.|Mostra in pubblico il mio nome approvato.|Toon mijn goedgekeurde naam openbaar.|Mostrar o meu nome aprovado em público.',
   labelAllowMyQuoteOnStream:
-    'Mein Zitat darf im Stream erscheinen. Widerruf jederzeit unter Mein Heft.|Allow my quote on stream. Revoke anytime in My magazine.|Permito mi cita en directo. Puedo revocarlo en Mi revista.|Autoriser ma citation en direct. Révocable dans Ma revue.|Consento la citazione in diretta. Revocabile in La mia rivista.|Mijn citaat mag in de stream. Intrekken kan in Mijn blad.|Permito a citação em direto. Posso revogar em A minha revista.',
+    'Mein Zitat darf im Stream erscheinen. Widerruf jederzeit unter Mein Vereinsheft.|Allow my quote on stream. Revoke anytime in My magazine.|Permito mi cita en directo. Puedo revocarlo en Mi revista.|Autoriser ma citation en direct. Révocable dans Ma revue.|Consento la citazione in diretta. Revocabile in La mia rivista.|Mijn citaat mag in de stream. Intrekken kan in Mijn blad.|Permito a citação em direto. Posso revogar em A minha revista.',
   gameMembers: 'Mitglieder|Members|Miembros|Membres|Membri|Leden|Membros',
   gameAccounts: 'Konten|Accounts|Cuentas|Comptes|Account|Accounts|Contas',
   gameOn: 'am|on|el|le|il|op|em',

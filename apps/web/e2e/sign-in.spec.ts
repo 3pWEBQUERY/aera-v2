@@ -210,6 +210,12 @@ test('meldet ein anderes Gerät ab', async ({ page, browser }) => {
   await signIn(other, email, 2);
   await expect(other).toHaveURL('/uebersicht');
   await openSection(other, 'Angemeldete Geräte');
+  const logos = other.locator('.session-icon .session-browser');
+  await expect(logos).toHaveCount(2);
+  for (const logo of await logos.all()) {
+    await expect(logo).toHaveAttribute('src', '/devices/chrome.png');
+    await logo.evaluate((img: HTMLImageElement) => img.decode());
+  }
   await other.getByRole('button', { name: /^Chrome.* abmelden$/ }).click();
   await expect(other.getByRole('status').filter({ hasText: 'Gerät abgemeldet' })).toBeVisible();
   await page.goto('/konto');

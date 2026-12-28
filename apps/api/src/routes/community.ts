@@ -515,7 +515,10 @@ export async function communityRoutes(app: App) {
 
   app.get(
     '/community-notices',
-    { config: { access: 'user' }, schema: { querystring: pageQuery } },
+    {
+      config: { access: 'user' },
+      schema: { querystring: pageQuery.extend({ status: z.enum(['read', 'unread']).optional() }) },
+    },
     async (request) => {
       const { userId: user_id } = requireAuth(request);
       const { where, ...args } = pageArgs(request.query);
@@ -527,9 +530,14 @@ export async function communityRoutes(app: App) {
           { comments: { deleted_at: null, status: { not: 'blocked' }, posts: { deleted_at: null } } },
         ],
       };
+      const { status } = request.query;
       const [rows, unread] = await Promise.all([
         db.community_notices.findMany({
-          where: { ...where, ...shown },
+          where: {
+            ...where,
+            ...shown,
+            read_at: status === 'read' ? { not: null } : status === 'unread' ? null : undefined,
+          },
           include: {
             creators: {
               select: {

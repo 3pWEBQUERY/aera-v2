@@ -129,6 +129,7 @@ export const fanIt: typeof fanDe = {
     quiet: 'I tuoi creatori non hanno ancora pubblicato nulla.',
     empty: 'Segui i creatori che ti piacciono',
     emptyText: 'I loro nuovi post si presenteranno qui.',
+    popular: 'Popolari adesso',
     suggested: 'Altri creatori',
     newest: 'Nuovo qui',
     showAll: 'Vedi tutto',

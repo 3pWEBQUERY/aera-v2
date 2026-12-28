@@ -349,6 +349,10 @@ export const forumPt: typeof forumDe = {
       settings: 'Configuração da notificação',
       unread: (n) => (n === 1 ? '1 nova notificação' : `${n} novas notificações`),
       fresh: 'Novo',
+      unreadLabel: 'Não lidas',
+      readLabel: 'Lidas',
+      noRead: 'Ainda não há notificações lidas',
+      viewAll: 'Todas as notificações',
       readAll: 'Marcar todos como lidos',
       kinds: {
         topic: (name: string, title: string) => 'Novo tópico · ' + name + ' · ' + title,

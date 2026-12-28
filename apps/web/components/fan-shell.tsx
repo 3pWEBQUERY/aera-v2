@@ -64,7 +64,7 @@ export async function FanShell({
       {isBeta(view) && <BetaBadge />}
     </>
   );
-  const bell = <NoticeBell initial={notices?.unread ?? 0} here={view === 'notices'} />;
+  const bell = <NoticeBell initial={notices?.unread ?? 0} zone={user.time_zone} />;
   const name = user.display_name ?? user.email;
   /** Dorthin, wo diese Person arbeitet. Wer eine Seite und ein Team hat, wechselt im Studio. */
   const way: { href: string; icon: IconName; name: string } = user.team

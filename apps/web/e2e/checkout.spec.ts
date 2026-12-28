@@ -278,6 +278,8 @@ test('hinterlegt im Konto eine neue Zahlungsart für alle Mitgliedschaften', asy
   await expect(rows).toHaveCount(2, { timeout: 10_000 });
   await expect(rows.first()).toContainText('Mastercard •••• 4444 Standard');
   await expect(rows.last()).toContainText('Visa •••• 4242');
+  await expect(rows.first().locator('img')).toHaveAttribute('src', '/payments/mastercard.svg');
+  await expect(rows.last().locator('img')).toHaveAttribute('src', '/payments/visa.svg');
   await expectAccessible(fan.page);
   await shot(fan.page, '64-zahlungsarten');
 

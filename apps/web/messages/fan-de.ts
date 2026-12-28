@@ -128,6 +128,7 @@ export const fanDe = {
     quiet: 'Von deinen Creatorn gibt es noch keine Beiträge.',
     empty: 'Folge Creatorn, die dir gefallen',
     emptyText: 'Das ist kostenlos. Ihre neuen Beiträge erscheinen dann hier.',
+    popular: 'Aktuell beliebt',
     suggested: 'Noch mehr Creator',
     newest: 'Neu dabei',
     showAll: 'Alle ansehen',

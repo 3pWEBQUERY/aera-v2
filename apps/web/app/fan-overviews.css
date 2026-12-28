@@ -29,17 +29,17 @@
   min-height: clamp(200px, 22cqw, 260px);
   border-radius: 22px;
   overflow: hidden;
-  background: linear-gradient(110deg, color-mix(in srgb, var(--tint) 48%, white), var(--tint) 65%);
-  color: #151821;
+  background: #07132b;
+  color: #fff;
 }
 .fan-hero > img {
   position: absolute;
   z-index: -1;
   inset: 0 0 0 auto;
-  width: min(52%, 540px);
+  width: 100%;
   height: 100%;
   object-fit: cover;
-  mask-image: linear-gradient(90deg, transparent, black 24%);
+  object-position: 80% 42%;
 }
 .fan-hero .notice-bell {
   position: absolute;
@@ -68,7 +68,7 @@
   margin-top: 12px;
   font-size: clamp(15px, 1.65cqw, 18px);
   line-height: 1.45;
-  color: #282e3c;
+  color: #dce6fc;
   max-width: 42ch;
   text-wrap: pretty;
 }
@@ -91,7 +91,7 @@
 }
 .fan-actions .btn:focus-visible,
 .fan-hero .notice-bell:focus-visible {
-  outline-color: #14161b;
+  outline-color: white;
 }
 .fan-actions .search input {
   min-height: 48px;
@@ -103,7 +103,7 @@
 }
 .fan-actions .search input:focus {
   border-color: #14161b;
-  outline-color: #14161b;
+  outline-color: white;
 }
 .fan-actions .search .icon-btn {
   top: 6px;
@@ -117,19 +117,16 @@
 
 @container banner (max-width: 670px) {
   .fan-hero {
-    background: linear-gradient(24deg, color-mix(in srgb, var(--tint) 48%, white), var(--tint) 78%);
     border-radius: 18px;
   }
   .fan-hero > img {
-    width: min(76%, 330px);
-    height: clamp(112px, 35cqw, 152px);
-    object-position: center;
-    mask-image: linear-gradient(90deg, transparent, black 28%), linear-gradient(black 55%, transparent 86%);
-    mask-composite: intersect;
+    height: clamp(160px, 42cqw, 216px);
+    object-position: 100% 42%;
+    mask-image: linear-gradient(black 60%, transparent 97%);
   }
   .fan-copy {
     width: 100%;
-    padding: clamp(99px, 30cqw, 132px) 20px 22px;
+    padding: clamp(126px, 34cqw, 168px) 20px 22px;
   }
   .fan-copy h1 {
     font-size: clamp(24px, 8cqw, 36px);

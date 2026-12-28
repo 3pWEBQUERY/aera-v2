@@ -130,6 +130,7 @@ export const fanFr: typeof fanDe = {
     quiet: "Vos créateurs n'ont encore rien posté.",
     empty: 'Suivez les créateurs que vous aimez',
     emptyText: "C'est gratuit. Leurs nouveaux postes vont apparaître ici.",
+    popular: 'Populaires en ce moment',
     suggested: 'Plus de créateurs',
     newest: 'Nouveau ici',
     showAll: 'Voir tout',

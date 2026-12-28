@@ -1,7 +1,8 @@
 import { CREATOR_TYPES, DEFAULT_COLOR } from '@aera/core/onboarding';
 import { z } from 'zod';
-import { discoverRows, discoverTypes, feedRows } from '../lib/discover';
+import { discoverRows, discoverTypes, feedCreators, feedRows } from '../lib/discover';
 import { publicCreators } from '../lib/fan-views';
+import { avatarView } from '../lib/images';
 import { pageQuery } from '../lib/pagination';
 import { postInclude, postViews } from '../lib/posts';
 import { Problem } from '../lib/problem';
@@ -74,6 +75,34 @@ export async function discoverRoutes(app: App) {
       };
     },
   );
+
+  app.get('/feed/creators', { config: { access: 'user' } }, async (request) => {
+    const { newest, popular } = await feedCreators(db, requireAuth(request).userId);
+    const creators = await db.creators.findMany({
+      where: { id: { in: [...newest, ...popular] }, status: 'published', review_status: { not: 'rejected' } },
+      select: {
+        id: true,
+        handle: true,
+        name: true,
+        media_assets_creators_id_avatar_media_idTomedia_assets: true,
+      },
+    });
+    const refs = (ids: string[]) =>
+      ids.flatMap((id) => {
+        const row = creators.find((c) => c.id === id);
+        return row
+          ? [
+              {
+                id,
+                name: row.name,
+                handle: row.handle,
+                avatar: avatarView(env, row.media_assets_creators_id_avatar_media_idTomedia_assets),
+              },
+            ]
+          : [];
+      });
+    return { newest: refs(newest), popular: refs(popular) };
+  });
 
   app.get('/feed', { config: { access: 'user' }, schema: { querystring: pageQuery } }, async (request) => {
     const { userId } = requireAuth(request);

@@ -629,8 +629,11 @@ it('verschiebt Themen, sucht, speichert und benachrichtigt (FO-7, FO-12, FO-13, 
   expect(await kinds(ida)).toEqual(['reply', 'reply']);
   expect(await kinds(lea)).toEqual(['reply']);
   expect(h.jobs.filter(([name]) => name === 'community').length).toBeGreaterThanOrEqual(4);
+  expect(await ok(lea, 'GET', '/community-notices?status=read')).toMatchObject({ unread: 1, items: [] });
+  expect((await ok(lea, 'GET', '/community-notices?status=unread')).items).toMatchObject([{ read: false }]);
   await ok(lea, 'POST', '/community-notices/read', { thread_id: thread.id });
-  expect((await ok(lea, 'GET', '/community-notices')).unread).toBe(0);
+  expect(await ok(lea, 'GET', '/community-notices?status=unread')).toMatchObject({ unread: 0, items: [] });
+  expect((await ok(lea, 'GET', '/community-notices?status=read')).items).toMatchObject([{ read: true }]);
 
   const search = async (query: string) =>
     (await ok(null, 'GET', `/creators/${c.handle}/threads?${query}`)).items;

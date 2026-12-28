@@ -297,3 +297,163 @@
     --channel-width: 68px;
   }
 }
+
+.session-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.session-icon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: white;
+  color: #27314a;
+  border: 1px solid #dee3ec;
+}
+.session-browser {
+  position: absolute;
+  bottom: -5px;
+  right: -6px;
+  background: white;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #111a3226;
+}
+
+.payment-methods {
+  container: payments / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+}
+.payment-list {
+  display: grid;
+  gap: 10px;
+}
+.payment-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: var(--shadow-s);
+}
+.payment-logo,
+.payment-art {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 40px;
+  border-radius: 8px;
+  color: white;
+  background: linear-gradient(125deg, #3c61cf, #132655 75%);
+  font-size: 13px;
+  font-weight: 700;
+}
+.payment-logo[data-type='twint'] {
+  background: #12141a;
+}
+.payment-logo[data-type='sepa_debit'] {
+  background: #2447ba;
+}
+.payment-name {
+  display: grid;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.payment-name strong,
+.payment-name .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.payment-name strong {
+  flex-wrap: wrap;
+  gap: 5px 9px;
+}
+.payment-list .icon-btn:hover {
+  color: var(--danger-text);
+}
+.payment-empty {
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+  padding: 24px 8px 0;
+  text-align: center;
+  text-wrap: balance;
+}
+.payment-art {
+  width: 82px;
+  height: 54px;
+  border-radius: 10px;
+  transform: rotate(-7deg);
+  box-shadow: 0 6px 16px #10184326;
+  position: relative;
+}
+.payment-art::before {
+  content: '';
+  position: absolute;
+  inset: -10px -11px 9px 10px;
+  border-radius: inherit;
+  transform: rotate(17deg);
+  background: linear-gradient(112deg, #bcd2fd, #809dff);
+  z-index: -1;
+}
+.payment-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: inherit;
+  border-radius: inherit;
+}
+.payment-empty p {
+  max-width: 43ch;
+  line-height: 1.5;
+}
+.payment-methods:has(.payment-empty) > div:has(.btn.primary) {
+  justify-self: center;
+}
+.payment-hint {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.payment-hint svg {
+  flex: none;
+  margin-top: 2px;
+}
+.payment-options .check {
+  padding: 12px;
+  border-radius: var(--r);
+  border: 1px solid var(--control);
+}
+.payment-options .check:has(:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+@container payments (max-width: 485px) {
+  .payment-list li {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  .payment-list .actions {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--rule);
+    padding-top: 8px;
+    justify-content: flex-end;
+  }
+}

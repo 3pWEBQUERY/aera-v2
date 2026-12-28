@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ACCOUNT_SECTIONS, accountSection, type AccountSection } from '@/lib/account';
 import { api } from '@/lib/api';
-import { deviceName } from '@/lib/device';
+import { deviceInfo, deviceName } from '@/lib/device';
 import { imagePath } from '@/lib/images';
 import { createPasskey } from '@/lib/passkeys';
 import { MEMBER_HOME } from '@/lib/paths';
@@ -556,15 +556,34 @@ function Sessions({
     <div className="inner">
       <ul className="rows" ref={list} tabIndex={-1} aria-label={t.sections.geraete}>
         {items.map((session) => {
-          const name = deviceName(session.user_agent) ?? t.unknownDevice;
+          const device = deviceInfo(session.user_agent);
+          const name = device.name ?? t.unknownDevice;
           return (
             <li className="between" key={session.id}>
-              <span>
-                <strong>{name}</strong>
-                <small>
-                  {t.lastSeen(date(session.last_seen_at))}
-                  {session.ip && ` · ${session.ip}`}
-                </small>
+              <span className="session-identity">
+                <span className="session-icon" aria-hidden="true">
+                  {device.logo ? (
+                    <img src={`/devices/${device.logo}.svg`} alt="" width={30} height={30} />
+                  ) : (
+                    <Icon name="device" size={26} />
+                  )}
+                  {device.browser && (
+                    <img
+                      className="session-browser"
+                      src={`/devices/${device.browser}.png`}
+                      alt=""
+                      width={24}
+                      height={24}
+                    />
+                  )}
+                </span>
+                <span>
+                  <strong>{name}</strong>
+                  <small>
+                    {t.lastSeen(date(session.last_seen_at))}
+                    {session.ip && ` · ${session.ip}`}
+                  </small>
+                </span>
               </span>
               {session.current ? (
                 <span className="tag">{t.current}</span>

@@ -327,10 +327,23 @@ test('zeigt alle sechs Fan-Übersichten mit Titelbild auch auf schmalen Bildschi
   for (const path of ['entdecken', 'bibliothek', 'mitgliedschaften', 'kaeufe', 'anfragen', 'calls']) {
     await page.goto('/' + path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    const art = page.locator('.fan-hero img');
+    const art = page.locator('.fan-hero > img');
     await expect(art).toBeVisible();
     await art.evaluate((img: HTMLImageElement) => img.decode());
     await expectAccessible(page);
     await shot(page, 'fan-' + path);
+    if (path === 'entdecken') {
+      const bell = page.locator('.notice-bell');
+      await bell.click();
+      const menu = page.getByRole('dialog', { name: 'Mitteilungen' });
+      await expect(menu.getByText('Noch keine Mitteilungen')).toBeVisible();
+      await expectAccessible(page);
+      const box = await menu.boundingBox();
+      const anchor = await bell.boundingBox();
+      expect(box!.y).toBeGreaterThan(anchor!.y + anchor!.height);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+      await menu.getByRole('button', { name: 'Schliessen' }).click();
+      await expect(menu).toBeHidden();
+    }
   }
 });

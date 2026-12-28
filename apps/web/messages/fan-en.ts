@@ -128,6 +128,7 @@ export const fanEn: typeof fanDe = {
     quiet: 'Your creators haven’t posted anything yet.',
     empty: 'Follow creators you like',
     emptyText: 'It’s free. Their new posts will show up here.',
+    popular: 'Popular now',
     suggested: 'More creators',
     newest: 'New here',
     showAll: 'See all',
