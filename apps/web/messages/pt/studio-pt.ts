@@ -266,6 +266,13 @@ export const studioPt: typeof studioDe = {
       privacy: 'Contamos cliques por dia e não armazenamos nada sobre a pessoa.',
     },
     domains: {
+      recommendation: {
+        label: 'Nossa recomendação',
+        title: 'Seu domínio na Namecheap',
+        text: 'Veja se o endereço que você deseja está disponível. Depois de registrá-lo, conecte-o aqui à sua página da Ovateo.',
+        search: 'Buscar um domínio',
+        disclosure: 'A Ovateo pode receber uma comissão se você comprar um domínio por este link.',
+      },
       add: 'Conectar um domínio',
       addText: (now: string) =>
         `Sua página está atualmente em ${now}. Com seu próprio domínio, as pessoas encontram-no em seu nome. Você compra o domínio de qualquer provedor que você gosta.`,

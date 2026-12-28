@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 400" fill="none">
+  <defs>
+    <radialGradient id="glow" cx=".35" cy=".18" r=".86">
+      <stop stop-color="#ffce76"/>
+      <stop offset=".36" stop-color="#ff963e"/>
+      <stop offset=".7" stop-color="#fc5920"/>
+      <stop offset=".91" stop-color="#dd370f"/>
+      <stop offset="1" stop-color="#ff7b2f"/>
+    </radialGradient>
+    <linearGradient id="edge" x2=".4" y2="1">
+      <stop stop-color="#fff9df"/>
+      <stop offset=".57" stop-color="#ffbb63" stop-opacity=".25"/>
+      <stop offset="1" stop-color="#ffb561" stop-opacity=".8"/>
+    </linearGradient>
+    <radialGradient id="moon" cx=".3" cy=".2" r=".82">
+      <stop stop-color="#fff6d3"/>
+      <stop offset=".48" stop-color="#ffac4a"/>
+      <stop offset=".93" stop-color="#ef5015"/>
+      <stop offset="1" stop-color="#ff9e5a"/>
+    </radialGradient>
+    <linearGradient id="ring">
+      <stop stop-color="#fff8e5" stop-opacity=".45"/>
+      <stop offset=".48" stop-color="#fff8e5"/>
+      <stop offset="1" stop-color="white" stop-opacity=".5"/>
+    </linearGradient>
+    <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r=".8" fill="white" opacity=".23"/>
+    </pattern>
+    <path id="star" d="M0-14Q1-1 12 0Q1 1 0 14Q-1 1-12 0Q-1-1 0-14" fill="#fffaf0"/>
+  </defs>
+  <g transform="translate(270 200) rotate(-24)">
+    <ellipse rx="266" ry="86" stroke="url(#ring)" stroke-width="2"/>
+    <ellipse rx="252" ry="171" transform="rotate(54)" stroke="url(#ring)" stroke-dasharray="3 7"/>
+    <circle r="158" fill="url(#glow)" stroke="url(#edge)" stroke-width="3"/>
+    <circle r="157" fill="url(#dots)"/>
+    <g stroke="#fff8d5" stroke-opacity=".52" stroke-width="1.6">
+      <path d="M0-158V158M-158 0H158M-146-60H146M-146 60H146M-112-112H112M-112 112H112M-60-146H60M-60 146H60"/>
+      <ellipse rx="60" ry="158"/>
+      <ellipse rx="112" ry="158"/>
+      <ellipse rx="146" ry="158"/>
+    </g>
+    <path d="M-266 0A266 86 0 0 0 266 0" stroke="url(#ring)" stroke-width="3"/>
+    <circle cx="-218" cy="49" r="14" fill="url(#moon)"/>
+    <circle cx="234" cy="41" r="10" fill="url(#moon)"/>
+    <circle cx="90" cy="81" r="5" fill="white"/>
+  </g>
+  <use href="#star" x="92" y="108"/>
+  <use href="#star" x="460" y="291"/>
+  <use href="#star" transform="translate(483 271) scale(.46)"/>
+  <circle cx="110" cy="81" r="3" fill="white"/>
+  <circle cx="462" cy="340" r="7" fill="url(#moon)"/>
+</svg>

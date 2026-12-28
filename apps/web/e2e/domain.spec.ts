@@ -31,17 +31,32 @@ test('verbindet eine eigene Domain und zeigt die Seite darunter', async ({ page,
   test.setTimeout(120_000);
   const handle = await openArea(page);
   await page.goto('/studio/domain');
+  const hero = page.getByRole('region', { name: 'Deine Domain bei Namecheap' });
+  const search = hero.getByRole('link', { name: 'Domain suchen' });
+  await expect(search).toHaveAttribute('href', 'https://www.namecheap.com/domains/domain-name-search/');
+  await expect(search).toHaveAttribute('target', '_blank');
+  await expect(search).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(hero.getByText(/Provision/)).toHaveCount(0);
+  await expect(hero.getByRole('link', { name: 'Anleitung zur Einrichtung' })).toHaveAttribute(
+    'href',
+    '/hilfe/artikel/eigene-domain',
+  );
   await expect(page.getByText('Richte zuerst den zweiten Faktor ein.')).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, 'domain-empfehlung', true);
   await publishPage(page);
 
   const host = `${newHandle()}.test`;
   const { port } = new URL(baseURL!);
   await page.goto('/studio/domain');
-  await page.getByLabel('Deine Domain').fill('keine domain');
+  await expect(search).toBeVisible();
+  await shot(page, 'domain-verbinden', true);
+  const field = page.getByRole('textbox', { name: 'Deine Domain', exact: true });
+  await field.fill('keine domain');
   await page.getByRole('button', { name: 'Verbinden' }).click();
   await expect(page.getByText('Das ist keine gültige Domain.')).toBeVisible();
   for (const name of [`www.${host}`, host]) {
-    await page.getByLabel('Deine Domain').fill(`https://${name}/`);
+    await field.fill(`https://${name}/`);
     await page.getByRole('button', { name: 'Verbinden' }).click();
     await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
   }
@@ -62,6 +77,8 @@ test('verbindet eine eigene Domain und zeigt die Seite darunter', async ({ page,
   await activate(`www.${host}`);
   await page.reload();
   await expect(panel.getByText('Aktiv', { exact: true })).toBeVisible();
+  await expect(search).toBeVisible();
+  await expect(hero.getByText(/Wunschadresse/)).toHaveCount(0);
   await expectAccessible(page);
   await shot(page, '99-domain-aktiv', true);
 

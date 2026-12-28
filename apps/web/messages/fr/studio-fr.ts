@@ -269,6 +269,13 @@ export const studioFr: typeof studioDe = {
       privacy: 'Nous comptons les clics par jour et ne stockons rien sur la personne.',
     },
     domains: {
+      recommendation: {
+        label: 'Notre recommandation',
+        title: 'Votre domaine chez Namecheap',
+        text: 'Vérifiez si l’adresse de votre choix est disponible. Une fois le domaine enregistré, associez-le ici à votre page Ovateo.',
+        search: 'Rechercher un domaine',
+        disclosure: 'Ovateo peut recevoir une commission si vous achetez un domaine via ce lien.',
+      },
       add: "Connexion d'un domaine",
       addText: (now: string) =>
         `Votre page est actuellement au ${now}. Avec votre propre domaine, les gens le trouvent sous votre nom. Vous achetez le domaine auprès de n'importe quel fournisseur qui vous plaît.`,

@@ -266,6 +266,14 @@ export const studioDe = {
       privacy: 'Wir zählen Klicks je Tag und speichern dabei nichts über die Person.',
     },
     domains: {
+      recommendation: {
+        label: 'Unsere Empfehlung',
+        title: 'Deine Domain bei Namecheap',
+        text: 'Prüfe, ob deine Wunschadresse frei ist. Nach der Registrierung verbindest du sie hier mit deiner Ovateo-Seite.',
+        search: 'Domain suchen',
+        disclosure:
+          'Wenn du über diesen Link eine Domain kaufst, erhält Ovateo möglicherweise eine Provision.',
+      },
       add: 'Domain verbinden',
       addText: (now: string) =>
         `Deine Seite ist heute unter ${now} erreichbar. Mit einer eigenen Domain findet man sie unter deinem Namen. Die Domain kaufst du bei einem Anbieter deiner Wahl.`,

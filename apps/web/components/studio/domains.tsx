@@ -3,17 +3,71 @@ import { DOMAINS_MAX, hostname, relativeDnsName } from '@aera/core/domain';
 import { useEffect, useId, useState } from 'react';
 import { api } from '@/lib/api';
 import { hostOf } from '@/lib/images';
+import type { namecheapLink } from '@/lib/namecheap';
 import type { Domain, Page } from '@/lib/types';
 import { useArea } from '../area/area';
 import { Confirm } from '../area/sheet';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
+import styles from './domain-hero.module.css';
 import { Shell } from './shell';
 
 /** So oft schaut die Seite nach, solange etwas in Arbeit ist. Der Server prüft jede Minute. */
 const REFRESH = 15_000;
 const TONES = { pending_dns: 'warn', issuing_certificate: 'plan', active: 'ok', failed: 'warn' } as const;
+
+type NamecheapLink = ReturnType<typeof namecheapLink>;
+
+function DomainHero({ link, compact }: { link: NamecheapLink; compact: boolean }) {
+  const { domains } = useMessages().studio;
+  const { data } = useArea();
+  const t = domains.recommendation;
+  return (
+    <section className={styles.hero} aria-labelledby="domain-title" data-compact={compact || undefined}>
+      <div className={styles.copy}>
+        <span className={styles.eyebrow}>
+          <Icon name="star" size={16} />
+          {t.label}
+        </span>
+        <h2 id="domain-title">{t.title}</h2>
+        {!compact && <p>{t.text}</p>}
+        <div className={styles.actions}>
+          <a
+            className="btn primary"
+            href={link.href}
+            target="_blank"
+            rel={link.sponsored ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}
+          >
+            {t.search}
+            <Icon name="external" size={18} />
+          </a>
+          <a href="/hilfe/artikel/eigene-domain" target="_blank" rel="noopener">
+            {domains.guide}
+          </a>
+        </div>
+        {link.sponsored && <small>{t.disclosure}</small>}
+      </div>
+      <div className={styles.art} aria-hidden="true">
+        <div className={styles.address}>
+          <Icon name="globe" size={28} />
+          <span>{data.creator.handle}</span>
+          <strong>.com</strong>
+          <svg
+            className={styles.pointer}
+            viewBox="0 0 48 52"
+            fill="#191824"
+            stroke="white"
+            strokeWidth="3"
+            strokeLinejoin="round"
+          >
+            <path d="M5 4 43 25 26 28 20 46Z" />
+          </svg>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 function DomainPanel({
   domain,
@@ -135,7 +189,7 @@ function DomainPanel({
 }
 
 /** Eigene Domain der Creator-Seite (S-2). */
-export function Domains({ first }: { first: Domain[] }) {
+export function Domains({ first, namecheap }: { first: Domain[]; namecheap: NamecheapLink }) {
   const { studio } = useMessages();
   const t = studio.domains;
   const { data, say } = useArea();
@@ -161,6 +215,7 @@ export function Domains({ first }: { first: Domain[] }) {
 
   return (
     <Shell view="domain">
+      <DomainHero link={namecheap} compact={domains.length > 0} />
       {!user.mfa_verified ? (
         <section className="panel" aria-label={t.add}>
           <div className="nothing">

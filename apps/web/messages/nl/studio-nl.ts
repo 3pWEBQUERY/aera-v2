@@ -266,6 +266,13 @@ export const studioNl: typeof studioDe = {
       privacy: 'We tellen klikken per dag en slaan niets op over de persoon.',
     },
     domains: {
+      recommendation: {
+        label: 'Onze aanbeveling',
+        title: 'Je domein bij Namecheap',
+        text: 'Controleer of het gewenste adres beschikbaar is. Koppel het na registratie hier aan je Ovateo-pagina.',
+        search: 'Domein zoeken',
+        disclosure: 'Als je via deze link een domein koopt, ontvangt Ovateo mogelijk een commissie.',
+      },
       add: 'Een domein verbinden',
       addText: (now: string) =>
         `Uw pagina is momenteel op ${now}. Met uw eigen domein, mensen vinden het onder uw naam. U koopt het domein bij elke provider die u wilt.`,
