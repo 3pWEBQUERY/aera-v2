@@ -305,7 +305,6 @@ model creator_statements {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model creators {
-  website creator_websites?
   id                                                                   String                    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   owner_user_id                                                        String                    @unique @db.Uuid
   handle                                                               String                    @unique @db.Citext
@@ -376,6 +375,7 @@ model creators {
   creator_recommendations_creator_recommendations_creator_idTocreators creator_recommendations[] @relation("creator_recommendations_creator_idTocreators")
   creator_recommendations_creator_recommendations_partner_idTocreators creator_recommendations[] @relation("creator_recommendations_partner_idTocreators")
   creator_statements                                                   creator_statements[]
+  website                                                              creator_websites?
   media_assets_creators_id_avatar_media_idTomedia_assets               media_assets?             @relation("creators_id_avatar_media_idTomedia_assets", fields: [id, avatar_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   media_assets_creators_id_cover_media_idTomedia_assets                media_assets?             @relation("creators_id_cover_media_idTomedia_assets", fields: [id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   avatar_packs_creators_own_avatar_pack_idToavatar_packs               avatar_packs?             @relation("creators_own_avatar_pack_idToavatar_packs", fields: [own_avatar_pack_id], references: [id], onUpdate: NoAction)
@@ -2098,15 +2098,15 @@ model themes {
 }
 
 model creator_websites {
-  creator_id String @id @db.Uuid
-  revision Int @default(0)
-  draft Json?
-  live Json?
-  history Json @default("[]")
-  templates Json @default("[]")
-  aliases Json @default("{}")
+  creator_id String   @id @db.Uuid
+  revision   Int      @default(0)
+  draft      Json?
+  live       Json?
+  history    Json     @default("[]")
+  templates  Json     @default("[]")
+  aliases    Json     @default("{}")
   updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(6)
-  creators creators @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  creators   creators @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
