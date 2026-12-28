@@ -1037,6 +1037,69 @@ test('FM-Subdomain und eigene Domain öffnen dieselbe Folge und respektieren den
   }
 });
 
+test('Vereinsheft · Spielersuche hält Foto und Name zusammen und erreicht den ganzen Kader', async ({
+  page,
+}) => {
+  const handle = await openArea(page);
+  await publishPage(page);
+  const edit = (body: object) => send(page, 'POST', '/fm/studio', body);
+  await edit({ op: 'enable', enabled: true });
+  const { id: book } = await edit({ op: 'book', input: { title: 'Spielersuche', slug: 'spielersuche' } });
+  const packet = season();
+  for (let i = packet.players.length; i < 68; i++) {
+    packet.players.push({
+      ...packet.players[1]!,
+      id: i === 20 ? '9'.repeat(64) : String(2000000000 + i),
+      name: 'Zeller-Winterhalder von Auenberg ' + i,
+      group: '2',
+    });
+  }
+  const { id: stand } = await edit({ op: 'import', book, episode: 8, packet, confirm: true });
+  await edit({ op: 'release', book, stand });
+  await page.goto('/c/' + handle + '/vereinsheft/spielersuche?section=profiles&detail=p1');
+  const ui = page.locator('main.fm');
+  await ui.getByRole('button', { name: 'Spieler suchen', exact: true }).click();
+  const finder = ui.getByRole('dialog', { name: 'Spieler suchen' });
+  const search = finder.getByRole('searchbox');
+  const rows = finder.locator('.fm-finder-row');
+  await expect(rows).toHaveCount(50);
+  await expect(finder.getByRole('status')).toHaveText('50 von 68');
+  await expectAccessible(page);
+  const aligned = await rows.evaluateAll((items) =>
+    items.every((item) => {
+      const face = item.querySelector('.fm-face')!.getBoundingClientRect();
+      const name = item.querySelector('strong')!.getBoundingClientRect();
+      const link = item.querySelector('a')!;
+      return name.left > face.right && name.left - face.right <= 18 && link.scrollWidth <= link.clientWidth;
+    }),
+  );
+  expect(aligned).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('/');
+  await expect(search).toBeFocused();
+  await finder.getByRole('button', { name: 'Weitere Spieler anzeigen' }).click();
+  await expect(rows).toHaveCount(68);
+  await expect(rows.nth(50).getByRole('link')).toBeFocused();
+  await rows.last().scrollIntoViewIfNeeded();
+  await expect(search).toBeInViewport();
+  await search.fill('#2000000067');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toBeInViewport();
+  await rows.getByRole('button').click();
+  await search.clear();
+  await finder.getByRole('checkbox', { name: /Meine Spieler/ }).check();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('Mannschaft 2');
+  await search.fill('unbekannt');
+  await expect(finder).toContainText('Keine Spieler gefunden');
+  await finder.getByRole('button', { name: 'Alle Spieler anzeigen' }).click();
+  await expect(search).toBeFocused();
+  await search.press('ArrowDown');
+  await expect(rows.first().getByRole('link')).toBeFocused();
+  await rows.first().locator('.fm-face').click();
+  await expect(page).toHaveURL(/detail=2000000067/);
+});
+
 test('Vereinsheft · Karriere, Spielersuche, Datencenter und Entwicklungscenter', async ({ page }, info) => {
   test.setTimeout(90000);
   const handle = await openArea(page);
