@@ -7,6 +7,12 @@ export const forumDe = {
       publishNews: 'Als Ankündigung veröffentlichen',
       audience: 'Alle mit Lesezugriff sehen die Ankündigung. Wer sie abonniert hat, erhält eine Mitteilung.',
       alerts: 'Benachrichtigungen in diesem Forum',
+      summary: {
+        personal: 'Persönliche Hinweise',
+        announcements: 'Mit Ankündigungen',
+        topics: 'Neue Themen',
+        all: 'Alle Beiträge',
+      },
       levels: {
         personal: 'Nur persönliche Hinweise und gefolgte Themen',
         announcements: 'Zusätzlich Ankündigungen',
@@ -29,7 +35,9 @@ export const forumDe = {
     last: 'Zuletzt',
     write: 'Neues Thema',
     rules: 'Regeln dieses Forums',
-    empty: 'Hier gibt es noch keine Themen.',
+    empty: 'Noch keine Themen',
+    invite: 'Stell die erste Frage oder teile eine Idee mit der Community.',
+    showAll: 'Alle Themen anzeigen',
     older: 'Weitere',
     search: 'Forum durchsuchen',
     noHits: 'Dazu gibt es hier nichts.',

@@ -8,6 +8,12 @@ export const forumNl: typeof forumDe = {
       publishNews: 'Als aankondiging plaatsen',
       audience: 'Iedereen met leestoegang ziet de aankondiging. Abonnees ontvangen een melding.',
       alerts: 'Meldingen van dit forum',
+      summary: {
+        personal: 'Persoonlijk',
+        announcements: 'Aankondigingen',
+        topics: 'Nieuwe onderwerpen',
+        all: 'Alle berichten',
+      },
       levels: {
         personal: 'Alleen persoonlijke berichten en gevolgde onderwerpen',
         announcements: 'Ook aankondigingen',
@@ -30,7 +36,9 @@ export const forumNl: typeof forumDe = {
     last: 'Laatste',
     write: 'Nieuw onderwerp',
     rules: 'Regels van dit forum',
-    empty: 'Er zijn hier nog geen onderwerpen.',
+    empty: 'Nog geen onderwerpen',
+    invite: 'Stel de eerste vraag of deel een idee met de community.',
+    showAll: 'Alle onderwerpen tonen',
     older: 'Meer',
     search: 'Het forum doorzoeken',
     noHits: 'Niets hier komt daarmee overeen.',

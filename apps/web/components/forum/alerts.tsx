@@ -24,12 +24,13 @@ export function ForumSubscriptions({ forum }: { forum: Forum }) {
     });
   }
   return (
-    <div>
-      <label className="actions start">
+    <>
+      <label className="btn forum-alerts" title={`${t.alerts} – ${t.levels[level]}`}>
         <Icon name="bell" size={18} />
-        <span>{t.alerts}</span>
+        <span aria-hidden="true">{t.summary[level]}</span>
+        <Icon name="down" size={15} />
         <select
-          style={{ maxWidth: '100%', minWidth: 0, width: 'auto' }}
+          aria-label={t.alerts}
           value={level}
           disabled={pending !== null}
           onChange={(e) => change(e.target.value as ForumAlerts)}
@@ -45,6 +46,6 @@ export function ForumSubscriptions({ forum }: { forum: Forum }) {
         {error}
       </p>
       {toast}
-    </div>
+    </>
   );
 }

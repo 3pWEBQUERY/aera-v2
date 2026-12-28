@@ -17,6 +17,77 @@ import {
   test,
 } from './helpers';
 
+test('bündelt die Forumaktionen und unterscheidet leere Foren von leeren Filtern', async ({
+  page,
+  isMobile,
+}) => {
+  test.setTimeout(100_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  await send(page, 'PATCH', '/creators/me/theme', {
+    layout: 'banner',
+    font: 'grotesk',
+    accent_color: '#8a2f5d',
+    background_color: '#101b32',
+    text_color: '#ffffff',
+  });
+  const forum = await send(page, 'POST', '/forums', {
+    name: 'Ideen & Fragen',
+    description: 'Hast du eine Idee oder eine Frage? Teile sie hier mit uns!',
+  });
+  await page.goto('/studio/forum/' + forum.id);
+  await page.getByTestId('forum-cover').setInputFiles('public/beispiele/zimmerlautstaerke.jpg');
+  await expect(page.getByRole('button', { name: 'Bild wechseln' })).toBeVisible({ timeout: 30_000 });
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/v1/forums/' + forum.id) && response.request().method() === 'PATCH',
+  );
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  expect((await saved).ok()).toBe(true);
+  const board = `/c/${handle}/forum/${forum.slug}`;
+  await page.goto(board);
+  const intro = page.locator('.forum-intro');
+  const create = intro.getByRole('link', { name: 'Neues Thema' });
+  await expect(create).toHaveAttribute('href', /\/neu$/);
+  await expect(intro.getByRole('link', { name: 'Wiki schreiben' })).toBeVisible();
+  await expect(intro.getByRole('combobox', { name: 'Benachrichtigungen in diesem Forum' })).toHaveValue(
+    'personal',
+  );
+  await expect(page.getByRole('heading', { name: 'Noch keine Themen' })).toBeVisible();
+  await expectCreatorLayout(page, '.forum-cover', '.forum-intro', '.forum-toolbar', '.forum-empty');
+  await expectAccessible(page);
+  await shot(page, 'forum-leer', true);
+
+  await send(page, 'PATCH', '/forums/' + forum.id, {
+    flairs: [{ kind: 'thread', label: 'Feedback', color: '#8a2f5d' }],
+  });
+  const order = page.getByRole('navigation', { name: 'Reihenfolge' });
+  await order.getByRole('link', { name: 'Beste' }).click();
+  await expect(order.getByRole('link', { name: 'Beste' })).toHaveAttribute('aria-current', 'true');
+  await page.getByRole('link', { name: 'Diese Woche' }).click();
+  await page.getByRole('link', { name: 'Feedback', exact: true }).click();
+  await expect(page).toHaveURL(/sortierung=beste&zeitraum=woche&kennzeichen=/);
+  await expect(page.getByText('Noch keine Themen')).toHaveCount(0);
+  await expectAccessible(page);
+  await page.getByRole('link', { name: 'Alle Themen anzeigen' }).click();
+  // Die Links führen zur Subdomain. Im Test gilt das Sitzungs-Cookie nur auf localhost.
+  await expect(page).toHaveURL(`http://${handle}.localhost:3100/forum/${forum.slug}`);
+  await expect(intro.getByRole('combobox')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Noch keine Themen' })).toBeVisible();
+  if (isMobile) await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(board);
+  await send(page, 'POST', `/forums/${forum.id}/threads`, {
+    type: 'text',
+    title: 'Was soll ich im nächsten Video zeigen?',
+    blocks: [{ kind: 'paragraph', content: { text: 'Welche Themen interessieren euch?' } }],
+  });
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Was soll ich im nächsten Video zeigen?' })).toBeVisible();
+  await expect(page.locator('.forum-empty')).toHaveCount(0);
+  await expectCreatorLayout(page, '.forum-intro', '.forum-toolbar', '.threads');
+  await shot(page, 'forum-themen', true);
+});
+
 test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, baseURL }) => {
   test.setTimeout(180_000);
   const handle = await openArea(page);

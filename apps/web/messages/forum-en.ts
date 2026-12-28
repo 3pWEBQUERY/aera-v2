@@ -8,6 +8,12 @@ export const forumEn: typeof forumDe = {
       publishNews: 'Publish as an announcement',
       audience: 'Everyone with access can read the announcement. Subscribers receive a notification.',
       alerts: 'Notifications for this forum',
+      summary: {
+        personal: 'Personal',
+        announcements: 'Announcements',
+        topics: 'New topics',
+        all: 'All posts',
+      },
       levels: {
         personal: 'Only personal alerts and followed topics',
         announcements: 'Also announcements',
@@ -25,7 +31,9 @@ export const forumEn: typeof forumDe = {
     last: 'Latest',
     write: 'New topic',
     rules: 'Rules of this forum',
-    empty: 'There are no topics here yet.',
+    empty: 'No topics yet',
+    invite: 'Ask the first question or share an idea with the community.',
+    showAll: 'Show all topics',
     older: 'More',
     search: 'Search the forum',
     noHits: 'Nothing here matches that.',

@@ -8,6 +8,12 @@ export const forumEs: typeof forumDe = {
       publishNews: 'Publicar como anuncio',
       audience: 'Todos los lectores verán el anuncio. Los suscriptores recibirán una notificación.',
       alerts: 'Notificaciones de este foro',
+      summary: {
+        personal: 'Personales',
+        announcements: 'Anuncios',
+        topics: 'Nuevos temas',
+        all: 'Todos los mensajes',
+      },
       levels: {
         personal: 'Avisos personales y temas seguidos',
         announcements: 'También anuncios',
@@ -25,7 +31,9 @@ export const forumEs: typeof forumDe = {
     last: 'Últimas',
     write: 'Nuevo tema',
     rules: 'Reglas de este foro',
-    empty: 'Todavía no hay temas aquí.',
+    empty: 'Todavía no hay temas',
+    invite: 'Haz la primera pregunta o comparte una idea con la comunidad.',
+    showAll: 'Ver todos los temas',
     older: 'Más',
     search: 'Buscar en el foro',
     noHits: 'Nada aquí coincide con eso.',
