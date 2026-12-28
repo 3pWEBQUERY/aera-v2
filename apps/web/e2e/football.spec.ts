@@ -1094,6 +1094,7 @@ test('Vereinsheft · Karriere, Spielersuche, Datencenter und Entwicklungscenter'
   await expect(ui.locator('.fm-score')).toHaveCount(2);
   await ready();
   await ui.getByRole('combobox', { name: 'Zeitraum' }).selectOption('episode');
+  await expect(ui.locator('.fm-leaders').getByRole('article', { name: 'Note' })).toHaveCount(0);
   await ui.getByRole('combobox', { name: 'Y-Achse' }).selectOption('goals90');
   await expect(ui.locator('.fm-score')).toHaveCount(1);
   await ui.getByLabel('Spieler', { exact: true }).selectOption('p1');
@@ -1704,6 +1705,7 @@ test('Profilhintergründe kombinieren Vorlagen, FM-Werte und die Auswahl pro Spi
     playerOfMatch: 3,
     keyPasses: 4,
   });
+  for (const row of packet.stats.slice(0, 4)) row.minutes = 1350;
   Object.assign(packet.stats[1]!, { goals: 12, appearances: 33 });
   Object.assign(packet.stats[2]!, { appearances: 30 });
   Object.assign(packet.stats[4]!, { assists: 10 });
@@ -1837,7 +1839,28 @@ test('Profilhintergründe kombinieren Vorlagen, FM-Werte und die Auswahl pro Spi
   await expect(panel.locator('.fm-look-rule')).toHaveCount(5);
   await edit({ op: 'release', book, stand });
   const path = '/c/' + handle + '/vereinsheft/meilensteine?section=';
-  await page.goto(path + 'profiles&detail=p0');
+  await page.goto(path + 'season');
+  const leaders = page.locator('.fm-leaders');
+  await expect(leaders.getByRole('article')).toHaveCount(4);
+  const minutes = leaders.getByRole('article', { name: 'Minuten' });
+  const portrait = minutes.locator('.fm-leader-art .fm-face');
+  await expect(portrait).toHaveAttribute('data-finish', 'gold');
+  await checkPortrait(portrait);
+  expect(await portrait.evaluate((el) => Math.min(el.clientWidth, el.clientHeight))).toBeGreaterThan(92);
+  await expect(leaders.getByRole('article', { name: 'Tore' })).toContainText('Nico Blum');
+  await expect(leaders.getByRole('article', { name: 'Vorlagen' })).toContainText('Leo Gärtner');
+  await expect(minutes.locator('summary')).toContainText('+3');
+  await capture('.fm-standouts', 'league-leaders');
+  await minutes.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(minutes.locator('.fm-leader-peer')).toHaveCount(3);
+  await expect(minutes.getByRole('link', { name: 'Emil Wild' })).toBeVisible();
+  await expect(minutes.locator('.fm-leader-peer .fm-face[data-finish="custom"]')).toBeVisible();
+  expect(await leaders.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await expectAccessible(page);
+  await expect(minutes.getByRole('link', { name: /Christian Mathenia/ })).toBeVisible();
+  await portrait.click();
+  await expect(page).toHaveURL(/section=profiles.*detail=p0/);
   const face = page.locator('.fm-profile .fm-face');
   await expect(face).toHaveAttribute('data-finish', 'gold');
   await expect(face).toHaveCSS('background-image', /\/avatare\/vereinsheft\/gold\.webp/);
