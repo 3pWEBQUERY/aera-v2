@@ -9,10 +9,13 @@ import {
   type Step,
   type Offer,
 } from '@aera/core/episodes';
+import type { ContentLayout } from '@aera/core/website';
 import { api } from '@/lib/api';
 import { mediaPath } from '@/lib/images';
 import { useLocale } from '../i18n';
 import { useHydrated } from '../use-hydrated';
+import { ContentList } from '../website/content';
+import { SliderSection } from '../website/slider';
 import { Planner } from './planner';
 import type { SavedGuide } from '@aera/core/ecosystem';
 import { formats } from './formats';
@@ -40,7 +43,17 @@ function Spotlight({ handle, id }: { handle: string; id: string }) {
   ) : null;
 }
 
-export function EpisodeList({ items, handle, home }: { items: Summary[]; handle: string; home: string }) {
+export function EpisodeList({
+  items,
+  handle,
+  home,
+  layout,
+}: {
+  items: Summary[];
+  handle: string;
+  home: string;
+  layout?: ContentLayout;
+}) {
   const de = useLocale() === 'de';
   const ready = useHydrated();
   const [field, set] = useState('');
@@ -49,41 +62,62 @@ export function EpisodeList({ items, handle, home }: { items: Summary[]; handle:
   const fields = [...new Set(items.map((x) => x.field))];
   const showing = items.filter((x) => !field || x.field === field);
   const live = items.find((x) => x.live);
+  const label = fields.length === 1 ? names[fields[0]!].series : de ? 'Serien' : 'Series';
+  const limit = layout?.view === 'grid' ? Math.max(3, layout.cols ?? 2) : 3;
+  const collapsible = layout?.view !== 'slider' && showing.length > limit;
+  const links = (collapsible && !all ? showing.slice(0, limit) : showing).map((x) => (
+    <a key={x.id} className={styles.entry} href={home.replace(/\/$/, '') + '/serie/' + x.id}>
+      {x.cover && <img className={styles.thumb} alt="" src={mediaPath(x.cover)} />}
+      <span>
+        <small>
+          {x.live ? '● LIVE · ' : ''}
+          {names[x.field].name}
+        </small>
+        <b>{x.title}</b>
+        {x.sponsor && (
+          <small>
+            {de ? 'Werbung' : 'Ad'} · <bdi>{x.sponsor}</bdi>
+          </small>
+        )}
+      </span>
+      <strong>↗</strong>
+    </a>
+  ));
   return (
     <section className={styles.list}>
-      <div className={styles.row}>
-        <h2>{fields.length === 1 ? names[fields[0]!].series : de ? 'Serien' : 'Series'}</h2>
-        {fields.length > 1 && (
-          <select disabled={!ready} aria-label="Format" value={field} onChange={(e) => set(e.target.value)}>
-            <option value="">{de ? 'Alle' : 'All'}</option>
-            {fields.map((k) => (
-              <option key={k} value={k}>
-                {names[k].name}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-      {live && <Spotlight handle={handle} id={live.id} />}
-      {showing.slice(0, all ? undefined : 3).map((x) => (
-        <a key={x.id} className={styles.entry} href={home.replace(/\/$/, '') + '/serie/' + x.id}>
-          {x.cover && <img className={styles.thumb} alt="" src={mediaPath(x.cover)} />}
-          <span>
-            <small>
-              {x.live ? '● LIVE · ' : ''}
-              {names[x.field].name}
-            </small>
-            <b>{x.title}</b>
-            {x.sponsor && (
-              <small>
-                {de ? 'Werbung' : 'Ad'} · <bdi>{x.sponsor}</bdi>
-              </small>
+      <SliderSection
+        enabled={layout?.sliderNav === 'title'}
+        heading={
+          <div className={styles.row}>
+            <h2>{label}</h2>
+            {fields.length > 1 && (
+              <select
+                disabled={!ready}
+                aria-label="Format"
+                value={field}
+                onChange={(e) => set(e.target.value)}
+              >
+                <option value="">{de ? 'Alle' : 'All'}</option>
+                {fields.map((k) => (
+                  <option key={k} value={k}>
+                    {names[k].name}
+                  </option>
+                ))}
+              </select>
             )}
-          </span>
-          <strong>↗</strong>
-        </a>
-      ))}
-      {showing.length > 3 && (
+          </div>
+        }
+      >
+        {live && <Spotlight handle={handle} id={live.id} />}
+        {layout ? (
+          <ContentList layout={layout} label={label} className={styles.entries} key={field}>
+            {links}
+          </ContentList>
+        ) : (
+          links
+        )}
+      </SliderSection>
+      {collapsible && (
         <button disabled={!ready} className="btn quiet" onClick={() => expand(!all)}>
           {all
             ? de

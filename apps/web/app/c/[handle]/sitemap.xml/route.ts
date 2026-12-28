@@ -9,8 +9,17 @@ const xml = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&
 
 export async function GET(_request: Request, { params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
-  const { url: home, locales } = await publicSite(handle);
+  const { url: home, locales, website } = await publicSite(handle);
   const urls: string[] = [];
+  if (website) {
+    const paths = [
+      ...website.site.pages.slice(1).map((p) => '/' + p.slug),
+      ...website.targets
+        .filter((t) => ['hub:posts', 'hub:club', 'hub:shop', 'hub:courses'].includes(t.key))
+        .map((t) => t.path),
+    ];
+    for (const path of paths) urls.push('<url><loc>' + xml(home + path) + '</loc></url>');
+  }
   let cursor: string | null = null;
   do {
     const query: string = new URLSearchParams({ limit: '100', ...(cursor && { cursor }) }).toString();

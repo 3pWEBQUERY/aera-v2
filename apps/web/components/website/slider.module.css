@@ -1,0 +1,238 @@
+.root {
+  width: 100%;
+  min-width: 0;
+  container: website-slider / inline-size;
+}
+.root > .track {
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+.root > ul.track {
+  padding: 0;
+  margin: 20px 0 0;
+  list-style: none;
+}
+.root > .track[tabindex] {
+  cursor: grab;
+  scrollbar-width: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.root > .track[tabindex] :is(a, img) {
+  -webkit-user-drag: none;
+}
+.root > .track[tabindex] :is(input, textarea, [contenteditable]) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.root > .track[tabindex] > a {
+  cursor: grab;
+}
+.root > .track[data-dragging] {
+  scroll-behavior: auto;
+  scroll-snap-type: none;
+}
+.root > .track[data-dragging],
+.root > .track[data-dragging] * {
+  cursor: grabbing;
+}
+.root > .track > * {
+  min-width: 0;
+  align-self: stretch;
+  scroll-snap-align: start;
+}
+.root > .track > :focus-visible {
+  outline-offset: -4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .root > .track {
+    scroll-behavior: smooth;
+  }
+}
+@container website-slider (width < 600px) {
+  .root > .track {
+    --ow-visible: min(3, var(--slides));
+  }
+}
+@container website-slider (width < 480px) {
+  .root > .track {
+    --ow-visible: min(2, var(--slides));
+  }
+}
+@container website-slider (max-width: 420px) {
+  .root > .track {
+    --ow-visible: 1;
+  }
+}
+@container website-slider (max-width: 700px) {
+  .root :global(.ow-card) {
+    gap: 8px;
+  }
+  .root :global(.ow-card) strong {
+    font-size: 1.08em;
+  }
+}
+
+/* Zusätzliche Elemente im Kopf bleiben ohne Navigation aus dem Layout. */
+.heading {
+  display: contents;
+}
+.slot:empty {
+  display: none;
+}
+.heading:has(.controls) {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+  gap: 12px 20px;
+}
+.heading:has(.controls) > :first-child {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:global(.align-right) .heading:has(.controls) {
+  flex-direction: row-reverse;
+}
+.slot {
+  min-width: 0;
+  max-width: 100%;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 1.2cqi, 12px);
+  color: inherit;
+  font: 550 14px/1.4 var(--bodytype, inherit);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}
+.root > .controls {
+  margin-block: clamp(16px, 2cqi, 24px) 2px;
+}
+.controls[data-position='left'] {
+  justify-content: flex-start;
+}
+.controls:is([data-position='right'], [data-position='title']) {
+  justify-content: flex-end;
+}
+.controls > span {
+  white-space: nowrap;
+  text-align: center;
+  padding-inline: 2px;
+}
+.controls > button {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  background: var(--cta, var(--brand-bg));
+  color: var(--on, var(--brand-fg));
+  border: 1px solid transparent;
+  border-radius: var(--round, 12px);
+  cursor: pointer;
+}
+:global(.btn-pill) .controls > button {
+  border-radius: 50%;
+}
+:global(.btn-outline) .controls > button,
+.controls > button[aria-disabled='true'] {
+  border-color: color-mix(in srgb, currentColor 50%, transparent);
+  background: transparent;
+  color: inherit;
+}
+:global(.btn-text) .controls > button {
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+.controls > button[aria-disabled='true'] {
+  opacity: 0.48;
+  cursor: default;
+}
+.controls > button:not([aria-disabled='true']):hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.controls > button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Alle Stufen füllen ihre gemeinsame Zeile. Langer Inhalt darf sie vergrössern. */
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  min-width: 0;
+  container: plan / inline-size;
+}
+.tile > :global(.offer) {
+  flex: 1 1 auto;
+  --tier-pad: clamp(12px, 6cqi, 22px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: var(--tier-pad);
+  border-radius: var(--round);
+  background: var(--surface);
+  color: var(--text);
+}
+.tile > :global(.offer[data-tier-image='background']) {
+  color: white;
+}
+.tile > :global(.offer[data-tier-image='top']) > :global(.tier-art) {
+  border-radius: max(0px, calc(var(--round) - 1px)) max(0px, calc(var(--round) - 1px)) 0 0;
+}
+.tile > :global(.offer) > :global(.offer-acts) {
+  margin-top: auto;
+}
+/* Buchungslinks, Zeitpässe und Trinkgeld teilen sich die primäre Kartenaktion. */
+.tile > :global(.offer) > :global(.bbtn) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  margin-top: auto;
+  width: 100%;
+  min-height: 44px;
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.tile
+  :global(.offer)
+  :is(:global(.bbtn), :global(.btn), :global(.tag), h3, :global(.price-line), :global(.benefits)) {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tile :global(.offer) :global(.price-line) {
+  font-size: clamp(17px, 9cqi, 26px);
+}
+@container plan (max-width: 260px) {
+  .tile :global(.amounts) {
+    grid-template-columns: 1fr;
+  }
+  .tile :global(.offer-acts) {
+    flex-wrap: wrap;
+  }
+  .tile :global(.offer-acts) > :global(.bbtn) {
+    padding: 7px;
+    flex-basis: 95px;
+  }
+}

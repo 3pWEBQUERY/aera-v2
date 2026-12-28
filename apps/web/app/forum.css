@@ -361,6 +361,53 @@
 .forum-board .pinned .points b {
   color: var(--on-brand);
 }
+
+/* Die gewählte Website-Ansicht gilt für Foren, Chat-Räume und die Themenlisten. */
+.article.forum:has(:is(.forums, .threads).ow-grid:is(.grid, .slider)) {
+  width: min(1120px, 100%);
+}
+.forum :is(.forums, .threads).ow-grid.list {
+  gap: 0;
+  margin-top: 0;
+}
+.forum :is(.forums, .threads).ow-grid:not(.list) {
+  border: 0;
+  background: transparent;
+}
+.forum :is(.forums, .threads).ow-grid:not(.list) > li {
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(12px, 2cqi, 22px);
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--surface);
+  color: var(--text);
+}
+.forum :is(.forums, .threads).ow-grid:not(.list) > li:is(:hover, :focus-within) {
+  background: var(--hover);
+}
+.forum :is(.forums, .threads).ow-grid > li > div {
+  grid-template-columns: minmax(0, 1fr);
+}
+.forum .ow-grid .thread-meta > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.forum .threads.ow-grid:not(.list) .art {
+  order: -1;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  pointer-events: none;
+}
+.forum .ow-grid.slider[tabindex] h2 a {
+  cursor: inherit;
+}
+@container (max-width: 480px) {
+  .forum :is(.forums, .threads).ow-grid.grid {
+    grid-template-columns: 1fr;
+  }
+}
 .forum-empty {
   display: grid;
   justify-items: center;

@@ -35,6 +35,7 @@ export function Reactions({
   initial,
   picker,
   signIn,
+  readOnly,
 }: {
   path: `/posts/${string}` | `/comments/${string}`;
   initial: ReactionCount[];
@@ -42,6 +43,7 @@ export function Reactions({
   picker?: string;
   /** Adresse der Anmeldung, falls niemand angemeldet ist. */
   signIn: string | null;
+  readOnly?: boolean;
 }) {
   const t = useMessages().comments;
   const { counts, toggle, error } = useReactions(path, initial);
@@ -63,12 +65,18 @@ export function Reactions({
             {content}
           </a>
         ) : (
-          <button key={emoji} type="button" aria-pressed={mine} onClick={() => toggle(emoji)}>
+          <button
+            key={emoji}
+            type="button"
+            aria-pressed={mine}
+            disabled={readOnly}
+            onClick={() => toggle(emoji)}
+          >
             {content}
           </button>
         );
       })}
-      {picker && !signIn && (
+      {picker && !signIn && !readOnly && (
         <Menu className="add-reaction" label={picker} button={<Icon name="smile" size={18} />}>
           {choices.map((emoji) => (
             <button
@@ -409,6 +417,8 @@ interface DiscussionProps {
   /** Meldeformular zum Beitrag, ergänzt um den jeweiligen Kommentar. */
   report?: string;
   platform?: string;
+  /** Website-Editor: leer für den Inhaber, sonst die Abfrage der simulierten Rolle. */
+  previewQuery?: string;
 }
 
 export function PostDiscussion({
@@ -433,6 +443,7 @@ export function PostDiscussion({
         signIn={props.signIn}
         saved={saved}
         list={`${props.platform ?? ''}/leseliste`}
+        preview={props.previewQuery !== undefined}
       />
       {/* Sind Kommentare aus, kann der Creator sie hier wieder einschalten. */}
       {first && (enabled || first.viewer.role === 'creator') && (
@@ -461,6 +472,7 @@ function Comments({
   signIn,
   report,
   platform = '',
+  previewQuery,
 }: DiscussionProps & {
   postId: string;
   first: CommentPage;
@@ -497,8 +509,11 @@ function Comments({
   const { run, pending, error } = useAction();
   const heading = useRef<HTMLHeadingElement>(null);
   const { role, may_write, ban } = first.viewer;
+  const [live, setLive] = useState(false);
+  const readOnly = previewQuery !== undefined && !live;
+  const canActivate = previewQuery === '' && role === 'creator';
   const visitor = role === 'visitor';
-  const creator = role === 'creator';
+  const creator = role === 'creator' && !readOnly;
   /** Zahl der sichtbaren Kommentare eines Gesprächs, so wie die API sie zählt. */
   const weight = (list: Comment[], comment: Comment) =>
     comment.hidden || list.find((c) => c.id === comment.parent_id)?.hidden
@@ -511,7 +526,7 @@ function Comments({
     .map((c) => c.id)
     .join();
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting || readOnly) return;
     let tries = 0;
     const timer = setInterval(() => {
       if (++tries >= PENDING_TRIES) clearInterval(timer);
@@ -522,7 +537,7 @@ function Comments({
         );
     }, 5000);
     return () => clearInterval(timer);
-  }, [waiting]);
+  }, [waiting, readOnly]);
 
   async function send(draft: CommentDraft, parent_id?: string) {
     const made = await api<Comment>('POST', `/posts/${postId}/comments`, { ...draft, parent_id });
@@ -574,6 +589,7 @@ function Comments({
     });
 
   const more = (comment: Comment, name: string) => {
+    if (readOnly) return null;
     const { mine, author, hidden } = comment;
     const reportable = report && !mine;
     if (!mine && !creator && !reportable) return null;
@@ -675,8 +691,9 @@ function Comments({
               initial={comment.reactions}
               picker={t.react(name)}
               signIn={visitor ? signIn : null}
+              readOnly={readOnly}
             />
-            {!visitor && may_write && !comment.hidden && (
+            {!readOnly && !visitor && may_write && !comment.hidden && (
               <button
                 type="button"
                 className="comment-reply"
@@ -755,8 +772,36 @@ function Comments({
           </Menu>
         )}
       </header>
+      {canActivate && (
+        <div>
+          <p className="sub">
+            {live
+              ? 'Du handelst als Creator. Änderungen gelten sofort im veröffentlichten Beitrag.'
+              : 'Hier siehst du die echten Kommentare zu diesem Beitrag. Änderungen werden sofort veröffentlicht.'}
+          </p>
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => {
+              setReplying(null);
+              setEditing(null);
+              setLive(!live);
+            }}
+          >
+            {live ? 'Zur Leseansicht' : enabled ? 'Als Creator kommentieren' : 'Kommentare verwalten'}
+          </button>
+        </div>
+      )}
       {!enabled ? (
         <p className="sub">{t.off}</p>
+      ) : readOnly ? (
+        !canActivate && (
+          <p className="sub">
+            {visitor
+              ? 'Gäste müssen sich zum Kommentieren anmelden.'
+              : 'In der Vorschau kannst du Kommentare und Antworten lesen.'}
+          </p>
+        )
       ) : visitor ? (
         <p className="sub">
           {signIn && <a href={signIn}>{t.signIn}</a>} {t.signInText}
@@ -787,7 +832,9 @@ function Comments({
         {error}
       </p>
       {enabled && items.length > 0 && <ul>{items.filter((comment) => !comment.parent_id).map(thread)}</ul>}
-      {enabled && !items.length && !visitor && <p className="sub">{t.empty}</p>}
+      {enabled && !items.length && (readOnly || !visitor) && (
+        <p className="sub">{readOnly ? 'Noch keine Kommentare.' : t.empty}</p>
+      )}
       {enabled && cursor && (
         <button
           type="button"
@@ -795,7 +842,9 @@ function Comments({
           aria-disabled={pending !== null}
           onClick={() =>
             run('more', async () => {
-              const page = await api<CommentPage>('GET', `/posts/${postId}/comments?cursor=${cursor}`);
+              const query = new URLSearchParams(previewQuery);
+              query.set('cursor', cursor);
+              const page = await api<CommentPage>('GET', `/posts/${postId}/comments?${query}`);
               setItems((list) => [...list, ...page.items.filter((c) => !list.some((x) => x.id === c.id))]);
               setCursor(page.next_cursor);
             })

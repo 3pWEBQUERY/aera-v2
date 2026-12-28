@@ -1,4 +1,5 @@
 import 'server-only';
+import { websiteTheme } from './color';
 import { domainUrl } from '@aera/core/domain';
 import { creatorUrl, TAG_MAX } from '@aera/core/page';
 import type { PostDisplay } from '@aera/core/post-display';
@@ -27,9 +28,10 @@ import type {
 export const load = async <T>(path: string) => (await serverApi<T>(path)) ?? notFound();
 
 /** Je Anfrage einmal, auch wenn Titel und Inhalt dieselbe Seite brauchen. */
-export const loadSite = cache(async (handle: string) =>
-  load<PublicPage>(`/creators/${encodeURIComponent(handle)}?locale=${await getLocale()}`),
-);
+export const loadSite = cache(async (handle: string) => {
+  const page = await load<PublicPage>(`/creators/${encodeURIComponent(handle)}?locale=${await getLocale()}`);
+  return websiteTheme(page);
+});
 /** Für öffentlich cachebare Bilder und Suchmaschinen gilt immer die Sicht ohne Anmeldung. */
 export const publicSite = async (handle: string) =>
   (await serverApi<PublicPage>(`/creators/${encodeURIComponent(handle)}`, 'notFound', 'public')) ??
@@ -107,6 +109,7 @@ async function hasHomePosts(page: PublicPage) {
 export const detailLinks = cache(
   async (handle: string, older: string | null = null, filter: SiteFilter = null): Promise<SiteLinks> => {
     const [links, page] = await Promise.all([siteLinks(handle, older, filter), loadSite(handle)]);
+    if (page.website) return links;
     const menu = savedMenu(page.page.sections);
     if (!menu && page.theme.layout !== 'banner') return links;
     const t = await getMessages();

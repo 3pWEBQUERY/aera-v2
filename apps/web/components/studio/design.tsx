@@ -71,7 +71,26 @@ export function Design({
         ? textOn(background)
         : theme.accent_color;
   return (
-    <Shell view="design" actions={<Saving status={status} />}>
+    <Shell
+      view="design"
+      actions={
+        <>
+          <Saving status={status} />
+          {!data.user.team && (
+            <Link href="/studio/website" className="btn small">
+              {locale === 'de' ? 'Website-Editor' : 'Website editor'}
+            </Link>
+          )}
+        </>
+      }
+    >
+      {page.website && (
+        <p className="muted">
+          {locale === 'de'
+            ? 'Deine individuelle Website ist aktiv. Hier bearbeitest du das klassische Design und die gemeinsamen Profileinstellungen.'
+            : 'Your custom website is active. Here you can edit the classic design and shared profile settings.'}
+        </p>
+      )}
       <div className="design">
         <div className="design-form">
           <section className="panel" aria-labelledby={`${id}-colors`}>

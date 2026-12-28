@@ -271,6 +271,32 @@
 .body .share {
   margin: -6px -6px 0 0;
 }
+.cards:global(.ow-grid) .card {
+  container: wish-card / inline-size;
+}
+.cards:global(.ow-grid) .body :global(.bbtn) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container (min-width: 500px) {
+  .cards:global(.list) .card {
+    display: grid;
+    grid-template-columns: minmax(0, 25%) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+@container wish-card (max-width: 220px) {
+  .body {
+    padding: 12px;
+  }
+  .body .heading {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .body .heading h3 {
+    font-size: 16px;
+  }
+}
 .progress {
   margin-top: auto;
   padding-top: 12px;

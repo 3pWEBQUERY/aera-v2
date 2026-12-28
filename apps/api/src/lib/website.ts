@@ -1,0 +1,351 @@
+import {
+  entriesFor,
+  references,
+  available,
+  hubPaths,
+  localTargets,
+  website,
+  type Destination,
+  type PublishedWebsite,
+  type Website,
+  type SiteLink,
+} from '@aera/core/website';
+import type { creators, DbLike, Prisma } from '@aera/db';
+import { features } from './creators';
+import { forumRights } from './forum';
+import { inboxSettings } from './inbox';
+import { readable, type Viewer } from './posts';
+
+const hubs = {
+  posts: 'Beiträge',
+  forum: 'Forum',
+  chat: 'Chat',
+  shop: 'Shop',
+  courses: 'Kurse',
+  club: 'Mitgliedschaft',
+  links: 'Link-Seite',
+};
+type Audience = {
+  viewer: Viewer;
+  on: Set<string>;
+  offers: boolean;
+  hasPass?: boolean;
+  messages?: boolean;
+  forum?: boolean;
+  chat?: boolean;
+  where: Prisma.postsWhereInput | null;
+  level: number;
+  translate: (s: string) => string;
+  wanted?: ReturnType<typeof references>;
+};
+
+/** In der Rollen-Vorschau gelten die Leseregeln des Forums, ohne die Rechte des angemeldeten Inhabers. */
+export function previewReadsForum(
+  view: Exclude<Viewer, { kind: 'user' }>,
+  rules: { kind: string; tier_id: string | null }[],
+) {
+  return rules.some(
+    (r) =>
+      r.kind === 'public' ||
+      (view.kind !== 'visitor' && r.kind === 'follower') ||
+      (view.kind === 'tier' && r.kind === 'tier' && r.tier_id === view.tierId),
+  );
+}
+
+// Nur aus dem aktuellen Mandanten auflösen. Der Entwurf enthält weder Zugriffstoken noch fertige Inhaltskopien.
+export async function destinations(db: DbLike, c: creators, a?: Audience): Promise<Destination[]> {
+  const creator_id = c.id,
+    on = a?.on ?? (await features(db, c.id)),
+    offers = a?.offers ?? true;
+  const out: Destination[] = [];
+  const requested = (prefix: string) =>
+    a?.wanted
+      ? [...a.wanted.keys].filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length))
+      : undefined;
+  const include = (prefix: string) =>
+    !a?.wanted || a.wanted.automatic.has(prefix) || !!requested(prefix)?.length;
+  const only = (prefix: string) =>
+    a?.wanted && !a.wanted.automatic.has(prefix) ? { id: { in: requested(prefix) } } : {};
+
+  const t = a?.translate ?? ((s: string) => s);
+  const add = (k: keyof typeof hubs) =>
+    out.push({ key: 'hub:' + k, title: hubs[k], path: '/' + hubPaths[k], group: 'Bereiche' });
+  if (on.has('posts')) add('posts');
+  const boards =
+    on.has('forum') && (include('board:') || include('thread:') || include('room:'))
+      ? await db.forums.findMany({
+          where: { creator_id, deleted_at: null },
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            kind: true,
+            titles_public: true,
+            forum_access_rules: { where: { action: 'read' }, select: { kind: true, tier_id: true } },
+          },
+          orderBy: { position: 'asc' },
+        })
+      : [];
+  if (a?.forum ?? boards.some((b) => b.kind === 'forum')) add('forum');
+  if (a?.chat ?? boards.some((b) => b.kind === 'chat')) add('chat');
+  if (on.has('shop') && offers) add('shop');
+  if (on.has('courses') && offers) add('courses');
+  // Zeitpässe gehören zu den Beiträgen und können das einzige Angebot der Seite sein.
+  if (
+    offers &&
+    (on.has('memberships') ||
+      on.has('tips') ||
+      on.has('inbox') ||
+      (on.has('posts') &&
+        (a?.hasPass ?? (await db.passes.count({ where: { creator_id, status: 'published' } })))))
+  )
+    add('club');
+  if (await db.pages.count({ where: { creator_id, kind: 'links', slug: '' } })) add('links');
+  if (a?.messages ?? (on.has('inbox') && (await inboxSettings(db, creator_id)).who_can_write !== 'nobody'))
+    out.push({ key: 'hub:message', title: 'Kontakt', path: '/nachricht/' + c.handle, group: 'Bereiche' });
+  const view = a?.viewer;
+  if (on.has('posts') && (!a || a.where) && (include('post:') || include('collection:'))) {
+    const rows = await db.posts.findMany({
+      where: {
+        ...(a?.where ?? { creator_id, status: 'published', deleted_at: null }),
+        ...(!include('collection:') && only('post:')),
+      },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        locked_visibility: true,
+        published_at: true,
+        post_access_rules: true,
+        post_media: {
+          where: { media_assets: { kind: 'image', status: 'ready', deleted_at: null } },
+          select: { media_id: true, is_locked: true },
+          orderBy: { position: 'asc' },
+          take: 1,
+        },
+        collection_posts: { select: { collection_id: true } },
+      },
+      orderBy: [{ published_at: 'desc' }, { id: 'desc' }],
+    });
+    const rights = view ? await readable(db, c, rows, view) : null;
+    // Die Suche im Editor benötigt Schlagwörter nur für tatsächlich lesbare Beiträge.
+    const tags = new Map<string, string[]>();
+    if (!a?.wanted && rows.length) {
+      const postIds = rows.filter((p) => !rights || rights.has(p.id)).map((p) => p.id);
+      for (const tag of await db.post_tags.findMany({
+        where: { creator_id, post_id: { in: postIds } },
+        select: { post_id: true, tags: { select: { name: true } } },
+      })) {
+        tags.set(tag.post_id, [...(tags.get(tag.post_id) ?? []), tag.tags.name]);
+      }
+    }
+    const visibleCollections = new Set<string>();
+    for (const p of rows) {
+      const locked = !!rights && !rights.has(p.id);
+      if (locked && p.locked_visibility === 'hidden') continue;
+      const parents = p.collection_posts.map((e) => {
+        visibleCollections.add(e.collection_id);
+        return 'collection:' + e.collection_id;
+      });
+      out.push({
+        key: 'post:' + p.id,
+        title: p.title,
+        path: '/beitrag/' + p.slug,
+        group: 'Beiträge',
+        locked,
+        parents,
+        tags: tags.get(p.id),
+        img: !locked ? p.post_media[0]?.media_id : undefined,
+        desc: p.published_at?.toISOString().slice(0, 10),
+      });
+    }
+    const collections = include('collection:')
+      ? await db.collections.findMany({
+          where: { creator_id, ...only('collection:') },
+          select: { id: true, title: true, slug: true },
+          orderBy: { position: 'asc' },
+        })
+      : [];
+    for (const row of collections)
+      if (!a || visibleCollections.has(row.id))
+        out.push({
+          key: 'collection:' + row.id,
+          title: row.title,
+          path: '/?sammlung=' + encodeURIComponent(row.slug),
+          group: 'Sammlungen',
+        });
+  }
+  if (boards.length) {
+    const reader = view?.kind === 'user' ? view.userId : null;
+    const rights = await forumRights(
+      db,
+      { readerId: reader, userId: reader, role: reader ? 'fan' : 'visitor' },
+      boards.map((b) => b.id),
+    );
+    const allowed = new Map<string, boolean>();
+    for (const b of boards) {
+      const read =
+        !view ||
+        (view.kind === 'user' ? !!rights.get(b.id)?.read : previewReadsForum(view, b.forum_access_rules));
+      if (!read && !b.titles_public) continue;
+      const chat = b.kind === 'chat';
+      if (!chat) allowed.set(b.id, read);
+      out.push({
+        key: (chat ? 'room:' : 'board:') + b.id,
+        title: b.name,
+        path: (chat ? '/chat/' : '/forum/') + b.slug,
+        group: chat ? 'Chat' : 'Forum',
+        locked: !read,
+      });
+    }
+    if (allowed.size && include('thread:')) {
+      const rows = await db.forum_threads.findMany({
+        where: {
+          creator_id,
+          ...only('thread:'),
+          forum_id: { in: [...allowed.keys()] },
+          status: 'visible',
+          deleted_at: null,
+          post_id: null,
+          type: { not: 'chat' },
+        },
+        select: {
+          id: true,
+          forum_id: true,
+          title: true,
+          slug: true,
+          forums: { select: { name: true, slug: true } },
+        },
+        orderBy: { id: 'desc' },
+      });
+      for (const r of rows)
+        out.push({
+          key: 'thread:' + r.id,
+          title: r.title,
+          path: '/forum/' + r.forums.slug + '/' + r.slug,
+          desc: r.forums.name,
+          group: 'Diskussionen',
+          parents: ['board:' + r.forum_id],
+          locked: !allowed.get(r.forum_id),
+        });
+    }
+  }
+  if (offers && on.has('memberships') && include('tier:'))
+    for (const tier of await db.tiers.findMany({
+      where: { creator_id, status: 'published', ...only('tier:') },
+      select: { id: true, name: true },
+      orderBy: { rank: 'asc' },
+    }))
+      out.push({
+        key: 'tier:' + tier.id,
+        title: t(tier.name),
+        path: '/mitgliedschaft#stufe-' + tier.id,
+        group: 'Mitgliedschaften',
+      });
+  const select = { id: true, name: true, slug: true, cover_media_id: true };
+  if (offers && on.has('shop') && include('product:'))
+    for (const r of await db.products.findMany({
+      where: { creator_id, ...only('product:'), status: 'published', deleted_at: null },
+      select,
+      orderBy: { id: 'desc' },
+    }))
+      out.push({
+        key: 'product:' + r.id,
+        title: t(r.name),
+        path: '/produkt/' + r.slug,
+        group: 'Produkte',
+        img: r.cover_media_id ?? undefined,
+      });
+  if (offers && on.has('courses') && include('course:'))
+    for (const r of await db.courses.findMany({
+      where: { creator_id, ...only('course:'), status: 'published' },
+      select,
+      orderBy: { id: 'desc' },
+    }))
+      out.push({
+        key: 'course:' + r.id,
+        title: t(r.name),
+        path: '/kurs/' + r.slug,
+        group: 'Kurse',
+        img: r.cover_media_id ?? undefined,
+      });
+  return out;
+}
+
+export function project(site: Website, targets: Destination[], level: number, t: (v: string) => string) {
+  const pages = site.pages
+    .map((p) => ({
+      ...p,
+      name: t(p.name),
+      blocks: p.blocks.filter((b) => b.visible && (b.level ?? 0) <= level),
+    }))
+    .filter((p) => p.id === 'home' || p.blocks.length);
+  const visible = new Set([...localTargets({ ...site, pages }), ...targets].map((d) => d.key));
+  const keep = (k?: string) => available(k, visible);
+  const links = (list: SiteLink[]) =>
+    list.filter((l) => !l.hidden && keep(l.target)).map((l) => ({ ...l, label: t(l.label) }));
+  return {
+    ...site,
+    footerText: site.footerText ? t(site.footerText) : undefined,
+    nav: links(site.nav),
+    foot: links(site.foot),
+    pages: pages.map((p) => ({
+      ...p,
+      blocks: p.blocks.map((b) => ({
+        ...b,
+        alt: b.alt ? t(b.alt) : undefined,
+        title: t(b.title),
+        text: b.text ? t(b.text) : undefined,
+        kicker: b.kicker ? t(b.kicker) : undefined,
+        entries: b.entries?.map((e) => ({
+          heading: t(e.heading),
+          body: b.kind === 'faq' ? t(e.body) : e.body,
+        })),
+        items: b.items ? links(b.items) : undefined,
+        chosen: b.chosen?.filter(keep),
+        ...(b.filter && !keep(b.filter) ? { filter: undefined, order: 'manual' as const, chosen: [] } : {}),
+        ...(!b.button || !keep(b.target)
+          ? { target: undefined, button: undefined }
+          : { button: t(b.button) }),
+        ...(!b.second || !keep(b.secondTarget)
+          ? { second: undefined, secondTarget: undefined }
+          : { second: t(b.second) }),
+      })),
+    })),
+  };
+}
+
+export async function liveWebsite(
+  db: DbLike,
+  c: creators,
+  a: Audience,
+  listed: () => Promise<Prisma.postsWhereInput | null>,
+): Promise<PublishedWebsite | undefined> {
+  const row = await db.creator_websites.findUnique({
+    where: { creator_id: c.id },
+    select: { live: true, aliases: true },
+  });
+  if (!row?.live) return;
+  const parsed = website.safeParse(row.live);
+  if (!parsed.success) return;
+  const source = parsed.data;
+  const wanted = references({
+    ...source,
+    pages: source.pages.map((p) => ({ ...p, blocks: p.blocks.filter((b) => (b.level ?? 0) <= a.level) })),
+  });
+  const needPosts =
+    wanted.automatic.has('post:') ||
+    [...wanted.keys].some((k) => k.startsWith('post:') || k.startsWith('collection:'));
+  const targets = await destinations(db, c, { ...a, wanted, where: needPosts ? await listed() : null });
+  const site = project(parsed.data, targets, a.level, a.translate);
+  const aliases = Object.fromEntries(
+    Object.entries(row.aliases as Record<string, string>).filter(([, id]) =>
+      site.pages.some((p) => p.id === id),
+    ),
+  );
+  // Nur die tatsächlich verlinkten oder angezeigten Inhalte an den Browser geben.
+  const { keys } = references(site);
+  for (const p of site.pages)
+    for (const b of p.blocks) for (const d of entriesFor(b, targets)) keys.add(d.key);
+  return { site, targets: targets.filter((d) => keys.has(d.key) || d.key.startsWith('hub:')), aliases };
+}

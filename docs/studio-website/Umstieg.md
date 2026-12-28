@@ -1,0 +1,87 @@
+# Individuelle Creator-Websites in Ovateo
+
+Unter **Studio → Meine Seite → Website-Editor** (`/studio/website`) können Inhaber ihre Website gestalten. Von der bisherigen Seite unter `/seite` und vom Design unter `/studio/design` führt ebenfalls ein Link dorthin. Die [HTML-Demo](./Ovateo-Studio.html) bleibt eine eigenständige Vorschau mit Beispieldaten.
+
+## Was mit bestehenden Seiten passiert
+
+Die Migration legt eine eigene Tabelle `creator_websites` an. Sie ändert keine vorhandene Seite. Solange kein individuelles Design veröffentlicht wurde, liefert Ovateo den bisherigen Aufbau aus `pages`, `page_sections` und `themes` aus. Auch das Öffnen des Editors erzeugt noch keinen Datenbankeintrag.
+
+Der erste Entwurf übernimmt Profil, verfügbare Bilder, Farben, unterstützte Menüeinträge und die vorhandenen Abschnitte. „Vergleichen“ zeigt die klassische Darstellung. Die beiden Layouts lassen sich getrennt bearbeiten. Profil, Beiträge, Preise, Mitgliedschaften, Domain und Kaufabwicklung bleiben gemeinsam. Ein kopierter Text im neuen Layout lässt sich unabhängig vom Profil ändern.
+
+| Aktion | Wirkung |
+| --- | --- |
+| Entwurf sichern | Speichert nur die private Fassung. |
+| Vorschau | Zeigt den Entwurf als Gast, Follower oder Mitglied einer gewählten Stufe. Die API filtert die Inhalte für diese Ansicht. |
+| Veröffentlichen | Prüft Version, Linkziele, Bildzuordnung, Kontraste, zweiten Faktor und bei der ersten Veröffentlichung die bestehende Checkliste. Erst die Bestätigung schaltet um. |
+| Versionen → Zur klassischen Seite wechseln | Zeigt sofort wieder den klassischen Aufbau. Der letzte individuelle Stand wird im Verlauf abgelegt. Ein gesicherter Entwurf bleibt erhalten. |
+| Frühere Version laden | Öffnet eine frühere individuelle Fassung zur Bearbeitung. „Klassische Seite“ übernimmt den aktuellen klassischen Aufbau. |
+| Entwurf verwerfen | Entfernt den privaten Entwurf. Die öffentliche Website bleibt gleich. |
+
+Bei gleichzeitiger Bearbeitung schützt eine Revisionsnummer vor Überschreiben. Beim Wechsel von der klassischen Seite prüft die API zusätzlich den Stand von Profil, Theme und Startseite. Pro Creator bleiben bis zu 20 vorherige Veröffentlichungsstände und 16 eigene Vorlagen erhalten. Der Creator-Export enthält die Website als `website.json`.
+
+## Gestaltung
+
+- **Vorlagen** bietet 16 Designs, eine leere Startseite und eigene Vorlagen. Ein Vorlagenwechsel ordnet die Startseite neu und behält eigene Texte, Links und Unterseiten.
+- **Aufbau** bietet 16 Abschnittstypen. Ein Abschnitt kann mehrfach vorkommen, verschoben, kopiert, ausgeblendet oder auf eine andere Seite gesetzt werden. Menülinks und Buttons folgen einem verschobenen Abschnitt.
+- **Stil** enthält zwölf Farbstile, eigene Farben, Schriften, Abstände, Buttons, Menü, Logo, Fusszeile und Einstellungen für die Beitragsansicht.
+- **Seiten** verwaltet die Startseite und bis zu 31 Unterseiten. Beim Ändern einer Adresse speichert Ovateo die bisherige Adresse als Weiterleitung.
+- **Links** verbindet die Website mit Ovateo und externen Zielen. Beim Auge öffnet sich die Ansicht. Das Plus fügt den Bereich an der ausgewählten Stelle ein.
+
+### Logo und Farbe
+
+Unter **Stil → Logo** lässt sich eine SVG-, PNG-, JPG- oder WebP-Datei auswählen. Für SVGs erzeugt der Browser eine transparente Bilddatei mit bis zu 1600 Pixeln an der längsten Seite. Das SVG selbst bleibt auf dem Gerät.
+
+**Logofarbe anpassen** färbt alle sichtbaren Flächen einfarbig. Am besten eignen sich Logos mit transparentem Hintergrund. **Originalfarben wiederherstellen** entfernt die Färbung ohne erneuten Upload. Beim Übernehmen der klassischen Seite bleibt eine bereits gewählte SVG-Farbe erhalten.
+
+### Raster, Liste und Slider
+
+Unter **Aufbau** einen Abschnitt öffnen oder in der Vorschau auf „Bearbeiten“ klicken. Bei Beiträgen, Mitgliedschaften, Shop, Kursen, Diskussionen, Chat-Räumen, Galerien, Linklisten, Terminen und FAQ lässt sich die **Darstellung** für jeden Abschnitt getrennt wählen. Ein Creator kann zum Beispiel die drei neuesten Beiträge als Slider zeigen und darunter einen zweiten Abschnitt mit ausgewählten Beiträgen als Raster anlegen.
+
+| Darstellung | Einstellung |
+| --- | --- |
+| Raster (Grid) | Eine bis vier Spalten, auf kleinen Bildschirmen entsprechend weniger |
+| Slider | Eine bis vier Karten gleichzeitig, bedienbar durch Ziehen mit Maus oder Stift, Wischen, Schaltflächen oder Pfeiltasten |
+| Liste | Ein Eintrag pro Zeile |
+| Grosse Karten | Ein breites Bild mit dem zugehörigen Text |
+
+Unter **Mitgliedschaft → Angebote anzeigen** lassen sich alle Angebote, nur Mitgliedschaften, weitere Angebote oder einzeln ausgewählte Stufen anzeigen. Bei automatischer Auswahl lässt sich die Gesamtzahl im Slider begrenzen. Standardmässig bleiben alle Angebote enthalten. Ein Klick auf einen Stufenlink zeigt die Stufe im Editor. Die Kaufaktionen bleiben in der Vorschau gesperrt.
+
+Unter **Stil → Beitragsseiten → Übersicht** lässt sich die separate Beitragsübersicht gestalten. „Wie im Studio“ übernimmt die bisherige Ansicht. Im Slider erscheinen die Pfeile nur, wenn weitere Karten ausserhalb des sichtbaren Bereichs liegen.
+
+Unter **Stil → Bereichsseiten** stellst du die Übersichten für Mitgliedschaft, Shop, Kurse, Forum und Chat ein. Die Einstellung fürs Forum gilt auch für Themenlisten. Chatnachrichten und Kommentarverläufe behalten ihre Reihenfolge. Für Empfehlungen, Wunschliste, Serien, Live-Kanäle und Vereinshefte gelten die Layouts direkt auf der Startseite, sobald die entsprechenden Inhalte vorhanden sind.
+
+Für einen Test mit vier Beiträgen **Einträge insgesamt** auf **4** und **Gleichzeitig sichtbar** auf **2** setzen. Bei voller Breite zeigt der Slider zunächst die Beiträge 1 und 2. Mit **Weiter** erscheinen 2 und 3, danach 3 und 4. Auf schmalen Bildschirmen sinkt die Zahl der gleichzeitig sichtbaren Karten automatisch.
+
+Unter **Position der Slider-Navigation** stehen die Pfeile und der Zähler wahlweise links, zentriert oder rechts unter den Karten. **Gegenüber dem Titel** setzt sie in die Titelzeile. Bei wenig Platz rücken sie unter den Titel, bei einem leeren Titel rechts über die Karten. Bestehende Slider bleiben standardmässig zentriert. Die höchste Karte bestimmt die Höhe der übrigen Karten im Slider. Bei Mitgliedschaften stehen die Aktionen unten auf einer Linie.
+
+Mit **Automatisch abspielen** wechselt der Slider nach jeweils 2 bis 30 Sekunden um eine Karte und beginnt am Ende wieder von vorn. Der voreingestellte Abstand beträgt 5 Sekunden. Du kannst ihn für jeden Abschnitt und jede Übersicht getrennt ändern. Ohne Aktivierung bleiben die Karten stehen. Besucher können den Wechsel pausieren und fortsetzen. Bei reduzierter Bewegung in den Systemeinstellungen startet der Slider erst mit **Abspielen**.
+
+### Kommentare und Antworten
+
+Unter **Stil → Beitragsseiten → Kommentare unter Beiträgen** bestimmst du die Anzeige für die Website. Die individuellen Kommentarfreigaben der Beiträge bleiben erhalten. Zum Lesen öffnest du einen Beitrag im Editor und scrollst zu den Kommentaren. Mit **Als Creator kommentieren** wechselst du zur echten Diskussion. Kommentare, Antworten und Moderationsaktionen gelten sofort, auch wenn der Website-Entwurf noch nicht veröffentlicht ist.
+
+Die simulierten Ansichten als Gast, Follower oder Mitglied sind schreibgeschützt. Sie zeigen nur freigegebene Kommentare zu lesbaren Beiträgen. In der Beitragsübersicht kannst du nach Titeln und Schlagwörtern suchen.
+
+### Inhalte im Editor ansehen
+
+Ein Klick auf einen Beitrag, eine Sammlung, einen Forumsbereich, eine Diskussion, einen Chat-Raum, ein Produkt oder einen Kurs öffnet die Detailansicht im selben Vorschaufenster. Über „Zurück“ geht es wieder zur vorherigen Ansicht und zur zuletzt betrachteten Karte. Der Entwurf bleibt erhalten. Externe Websites öffnen sich weiterhin separat.
+
+Die Vorschau von Diskussionen und Chats zeigt bis zu 50 der neuesten sichtbaren Antworten oder Nachrichten. Sie setzt keine Lesebestätigung. Zum Testen der Zugriffsrechte unter **Vorschau** zwischen Gast, Follower und Mitgliedsstufe wechseln. Käufe und das Schreiben von Nachrichten sind in der Vorschau deaktiviert.
+
+## Beiträge, Diskussionen und Angebote verlinken
+
+Für ein einzelnes Ziel unter **Links → Bereiche** den Platz wählen, dann „Einzelnes Ziel auswählen“ öffnen und nach Titel suchen. Ein Button im Titelbereich lässt sich auch unter **Aufbau → Titelbereich → Buttons & Links** verbinden. Für eine automatische Übersicht einen Abschnitt hinzufügen und die Auswahl nach Sammlung oder Forum begrenzen. Alternativ lässt sich die Reihenfolge einzelner Inhalte von Hand festlegen.
+
+| Ziel | Adresse auf der Creator-Domain |
+| --- | --- |
+| Beiträge, einzelner Beitrag, Sammlung | `/beitraege`, `/beitrag/<slug>`, `/?sammlung=<slug>` |
+| Forum, Bereich, Diskussion | `/forum`, `/forum/<bereich>`, `/forum/<bereich>/<thema>` |
+| Chat und Raum | `/chat`, `/chat/<raum>` |
+| Shop, Produkt und Kurse | `/shop`, `/produkt/<slug>`, `/kurse`, `/kurs/<slug>` |
+| Angebote und einzelne Stufen | `/mitgliedschaft`, `/mitgliedschaft#stufe-<id>` |
+| Separate Linkseite | `/links`, `/links/<slug>` |
+| Eigene Unterseite | `/<slug>` |
+
+Die neuen Übersichten und eigenen Unterseiten stehen nach dem Veröffentlichen des individuellen Designs bereit. Bestehende Plattformpfade sind reserviert. Ziele werden anhand des Typs und einer stabilen Kennung auf der aktuellen Domain aufgelöst. Alte Sprungziele wie `#abschnitt-posts` zeigen auf den entsprechenden Abschnitt oder bieten einen Link zum neuen Ziel.
+
+Ein Link gibt keine Rechte frei. Die Website fragt die Zugriffsregeln der jeweiligen Inhalte ab. Entfernte oder nicht sichtbare Ziele verschwinden für die betroffenen Besucher. Beim erneuten Veröffentlichen weist der Editor auf fehlende Ziele hin. Bilder aus der öffentlichen Mediathek sind über ihre Bildadresse öffentlich. Geschützte Dateien gehören in zugriffsbeschränkte Beiträge oder Kurse.

@@ -1,0 +1,346 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, it, expect } from 'vitest';
+import { createHarness, type Harness } from './harness';
+import type { Website, EditorState } from '@aera/core/website';
+let h: Harness;
+beforeAll(async () => {
+  h = await createHarness();
+});
+afterAll(() => h?.close());
+const path = '/v1/creators/me/website';
+const doc: Website = {
+  format: 1,
+  type: 'portfolio',
+  style: { bg: '#ffffff', ink: '#222222', color: '#0033ff', r: 10, gap: 30, font: 'news' },
+  brand: 'Atelier',
+  nav: [],
+  foot: [],
+  pages: [
+    {
+      id: 'home',
+      slug: '',
+      name: 'Start',
+      blocks: [
+        { id: 'intro', kind: 'hero', title: 'Mein Atelier', visible: true },
+        { id: 'secret', kind: 'text', title: 'Mitgliedertext', visible: true, level: 2 },
+        { id: 'private', kind: 'text', title: 'Nur im Studio', visible: false },
+      ],
+    },
+  ],
+};
+async function setup(handle: string) {
+  const client = await h.signIn(handle + '@example.test');
+  const { request } = client;
+  for (const [i, body] of [
+    { name: handle, handle, birth_date: '1995-01-01' },
+    { creator_types: ['music'] },
+    { features: [{ key: 'tips', enabled: true }] },
+    { accent_color: '#3057ee' },
+    { kind: 'tier', tier_name: 'Studio', monthly_price: { amount_minor: 500, currency: 'CHF' } },
+  ].entries()) {
+    expect((await request('PUT', '/v1/onboarding/steps/' + (i + 1), body)).statusCode).toBe(200);
+  }
+  const c = await h.db.creators.findUniqueOrThrow({ where: { handle } });
+  await h.db.passkeys.create({
+    data: { user_id: client.user.id, credential_id: Buffer.from(randomUUID()), public_key: Buffer.from('x') },
+  });
+  await h.db.sessions.updateMany({
+    where: { user_id: client.user.id },
+    data: { mfa_verified_at: new Date() },
+  });
+  await h.db.creators.update({
+    where: { id: c.id },
+    data: { status: 'published', published_at: new Date() },
+  });
+  const get = async () => (await request('GET', path)).json() as EditorState;
+  const guest = async () => (await h.browser().request('GET', '/v1/creators/' + handle)).json();
+  const publish = (site: Website | null, { basis, revision }: EditorState) =>
+    request('POST', path + '/publish', { site, basis, revision });
+  return { request, get, guest, publish, c };
+}
+it('hält das klassische Original intakt und veröffentlicht ausschliesslich freigegebene Daten', async () => {
+  const { get, request, guest, publish } = await setup('atelier1');
+  const original = await guest();
+  const old = await get();
+  expect(old.live).toBeNull();
+  expect((await request('PATCH', path, { revision: 0, action: 'save', site: doc })).statusCode).toBe(200);
+  expect((await get()).draft).toEqual(doc);
+  expect((await guest()).website).toBeUndefined();
+  expect((await publish(doc, old)).statusCode).toBe(409);
+  const first = await get();
+  expect((await publish(doc, first)).statusCode).toBe(200);
+  const publicVersion = await guest();
+  expect(publicVersion.website.site.pages[0].blocks.map((b: { title: string }) => b.title)).toEqual([
+    'Mein Atelier',
+  ]);
+  expect(publicVersion.website).not.toHaveProperty('history');
+  const second = await get();
+  expect(
+    (
+      await request('PATCH', path, {
+        revision: second.revision,
+        action: 'template',
+        name: 'Eigen',
+        site: doc,
+      })
+    ).statusCode,
+  ).toBe(200);
+  expect((await get()).templates[0]!.site).toEqual(doc);
+  const preserved = { ...doc, brand: 'Nächste Fassung' };
+  expect(
+    (await request('PATCH', path, { revision: (await get()).revision, action: 'save', site: preserved }))
+      .statusCode,
+  ).toBe(200);
+  expect((await guest()).website.site.brand).toBe(doc.brand);
+  expect((await publish(null, await get())).statusCode).toBe(200);
+  expect((await get()).draft).toEqual(preserved);
+  const back = await guest();
+  expect(back.website).toBeUndefined();
+  expect(back.theme).toEqual(original.theme);
+  expect(back.page).toEqual(original.page);
+  expect((await get()).history[0]?.site).toEqual(doc);
+});
+it('prüft Bildbesitz, URLs, konkurrierende Änderungen, reservierte Pfade und alte Adressen', async () => {
+  const { get, request, publish, guest } = await setup('atelier2');
+  const state = await get();
+  const draft = (changes: object) =>
+    request('PATCH', path, { revision: 0, action: 'save', site: { ...doc, ...changes } });
+  expect((await draft({ logo: randomUUID() })).statusCode).toBe(422);
+  expect(
+    (await draft({ nav: [{ id: 'x', label: 'X', target: 'url:javascript:alert(1)' }] })).statusCode,
+  ).toBe(422);
+  const withPage = (slug: string) => ({
+    ...doc,
+    pages: [...doc.pages, { ...doc.pages[0]!, id: 'extra', slug }],
+  });
+  expect((await publish(withPage('forum'), state)).statusCode).toBe(422);
+  expect(
+    (await publish({ ...doc, nav: [{ id: 'x', label: 'X', target: 'post:' + randomUUID() }] }, state))
+      .statusCode,
+  ).toBe(422);
+  await request('PATCH', '/v1/creators/me/theme', { accent_color: '#123456' });
+  expect((await publish(doc, state)).statusCode).toBe(409);
+  expect((await publish(withPage('kurstag'), await get())).statusCode).toBe(200);
+  expect((await publish(withPage('workshop'), await get())).statusCode).toBe(200);
+  expect((await guest()).website.aliases.kurstag).toBe('extra');
+  const newPage = { ...doc.pages[0]!, slug: 'kurstag', id: 'neuerkurs' };
+  const conflict = { ...doc, pages: [...withPage('workshop').pages, newPage] };
+  expect((await publish(conflict, await get())).statusCode).toBe(422);
+  const replaced = { ...doc, pages: [...doc.pages, newPage] };
+  expect((await publish(replaced, await get())).statusCode).toBe(200);
+  expect((await guest()).website.aliases).toEqual({});
+});
+
+it('zeigt Zeitpässe auch als einziges Angebot und entfernt den Link nach dem Abschalten', async () => {
+  const { get, request, publish, guest, c } = await setup('zeitpass8');
+  const creator_id = c.id;
+  await h.db.creator_features.updateMany({ where: { creator_id }, data: { enabled: false } });
+  await h.db.creator_features.upsert({
+    where: { creator_id_feature: { creator_id, feature: 'posts' } },
+    create: { creator_id, feature: 'posts', enabled: true },
+    update: { enabled: true },
+  });
+  const club = { id: 'club', label: 'Zeitpässe', target: 'hub:club' };
+  const site = { ...doc, nav: [club] };
+  const pass = async (status: string) => {
+    const prices = [{ amount_minor: 500, currency: 'CHF', model: 'fixed', billing_interval: 'once' }];
+    expect((await request('PUT', '/v1/passes/24', { status, prices })).statusCode).toBe(200);
+  };
+  expect((await get()).targets.some((d) => d.key === club.target)).toBe(false);
+  await pass('published');
+  expect((await publish(site, await get())).statusCode).toBe(200);
+  expect((await guest()).website.site.nav).toEqual([]);
+  await h.db.payout_accounts.create({
+    data: {
+      creator_id,
+      stripe_account_id: 'acct_zeitpass8',
+      account_type: 'express',
+      country: 'CH',
+      payout_currency: 'CHF',
+      payouts_enabled: true,
+    },
+  });
+  expect((await guest()).website.site.nav).toEqual([club]);
+  await pass('draft');
+  expect((await guest()).website.site.nav).toEqual([]);
+});
+
+it('blendet den Kontaktlink auch im Studio aus, wenn niemand schreiben darf', async () => {
+  const { get, request, guest, publish, c } = await setup('postfach9');
+  const creator_id = c.id;
+  await h.db.creator_features.upsert({
+    where: { creator_id_feature: { creator_id, feature: 'inbox' } },
+    create: { creator_id, feature: 'inbox', enabled: true },
+    update: { enabled: true },
+  });
+  const contact = { id: 'kontakt', label: 'Nachricht', target: 'hub:message' };
+  const site = { ...doc, nav: [contact] };
+  expect((await publish(site, await get())).statusCode).toBe(200);
+  expect((await guest()).website.site.nav).toEqual([contact]);
+  await h.db.inbox_settings.upsert({
+    where: { creator_id },
+    create: { creator_id, who_can_write: 'nobody' },
+    update: { who_can_write: 'nobody' },
+  });
+  expect((await get()).targets.some((d) => d.key === contact.target)).toBe(false);
+  const preview = await request('POST', path + '/preview', { site, preview_as: 'visitor' });
+  expect(preview.json().site.nav).toEqual([]);
+  expect((await guest()).website.site.nav).toEqual([]);
+});
+
+it('verknüpft echte Beiträge und Diskussionsseiten und übernimmt Änderungen an Titeln, Adressen und Freigaben', async () => {
+  const { get, request, publish, guest, c } = await setup('atelier3');
+  for (const feature of ['posts', 'forum'])
+    await h.db.creator_features.upsert({
+      where: { creator_id_feature: { creator_id: c.id, feature } },
+      create: { creator_id: c.id, feature, enabled: true },
+      update: { enabled: true },
+    });
+  const create = (slug: string, kind: string) =>
+    h.db.posts.create({
+      data: {
+        creator_id: c.id,
+        type: 'text',
+        title: slug,
+        slug,
+        status: 'published',
+        published_at: new Date(),
+        locked_visibility: 'hidden',
+        post_access_rules: { create: { kind } },
+      },
+    });
+  const post = await create('atelierbesuch', 'public');
+  const hidden = await create('hinter-den-kulissen', 'follower');
+  const board = (
+    await request('POST', '/v1/forums', {
+      name: 'Ideen und Fragen',
+      auto: { links: 'allowed', seconds_between: 0 },
+    })
+  ).json();
+  const topic = (
+    await request('POST', '/v1/forums/' + board.id + '/threads', { type: 'text', title: 'Nächster Workshop' })
+  ).json();
+  const first = await get();
+  const nav = [post, hidden, topic].map((p, i) => ({
+    id: 'l' + i,
+    label: p.title,
+    target: (i === 2 ? 'thread:' : 'post:') + p.id,
+  }));
+  const site = { ...doc, nav };
+  expect(first.targets.map((d) => d.key)).toEqual(
+    expect.arrayContaining(['hub:posts', 'hub:forum', ...nav.map((l) => l.target)]),
+  );
+  const preview = async (preview_as: string) =>
+    (await request('POST', path + '/preview', { site, preview_as })).json();
+  expect((await preview('visitor')).site.nav.map((l: { label: string }) => l.label)).toEqual([
+    post.title,
+    topic.title,
+  ]);
+  expect((await preview('follower')).site.nav).toHaveLength(3);
+  expect((await guest()).website).toBeUndefined();
+  expect((await publish(site, first)).statusCode).toBe(200);
+  const visible = async () => JSON.stringify((await guest()).website);
+  expect(await visible()).toContain('/forum/' + board.slug + '/' + topic.slug);
+  expect(await visible()).not.toContain(hidden.title);
+  await h.db.posts.update({ where: { id: post.id }, data: { slug: 'werkstatt' } });
+  expect(await visible()).toContain('/beitrag/werkstatt');
+  await h.db.posts.update({ where: { id: post.id }, data: { deleted_at: new Date() } });
+  expect(await visible()).not.toContain(post.title);
+  await h.db.creator_features.updateMany({
+    where: { creator_id: c.id, feature: 'forum' },
+    data: { enabled: false },
+  });
+  expect(await visible()).not.toContain(topic.title);
+});
+it('erlaubt keinen Durchgriff auf eine fremde Seite oder eine fremde Stufe', async () => {
+  const { c } = await setup('atelier4');
+  const { request, publish, get } = await setup('atelier5');
+  const tier = await h.db.tiers.findFirstOrThrow({ where: { creator_id: c.id } });
+  expect((await request('POST', path + '/preview', { site: doc, preview_as: 'tier' })).statusCode).toBe(404);
+  expect(
+    (await request('POST', path + '/preview', { site: doc, preview_as: 'tier', tier_id: tier.id }))
+      .statusCode,
+  ).toBe(404);
+  const own = await get();
+  expect(
+    (await request('POST', path + '/preview', { site: doc, preview_as: 'visitor' })).json().site.pages[0]
+      .blocks,
+  ).toHaveLength(1);
+  const other = await h.db.posts.create({
+    data: {
+      creator_id: c.id,
+      type: 'text',
+      title: 'Fremd',
+      slug: 'fremd',
+      status: 'published',
+      published_at: new Date(),
+      post_access_rules: { create: { kind: 'public' } },
+    },
+  });
+  expect(
+    (await publish({ ...doc, nav: [{ id: 'x', label: 'Fremd', target: 'post:' + other.id }] }, own))
+      .statusCode,
+  ).toBe(422);
+  expect((await h.browser().request('GET', path)).statusCode).toBe(401);
+});
+
+it('zeigt nur freigegebene Diskussionen und Chatnachrichten der gewählten Rolle, ohne sie als gelesen zu markieren', async () => {
+  const { request, c, get, publish, guest } = await setup('community6');
+  const other = await setup('community7');
+  const create = async (route: string, body: object) => {
+    const response = await request('POST', '/v1' + route, body);
+    expect(response.statusCode, response.body).toBe(201);
+    return response.json();
+  };
+  const text = (value: string) => [{ kind: 'paragraph', content: { text: value } }];
+  const tier = await h.db.tiers.findFirstOrThrow({ where: { creator_id: c.id } });
+  const foreign = await h.db.tiers.findFirstOrThrow({ where: { creator_id: other.c.id } });
+  const forum = await create('/forums', {
+    name: 'Werkstatt',
+    auto: { seconds_between: 0 },
+    access: ['read', 'thread', 'comment'].map((action) => ({ action, kind: 'tier', tier_id: tier.id })),
+  });
+  const topic = await create('/forums/' + forum.id + '/threads', {
+    type: 'text',
+    title: 'Projekt',
+    blocks: text('Neues Modell'),
+  });
+  await create('/threads/' + topic.id + '/comments', { blocks: text('Meine Antwort') });
+  const chat = await create('/forums', { kind: 'chat', name: 'Plaudern' });
+  const message = await create('/chats/' + chat.id + '/messages', { blocks: text('Hallo aus dem Chat') });
+  await h.db.forums.updateMany({ where: { creator_id: c.id }, data: { titles_public: false } });
+  const topicLink = { id: 'thema', label: 'Projekt', target: 'thread:' + topic.id };
+  const chatLink = { id: 'chat', label: 'Plaudern', target: 'room:' + chat.id };
+  const site = { ...doc, nav: [topicLink, chatLink] };
+  const previewNav = async (preview_as: string, tier_id?: string) =>
+    (await request('POST', path + '/preview', { site, preview_as, tier_id })).json().site.nav;
+  expect((await publish(site, await get())).statusCode).toBe(200);
+  expect((await guest()).website.site.nav).toEqual([]);
+  expect(await previewNav('visitor')).toEqual([]);
+  expect(await previewNav('follower')).toEqual([chatLink]);
+  expect(await previewNav('tier', tier.id)).toEqual(site.nav);
+  const preview = path + '/community/';
+  const detail = preview + forum.id + '?thread_id=' + topic.id;
+  const channel = preview + chat.id;
+  const read = (url: string) => request('GET', url);
+  expect((await read(detail)).json()).toMatchObject({
+    thread: { title: 'Projekt', blocks: text('Neues Modell') },
+    comments: [{ blocks: text('Meine Antwort') }],
+  });
+  expect((await read(detail + '&preview_as=visitor')).statusCode).toBe(404);
+  expect((await read(detail + '&preview_as=follower')).statusCode).toBe(404);
+  expect((await read(detail + '&preview_as=tier&tier_id=' + tier.id)).statusCode).toBe(200);
+  expect((await read(detail + '&preview_as=tier&tier_id=' + foreign.id)).statusCode).toBe(404);
+  expect((await other.request('GET', detail)).statusCode).toBe(404);
+  expect((await read(channel + '?thread_id=' + topic.id)).statusCode).toBe(404);
+  expect((await read(channel + '?preview_as=visitor')).statusCode).toBe(404);
+  expect((await read(channel + '?preview_as=follower')).json()).toMatchObject({
+    messages: [{ blocks: text('Hallo aus dem Chat') }],
+  });
+  expect((await read(channel)).statusCode).toBe(200);
+  expect(await h.db.chat_reads.count({ where: { forum_id: chat.id } })).toBe(0);
+  await h.db.forum_comments.update({ where: { id: message.id }, data: { status: 'removed' } });
+  expect((await read(channel + '?preview_as=follower')).json().messages).toEqual([]);
+  await h.db.forum_threads.update({ where: { id: topic.id }, data: { status: 'blocked' } });
+  expect((await read(detail)).statusCode).toBe(404);
+});

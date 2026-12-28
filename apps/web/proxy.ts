@@ -1,3 +1,4 @@
+import { validSlug, hubPaths } from '@aera/core/website';
 import { isLocale } from '@aera/core/translation';
 import { footballPath, sponsoringUrl } from '@aera/core/page';
 import { NextResponse, type NextRequest } from 'next/server';
@@ -56,7 +57,9 @@ function creatorPath(handle: string, pathname: string) {
   if (pathname === '/') return `/c/${handle}`;
   const own =
     /^\/(aktion|beitrag|produkt|bundle|kurs|links|forum|chat|kaufen|serie|vereinsheft)\//.test(pathname) ||
-    OWN.includes(pathname);
+    OWN.includes(pathname) ||
+    validSlug(pathname.slice(1)) ||
+    Object.values(hubPaths).includes(pathname.slice(1));
   return own ? `/c/${handle}${pathname}` : null;
 }
 

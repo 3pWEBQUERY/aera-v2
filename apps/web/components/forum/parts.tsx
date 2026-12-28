@@ -1,4 +1,5 @@
 import { THREAD_TYPES } from '@aera/core/forum';
+import type { ContentLayout } from '@aera/core/website';
 import type { CommunityAuthor, ForumFlair, ForumThread } from '@/lib/community';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { postTime } from '@/lib/post-time';
@@ -8,6 +9,8 @@ import { Badges } from '../badges';
 import { initials } from '../creator-page';
 import { Icon, type IconName } from '../icons';
 import { SiteFrame, type SiteLinks } from '../site';
+import { ContentList } from '../website/content';
+import { SliderSection } from '../website/slider';
 
 export interface ForumShared {
   page: PublicPage;
@@ -59,7 +62,11 @@ export function ForumFrame({
             ))}
           </nav>
         )}
-        {children}
+        {page.website?.site.hubs?.[path === '/chat' ? 'chat' : 'forum']?.sliderNav === 'title' ? (
+          <SliderSection>{children}</SliderSection>
+        ) : (
+          children
+        )}
       </div>
     </SiteFrame>
   );
@@ -245,16 +252,18 @@ export function ThreadLine({
 
 export const Threads = ({
   threads,
+  layout,
   ...shared
 }: Pick<ForumShared, 'links' | 't' | 'locale'> & {
   threads: { thread: ForumThread; comment?: { id: string; excerpt: string } | null }[];
+  layout?: ContentLayout;
   showForum?: boolean;
 }) => (
-  <ul className="threads">
+  <ContentList as="ul" className="threads" label={shared.t.forum.threads(threads.length)} layout={layout}>
     {threads.map(({ thread, comment }) => (
       <ThreadLine key={thread.id} thread={thread} hit={comment} {...shared} />
     ))}
-  </ul>
+  </ContentList>
 );
 
 /** Ohne eigenes Ziel: Die Suche bleibt auf der Adresse, unter der das Forum gerade offen ist. */

@@ -1,0 +1,867 @@
+'use client';
+import { useState, useRef, useEffect } from 'react';
+import {
+  layoutSections,
+  moveBlock,
+  localTargets,
+  publicationIssue,
+  website,
+  type Destination,
+  type Block,
+  type EditorState,
+  type PublishedWebsite,
+  type Website,
+  type WebPage,
+} from '@aera/core/website';
+import { api, ApiError } from '@/lib/api';
+import { pageLook, websiteTheme } from '@/lib/color';
+import { hostOf } from '@/lib/images';
+import type { PostView, PublicPage } from '@/lib/types';
+import { errorText } from '@/messages';
+import { useArea } from '../area/area';
+import { useLocale, useMessages } from '../i18n';
+import { Dialog } from '../dialog';
+import { Icon, type IconName } from '../icons';
+import { Shell } from '../studio/shell';
+import { NOWHERE } from '../studio/preview';
+import { Site, offerCards } from '../site';
+import { Blocks, WebsiteFrame, hrefFor, inEditor } from './view';
+import { DestinationPreview } from './destination-preview';
+import { applyPreset, fromProfile, newBlock, uid, presets } from './presets';
+import { Choice, Tool, DestinationDialog, Library, type Picker, type Images } from './fields';
+import { BlockInspector, StyleInspector } from './inspector';
+import { Templates, StructurePanel, LinkPanel, Pages } from './panels';
+
+const path = '/creators/me/website';
+const tabs: Record<string, IconName> = {
+  Vorlagen: 'art',
+  Aufbau: 'page',
+  Stil: 'palette',
+  Seiten: 'copy',
+  Links: 'link',
+};
+type Step = { key: string; tag?: string; search?: string; top: number; slides: number[] };
+type Preview = Pick<PublishedWebsite, 'site' | 'targets'>;
+type Modal =
+  | { kind: 'target'; done: (d: Destination) => void; group?: string }
+  | { kind: 'picture'; done: (id: string) => void; allowSvg?: boolean }
+  | { kind: 'publish' | 'revert' | 'versions' | 'discard' };
+const name = (site: Website | null) =>
+  !site ? 'Klassische Seite' : site.type === 'empty' ? 'Eigene Seite' : presets[site.type].name;
+
+export function WebsiteEditor({
+  initial,
+  original,
+  posts,
+  episodes,
+  football,
+}: {
+  episodes?: import('@aera/core/episodes').Summary[];
+  football?: import('@aera/core/fm').Book[];
+  initial: EditorState;
+  original: PublicPage;
+  posts: PostView[];
+}) {
+  const { data, say, refresh } = useArea();
+  const messages = useMessages(),
+    locale = useLocale();
+  const { creator } = data;
+  const [profile] = useState(() => fromProfile(data, initial));
+  const [state, setState] = useState(initial);
+  const [site, setSite] = useState(initial.draft ?? initial.live ?? profile);
+  const [before, undo] = useState<Website[]>([]),
+    [after, redo] = useState<Website[]>([]);
+  const [tab, setTab] = useState('Links');
+  const [pageId, setPage] = useState('home'),
+    [focus, setFocus] = useState('');
+  const [mobile, setMobile] = useState(false),
+    [tools, setTools] = useState(false);
+  const [classic, compare] = useState(false);
+  const [preview, setPreview] = useState<Preview>();
+  const [as, role] = useState('visitor');
+  const [trail, setTrail] = useState<Step[]>([]);
+  const currentStep = trail.at(-1);
+  const hub = currentStep?.key ?? '';
+  const [modal, show] = useState<Modal>();
+  const [busy, wait] = useState(false),
+    [error, fail] = useState('');
+  const viewport = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const current = state.draft ?? state.live ?? profile;
+  const dirty = JSON.stringify(current) !== JSON.stringify(site);
+  const saved = state.draft ? 'Entwurf gesichert' : state.live ? 'Veröffentlicht' : 'Klassische Seite aktiv';
+  const page = site.pages.find((p) => p.id === pageId) ?? site.pages[0]!;
+  const block = page.blocks.find((b) => b.id === focus);
+  const display = preview ?? { site, targets: state.targets };
+  // Die eingebetteten Ovateo-Karten verwenden dieselben Farben wie auf der veröffentlichten Seite.
+  const previewPage = websiteTheme({ ...original, website: { ...display, aliases: {} } });
+  const visible = display.site.pages.find((p) => p.id === pageId) ?? display.site.pages[0]!;
+  const home = original.url || creator.url;
+  const settings = { t: messages, links: NOWHERE, locale, preview: true };
+  const member = preview && as !== 'visitor' && as !== 'follower' ? as : null;
+  const offers = offerCards(
+    member ? { ...original, creator: { ...original.creator, membership_tier_id: member } } : original,
+    settings,
+  );
+  const count = (prefix: string) => state.targets.filter((d) => d.key.startsWith(prefix + ':')).length;
+  const counts = {
+    posts: count('post'),
+    forum: count('board'),
+    chat: count('room'),
+    shop: count('product'),
+    courses: count('course'),
+    club: offers.memberships.length + offers.other.length,
+    wishlist: original.wishlist?.items.length ?? 0,
+    episodes: episodes?.length ?? 0,
+    football: football?.length ?? 0,
+    live: original.live.length,
+    recommendations: original.recommendations.length,
+  };
+  const hasExtras = Boolean(
+    original.wishlist ||
+    original.recommendations.length ||
+    original.funding_goal ||
+    original.live.length ||
+    episodes?.length ||
+    football?.length ||
+    original.sponsoring,
+  );
+  const issue = modal?.kind === 'publish' ? publicationIssue(site, state.targets) : null;
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    const leaving = (e: MouseEvent) => {
+      const a = e.target instanceof Element ? e.target.closest('a') : null;
+      if (
+        !a ||
+        a.target ||
+        e.metaKey ||
+        e.ctrlKey ||
+        a.closest('.ov-page') ||
+        a.getAttribute('href')?.startsWith('#')
+      )
+        return;
+      if (!window.confirm('Ungesicherte Änderungen verwerfen und das Studio verlassen?')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener('beforeunload', warn);
+    document.addEventListener('click', leaving, true);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      document.removeEventListener('click', leaving, true);
+    };
+  }, [dirty]);
+  function edit(next: Website) {
+    if (busy) return;
+    undo([...before.slice(-69), site]);
+    redo([]);
+    setSite(next);
+    fail('');
+    compare(false);
+    setTrail([]);
+  }
+  const update = (v: Partial<Website>) => {
+    edit({ ...site, ...v });
+    const changed = v.hubs && layoutSections.find((key) => v.hubs?.[key] !== site.hubs?.[key]);
+    if (changed) {
+      if (state.targets.some((d) => d.key === 'hub:' + changed)) {
+        setTrail([step('hub:' + changed)]);
+        viewport.current?.scrollTo(0, 0);
+      } else if (counts[changed]) {
+        setPage('home');
+        requestAnimationFrame(() => {
+          const view = viewport.current;
+          const area = view?.querySelector('[data-area="' + changed + '"]');
+          if (view && area)
+            view.scrollTop += area.getBoundingClientRect().top - view.getBoundingClientRect().top - 65;
+        });
+      }
+    }
+    if (
+      v.article &&
+      (v.article.list !== site.article?.list ||
+        v.article.cols !== site.article?.cols ||
+        v.article.sliderNav !== site.article?.sliderNav ||
+        v.article.autoplaySeconds !== site.article?.autoplaySeconds) &&
+      state.targets.some((d) => d.key === 'hub:posts')
+    ) {
+      setTrail([step('hub:posts')]);
+      viewport.current?.scrollTo(0, 0);
+    }
+  };
+  const change = (v: Partial<WebPage>) =>
+    update({ pages: site.pages.map((p) => (p.id === page.id ? { ...p, ...v } : p)) });
+  const blocks = (list: Block[]) => change({ blocks: list });
+  const select = (id: string) => {
+    setPage(id);
+    setFocus('');
+    setTrail([]);
+    compare(false);
+    viewport.current?.scrollTo(0, 0);
+  };
+  function switchTab(t: string, id = '') {
+    setTab(t);
+    setFocus(id);
+    setTools(true);
+    compare(false);
+    setTrail([]);
+    panel.current?.scrollTo(0, 0);
+  }
+  function scrollToBlock(id: string) {
+    requestAnimationFrame(() => {
+      const view = viewport.current;
+      const section = view?.querySelector('[data-block="' + id + '"]');
+      if (view && section)
+        view.scrollTop += section.getBoundingClientRect().top - view.getBoundingClientRect().top - 65;
+    });
+  }
+  function inspect(id: string) {
+    switchTab('Aufbau', id);
+    scrollToBlock(id);
+  }
+  function add(b: Block) {
+    if (page.blocks.length >= 64) {
+      fail('Diese Seite hat bereits 64 Abschnitte.');
+      return;
+    }
+    blocks([...page.blocks, b]);
+    inspect(b.id);
+  }
+  const remove = () => {
+    if (!block) return;
+    const key = 'anchor:' + page.id + ':' + block.id;
+    update({
+      pages: site.pages.map((p) =>
+        p === page ? { ...page, blocks: page.blocks.filter((b) => b.id !== block.id) } : p,
+      ),
+      nav: site.nav.filter((l) => l.target !== key),
+      foot: site.foot.filter((l) => l.target !== key),
+    });
+    switchTab('Aufbau');
+  };
+  const load = (doc: Website) => {
+    edit(doc);
+    select('home');
+    show(undefined);
+    setTools(false);
+  };
+  function step(key: string): Step {
+    const view = viewport.current;
+    return {
+      key,
+      top: view?.scrollTop ?? 0,
+      slides: Array.from(view?.querySelectorAll('.ow-grid.slider') ?? [], (el) => el.scrollLeft),
+    };
+  }
+  function navigate(key: string, tag?: string) {
+    const [kind, id, section] = key.split(':');
+    if (kind !== 'page' && kind !== 'anchor') {
+      if (!inEditor(key) || !display.targets.some((d) => d.key === key)) return;
+      if (key === 'hub:message' || key === 'hub:links') {
+        const target = state.targets.find((d) => d.key === key);
+        if (target) window.open(hrefFor(target, home), '_blank', 'noopener,noreferrer');
+        return;
+      }
+      if (key !== hub) {
+        const entry = step(key);
+        setTrail(
+          kind === 'hub' && !tag
+            ? [{ ...(trail[0] ?? entry), key, tag: undefined, search: undefined }]
+            : [...trail, { ...entry, tag }],
+        );
+      }
+      compare(false);
+      setTools(false);
+      viewport.current?.scrollTo(0, 0);
+      return;
+    }
+    if (id) select(id);
+    if (section) scrollToBlock(section);
+    setTools(false);
+  }
+  function goBack() {
+    const from = trail.at(-1);
+    if (!from) return;
+    setTrail(trail.slice(0, -1));
+    requestAnimationFrame(() => {
+      const view = viewport.current;
+      if (!view) return;
+      view.scrollTop = from.top;
+      view.querySelectorAll('.ow-grid.slider').forEach((el, i) => {
+        el.scrollTo({ left: from.slides[i] ?? 0, behavior: 'instant' });
+      });
+      const links = view.querySelectorAll<HTMLAnchorElement>('a[data-preview-key]');
+      const match = Array.from(links).find(
+        (link) => link.dataset.previewKey === from.key && link.getClientRects().length,
+      );
+      match?.focus({ preventScroll: true });
+    });
+  }
+  const viewDestination = (d: Destination) => {
+    if (d.key.startsWith('tier:') && state.live)
+      return '/seite/ansicht?seite=mitgliedschaft' + d.path.slice(d.path.indexOf('#'));
+    const route = d.path.split('/');
+    if (
+      ['beitrag', 'produkt', 'kurs'].includes(route[1] ?? '') &&
+      (preview || creator.status !== 'published')
+    )
+      return (
+        '/seite/ansicht?' + new URLSearchParams({ [route[1]!]: route[2]!, als: preview ? as : 'visitor' })
+      );
+    return hrefFor(d, home);
+  };
+  const picker: Picker = {
+    viewDestination,
+    targets: [...state.targets, ...localTargets(site)],
+    home,
+    navigate,
+    pick: (done, group) => show({ kind: 'target', done, group }),
+  };
+  const images: Images = {
+    ids: state.images,
+    choose: (done, allowSvg) => show({ kind: 'picture', done, allowSvg }),
+  };
+  function close() {
+    if (!busy) {
+      show(undefined);
+      fail('');
+    }
+  }
+  async function run(action: () => Promise<void>) {
+    if (busy) return;
+    wait(true);
+    fail('');
+    try {
+      await action();
+      show(undefined);
+    } catch (err) {
+      const apiError = err instanceof ApiError ? err : null;
+      fail(
+        apiError?.code === 'page_changed'
+          ? 'In einem anderen Fenster wurde etwas geändert. Lade den aktuellen Stand neu, bevor du weitermachst.'
+          : apiError?.code === 'publish_incomplete'
+            ? 'Schliesse zuerst die offenen Punkte auf der Studio-Startseite ab.'
+            : apiError?.fields.slug
+              ? 'Diese Adresse leitet auf eine andere Unterseite weiter.'
+              : apiError?.fields.name
+                ? 'Bitte wähle einen anderen Vorlagennamen.'
+                : apiError?.fields.img
+                  ? 'Ein Bild ist nicht mehr verfügbar. Bitte wähle es erneut.'
+                  : apiError?.status === 422
+                    ? 'Prüfe die Felder, Linkziele und Bilder.'
+                    : errorText(messages, apiError?.code ?? 'internal_error'),
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  function valid() {
+    const result = website.safeParse(site);
+    if (!result.success) {
+      const field = result.error.issues[0]?.path.join(' · ');
+      fail('Bitte prüfe die Eingaben und die Grösse der Website.' + (field ? ' (' + field + ')' : ''));
+      return false;
+    }
+    return true;
+  }
+  function patch(action: 'save' | 'discard' | 'template' | 'remove', extra = {}) {
+    if ((action === 'save' || action === 'template') && !valid()) return;
+    void run(async () => {
+      const response = await api<Pick<EditorState, 'revision' | 'templates'>>('PATCH', path, {
+        revision: state.revision,
+        action,
+        ...extra,
+        ...((action === 'save' || action === 'template') && { site }),
+      });
+      setState({
+        ...state,
+        ...response,
+        ...(action === 'save' ? { draft: site } : action === 'discard' ? { draft: null } : {}),
+      });
+      if (action === 'discard') {
+        setSite(state.live ?? profile);
+        select('home');
+        undo([]);
+        redo([]);
+      }
+      say(
+        action === 'save'
+          ? 'Entwurf gesichert'
+          : action === 'discard'
+            ? 'Entwurf verworfen'
+            : action === 'template'
+              ? 'Vorlage gesichert'
+              : 'Vorlage entfernt',
+      );
+    });
+  }
+  function publish(doc: Website | null) {
+    if (doc && !valid()) return;
+    void run(async () => {
+      const response = await api<Pick<EditorState, 'revision' | 'history' | 'basis'>>(
+        'POST',
+        path + '/publish',
+        { site: doc, revision: state.revision, basis: state.basis },
+      );
+      setState({ ...state, ...response, live: doc, draft: doc ? null : state.draft });
+      setSite(doc ?? state.draft ?? profile);
+      undo([]);
+      redo([]);
+      select('home');
+      setPreview(undefined);
+      refresh();
+      say(doc ? 'Website veröffentlicht' : 'Klassische Seite wieder aktiv');
+    });
+  }
+  function previewAs(value: string) {
+    if (!valid()) return;
+    void run(async () => {
+      const tier = value !== 'visitor' && value !== 'follower';
+      const view = await api<Preview>('POST', path + '/preview', {
+        site,
+        preview_as: tier ? 'tier' : value,
+        ...(tier && { tier_id: value }),
+      });
+      setPreview(view);
+      role(value);
+      setTools(false);
+      compare(false);
+      setTrail((currentTrail) => currentTrail.filter((step) => view.targets.some((d) => d.key === step.key)));
+    });
+  }
+  const editMode = () => {
+    setPreview(undefined);
+    compare(false);
+    setTrail([]);
+  };
+  const desktop = !!preview || classic;
+  const hubTarget = display.targets.find((d) => d.key === hub);
+  const previous = display.targets.find((d) => d.key === trail.at(-2)?.key);
+  const previewRole = preview
+    ? as
+    : hub.startsWith('post:') && creator.status !== 'published'
+      ? 'visitor'
+      : undefined;
+  const structure = { page, site, select, change, update, picker };
+  const issueText = error && (
+    <div className="we-error" role="alert">
+      {error}
+      <Tool icon="close" title="Schliessen" run={() => fail('')} />
+    </div>
+  );
+  return (
+    <Shell
+      view="website"
+      title="Meine Website"
+      createMenu={null}
+      beside={<span className="we-status">{busy ? 'Wird geladen …' : dirty ? 'Ungesichert' : saved}</span>}
+      actions={
+        <div className="we-actions">
+          <Tool
+            icon="undo"
+            title="Rückgängig"
+            disabled={!before.length || busy || desktop}
+            run={() => {
+              redo([site, ...after]);
+              setSite(before.at(-1)!);
+              undo(before.slice(0, -1));
+              setFocus('');
+              setTrail([]);
+            }}
+          />
+          <Tool
+            icon="redo"
+            title="Wiederholen"
+            disabled={!after.length || busy || desktop}
+            run={() => {
+              undo([...before, site]);
+              setSite(after[0]!);
+              redo(after.slice(1));
+              setFocus('');
+              setTrail([]);
+            }}
+          />
+          <Tool
+            icon="clock"
+            title="Versionen und klassische Seite"
+            disabled={busy || desktop}
+            run={() => show({ kind: 'versions' })}
+          />
+          <button
+            className="btn small"
+            disabled={busy}
+            onClick={() => (desktop ? editMode() : previewAs('visitor'))}
+          >
+            <Icon name={desktop ? 'edit' : 'eye'} size={16} />
+            {desktop ? 'Bearbeiten' : 'Vorschau'}
+          </button>
+          <button
+            className="btn small"
+            disabled={busy || (!dirty && !!(state.live || state.draft))}
+            onClick={() => patch('save')}
+          >
+            Entwurf sichern
+          </button>
+          <button
+            className="btn small primary"
+            disabled={busy || classic}
+            onClick={() => show({ kind: 'publish' })}
+          >
+            Veröffentlichen
+          </button>
+        </div>
+      }
+    >
+      {!modal && issueText}
+      <div className={'we-workspace' + (tools ? ' tools-open' : '') + (desktop ? ' we-wide' : '')}>
+        {!desktop && (
+          <aside className="we-tools" inert={busy}>
+            <div className="we-tabs">
+              {Object.entries(tabs).map(([k, icon]) => (
+                <button key={k} aria-pressed={k === tab} onClick={() => switchTab(k)}>
+                  <Icon name={icon} size={18} />
+                  {k}
+                </button>
+              ))}
+            </div>
+            <div className="we-scroll" ref={panel}>
+              <div className="we-stack">
+                {tab === 'Vorlagen' && (
+                  <Templates
+                    site={site}
+                    state={state}
+                    load={load}
+                    apply={(key) => {
+                      if (key !== 'empty' || confirm('Die Startseite und Navigation im Entwurf leeren?'))
+                        load(applyPreset(site, key, data, state));
+                    }}
+                    save={(name) => patch('template', { name })}
+                    remove={(id) => {
+                      if (confirm('Eigene Vorlage löschen?')) patch('remove', { id });
+                    }}
+                  />
+                )}
+                {tab === 'Aufbau' &&
+                  (block ? (
+                    <>
+                      <BlockInspector
+                        key={block.id}
+                        b={block}
+                        offers={offers}
+                        update={(diff) =>
+                          blocks(page.blocks.map((b) => (b === block ? { ...b, ...diff } : b)))
+                        }
+                        picker={picker}
+                        images={images}
+                        back={() => switchTab('Aufbau')}
+                        remove={remove}
+                        duplicate={() => add({ ...block, id: uid() })}
+                      />
+                      {site.pages.length > 1 && (
+                        <Choice
+                          label="Auf andere Seite verschieben"
+                          value={page.id}
+                          options={Object.fromEntries(
+                            site.pages
+                              .filter((p) => p.id === page.id || p.blocks.length < 64)
+                              .map((p) => [p.id, p.name]),
+                          )}
+                          on={(key) => {
+                            const dest = site.pages.find((p) => p.id === key);
+                            if (dest) {
+                              edit(moveBlock(site, page, block, dest));
+                              select(dest.id);
+                              inspect(block.id);
+                            }
+                          }}
+                        />
+                      )}
+                    </>
+                  ) : (
+                    <StructurePanel
+                      {...structure}
+                      edit={inspect}
+                      add={(k) => add(newBlock(k, data, state.targets))}
+                    />
+                  ))}
+                {tab === 'Stil' && (
+                  <StyleInspector site={site} update={update} images={images} counts={counts} />
+                )}
+                {tab === 'Seiten' && <Pages {...structure} />}
+                {tab === 'Links' && <LinkPanel {...structure} add={add} show={navigate} />}
+              </div>
+            </div>
+            <button className="we-mobile btn small" onClick={() => setTools(false)}>
+              Zur Seite
+            </button>
+          </aside>
+        )}
+        <div className="we-stage">
+          <div className="we-bar">
+            {!desktop && (
+              <button className="btn small we-mobile" onClick={() => setTools(true)}>
+                Werkzeuge
+              </button>
+            )}
+            {!classic && (
+              <select
+                aria-label="Seite anzeigen"
+                disabled={busy}
+                value={hub || visible.id}
+                onChange={(e) =>
+                  e.target.value.startsWith('hub:') ? navigate(e.target.value) : select(e.target.value)
+                }
+              >
+                {hubTarget && !hub.startsWith('hub:') && <option value={hub}>{hubTarget.title}</option>}
+                {display.site.pages.map((p) => (
+                  <option value={p.id} key={p.id}>
+                    {p.name || 'Ohne Namen'}
+                  </option>
+                ))}
+                {display.targets
+                  .filter((d) => d.key.startsWith('hub:') && !['hub:links', 'hub:message'].includes(d.key))
+                  .map((d) => (
+                    <option key={d.key} value={d.key}>
+                      {d.title}
+                    </option>
+                  ))}
+              </select>
+            )}
+            <span className="we-fill we-address">
+              {hostOf(home)}
+              {classic ? '' : '/' + (hubTarget ? hubTarget.path.slice(1) : visible.slug)}
+            </span>
+            {preview ? (
+              <select
+                value={as}
+                disabled={busy}
+                aria-label="Vorschau als"
+                onChange={(e) => previewAs(e.target.value)}
+              >
+                <option value="visitor">Als Gast</option>
+                <option value="follower">Als Follower</option>
+                {data.tiers
+                  .filter((t) => t.status !== 'archived')
+                  .map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+              </select>
+            ) : (
+              <button
+                className="btn small"
+                onClick={() => {
+                  compare(!classic);
+                  setTrail([]);
+                }}
+              >
+                {classic ? 'Zum Entwurf' : 'Vergleichen'}
+              </button>
+            )}
+            <Tool icon="device" title="Desktop" run={() => setMobile(false)} pressed={!mobile} />
+            <Tool icon="phone" title="Mobil" run={() => setMobile(true)} pressed={mobile} />
+            {creator.status === 'published' && (
+              <a
+                className="icon-btn"
+                title="Öffentliche Seite öffnen"
+                href={home}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Icon name="external" size={16} />
+              </a>
+            )}
+          </div>
+          <div className="we-canvas">
+            <div
+              className={'we-viewport' + (mobile ? ' we-phone' : '')}
+              style={classic ? undefined : pageLook(previewPage.theme).style}
+              ref={viewport}
+              aria-busy={busy}
+              inert={busy}
+            >
+              {classic ? (
+                <div inert>
+                  <Site {...settings} page={original} posts={posts} collections={[]} />
+                </div>
+              ) : (
+                <WebsiteFrame {...display} home={home} navigate={navigate} resolve={viewDestination}>
+                  {hubTarget && (
+                    <button className="we-back" type="button" onClick={goBack}>
+                      <Icon name="back" size={16} /> Zurück zu „{previous?.title ?? visible.name}“
+                    </button>
+                  )}
+                  {hubTarget && currentStep ? (
+                    <DestinationPreview
+                      key={hub + ':' + previewRole}
+                      target={hubTarget}
+                      tag={currentStep.tag}
+                      search={currentStep.search}
+                      onSearch={(search) => setTrail([...trail.slice(0, -1), { ...currentStep, search }])}
+                      original={original}
+                      display={display}
+                      role={previewRole}
+                      navigate={navigate}
+                      resolve={viewDestination}
+                      offers={offers}
+                    />
+                  ) : (
+                    <div className="ow-blocks">
+                      <Blocks
+                        {...display}
+                        page={visible}
+                        home={home}
+                        navigate={navigate}
+                        resolve={viewDestination}
+                        edit={preview ? undefined : inspect}
+                        selected={preview ? undefined : focus}
+                        offers={offers}
+                      />
+                      {visible.id === 'home' && hasExtras && (
+                        <div
+                          className="we-extras"
+                          onClick={(event) => {
+                            if ((event.target as Element).closest('a')) event.preventDefault();
+                          }}
+                        >
+                          <Site
+                            {...settings}
+                            links={{ ...NOWHERE, home, website: viewDestination }}
+                            page={previewPage}
+                            posts={posts}
+                            collections={[]}
+                            episodes={episodes}
+                            football={football}
+                            extrasOnly
+                          />
+                        </div>
+                      )}
+                      {!visible.blocks.some((b) => b.visible) && !preview && (
+                        <button className="btn we-empty" onClick={() => switchTab('Aufbau')}>
+                          + Ersten Abschnitt hinzufügen
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </WebsiteFrame>
+              )}
+            </div>
+          </div>
+          <div className="we-hint">
+            {classic
+              ? 'Bisherige klassische Seite · Ansicht als Gast'
+              : preview
+                ? 'Vorschau · Hier kannst du Inhalte ansehen. Käufe und Nachrichten sind deaktiviert.'
+                : state.live
+                  ? 'Individuelle Website aktiv. Änderungen erscheinen erst nach der Veröffentlichung.'
+                  : 'Deine klassische Seite bleibt bis zur Veröffentlichung unverändert.'}
+          </div>
+        </div>
+      </div>
+      {modal?.kind === 'target' && (
+        <DestinationDialog
+          picker={picker}
+          group={modal.group}
+          on={(d) => {
+            modal.done(d);
+            show(undefined);
+          }}
+          close={close}
+        />
+      )}
+      {modal?.kind === 'picture' && (
+        <Library
+          allowSvg={modal.allowSvg}
+          images={state.images}
+          on={(id) => {
+            modal.done(id);
+            setState({ ...state, images: [...new Set([id, ...state.images])] });
+            close();
+          }}
+          close={close}
+        />
+      )}
+      {modal?.kind === 'versions' && (
+        <Dialog title="Versionen & klassische Seite" onClose={close}>
+          <p>Öffentlich aktiv · {name(state.live)}</p>
+          {state.live && (
+            <button className="btn" onClick={() => show({ kind: 'revert' })}>
+              Zur klassischen Seite wechseln
+            </button>
+          )}
+          <button className="btn" onClick={() => load(profile)}>
+            Klassische Seite als Entwurf übernehmen
+          </button>
+          {(state.draft || dirty) && (
+            <button className="btn" onClick={() => show({ kind: 'discard' })}>
+              Entwurf verwerfen
+            </button>
+          )}
+          {state.history.length > 0 && (
+            <>
+              <h3>Frühere Versionen</h3>
+              <p>Eine Version wird zuerst als Entwurf geöffnet.</p>
+            </>
+          )}
+          {state.history.map((v, i) => (
+            <button key={i} className="we-pick" onClick={() => load(v.site ?? profile)}>
+              {name(v.site)} · {new Date(v.date).toLocaleString('de-CH')}
+            </button>
+          ))}
+          <button className="btn" onClick={close}>
+            Schliessen
+          </button>
+        </Dialog>
+      )}
+      {modal && ['publish', 'revert', 'discard'].includes(modal.kind) && (
+        <Dialog
+          title={
+            modal.kind === 'revert'
+              ? 'Klassische Seite wieder anzeigen?'
+              : modal.kind === 'discard'
+                ? 'Entwurf verwerfen?'
+                : 'Website veröffentlichen?'
+          }
+          onClose={close}
+        >
+          <p>
+            {modal.kind === 'revert'
+              ? 'Dein klassischer Aufbau wird sofort wieder sichtbar. Die individuelle Website bleibt im Versionsverlauf. Gesicherte Entwürfe bleiben erhalten. Ungesicherte Änderungen gehen verloren.'
+              : modal.kind === 'discard'
+                ? 'Der gespeicherte Entwurf und lokale Änderungen werden entfernt. Deine öffentliche Seite bleibt gleich.'
+                : 'Die neue Website wird auf ' +
+                  hostOf(home) +
+                  ' sichtbar. Dein bisheriger Aufbau bleibt erhalten. Du kannst unter „Versionen“ zurückwechseln.'}
+          </p>
+          {issue && <p role="alert">{issue}</p>}
+          {issueText}
+          <div className="we-row">
+            <button className="btn" disabled={busy} onClick={close}>
+              Abbrechen
+            </button>
+            <button
+              className="btn primary"
+              disabled={!!issue || busy}
+              onClick={() =>
+                modal.kind === 'discard' ? patch('discard') : publish(modal.kind === 'publish' ? site : null)
+              }
+            >
+              {modal.kind === 'revert'
+                ? 'Zurückwechseln'
+                : modal.kind === 'discard'
+                  ? 'Verwerfen'
+                  : 'Jetzt veröffentlichen'}
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </Shell>
+  );
+}

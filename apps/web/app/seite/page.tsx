@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const start = auszahlung ? 'payout_account' : typeof aufgabe === 'string' ? aufgabe : undefined;
   return (
     <AreaProvider data={data} start={start}>
-      <PageEditor wishlist={wishes} visible={visible ?? []} />
+      <PageEditor websiteActive={!!preview?.website} wishlist={wishes} visible={visible ?? []} />
     </AreaProvider>
   );
 }

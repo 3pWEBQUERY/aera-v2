@@ -227,14 +227,30 @@ export function FeedActions({
             type="button"
             className="post-control"
             aria-pressed={liked}
-            aria-disabled={pending !== null}
+            disabled={preview}
+            aria-disabled={preview || pending !== null}
             onClick={preview ? undefined : () => toggle(HEART)}
           >
             {heart}
           </button>
         )}
         {post.comments !== null && (post.open || post.comments > 0) && (
-          <a className="post-control" href={list ? '#kommentare' : href && `${href}#kommentare`}>
+          <a
+            className="post-control"
+            href={list ? '#kommentare' : href && `${href}#kommentare`}
+            onClick={
+              preview && list
+                ? (e) => {
+                    e.preventDefault();
+                    const title = e.currentTarget
+                      .closest('.article')
+                      ?.querySelector<HTMLElement>('#kommentare');
+                    title?.focus({ preventScroll: true });
+                    title?.scrollIntoView({ block: 'center' });
+                  }
+                : undefined
+            }
+          >
             <Icon name="comment" size={20} />
             <span aria-hidden="true">{number(post.comments)}</span>
             <span className="vh">{messages.comments.title(post.comments)}</span>
@@ -244,6 +260,7 @@ export function FeedActions({
           type="button"
           className="post-control post-recommend"
           aria-label={t.recommend}
+          disabled={preview}
           aria-haspopup="dialog"
           ref={trigger}
           onClick={preview || !href ? undefined : () => setRecommend(new URL(href, location.href).href)}
@@ -254,6 +271,7 @@ export function FeedActions({
           type="button"
           className="post-control"
           aria-label={t.share}
+          disabled={preview}
           onClick={preview ? undefined : share}
         >
           <Icon name="share" size={20} />
@@ -287,7 +305,7 @@ export function FeedActions({
           {reactionError || error}
         </span>
       </div>
-      {list && (
+      {list && !preview && (
         <div className="post-extras">
           <Menu
             className="btn small"

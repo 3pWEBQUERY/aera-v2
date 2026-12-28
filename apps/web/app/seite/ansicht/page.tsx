@@ -1,3 +1,4 @@
+import { websiteTheme } from '@/lib/color';
 import { isLocale } from '@aera/core/translation';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -19,6 +20,7 @@ import { filterQuery, postOrder, readFilter } from '@/lib/site';
 import type {
   BundleView,
   Collection,
+  CommentPage,
   Page as ApiPage,
   PostView,
   ProductView,
@@ -79,7 +81,25 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     );
     return `/seite/ansicht?${params}`;
   };
+  const slug = typeof search.seite === 'string' ? search.seite : '';
   const links: SiteLinks = {
+    website: (d) => {
+      const url = new URL(d.path, page.url);
+      const route = url.pathname.slice(1);
+      if (
+        d.key.startsWith('tier:') ||
+        d.key.startsWith('page:') ||
+        d.key.startsWith('anchor:') ||
+        ['hub:club', 'hub:shop', 'hub:posts', 'hub:courses'].includes(d.key)
+      )
+        return href({ seite: route }) + url.hash;
+      if (d.key.startsWith('collection:'))
+        return href({ sammlung: url.searchParams.get('sammlung') ?? undefined });
+      const [key, value] = route.split('/');
+      if (key && ['beitrag', 'produkt', 'kurs'].includes(key)) return href({ [key]: value });
+      if (d.key === 'hub:message') return href({});
+      return url.href;
+    },
     home: href({}),
     post: (slug) => href({ beitrag: slug }),
     product: (slug) => href({ produkt: slug }),
@@ -95,10 +115,16 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     call: null,
     group: null,
     signIn: () => null,
-    older: posts.next_cursor && href({ ...chosen, cursor: posts.next_cursor }),
+    older:
+      posts.next_cursor &&
+      href({ ...chosen, ...(page.website && !chosen && { seite: 'beitraege' }), cursor: posts.next_cursor }),
   };
   const post = beitrag ? posts.items[0] : undefined;
   if (beitrag && !post) notFound();
+  const comments =
+    post?.has_access && post.comments_enabled && page.website?.site.article?.forum !== false
+      ? await serverApi<CommentPage>(`/posts/${post.id}/comments?${query}`, 'null')
+      : null;
   const keep =
     typeof beitrag === 'string'
       ? { beitrag }
@@ -108,9 +134,9 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           ? { bundle: paket }
           : typeof kurs === 'string'
             ? { kurs }
-            : { ...chosen };
+            : { ...chosen, seite: slug };
   const roles = ['visitor', 'follower', ...data.tiers.map((x) => x.id)];
-  const shared = { page, t, locale, links, preview: true };
+  const shared = { page: websiteTheme(page), t, locale, links, preview: true };
   return (
     <AreaProvider data={data}>
       <FanView
@@ -123,7 +149,13 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         }}
       >
         {post ? (
-          <SitePost post={post} collections={collections} {...shared} />
+          <SitePost
+            post={post}
+            collections={collections}
+            comments={comments}
+            previewQuery={query}
+            {...shared}
+          />
         ) : product ? (
           <SiteProduct product={product} {...shared} />
         ) : bundle ? (
@@ -133,7 +165,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         ) : chosen ? (
           <SiteList posts={posts.items} filter={chosen} collection={collection} {...shared} />
         ) : (
-          <Site posts={posts.items} collections={collections} {...shared} />
+          <Site websiteSlug={slug} posts={posts.items} collections={collections} {...shared} />
         )}
       </FanView>
     </AreaProvider>

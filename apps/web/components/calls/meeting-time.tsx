@@ -8,5 +8,10 @@ export function MeetingTime({ at }: { at: string }) {
   const locale = useLocale();
   const [zone, setZone] = useState('Europe/Zurich');
   useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Zurich'), []);
-  return <time dateTime={at}>{meetingTime(at, zone, locale)}</time>;
+  // WebKit und Node setzen selbst bei gleicher Zeitzone andere Satzzeichen beim Wochentag.
+  return (
+    <time dateTime={at} suppressHydrationWarning>
+      {meetingTime(at, zone, locale)}
+    </time>
+  );
 }

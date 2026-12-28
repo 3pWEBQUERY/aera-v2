@@ -5,6 +5,8 @@ import { imagePath } from '@/lib/images';
 import type { Page } from '@/lib/types';
 import type { ThreadPeriod, ThreadSort } from '@aera/core/forum';
 import { Icon } from '../icons';
+import { ContentList } from '../website/content';
+import { SliderHeading } from '../website/slider';
 import { ForumGate } from './gate';
 import { Author, ForumBack, ForumFrame, ForumSearch, Threads, Time, type ForumShared } from './parts';
 import { ForumSymbol } from './symbol';
@@ -73,18 +75,20 @@ export function ForumOverview({ forums, ...shared }: ForumShared & { forums: For
     <ForumFrame {...shared} path="/forum">
       <div className="forum-heading">
         <ForumBack href={links.home} label={t.site.back} />
-        <h1>{f.of(page.creator.name)}</h1>
+        <SliderHeading>
+          <h1>{f.of(page.creator.name)}</h1>
+        </SliderHeading>
       </div>
       <BanNote viewer={forums.viewer} t={t} locale={locale} />
       <Tools viewer={forums.viewer} links={links} t={t} />
       {forums.items.length ? (
         <>
           <ForumSearch t={t} />
-          <ul className="forums">
+          <ContentList as="ul" className="forums" label={f.title} layout={page.website?.site.hubs?.forum}>
             {forums.items.map((forum) => (
               <ForumCard key={forum.id} forum={forum} {...shared} />
             ))}
-          </ul>
+          </ContentList>
         </>
       ) : (
         <p className="sub">{f.none}</p>
@@ -117,11 +121,20 @@ export function ForumFound({
       path={path}
       trail={[{ label: f.title, href: links.forum! }, ...(forum ? [{ label: forum.name, href: base }] : [])]}
     >
-      <h1>{query ? t.site.results(query) : f.savedThreads}</h1>
+      <SliderHeading>
+        <h1>{query ? t.site.results(query) : f.savedThreads}</h1>
+      </SliderHeading>
       <Tools viewer={viewer} links={links} t={t} saved={!query} />
       <ForumSearch t={t} value={query} />
       {found.items.length ? (
-        <Threads threads={found.items} showForum={!forum} links={links} t={t} locale={locale} />
+        <Threads
+          threads={found.items}
+          layout={shared.page.website?.site.hubs?.forum}
+          showForum={!forum}
+          links={links}
+          t={t}
+          locale={locale}
+        />
       ) : (
         <p className="sub">{query ? f.noHits : f.savedNone}</p>
       )}
@@ -254,14 +267,16 @@ export function ForumBoard({
       <div className="forum-board">
         <header className="forum-intro">
           <div>
-            <h1>
-              {forum.icon && (
-                <span className="forum-title-symbol" aria-hidden="true">
-                  <ForumSymbol value={forum.icon} size={28} />{' '}
-                </span>
-              )}
-              {forum.name}
-            </h1>
+            <SliderHeading>
+              <h1>
+                {forum.icon && (
+                  <span className="forum-title-symbol" aria-hidden="true">
+                    <ForumSymbol value={forum.icon} size={28} />{' '}
+                  </span>
+                )}
+                {forum.name}
+              </h1>
+            </SliderHeading>
             {forum.description && <p className="cp-text">{forum.description}</p>}
           </div>
           {(wiki || alerts || create) && (
@@ -338,6 +353,7 @@ export function ForumBoard({
             {threads.items.length ? (
               <Threads
                 threads={threads.items.map((thread) => ({ thread }))}
+                layout={shared.page.website?.site.hubs?.forum}
                 links={links}
                 t={t}
                 locale={locale}

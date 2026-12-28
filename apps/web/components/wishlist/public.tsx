@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { WISH_MIN, wishFee, wishFits, wishTotal } from '@aera/core/goals';
+import type { ContentLayout } from '@aera/core/website';
 import { api, ApiError } from '@/lib/api';
 import { imagePath } from '@/lib/images';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
@@ -9,6 +10,7 @@ import { useCheckout } from '../checkout/context';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
+import { ContentList } from '../website/content';
 import s from './wishlist.module.css';
 
 export function WishImage({ wish }: { wish: Wish }) {
@@ -183,11 +185,13 @@ export function PublicWishlist({
   creatorId,
   url,
   preview,
+  layout,
 }: {
   list: Wishlist;
   creatorId: string;
   url: string;
   preview?: boolean;
+  layout?: ContentLayout;
 }) {
   const { wishes: t, goals } = useMessages();
   const [birthday, setBirthday] = useState(false);
@@ -217,7 +221,12 @@ export function PublicWishlist({
         )}
         <small>{list.mode === 'test' ? t.test : t.off}</small>
       </div>
-      <div className={s.cards}>
+      <ContentList
+        className={s.cards}
+        label={t.title}
+        layout={layout}
+        key={layout?.view === 'slider' && birthday ? 'birthday' : 'all'}
+      >
         {list.items
           .filter((w) => !birthday || w.birthday)
           .map((w) => {
@@ -287,7 +296,7 @@ export function PublicWishlist({
               </article>
             );
           })}
-      </div>
+      </ContentList>
       {active === 'suggest' ? (
         <Suggest creatorId={creatorId} close={() => setActive(null)} />
       ) : (

@@ -28,6 +28,7 @@ import { footballRoutes } from './routes/football';
 import { forumRoutes } from './routes/forums';
 import { forumThreadRoutes } from './routes/forum-threads';
 import { forumWikiRoutes } from './routes/forum-wiki';
+import { websiteRoutes } from './routes/website';
 import { creatorRoutes } from './routes/creator';
 import { certificateRoutes, domainRoutes } from './routes/domains';
 import { downloadRoutes } from './routes/downloads';
@@ -166,6 +167,7 @@ export async function buildApp(ctx: Context) {
       mediaRoutes,
       downloadRoutes,
       creatorRoutes,
+      websiteRoutes,
       planRoutes,
       linkPageRoutes,
       linkBookingRoutes,

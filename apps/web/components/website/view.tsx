@@ -1,0 +1,400 @@
+import { webAddress } from '@aera/core/page';
+import { contrast, textOn } from '@aera/core/theme';
+import {
+  entriesFor,
+  feeds,
+  localTargets,
+  sectionKey,
+  sectionName,
+  type Website,
+  type WebPage,
+  type Destination,
+  type SiteLink,
+} from '@aera/core/website';
+import type { CSSProperties, MouseEvent, ReactNode } from 'react';
+import { mediaPath } from '@/lib/images';
+import { ContentList, WebsiteOffersList, type WebsiteOffers } from './content';
+import { SliderHeading, SliderSection } from './slider';
+
+const fontCss = {
+  news: '"Newsreader Variable",Georgia,serif',
+  grotesk: '"Space Grotesk Variable",Arial,sans-serif',
+  sans: 'var(--platform-font)',
+  archivo: '"Archivo Variable",Arial,sans-serif',
+};
+const styleVars = (t: Website['style']) =>
+  ({
+    '--eyebrow': contrast(t.color, t.bg) >= 4.5 ? t.color : t.ink,
+    '--brand-bg': t.color,
+    '--brand-fg': textOn(t.color),
+    '--body-ink': t.ink,
+    '--body-bg': t.bg,
+    '--bodytype': fontCss[t.bodyFont || 'sans'],
+    '--body-scale': (t.size ?? 100) / 100,
+    '--heading-scale': (t.scale ?? 100) / 100,
+    '--inset': (t.inset ?? 5) + 'cqi',
+    '--paper': t.bg,
+    '--ink': t.ink,
+    '--cta': t.color,
+    '--on': textOn(t.color),
+    '--display': fontCss[t.font],
+    '--round': t.r + 'px',
+    '--space': t.gap + 'px',
+    '--weight': t.font === 'news' ? 440 : t.font === 'archivo' ? 800 : 600,
+    '--pop': t.font === 'archivo' ? 1.04 : 1,
+  }) as CSSProperties;
+
+export function hrefFor(d: Destination, home: string, message?: string | null) {
+  return d.key === 'hub:message' ? message || d.path : home.replace(/\/$/, '') + d.path;
+}
+export const inEditor = (key: string) =>
+  /^(page|anchor|hub|post|collection|board|thread|room|product|course|tier):/.test(key);
+
+/** Normale Klicks bleiben in der Vorschau. Der echte Link bleibt z. B. für Cmd + Klick erhalten. */
+export function previewLink(key: string, navigate?: (key: string) => void) {
+  if (key.startsWith('url:') || (navigate && !inEditor(key)))
+    return { target: '_blank', rel: 'noopener noreferrer' };
+  if (!navigate) return {};
+  return {
+    'data-preview-key': key,
+    onClick: (e: MouseEvent<HTMLAnchorElement>) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      const menu = e.currentTarget.closest('details');
+      if (menu) menu.open = false;
+      navigate(key);
+    },
+  };
+}
+type Settings = {
+  site: Website;
+  targets: Destination[];
+  home: string;
+  resolve?: (d: Destination) => string;
+  message?: string | null;
+  navigate?: (key: string) => void;
+};
+function linksFor({ site, home, targets, message, navigate, resolve }: Settings) {
+  const destinations = [...localTargets(site), ...targets];
+  const index = new Map(destinations.map((d) => [d.key, d]));
+  return (key: string | undefined, label: ReactNode, className?: string, id?: string) => {
+    if (!key || !label) return null;
+    const external = key.startsWith('url:') ? webAddress(key.slice(4)) : null;
+    // Auch eingefügte Adressen können auf Inhalte der eigenen Creator-Seite zeigen.
+    const d = external?.startsWith(home.replace(/\/$/, '') + '/')
+      ? destinations.find((item) => inEditor(item.key) && hrefFor(item, home) === external)
+      : index.get(key);
+    const href = d ? (resolve?.(d) ?? hrefFor(d, home, message)) : external;
+    if (!href) return null;
+    return (
+      <a key={id ?? key} href={href} className={className} {...previewLink(d?.key ?? key, navigate)}>
+        {label}
+      </a>
+    );
+  };
+}
+
+/** Das Bild bestimmt auch beim Einfärben die Grösse. Seine Transparenz dient als Maske. */
+export function WebsiteLogo({ id, color, thumbnail }: { id: string; color?: string; thumbnail?: boolean }) {
+  const src = mediaPath(id, thumbnail ? 'thumbnail' : 'display');
+  return (
+    <span
+      className="ow-logo"
+      aria-hidden="true"
+      style={color ? { backgroundColor: color, maskImage: `url("${src}")` } : undefined}
+    >
+      <img src={src} alt="" style={color ? { opacity: 0 } : undefined} />
+    </span>
+  );
+}
+
+export function WebsiteFrame({
+  children,
+  account,
+  ...settings
+}: Settings & { children: ReactNode; account?: ReactNode }) {
+  const { site } = settings;
+  const a = linksFor(settings);
+  const links = (list: SiteLink[]) =>
+    list
+      .filter((l) => !l.hidden)
+      .map((l) => a(l.target, l.label, undefined, l.id))
+      .filter(Boolean);
+  const nav = links(site.nav);
+  const foot = links(site.foot);
+  return (
+    <div className="ov-page" style={styleVars(site.style)}>
+      <div
+        data-template={site.type}
+        className={[
+          'website',
+          site.sticky ? 'stickyhead' : '',
+          'head-' + site.menuStyle,
+          'btn-' + site.style.buttons,
+        ].join(' ')}
+      >
+        <header className="ow-head">
+          {a(
+            'page:home',
+            <>
+              {site.logo && <WebsiteLogo id={site.logo} color={site.logoColor} />}
+              {site.brand}
+            </>,
+            'word',
+          )}
+          {nav.length > 0 && (
+            <>
+              <nav className="ow-nav" aria-label="Website">
+                {nav}
+              </nav>
+              <details className="ow-menu">
+                <summary>Menü</summary>
+                <nav aria-label="Website">{nav}</nav>
+              </details>
+            </>
+          )}
+          {account}
+        </header>
+        {children}
+        {(site.footerText || foot.length > 0) && (
+          <div className="ow-foot">
+            <span>{site.footerText}</span>
+            {foot.length > 0 && <nav aria-label="Weitere Links">{foot}</nav>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function Blocks({
+  page,
+  edit,
+  selected,
+  offers,
+  ...settings
+}: Settings & { page: WebPage; edit?: (id: string) => void; selected?: string; offers?: WebsiteOffers }) {
+  const { targets } = settings;
+  const a = linksFor(settings);
+  const legacy =
+    page.id === 'home'
+      ? ['header', 'about', 'posts', 'offers', 'shop', 'courses', 'events', 'faq'].map((kind) => {
+          if (page.blocks.some((b) => b.visible && sectionKey(b) === kind)) return null;
+          const other = settings.site.pages
+            .slice(1)
+            .find((p) => p.blocks.some((b) => b.visible && sectionKey(b) === kind));
+          const moved = other?.blocks.find((b) => b.visible && sectionKey(b) === kind);
+          const hub = targets.find((d) => d.key === 'hub:' + (kind === 'offers' ? 'club' : kind));
+          const key = moved && other ? 'anchor:' + other.id + ':' + moved.id : hub?.key;
+          return key ? (
+            <div className="ow-jump" id={'abschnitt-' + kind} key={kind}>
+              {a(key, (moved?.title || hub?.title || other?.name) + ' →')}
+            </div>
+          ) : null;
+        })
+      : null;
+  return (
+    <>
+      {legacy}
+      {page.blocks
+        .filter((b) => b.visible)
+        .map((b) => {
+          const hero = b.kind === 'hero';
+          const data = b.kind === 'club' ? [] : entriesFor(b, targets);
+          const inlineList = b.kind === 'links' || b.kind === 'events' || b.kind === 'faq';
+          const renderCards = (children: ReactNode[]) => {
+            if (!children.length) return null;
+            if (inlineList && (!b.view || b.view === 'list')) {
+              return b.kind === 'links' ? <div className="ow-list">{children}</div> : children;
+            }
+            return (
+              <ContentList
+                layout={{ ...b, view: b.view ?? 'grid' }}
+                label={b.title}
+                className={inlineList ? 'ow-entries' : undefined}
+              >
+                {children}
+              </ContentList>
+            );
+          };
+          const hub = feeds[b.kind] ? 'hub:' + (b.kind === 'rooms' ? 'chat' : b.kind) : undefined;
+          const area = hub && targets.find((t) => t.key === hub);
+          const areaLink = area && a(area.key, area.title + ' ansehen →', 'ow-all');
+          const clubOffers = b.kind === 'club' && offers;
+          const photo = b.img && (
+            <img
+              className={hero ? 'hero-photo' : undefined}
+              style={{ objectPosition: '50% ' + (b.focal ?? 50) + '%' }}
+              src={mediaPath(b.img)}
+              alt={b.alt ?? ''}
+            />
+          );
+          const actions = (b.button || b.second) && (
+            <div className="hero-actions">
+              {a(b.target, b.button, 'action')}
+              {a(b.secondTarget, b.second, 'action subtle', 'second')}
+            </div>
+          );
+          const vars = {
+            '--space': b.pad && b.pad + 'px',
+            ...(b.tone === 'custom' && {
+              '--paper': b.background,
+              '--ink': b.foreground,
+              '--eyebrow': b.foreground,
+            }),
+          } as CSSProperties;
+          const section = (
+            <section
+              key={b.id}
+              id={sectionName(page, b)}
+              data-block={b.id}
+              style={vars}
+              className={[
+                'site-block',
+                hero ? '' : 'ow-section',
+                'tone-' + b.tone,
+                'align-' + b.align,
+                edit ? 'editable' : '',
+                b.id === selected ? 'selected' : '',
+              ].join(' ')}
+              {...(edit && {
+                onClick: (e) => {
+                  if (!(e.target as HTMLElement).closest('a,details,button')) edit(b.id);
+                },
+              })}
+            >
+              {edit && (
+                <button className="edit-chip" onClick={() => edit(b.id)}>
+                  Bearbeiten
+                </button>
+              )}
+              {hero ? (
+                <div className={'hero ' + (b.arrange ?? 'right')}>
+                  {b.arrange === 'wall' &&
+                    b.gallery
+                      ?.slice(0, 2)
+                      .map((id, i) => (
+                        <img key={i} className={i ? 'wall-two' : 'wall-one'} src={mediaPath(id)} alt="" />
+                      ))}
+                  {photo}
+                  {!photo && b.arrange !== 'plain' && (
+                    <span className="hero-photo ow-pattern" aria-hidden="true" />
+                  )}
+                  <div className="hero-content">
+                    {b.avatar && <img className="avatar" src={mediaPath(b.avatar)} alt="" />}
+                    {b.kicker && <div className="eyebrow">{b.kicker}</div>}
+                    <h1>{b.title}</h1>
+                    {b.text && <p>{b.text}</p>}
+                    {actions}
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className={'feature ' + (b.kind === 'bio' && !photo ? 'text' : b.kind) + ' image-' + b.side}
+                >
+                  {b.kind === 'bio' && photo}
+                  <div className="ow-copy">
+                    {b.kind === 'quote' ? (
+                      <blockquote>
+                        {b.text}
+                        {b.title && <cite>{b.title}</cite>}
+                      </blockquote>
+                    ) : (
+                      <>
+                        {b.title && (
+                          <SliderHeading>
+                            <h2>{b.title}</h2>
+                          </SliderHeading>
+                        )}
+                        {b.text && <p>{b.text}</p>}
+                      </>
+                    )}
+                    {b.gallery?.length && b.kind === 'series'
+                      ? renderCards(
+                          b.gallery.map((id, i) => (
+                            <img key={i} src={mediaPath(id)} loading="lazy" alt={b.alt ?? ''} />
+                          )),
+                        )
+                      : null}
+                    {b.kind === 'faq' &&
+                      renderCards(
+                        (b.entries ?? []).map((e, i) => (
+                          <details key={i}>
+                            <summary>{e.heading}</summary>
+                            <p>{e.body}</p>
+                          </details>
+                        )),
+                      )}
+                    {b.kind === 'events' &&
+                      renderCards(
+                        (b.entries ?? []).map((e, i) => (
+                          <div className="ow-row" key={i}>
+                            <time dateTime={e.body}>{e.body.split('-').reverse().join('.')}</time>
+                            <strong>{e.heading}</strong>
+                          </div>
+                        )),
+                      )}
+                    {b.kind === 'links' &&
+                      renderCards(
+                        (b.items ?? [])
+                          .filter((l) => !l.hidden)
+                          .map((l) =>
+                            a(
+                              l.target,
+                              <>
+                                {l.label}
+                                <span aria-hidden="true">{inEditor(l.target) ? '→' : '↗'}</span>
+                              </>,
+                              'ow-row',
+                              l.id,
+                            ),
+                          )
+                          .filter(Boolean),
+                      )}
+                    {data.length > 0 &&
+                      renderCards(
+                        data.map((d) =>
+                          a(
+                            d.key,
+                            <>
+                              {d.img && <img src={mediaPath(d.img)} loading="lazy" alt="" />}
+                              <span>
+                                {b.meta !== false && d.desc && <small>{d.desc}</small>}
+                                <strong>{d.title}</strong>
+                                {d.locked && <small>Geschützt</small>}
+                              </span>
+                              <span aria-hidden="true">{inEditor(d.key) ? '→' : '↗'}</span>
+                            </>,
+                            'ow-card',
+                          ),
+                        ),
+                      )}
+                    {!clubOffers && areaLink}
+                    {actions}
+                  </div>
+                </div>
+              )}
+              {clubOffers && (
+                <div className="ow-offers">
+                  <WebsiteOffersList
+                    offers={clubOffers}
+                    layout={b}
+                    label={b.title}
+                    preview={!!settings.navigate}
+                  />
+                  {areaLink && (
+                    <div style={{ textAlign: b.align === 'auto' ? undefined : b.align }}>{areaLink}</div>
+                  )}
+                </div>
+              )}
+            </section>
+          );
+          return b.view === 'slider' && b.sliderNav === 'title' ? (
+            <SliderSection key={b.id}>{section}</SliderSection>
+          ) : (
+            section
+          );
+        })}
+    </>
+  );
+}

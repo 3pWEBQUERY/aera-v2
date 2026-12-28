@@ -12,6 +12,10 @@
   gap: var(--gap, 12px);
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 }
+.posts-box .cp-posts > .ow-slider {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
 @container (min-width: 600px) {
   .layout-banner :is(.cp-main, .article) {
     --gap: 14px;

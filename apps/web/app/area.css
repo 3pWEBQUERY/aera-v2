@@ -785,7 +785,7 @@ html:has(dialog[open]) {
   margin-inline: auto;
   padding-inline: var(--pad);
 }
-.split {
+.sheet-body.split {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 36%);
 }
@@ -794,17 +794,17 @@ html:has(dialog[open]) {
   .sheet-body.split {
     overflow: hidden;
   }
-  .split > * {
+  .sheet-body.split > * {
     min-height: 0;
     overflow: auto;
   }
 }
-.split > :first-child {
+.sheet-body.split > :first-child {
   /* Sonst schrumpft die Ansicht als Fan auf die Höhe der Spalte und schneidet den Beitrag ab. */
   grid-auto-rows: max-content;
   padding-right: 40px;
 }
-.split > aside {
+.sheet-body.split > aside {
   padding-left: 32px;
   border-left: 1px solid var(--line);
   background: var(--canvas);
@@ -1407,7 +1407,7 @@ dialog .tile + .tile {
   min-height: calc(100dvh - 118px);
 }
 main:not(.stage) > .cpage,
-.shop > .cpage {
+.checkout-shell > .cpage {
   min-height: 100dvh;
 }
 .stage:not(.narrow) > .cpage {
@@ -1883,13 +1883,13 @@ main:not(.stage) > .cpage,
   }
 }
 @media (max-width: 860px) {
-  .split {
+  .sheet-body.split {
     display: block;
   }
-  .split > :is(:first-child, aside) {
+  .sheet-body.split > :is(:first-child, aside) {
     padding: 24px var(--pad);
   }
-  .split > aside {
+  .sheet-body.split > aside {
     border-top: 1px solid var(--line);
     border-left: 0;
   }
@@ -2121,7 +2121,7 @@ textarea.code,
   gap: 12px;
 }
 /* Kasse */
-.shop {
+.checkout-shell {
   display: contents;
 }
 .sum {
@@ -2163,7 +2163,7 @@ textarea.code,
 }
 /* Nach dem Kauf löst sich das Milchglas auf: Der Inhalt wird scharf, sobald er da ist (M-10). */
 @media (prefers-reduced-motion: no-preference) {
-  .shop[data-unlocked] .article > :is(img, .cp-text, .player, .attached) {
+  .checkout-shell[data-unlocked] .article > :is(img, .cp-text, .player, .attached) {
     animation: unveil 0.9s ease-out both;
   }
   @keyframes unveil {

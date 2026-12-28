@@ -49,6 +49,7 @@ export type StudioView =
   | 'automations'
   | 'income'
   | 'stats'
+  | 'website'
   | 'design'
   | 'postDisplay'
   | 'avatars'
@@ -103,6 +104,7 @@ const ITEMS: Record<StudioView, Item> = {
   automations: { key: 'automations', href: '/studio/automationen', icon: 'automation' },
   income: { key: 'income', href: '/studio/einnahmen', icon: 'tips' },
   stats: { key: 'stats', href: '/studio/auswertungen', icon: 'poll' },
+  website: { key: 'website', href: '/studio/website', icon: 'page' },
   design: { key: 'design', href: '/studio/design', icon: 'art' },
   postDisplay: { key: 'postDisplay', href: '/studio/beitragsansicht', icon: 'posts' },
   avatars: { key: 'avatars', href: '/studio/avatare', icon: 'smile' },
@@ -191,6 +193,7 @@ function menu({ creator, features, user, football }: AreaData): { group?: GroupK
     {
       group: 'site',
       items: [
+        ITEMS.website,
         ITEMS.design,
         on('posts') && ITEMS.postDisplay,
         ITEMS.links,
@@ -292,29 +295,33 @@ export function Shell({
   const status = user.team ? t.inTeam : t.pageStatus[creator.status];
   const de = useLocale() === 'de';
   const nameOf = (key: StudioView) =>
-    key === 'ecosystem'
+    key === 'website'
       ? de
-        ? 'Erweiterungen'
-        : 'Extensions'
-      : key === 'episodes'
-        ? heading(de)
-        : key === 'football'
-          ? fm.title
-          : key === 'tariff'
-            ? t.tariff.title
-            : key === 'promos'
-              ? promos.nav
-              : key === 'postDisplay'
-                ? postDisplay.title
-                : key === 'avatars'
-                  ? avatars.title
-                  : key === 'wishlist'
-                    ? wishes.title
-                    : key === 'goal'
-                      ? goals.section
-                      : key === 'highlights'
-                        ? highlights.title
-                        : t[key];
+        ? 'Website-Editor'
+        : 'Website editor'
+      : key === 'ecosystem'
+        ? de
+          ? 'Erweiterungen'
+          : 'Extensions'
+        : key === 'episodes'
+          ? heading(de)
+          : key === 'football'
+            ? fm.title
+            : key === 'tariff'
+              ? t.tariff.title
+              : key === 'promos'
+                ? promos.nav
+                : key === 'postDisplay'
+                  ? postDisplay.title
+                  : key === 'avatars'
+                    ? avatars.title
+                    : key === 'wishlist'
+                      ? wishes.title
+                      : key === 'goal'
+                        ? goals.section
+                        : key === 'highlights'
+                          ? highlights.title
+                          : t[key];
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   const item = (entry: Item): NavItem => ({

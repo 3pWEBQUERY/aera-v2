@@ -1,0 +1,417 @@
+import { useState } from 'react';
+import {
+  anchor,
+  validSlug,
+  type Website,
+  type Block,
+  type Kind,
+  type WebPage,
+  type Destination,
+  type EditorState,
+} from '@aera/core/website';
+import { mediaPath } from '@/lib/images';
+import { useArea } from '../area/area';
+import { Icon, type IconName } from '../icons';
+import { link, kinds, newBlock, presets, slugify, styles, uid } from './presets';
+import { Choice, Field, ListLinks, Move, Panel, Tool, type Picker } from './fields';
+
+export function Templates({
+  site,
+  state,
+  apply,
+  save,
+  load,
+  remove,
+}: {
+  site: Website;
+  state: EditorState;
+  apply: (t: Website['type']) => void;
+  save: (name: string) => void;
+  load: (site: Website) => void;
+  remove: (id: string) => void;
+}) {
+  const [name, setName] = useState('');
+  const photo = site.pages[0]?.blocks.find((b) => b.kind === 'hero')?.img ?? state.images[0];
+  return (
+    <>
+      <h3>Designvorlagen</h3>
+      <small>
+        Ein Design ordnet die Startseite neu. Eigene Texte, Unterseiten und Links bleiben im Entwurf.
+      </small>
+      <div className="we-templates">
+        {(Object.keys(presets) as (keyof typeof presets)[]).map((key) => {
+          const p = presets[key],
+            s = styles[p.style];
+          return (
+            <button key={key} aria-pressed={site.type === key} onClick={() => apply(key)}>
+              <div className={'we-mini ' + p.arrange} style={{ background: s.bg, color: s.ink }}>
+                <span>
+                  <strong style={{ fontFamily: s.font === 'news' ? 'Georgia,serif' : undefined }}>
+                    {site.brand || p.name}
+                  </strong>
+                  <i />
+                  <i />
+                  <b style={{ background: s.color }} />
+                </span>
+                {photo ? (
+                  <img src={mediaPath(photo, 'thumbnail')} alt="" />
+                ) : (
+                  <em style={{ background: s.color }} />
+                )}
+              </div>
+              <div>
+                {p.name}
+                {site.type === key && <Icon name="ok" size={14} />}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <button className="btn small" onClick={() => apply('empty')}>
+        Mit leerer Seite beginnen
+      </button>
+      <Panel title={'Eigene Vorlagen (' + state.templates.length + ')'} open>
+        {state.templates.map((t) => (
+          <div className="we-row" key={t.id}>
+            <button className="we-pick we-fill" onClick={() => load(t.site)}>
+              {t.name}
+            </button>
+            <Tool icon="trash" title="Vorlage löschen" run={() => remove(t.id)} />
+          </div>
+        ))}
+        <Field label="Name der Vorlage" max={64} value={name} on={setName} />
+        <button
+          className="btn small"
+          disabled={!name.trim() || state.templates.length >= 16}
+          onClick={() => {
+            save(name);
+            setName('');
+          }}
+        >
+          Als Vorlage speichern
+        </button>
+      </Panel>
+    </>
+  );
+}
+const subpages: Record<string, Kind[]> = {
+  'Leere Seite': [],
+  'Über mich': ['bio', 'contact'],
+  Portfolio: ['series', 'text'],
+  Lesesaal: ['posts', 'links'],
+  Community: ['forum', 'rooms'],
+  Angebote: ['shop', 'courses', 'club'],
+  Kontakt: ['contact', 'faq'],
+};
+type Structure = {
+  site: Website;
+  page: WebPage;
+  update: (v: Partial<Website>) => void;
+  change: (v: Partial<WebPage>) => void;
+  select: (id: string) => void;
+  picker: Picker;
+};
+export function Pages({ site, page, update, change, select, picker }: Structure) {
+  const { data } = useArea();
+  const [title, name] = useState('');
+  const [kind, setKind] = useState('Leere Seite');
+  const [slug, rename] = useState<string>();
+  const path = slug ?? slugify(title);
+  const allowed = (s: string, skip?: string) =>
+    validSlug(s) && !site.pages.some((p) => p.id !== skip && p.slug === s);
+  const canAdd = allowed(path) && !!title.trim() && site.pages.length < 32;
+  const add = () => {
+    const p = {
+      name: title.trim(),
+      slug: path,
+      id: uid(),
+      blocks: subpages[kind]!.map((k) => newBlock(k, data, picker.targets)),
+    };
+    update({
+      pages: [...site.pages, p],
+      nav: site.nav.length < 32 ? [...site.nav, link(p.name, 'page:' + p.id)] : site.nav,
+    });
+    name('');
+    rename(undefined);
+    select(p.id);
+  };
+  return (
+    <>
+      <h3>Deine Seiten</h3>
+      {site.pages.map((p) => (
+        <button key={p.id} className="we-pick" aria-pressed={p.id === page.id} onClick={() => select(p.id)}>
+          <Icon name="page" size={17} />
+          <span>
+            {p.name}
+            <small>/{p.slug}</small>
+          </span>
+        </button>
+      ))}
+      <Panel title="Seiteneinstellungen" open>
+        <Field label="Seitenname" value={page.name} on={(name) => change({ name })} />
+        {page.id !== 'home' && (
+          <>
+            <Rename
+              key={page.id + page.slug}
+              slug={page.slug}
+              valid={(s) => allowed(s, page.id)}
+              on={(slug) => change({ slug })}
+            />
+            <button
+              className="btn small"
+              onClick={() => {
+                if (confirm('Seite «' + page.name + '» aus dem Entwurf löschen?')) {
+                  const keep = (l: { target: string }) =>
+                    l.target !== 'page:' + page.id && !l.target.startsWith('anchor:' + page.id + ':');
+                  update({
+                    pages: site.pages.filter((p) => p.id !== page.id),
+                    nav: site.nav.filter(keep),
+                    foot: site.foot.filter(keep),
+                  });
+                  select('home');
+                }
+              }}
+            >
+              Seite entfernen
+            </button>
+          </>
+        )}
+      </Panel>
+      <Panel title="Unterseite erstellen" open>
+        <Choice
+          label="Aufbau"
+          options={Object.fromEntries(Object.keys(subpages).map((s) => [s, s]))}
+          value={kind}
+          on={(v) => {
+            setKind(v);
+            if (!title || title === kind) name(v === 'Leere Seite' ? '' : v);
+          }}
+        />
+        <Field label="Name" value={title} on={name} placeholder="Meine Projekte" />
+        <Field label="Adresse" max={60} value={path} on={rename} placeholder="meine-projekte" />
+        {path && !allowed(path) && (
+          <small role="alert">Adresse ungültig, reserviert oder schon vergeben.</small>
+        )}
+        <button className="btn small" disabled={!canAdd} onClick={add}>
+          + Unterseite erstellen
+        </button>
+      </Panel>
+    </>
+  );
+}
+function Rename({
+  slug,
+  valid,
+  on,
+}: {
+  slug: string;
+  valid: (s: string) => boolean;
+  on: (s: string) => void;
+}) {
+  const [v, set] = useState(slug);
+  return (
+    <>
+      <Field label="Adresse" value={v} on={set} max={60} />
+      {slug !== v && (
+        <>
+          {!valid(v) && <small>Diese Adresse ist nicht verfügbar.</small>}
+          <button className="btn small" disabled={!valid(v)} onClick={() => on(v)}>
+            Adresse übernehmen
+          </button>
+        </>
+      )}
+    </>
+  );
+}
+
+const hubs: Record<string, [string, IconName, string]> = {
+  posts: ['Beiträge', 'posts', 'Beiträge, Sammlungen'],
+  forum: ['Forum', 'comment', 'Foren und Diskussionen'],
+  chat: ['Chat', 'chat', 'Räume'],
+  shop: ['Shop', 'shop', 'Produkte'],
+  courses: ['Kurse', 'education', 'Kursseiten'],
+  club: ['Mitgliedschaft', 'memberships', 'Angebote'],
+  links: ['Link-Seite', 'link', 'Kurzprofil'],
+  message: ['Kontakt', 'inbox', 'Nachricht schreiben'],
+};
+export function LinkPanel({
+  site,
+  update,
+  picker,
+  add,
+  show,
+}: {
+  site: Website;
+  update: Structure['update'];
+  picker: Picker;
+  add: (b: Block) => void;
+  show: (key: string) => void;
+}) {
+  const [where, setWhere] = useState('nav');
+  const [group, setGroup] = useState('areas');
+  const { data } = useArea();
+  const insert = (d: Destination) => {
+    if (where === 'button') {
+      add({ ...newBlock('button', data, picker.targets), button: d.title, target: d.key });
+      return;
+    }
+    if (where === 'section') {
+      const k = d.key.split(':')[1]!;
+      if (d.key.startsWith('hub:') && ['posts', 'forum', 'chat', 'shop', 'courses', 'club'].includes(k)) {
+        add(newBlock(k === 'chat' ? 'rooms' : (k as Kind), data, picker.targets));
+        return;
+      }
+      add({ ...newBlock('links', data, picker.targets), items: [link(d.title, d.key)] });
+      return;
+    }
+    const key = where === 'nav' ? 'nav' : 'foot';
+    if (site[key].length >= 32) return;
+    update({ [key]: [...site[key], link(d.title, d.key)] });
+    setGroup(key);
+  };
+  return (
+    <>
+      <div className="we-chips">
+        {[
+          ['areas', 'Bereiche'],
+          ['nav', 'Menü · ' + site.nav.length],
+          ['foot', 'Fuss · ' + site.foot.length],
+        ].map(([k, t]) => (
+          <button key={k} aria-pressed={k === group} onClick={() => setGroup(k!)}>
+            {t}
+          </button>
+        ))}
+      </div>
+      {group === 'areas' ? (
+        <>
+          <h3>Ovateo verlinken</h3>
+          <small>
+            Öffne einen Bereich mit dem Auge. Mit dem Plus fügst du ihn an der gewählten Stelle ein.
+          </small>
+          <Choice
+            label="Hinzufügen als"
+            value={where}
+            on={setWhere}
+            options={{
+              nav: 'Menülink',
+              foot: 'Link in der Fusszeile',
+              button: 'Button auf dieser Seite',
+              section: 'Abschnitt auf dieser Seite',
+            }}
+          />
+          <button className="btn small primary" onClick={() => picker.pick(insert)}>
+            <Icon name="link" size={16} />
+            Einzelnes Ziel auswählen
+          </button>
+          <div className="we-areas">
+            {Object.entries(hubs).map(([id, [name, icon, hint]]) => {
+              const key = 'hub:' + id;
+              const d = picker.targets.find((d) => d.key === key);
+              return (
+                <div className="we-row" key={key}>
+                  <Icon name={icon} size={18} />
+                  <div className="we-fill">
+                    <strong>{name}</strong>
+                    <small>{d ? hint : 'Noch nicht eingerichtet'}</small>
+                  </div>
+                  {d ? (
+                    <>
+                      <Tool icon="eye" title={name + ' ansehen'} run={() => show(key)} />
+                      <Tool icon="plus" title={name + ' hinzufügen'} run={() => insert(d)} />
+                    </>
+                  ) : (
+                    <a
+                      title="Im Studio einrichten"
+                      href={id === 'forum' || id === 'chat' ? '/studio/' + id : '/studio/erweiterungen'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Icon name="settings" size={17} />
+                    </a>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <small>
+            Bei einer Verlinkung gelten die Zugriffsregeln des Originals. Neue Inhalte erscheinen automatisch
+            in den entsprechenden Abschnitten.
+          </small>
+        </>
+      ) : (
+        <>
+          <h3>{group === 'nav' ? 'Hauptmenü' : 'Fusszeile'}</h3>
+          {group === 'nav' ? (
+            <ListLinks picker={picker} list={site.nav} on={(nav) => update({ nav })} />
+          ) : (
+            <ListLinks picker={picker} list={site.foot} on={(foot) => update({ foot })} />
+          )}
+        </>
+      )}
+    </>
+  );
+}
+export function StructurePanel({
+  page,
+  change,
+  add,
+  edit,
+  site,
+  update,
+}: {
+  page: WebPage;
+  change: Structure['change'];
+  add: (k: Kind) => void;
+  edit: (id: string) => void;
+  site: Website;
+  update: Structure['update'];
+}) {
+  return (
+    <>
+      <h3>{page.name}</h3>
+      {page.blocks.map((b, i) => (
+        <div className="we-row we-section" key={b.id}>
+          <button className="we-fill" onClick={() => edit(b.id)}>
+            <strong>{b.title || kinds[b.kind]}</strong>
+            <small>
+              {kinds[b.kind]}
+              {b.level ? ' · Geschützt' : ''}
+            </small>
+          </button>
+          <Tool
+            icon="eye"
+            title={b.visible ? 'Ausblenden' : 'Einblenden'}
+            pressed={b.visible}
+            run={() =>
+              change({ blocks: page.blocks.map((v) => (v === b ? { ...b, visible: !b.visible } : v)) })
+            }
+          />
+          <Move
+            list={page.blocks}
+            i={i}
+            on={(blocks) => change({ blocks })}
+            remove={() => {
+              const key = anchor(page, b);
+              update({
+                pages: site.pages.map((p) =>
+                  p === page ? { ...page, blocks: page.blocks.filter((x) => x !== b) } : p,
+                ),
+                nav: site.nav.filter((l) => l.target !== key),
+                foot: site.foot.filter((l) => l.target !== key),
+              });
+            }}
+          />
+        </div>
+      ))}
+      <h3>Abschnitt hinzufügen</h3>
+      <div className="we-add">
+        {(Object.keys(kinds) as Kind[]).map((k) => (
+          <button key={k} disabled={page.blocks.length >= 64} onClick={() => add(k)}>
+            <Icon name="plus" size={14} />
+            {kinds[k]}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}

@@ -975,6 +975,7 @@ export interface ManagedWishlist extends Wishlist {
   }[];
 }
 export interface PublicPage {
+  website?: import('@aera/core/website').PublishedWebsite;
   wishlist?: Wishlist | null;
   member_count: number;
   post_count: number;

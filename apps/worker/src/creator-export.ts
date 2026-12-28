@@ -471,6 +471,12 @@ async function zip(source: Source, key: string) {
       t.files.courseList,
     );
 
+    const website = await db.creator_websites.findUnique({
+      where: { creator_id: creator.id },
+      select: { draft: true, live: true, history: true, aliases: true, templates: true },
+    });
+    if (website) archive.addBuffer(Buffer.from(JSON.stringify(website, null, 2)), 'website.json');
+
     // Profilbild, Titelbild, Cover und was noch in keinem Beitrag steckt.
     const rest = await db.media_assets.findMany({
       where: {

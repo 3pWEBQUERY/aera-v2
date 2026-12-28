@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { BanNote, ForumCard, Tools } from '@/components/forum/overview';
 import { ForumFrame } from '@/components/forum/parts';
+import { ContentList } from '@/components/website/content';
+import { SliderHeading } from '@/components/website/slider';
 import { forumMetadata } from '@/lib/seo';
 import { getMessages } from '@/lib/server';
 import { loadSite } from '@/lib/site';
@@ -22,15 +24,22 @@ export default async function Page({ params }: Props) {
   return (
     <ForumMain shared={shared}>
       <ForumFrame {...shared} path="/chat">
-        <h1>{t.chat.of(page.creator.name)}</h1>
+        <SliderHeading>
+          <h1>{t.chat.of(page.creator.name)}</h1>
+        </SliderHeading>
         <BanNote viewer={forums.viewer} t={t} locale={locale} />
         <Tools viewer={forums.viewer} links={links} t={t} chat />
         {forums.items.length ? (
-          <ul className="forums">
+          <ContentList
+            as="ul"
+            className="forums"
+            label={t.chat.channels}
+            layout={page.website?.site.hubs?.chat}
+          >
             {forums.items.map((forum) => (
               <ForumCard key={forum.id} forum={forum} {...shared} />
             ))}
-          </ul>
+          </ContentList>
         ) : (
           <p className="sub">{t.chat.none}</p>
         )}

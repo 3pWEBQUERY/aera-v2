@@ -30,8 +30,10 @@ import { Sheet } from './sheet';
 /** Die eigene Seite im Bearbeitungsmodus. Texte und Reihenfolge speichern sich selbst (MB-1, MB-2, MB-7). */
 export function PageEditor({
   wishlist,
+  websiteActive,
   visible,
 }: {
+  websiteActive?: boolean;
   wishlist?: ManagedWishlist | null;
   visible: SiteSection[];
 }) {
@@ -101,7 +103,7 @@ export function PageEditor({
   const settle = () => {
     void flush().catch(() => {});
   };
-  const preview = (event: { preventDefault(): void }) => {
+  const preview = (event: { preventDefault(): void }, target = FAN_PATH) => {
     event.preventDefault();
     if (opening) return;
     const before = conflicts.current;
@@ -113,7 +115,7 @@ export function PageEditor({
         return;
       }
       // Bei einer parallelen Änderung zuerst den aktuellen Stand im Editor zeigen.
-      if (before === conflicts.current) router.push(FAN_PATH);
+      if (before === conflicts.current) router.push(target);
     });
   };
   const change = (next: Section[]) => {
@@ -176,6 +178,18 @@ export function PageEditor({
       </Head>
       <main id="inhalt" className={`${look.className} editing`} style={look.style} inert={opening}>
         <h1 className="vh">{t.title}</h1>
+        {!data.user.team && (
+          <div className="we-classic">
+            <span>
+              {websiteActive
+                ? 'Deine individuelle Website ist aktiv. Hier bearbeitest du die klassische Seite.'
+                : 'Eigene Website mit Vorlagen, Unterseiten und Links gestalten'}
+            </span>
+            <button type="button" className="btn small" onClick={(e) => preview(e, '/studio/website')}>
+              Website-Editor öffnen
+            </button>
+          </div>
+        )}
         <div className="cp">
           <Hero name={name} saveImage={saveImage}>
             <PageName theme={data.theme}>

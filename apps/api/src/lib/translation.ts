@@ -1,3 +1,4 @@
+import { website } from '@aera/core/website';
 import { mapTexts, otherLocale, PAGE_LOCALES, type PageLocale } from '@aera/core/translation';
 import type { creators, DbLike } from '@aera/db';
 import { openGoal } from '@aera/db/goals';
@@ -9,7 +10,7 @@ type Group = (typeof TEXT_GROUPS)[number];
 /** Jeder Text, den Besucher auf den Seiten eines Creators lesen, einmal und in der Reihenfolge der Seite. */
 export async function pageTexts(db: DbLike, creator: creators) {
   const creator_id = creator.id;
-  const [pages, tiers, products, courses, bundles, goal] = await Promise.all([
+  const [pages, tiers, products, courses, bundles, goal, design] = await Promise.all([
     db.pages.findMany({
       where: { creator_id },
       include: { page_sections: { where: { is_visible: true }, orderBy: { position: 'asc' } } },
@@ -32,6 +33,7 @@ export async function pageTexts(db: DbLike, creator: creators) {
     }),
     db.bundles.findMany({ where: { creator_id, status: 'published' }, orderBy: { id: 'desc' } }),
     openGoal(db, creator_id),
+    db.creator_websites.findUnique({ where: { creator_id }, select: { live: true } }),
   ]);
   const found = new Map<string, Group>();
   const add = (group: Group, ...texts: (string | null)[]) => {
@@ -51,6 +53,31 @@ export async function pageTexts(db: DbLike, creator: creators) {
         return text;
       });
     add(group, page.seo_title, page.seo_description);
+  }
+  const live = website.safeParse(design?.live);
+  if (live.success) {
+    const site = live.data;
+    add(
+      'home',
+      site.footerText ?? null,
+      ...[...site.nav, ...site.foot].filter((l) => !l.hidden).map((l) => l.label),
+    );
+    for (const p of site.pages) {
+      add('home', p.name);
+      for (const b of p.blocks.filter((b) => b.visible)) {
+        add(
+          'home',
+          b.title,
+          b.text ?? null,
+          b.alt ?? null,
+          b.kicker ?? null,
+          b.button ?? null,
+          b.second ?? null,
+        );
+        for (const item of b.items ?? []) if (!item.hidden) add('home', item.label);
+        for (const entry of b.entries ?? []) add('home', entry.heading, b.kind === 'faq' ? entry.body : null);
+      }
+    }
   }
   if (goal) add('home', goal.title, goal.text);
   for (const tier of tiers) add('offers', tier.name, tier.description, tier.trial_text, ...tier.benefits);

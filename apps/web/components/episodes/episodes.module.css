@@ -392,6 +392,23 @@ fieldset.stack {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+.entries:not(:global(.list)) .entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: start;
+  padding: 14px;
+  border: 1px solid var(--hair);
+  border-radius: var(--round);
+  background: var(--stroke);
+  overflow-wrap: anywhere;
+}
+.entries:not(:global(.list)) .entry .thumb {
+  grid-column: 1 / -1;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9;
+}
 .spot {
   border-radius: 14px;
   padding: 16px;

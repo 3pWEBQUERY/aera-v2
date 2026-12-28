@@ -342,6 +342,13 @@ it('packt Beiträge mit ihren Dateien und alle Tabellen in ein Archiv', async ()
   expect(Object.keys(content)).toHaveLength(8);
 });
 
+it('sichert Entwurf, öffentlichen Stand und Vorlagen im Export des Creators', async () => {
+  const content = { draft: { brand: 'Werkstatt' }, live: null, templates: [], history: [], aliases: {} };
+  await db.creator_websites.create({ data: { creator_id: creatorId, draft: content.draft } });
+  const all = await unzip((await run('creator_full')).file);
+  expect(JSON.parse(all['website.json']!.toString())).toEqual(content);
+});
+
 it('meldet eine fehlende Datei als Fehler, statt hängen zu bleiben', async () => {
   const variant = await db.media_variants.findFirstOrThrow({ where: { kind: 'display' } });
   files.delete(variant.storage_key);

@@ -2876,6 +2876,189 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/website:
+    get:
+      operationId: getWebsite
+      tags: [Creator und Seite]
+      summary: Private Website und Vorlagen
+      x-requirements: [S-4]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Aktueller Stand
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebsiteState'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: saveWebsite
+      tags: [Creator und Seite]
+      summary: Entwurf oder eigene Vorlagen ändern
+      x-requirements: [S-4]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [revision, action], properties: {revision: {type: integer}, action: {enum: [save, template, remove, discard]}, site: {$ref: '#/components/schemas/WebsiteDocument'}, name: {type: string}, id: {type: string, format: uuid}}}
+      responses:
+        '200':
+          description: Aktueller Stand
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebsiteState'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/website/preview:
+    post:
+      operationId: previewWebsite
+      tags: [Creator und Seite]
+      summary: Entwurf als Gast, Follower oder Mitglied ansehen
+      x-requirements: [S-4]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [site, preview_as], properties: {preview_as: {enum: [visitor, follower, tier]}, tier_id: {type: string, format: uuid}, site: {$ref: '#/components/schemas/WebsiteDocument'}}}
+      responses:
+        '200':
+          description: Ansicht für die gewählte Rolle
+          content:
+            application/json:
+              schema: {type: object, required: [site, targets], properties: {site: {$ref: '#/components/schemas/WebsiteDocument'}, targets: {type: array, items: {type: object}}}}
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/website/community/{forumId}:
+    get:
+      operationId: previewWebsiteCommunity
+      tags: [Creator und Seite]
+      summary: Diskussion oder Chat im Website-Editor ohne Lesebestätigung ansehen
+      x-requirements: [S-4, C-1]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: thread_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: preview_as
+        in: query
+        schema: {enum: [visitor, follower, tier]}
+      - name: tier_id
+        in: query
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Für die gewählte Ansicht freigegebene Inhalte
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  thread: {$ref: '#/components/schemas/ForumThread'}
+                  comments: {type: array, items: {$ref: '#/components/schemas/ForumComment'}}
+                  messages: {type: array, items: {$ref: '#/components/schemas/ChatMessage'}}
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/website/publish:
+    post:
+      operationId: publishWebsite
+      x-second-factor: true
+      tags: [Creator und Seite]
+      summary: Website veröffentlichen oder auf die klassische Seite zurückwechseln
+      x-requirements: [S-4]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [revision, basis, site], properties: {revision: {type: integer}, basis: {type: string}, site: {anyOf: [{$ref: '#/components/schemas/WebsiteDocument'}, {type: 'null'}]}}}
+      responses:
+        '200':
+          description: Aktueller Stand
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebsiteState'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/creators/me/theme:
     get:
       operationId: getTheme
@@ -4906,6 +5089,14 @@ paths:
           format: uuid
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: preview_as
+        in: query
+        description: Nur der Inhaber kann sichtbare Kommentare aus Sicht einer anderen Rolle lesen. Die Vorschau enthält keine Moderationsrechte.
+        schema: {enum: [visitor, follower, tier]}
+      - name: tier_id
+        in: query
+        description: Erforderlich bei der Vorschau einer Mitgliedsstufe.
+        schema: {type: string, format: uuid}
       responses:
         '200':
           description: Erfolg
@@ -28127,9 +28318,89 @@ components:
               reserved_minor: {type: integer}
               collective: {type: boolean}
               contributors: {type: integer}
+    WebsiteSliderNav:
+      type: string
+      enum: [left, center, right, title]
+      default: center
+      description: Position der Navigation unter dem Slider oder bei title gegenüber der Überschrift.
+    WebsiteAutoplaySeconds:
+      type: integer
+      minimum: 2
+      maximum: 30
+      description: Zeit zwischen automatischen Kartenwechseln im Slider in Sekunden. Ohne Angabe bleibt die automatische Wiedergabe aus.
+    WebsiteDocument:
+      type: object
+      required: [format, type, brand, style, pages, nav, foot]
+      properties:
+        format: {const: 1}
+        type: {type: string}
+        brand: {type: string}
+        style: {type: object}
+        logo: {type: string, format: uuid}
+        logoColor: {type: string, pattern: '^#[0-9a-fA-F]{6}$'}
+        hubs:
+          type: object
+          propertyNames: {enum: [club, shop, courses, forum, chat, recommendations, wishlist, episodes, live, football]}
+          additionalProperties:
+            type: object
+            required: [view]
+            properties:
+              view: {enum: [grid, list, card, slider]}
+              cols: {type: integer, minimum: 1, maximum: 4}
+              autoplaySeconds: {$ref: '#/components/schemas/WebsiteAutoplaySeconds'}
+              sliderNav: {$ref: '#/components/schemas/WebsiteSliderNav'}
+            additionalProperties: false
+        article:
+          type: object
+          properties:
+            list: {enum: [grid, list, slider, card]}
+            cols: {type: integer, minimum: 1, maximum: 4}
+            autoplaySeconds: {$ref: '#/components/schemas/WebsiteAutoplaySeconds'}
+            sliderNav: {$ref: '#/components/schemas/WebsiteSliderNav'}
+            forum: {type: boolean, description: Kommentare unter Beiträgen anzeigen}
+            byline: {type: boolean}
+            related: {type: boolean}
+            width: {enum: [normal, narrow, full]}
+        pages:
+          type: array
+          items:
+            type: object
+            properties:
+              blocks:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    view: {enum: [grid, list, card, slider]}
+                    cols: {type: integer, minimum: 1, maximum: 4}
+                    autoplaySeconds: {$ref: '#/components/schemas/WebsiteAutoplaySeconds'}
+                    sliderNav: {$ref: '#/components/schemas/WebsiteSliderNav'}
+                    offers: {enum: [all, memberships, other]}
+        nav: {type: array, items: {type: object}}
+        foot: {type: array, items: {type: object}}
+    WebsiteState:
+      type: object
+      required: [revision]
+      properties:
+        revision: {type: integer}
+        basis: {type: string}
+        draft: {anyOf: [{$ref: '#/components/schemas/WebsiteDocument'}, {type: 'null'}]}
+        live: {anyOf: [{$ref: '#/components/schemas/WebsiteDocument'}, {type: 'null'}]}
+        history: {type: array, items: {type: object}}
+        templates: {type: array, items: {type: object}}
+        targets: {type: array, items: {type: object}}
+        images: {type: array, items: {type: string, format: uuid}}
+      additionalProperties: false
     PublicPage:
       type: object
       properties:
+        website:
+          type: object
+          required: [site, targets, aliases]
+          properties:
+            site: {$ref: '#/components/schemas/WebsiteDocument'}
+            targets: {type: array, items: {type: object}}
+            aliases: {type: object, additionalProperties: {type: string}}
         sponsoring: {type: boolean}
         creator:
           $ref: '#/components/schemas/PublicCreator'

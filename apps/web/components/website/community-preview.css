@@ -1,0 +1,51 @@
+.ov-page .we-community {
+  max-width: 860px;
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.ov-page .we-community h2 {
+  font-size: clamp(24px, 5cqi, 40px);
+}
+.we-community .we-threads {
+  width: 100%;
+}
+.we-community .we-threads:not(.ow-grid) {
+  display: grid;
+  gap: 14px;
+}
+.we-community .we-threads .ow-card {
+  height: 100%;
+  overflow-wrap: anywhere;
+}
+.we-community .we-threads.slider[tabindex] a {
+  cursor: inherit;
+}
+.we-community :is(.we-message, .we-topic) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
+  padding-block: 12px;
+}
+.we-community .we-message {
+  background: var(--stroke);
+  padding: clamp(12px, 3cqi, 20px);
+  border-radius: var(--round);
+}
+.we-community :is(header, .we-locked) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.we-community time {
+  font-size: 0.8em;
+  margin-inline-start: auto;
+}
+.we-community .we-attachment {
+  max-width: 100%;
+  max-height: 480px;
+  height: auto;
+  border-radius: var(--round);
+}

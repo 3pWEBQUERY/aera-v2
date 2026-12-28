@@ -1,0 +1,388 @@
+import { z } from 'zod';
+import { webAddress } from './page';
+import { contrast, MIN_CONTRAST } from './theme';
+export const templates = [
+  'portfolio',
+  'magazine',
+  'club',
+  'shop',
+  'community',
+  'academy',
+  'cinema',
+  'atelier',
+  'podcast',
+  'agenda',
+  'minimal',
+  'column',
+  'bioLinks',
+  'exhibition',
+  'classic',
+  'split',
+  'empty',
+] as const;
+export const layouts = [
+  'right',
+  'left',
+  'full',
+  'top',
+  'circle',
+  'inset',
+  'cinema',
+  'portrait',
+  'record',
+  'poster',
+  'plain',
+  'letter',
+  'profile',
+  'wall',
+  'banner',
+  'split',
+] as const;
+export const blockKinds = [
+  'hero',
+  'series',
+  'bio',
+  'posts',
+  'club',
+  'shop',
+  'contact',
+  'text',
+  'events',
+  'faq',
+  'forum',
+  'rooms',
+  'courses',
+  'links',
+  'button',
+  'quote',
+] as const;
+export const hubPaths = {
+  posts: 'beitraege',
+  forum: 'forum',
+  chat: 'chat',
+  shop: 'shop',
+  courses: 'kurse',
+  club: 'mitgliedschaft',
+  links: 'links',
+};
+export const reserved = new Set([
+  ...Object.values(hubPaths),
+  ...'aktion beitrag produkt bundle kurs kaufen serie vereinsheft studio seite konto anmelden abmelden start api v1 c impressum datenschutz links bibliothek vorschaubild podcastbild hilfe entdecken folgen nachricht registrieren sponsoring admin auth settings einladen melden passwort zahlungen anfragen calls postfach benachrichtigungen mitglied abo dashboard agb profil einstellungen sicherheit einrichten sprache willkommen checkout passkey email weiter verifizieren newsletter sitemap live stream-shop bestellungen beteiligungen e einbetten einladung einwilligung empfehlen fan-pass fm fm-obs geschenk inhaltsrichtlinie kaeufe kooperationen l leseliste mein-heft mitgliedschaften mitteilungen nutzungsbedingungen offline stream-alerts stream-freigabe stream-overlay team termin uebersicht w warteliste'.split(
+    ' ',
+  ),
+]);
+export const validSlug = (slug: string) =>
+  /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length <= 60 && !reserved.has(slug);
+const id = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/);
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const font = z.enum(['news', 'grotesk', 'sans', 'archivo']);
+const size = (min: number, max: number) => z.number().int().min(min).max(max);
+const contentView = z.enum(['grid', 'list', 'card', 'slider']);
+const displayOptions = {
+  cols: size(1, 4).optional(),
+  autoplaySeconds: size(2, 30).optional(),
+  sliderNav: z.enum(['left', 'center', 'right', 'title']).optional(),
+};
+const contentLayout = z.strictObject({ view: contentView, ...displayOptions });
+export type ContentLayout = z.infer<typeof contentLayout>;
+export const layoutSections = [
+  'club',
+  'shop',
+  'courses',
+  'forum',
+  'chat',
+  'recommendations',
+  'wishlist',
+  'episodes',
+  'live',
+  'football',
+] as const;
+export type LayoutSection = (typeof layoutSections)[number];
+const short = z.string().max(160);
+const target = z
+  .string()
+  .max(1610)
+  .refine((s) =>
+    s.startsWith('url:')
+      ? !!webAddress(s.slice(4))
+      : /^(?:hub:(?:posts|forum|chat|shop|courses|club|links|message)|page:[a-z0-9_-]+|anchor:[a-z0-9_-]+:[a-z0-9_-]+|(?:post|product|course|board|room|thread|collection|tier):[a-f0-9-]{36})$/.test(
+          s,
+        ),
+  );
+const link = z.strictObject({ id, label: short, target, hidden: z.boolean().optional() });
+const style = z.strictObject({
+  bg: color,
+  ink: color,
+  color,
+  font,
+  r: size(0, 60),
+  gap: size(8, 100),
+  bodyFont: font.optional(),
+  scale: size(65, 140).optional(),
+  size: size(80, 140).optional(),
+  inset: size(1, 15).optional(),
+  buttons: z.enum(['solid', 'outline', 'pill', 'text']).optional(),
+});
+const block = z.strictObject({
+  id,
+  kind: z.enum(blockKinds),
+  title: short,
+  visible: z.boolean(),
+  level: size(0, 2).optional(),
+  text: z.string().max(16000).optional(),
+  kicker: short.optional(),
+  img: z.uuid().optional(),
+  avatar: z.uuid().optional(),
+  alt: z.string().max(300).optional(),
+  focal: size(0, 100).optional(),
+  arrange: z.enum(layouts).optional(),
+  button: short.optional(),
+  target: target.optional(),
+  second: short.optional(),
+  secondTarget: target.optional(),
+  entries: z
+    .array(z.strictObject({ heading: z.string().max(200), body: z.string().max(2000) }))
+    .max(50)
+    .optional(),
+  gallery: z.array(z.uuid()).max(30).optional(),
+  items: z.array(link).max(32).optional(),
+  tone: z.enum(['plain', 'soft', 'accent', 'flip', 'custom']).optional(),
+  background: color.optional(),
+  foreground: color.optional(),
+  align: z.enum(['auto', 'left', 'center', 'right']).optional(),
+  pad: size(8, 100).optional(),
+  side: z.enum(['auto', 'left', 'right']).optional(),
+  ...displayOptions,
+  limit: size(1, 24).optional(),
+  view: contentView.optional(),
+  offers: z.enum(['all', 'memberships', 'other']).optional(),
+  ratio: z.enum(['portrait', 'square', 'wideimg']).optional(),
+  order: z.enum(['new', 'reverse', 'manual']).optional(),
+  filter: target.optional(),
+  chosen: z.array(target).max(24).optional(),
+  meta: z.boolean().optional(),
+});
+const unique = (items: { id: string }[]) => new Set(items.map((i) => i.id)).size === items.length;
+const page = z.strictObject({
+  id,
+  name: short,
+  slug: z.string().max(60),
+  blocks: z.array(block).max(64).refine(unique),
+});
+export const website = z
+  .strictObject({
+    format: z.literal(1),
+    type: z.enum(templates),
+    brand: short,
+    style,
+    logo: z.uuid().optional(),
+    logoColor: color.optional(),
+    sticky: z.boolean().optional(),
+    menuStyle: z.enum(['normal', 'compact', 'center']).optional(),
+    footerText: short.optional(),
+    hubs: z.partialRecord(z.enum(layoutSections), contentLayout).optional(),
+    article: z
+      .strictObject({
+        list: contentView.optional(),
+        ...displayOptions,
+        width: z.enum(['normal', 'narrow', 'full']).optional(),
+        byline: z.boolean().optional(),
+        forum: z.boolean().optional(),
+        related: z.boolean().optional(),
+      })
+      .optional(),
+    pages: z.array(page).min(1).max(32).refine(unique),
+    nav: z.array(link).max(32).refine(unique),
+    foot: z.array(link).max(32).refine(unique),
+  })
+  .refine(
+    (s) =>
+      s.pages.every((p, i) => (i === 0 ? p.id === 'home' && p.slug === '' : validSlug(p.slug))) &&
+      new Set(s.pages.map((p) => p.slug)).size === s.pages.length &&
+      s.pages.flatMap((p) => p.blocks).length <= 250 &&
+      new TextEncoder().encode(JSON.stringify(s)).byteLength <= 220000,
+  );
+export type Website = z.infer<typeof website>;
+export type Block = z.infer<typeof block>;
+export type Kind = Block['kind'];
+export type SiteLink = z.infer<typeof link>;
+export type WebPage = Website['pages'][number];
+export type Destination = {
+  key: string;
+  title: string;
+  path: string;
+  group: string;
+  img?: string;
+  desc?: string;
+  locked?: boolean;
+  parents?: string[];
+  tags?: string[];
+};
+export type PublishedWebsite = { site: Website; targets: Destination[]; aliases: Record<string, string> };
+export type Version = { date: string; site: Website | null };
+export type SavedTemplate = { id: string; name: string; site: Website };
+export type EditorState = {
+  revision: number;
+  basis: string;
+  draft: Website | null;
+  live: Website | null;
+  templates: SavedTemplate[];
+  history: Version[];
+  targets: Destination[];
+  images: string[];
+};
+export const anchor = (p: WebPage, b: Block) => 'anchor:' + p.id + ':' + b.id;
+export const sectionKey = (b: Block) =>
+  (({ club: 'offers', bio: 'about', hero: 'header' }) as Record<string, string>)[b.kind] ?? b.kind;
+export const sectionName = (p: WebPage, b: Block) =>
+  'abschnitt-' +
+  (p.id === 'home' && p.blocks.find((x) => x.visible && x.kind === b.kind)?.id === b.id
+    ? sectionKey(b)
+    : 'block-' + b.id);
+export const localTargets = (site: Website): Destination[] =>
+  site.pages.flatMap((p) => [
+    { key: 'page:' + p.id, title: p.name, path: '/' + p.slug, group: 'Seiten' },
+    ...p.blocks
+      .filter((b) => b.visible)
+      .map((b) => ({
+        key: anchor(p, b),
+        title: b.title || b.kind,
+        path: '/' + p.slug + '#' + sectionName(p, b),
+        group: 'Abschnitte',
+        desc: p.name,
+      })),
+  ]);
+export const imageIds = (site: Website) =>
+  Array.from(
+    new Set(
+      [
+        site.logo,
+        ...site.pages.flatMap((p) => p.blocks.flatMap((b) => [b.img, b.avatar, ...(b.gallery ?? [])])),
+      ].filter((s): s is string => !!s),
+    ),
+  );
+export const available = (key: string | undefined, keys: Set<string>) =>
+  !!key && (keys.has(key) || (key.startsWith('url:') && !!webAddress(key.slice(4))));
+export function publicationIssue(site: Website, targets: Destination[]) {
+  if (!site.brand.trim()) return 'Der Name der Website fehlt.';
+  if (contrast(site.style.ink, site.style.bg) < MIN_CONTRAST)
+    return 'Der Text braucht mehr Kontrast zum Hintergrund.';
+  const keys = new Set([...localTargets(site), ...targets].map((t) => t.key));
+  const valid = (l: SiteLink) => l.hidden || (l.label.trim() && available(l.target, keys));
+  const invalid = [...site.nav, ...site.foot].find((l) => !valid(l));
+  if (invalid) return 'Bitte überprüfe den Link «' + invalid.label + '» unter Links.';
+  for (const p of site.pages) {
+    if (!p.name.trim() || !p.blocks.some((b) => b.visible))
+      return 'Die Seite «' + p.name + '» braucht einen Namen und sichtbaren Inhalt.';
+    for (const b of p.blocks.filter((b) => b.visible)) {
+      const at = ' auf «' + p.name + '» im Abschnitt «' + (b.title || b.kind) + '».';
+      if (
+        (b.button && !available(b.target, keys)) ||
+        (b.second && !available(b.secondTarget, keys)) ||
+        b.items?.some((l) => !valid(l)) ||
+        (b.order === 'manual' &&
+          b.chosen?.some(
+            (v) =>
+              !keys.has(v) ||
+              !v.startsWith(feeds[b.kind] ?? '!') ||
+              (b.filter && !targets.find((t) => t.key === v)?.parents?.includes(b.filter)),
+          )) ||
+        (b.filter && !keys.has(b.filter))
+      )
+        return 'Bitte überprüfe die Linkziele' + at;
+      if (
+        (['events', 'faq'].includes(b.kind) &&
+          (!b.entries?.length ||
+            b.entries.some(
+              (e) =>
+                !e.heading.trim() ||
+                !e.body.trim() ||
+                (b.kind === 'events' && !z.iso.date().safeParse(e.body).success),
+            ))) ||
+        (['text', 'quote'].includes(b.kind) && !b.text?.trim() && !b.title.trim()) ||
+        (b.kind === 'button' && !b.button?.trim()) ||
+        (b.kind === 'links' && !b.items?.length) ||
+        (b.kind === 'series' && !b.gallery?.length) ||
+        (b.order === 'manual' && !b.chosen?.length)
+      )
+        return 'Bitte ergänze den Inhalt' + at;
+      if (
+        b.tone === 'custom' &&
+        contrast(b.background ?? site.style.bg, b.foreground ?? site.style.ink) < MIN_CONTRAST
+      )
+        return 'Bitte erhöhe den Kontrast' + at;
+    }
+  }
+  return null;
+}
+
+export const feeds: Partial<Record<Block['kind'], string>> = {
+  posts: 'post:',
+  shop: 'product:',
+  courses: 'course:',
+  forum: 'thread:',
+  rooms: 'room:',
+  club: 'tier:',
+};
+export function entriesFor(b: Block, targets: Destination[]) {
+  const prefix = feeds[b.kind];
+  if (!prefix) return [];
+  const rows = targets.filter(
+    (d) => d.key.startsWith(prefix) && (!b.filter || d.parents?.includes(b.filter)),
+  );
+  if (b.order === 'manual') return (b.chosen ?? []).flatMap((k) => rows.filter((d) => d.key === k));
+  if (b.order === 'reverse') rows.reverse();
+  return rows.slice(0, b.limit ?? 4);
+}
+
+export function references(site: Website) {
+  const keys = new Set<string>();
+  const add = (links: SiteLink[]) =>
+    links.forEach((l) => {
+      if (!l.hidden) keys.add(l.target);
+    });
+  add(site.nav);
+  add(site.foot);
+  const automatic = new Set<string>();
+  for (const page of site.pages)
+    for (const b of page.blocks) {
+      if (!b.visible) continue;
+      if (b.button && b.target) keys.add(b.target);
+      if (b.second && b.secondTarget) keys.add(b.secondTarget);
+      add(b.items ?? []);
+      if (b.filter) keys.add(b.filter);
+      const prefix = feeds[b.kind];
+      if (b.order === 'manual') b.chosen?.forEach((k) => keys.add(k));
+      else if (prefix) automatic.add(prefix);
+    }
+  return { keys, automatic };
+}
+
+// Wenn ein Abschnitt auf eine Unterseite zieht, folgen Menü, Fusszeile, Linklisten und Buttons.
+export function moveBlock(site: Website, from: WebPage, block: Block, to: WebPage): Website {
+  if (from.id === to.id || to.blocks.length >= 64 || to.blocks.some((b) => b.id === block.id)) return site;
+  const replace = (v: string) => (v === anchor(from, block) ? anchor(to, block) : v);
+  const links = (list: SiteLink[]) => list.map((l) => ({ ...l, target: replace(l.target) }));
+  return {
+    ...site,
+    nav: links(site.nav),
+    foot: links(site.foot),
+    pages: site.pages.map((p) => {
+      const blocks =
+        p.id === to.id
+          ? [...p.blocks, block]
+          : p.id === from.id
+            ? p.blocks.filter((b) => b.id !== block.id)
+            : p.blocks;
+      return {
+        ...p,
+        blocks: blocks.map((b) => ({
+          ...b,
+          target: b.target && replace(b.target),
+          secondTarget: b.secondTarget && replace(b.secondTarget),
+          items: b.items && links(b.items),
+        })),
+      };
+    }),
+  };
+}

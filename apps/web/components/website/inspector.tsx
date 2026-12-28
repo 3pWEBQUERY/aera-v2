@@ -1,0 +1,683 @@
+import { layoutSections, type LayoutSection, type Block, type Website } from '@aera/core/website';
+import { offerItems, type WebsiteOffers } from './content';
+import { contrast } from '@aera/core/theme';
+import { mediaPath } from '@/lib/images';
+import { fonts, kinds, palette, styles } from './presets';
+import {
+  Choice,
+  Field,
+  Panel,
+  Media,
+  Range,
+  Target,
+  Toggle,
+  Tool,
+  ListLinks,
+  Move,
+  type Picker,
+  type Images,
+} from './fields';
+import { entriesFor, feeds } from '@aera/core/website';
+
+const views = { grid: 'Raster (Grid)', slider: 'Slider', list: 'Liste', card: 'Grosse Karten' };
+const hubNames: Record<LayoutSection, string> = {
+  club: 'Mitgliedschaft & Angebote',
+  shop: 'Shop',
+  courses: 'Kurse',
+  forum: 'Forum',
+  chat: 'Chat',
+  recommendations: 'Empfehlungen',
+  wishlist: 'Wunschliste',
+  episodes: 'Serien',
+  live: 'Live-Kanäle',
+  football: 'Vereinshefte',
+};
+const arrangements = {
+  right: 'Bild rechts',
+  left: 'Bild links',
+  full: 'Vollbild',
+  top: 'Bild oben',
+  circle: 'Kreis',
+  inset: 'Eingerahmt',
+  cinema: 'Kino',
+  portrait: 'Porträt',
+  record: 'Schallplatte',
+  poster: 'Plakat',
+  plain: 'Nur Text',
+  letter: 'Kolumne',
+  profile: 'Profil',
+  wall: 'Ausstellung',
+  banner: 'Banner',
+  split: 'Geteilt',
+};
+type WithTools = { picker: Picker; images: Images };
+type DisplayOptions = Pick<Block, 'cols' | 'autoplaySeconds' | 'sliderNav'>;
+function Columns({
+  view,
+  cols,
+  autoplaySeconds,
+  sliderNav,
+  total,
+  on,
+}: DisplayOptions & {
+  view: Block['view'];
+  total?: number;
+  on: (options: DisplayOptions) => void;
+}) {
+  if (view !== 'grid' && view !== 'slider') return null;
+  const slider = view === 'slider';
+  const columns = cols ?? (slider ? 1 : 2);
+  return (
+    <>
+      <Range
+        label={slider ? 'Gleichzeitig sichtbar' : 'Spalten'}
+        n={columns}
+        min={1}
+        max={4}
+        on={(cols) => on({ cols })}
+      />
+      {slider && total !== undefined && total <= columns ? (
+        <>
+          <small>
+            {total < 2
+              ? 'Zum Blättern brauchst du mindestens zwei Einträge.'
+              : 'Bei voller Breite passen alle Einträge nebeneinander. Zeige weniger auf einmal, um zu blättern.'}
+          </small>
+          {total >= 2 && (
+            <button className="btn small" onClick={() => on({ cols: total - 1 })}>
+              Nur {total - 1} gleichzeitig anzeigen
+            </button>
+          )}
+        </>
+      ) : (
+        <small>
+          {slider &&
+            total !== undefined &&
+            `${total} Einträge. Ziehen, wischen oder mit den Pfeilen blättern. `}
+          Auf schmalen Bildschirmen passt sich die Spaltenzahl automatisch an.
+        </small>
+      )}
+      {slider && (
+        <Choice
+          label="Position der Slider-Navigation"
+          value={sliderNav ?? 'center'}
+          options={{ left: 'Links', center: 'Zentriert', right: 'Rechts', title: 'Gegenüber dem Titel' }}
+          on={(position) => on({ sliderNav: position })}
+        />
+      )}
+      {slider && (
+        <Toggle
+          label="Automatisch abspielen"
+          value={autoplaySeconds !== undefined}
+          on={(enabled) => on({ autoplaySeconds: enabled ? 5 : undefined })}
+        />
+      )}
+      {slider && autoplaySeconds !== undefined && (
+        <Range
+          label="Wechselintervall in Sekunden"
+          n={autoplaySeconds}
+          min={2}
+          max={30}
+          on={(seconds) => on({ autoplaySeconds: seconds })}
+        />
+      )}
+    </>
+  );
+}
+export function BlockInspector({
+  b,
+  offers,
+  update,
+  picker,
+  images,
+  back,
+  duplicate,
+  remove,
+}: {
+  b: Block;
+  offers: WebsiteOffers;
+  update: (diff: Partial<Block>) => void;
+  back: () => void;
+  duplicate: () => void;
+  remove: () => void;
+} & WithTools) {
+  const hero = b.kind === 'hero';
+  const items = b.entries ?? [];
+  const gallery = b.gallery ?? [];
+  const prefix = feeds[b.kind];
+  const plans = b.kind === 'club';
+  const availableOffers = plans ? offerItems(offers, { ...b, limit: undefined }).length : 0;
+  const staticList = ['events', 'faq', 'links'].includes(b.kind);
+  const total = plans
+    ? offerItems(offers, b).length
+    : b.kind === 'series'
+      ? gallery.length
+      : b.kind === 'links'
+        ? (b.items?.filter((l) => !l.hidden).length ?? 0)
+        : staticList
+          ? items.length
+          : entriesFor(b, picker.targets).length;
+  const source = b.kind === 'posts' ? 'collection:' : b.kind === 'forum' ? 'board:' : undefined;
+  const rows = prefix
+    ? picker.targets.filter((d) => d.key.startsWith(prefix) && (!b.filter || d.parents?.includes(b.filter)))
+    : [];
+  const chosen = b.chosen ?? [];
+  const manual = b.order === 'manual';
+  const button = (second: boolean) => {
+    const label = second ? 'second' : 'button',
+      target = second ? 'secondTarget' : 'target';
+    return (
+      <div className="we-item">
+        <Field
+          label={second ? 'Zweiter Button' : 'Buttontext'}
+          value={b[label]}
+          on={(v) => update({ [label]: v })}
+          placeholder="Optional"
+        />
+        <Target
+          value={b[target]}
+          picker={picker}
+          on={(d) => update({ [target]: d.key, [label]: b[label] || d.title })}
+        />
+        {b[target] && (
+          <button onClick={() => update({ [target]: undefined, [label]: '' })}>Button entfernen</button>
+        )}
+      </div>
+    );
+  };
+  return (
+    <>
+      <div className="we-row">
+        <Tool icon="back" title="Alle Abschnitte" run={back} />
+        <h3 className="we-fill">{kinds[b.kind]}</h3>
+        <Tool icon="copy" title="Duplizieren" run={duplicate} />
+        <Tool icon="trash" title="Löschen" run={remove} />
+      </div>
+      <Toggle label="Abschnitt anzeigen" value={b.visible} on={(visible) => update({ visible })} />
+      <Choice
+        label="Sichtbar für"
+        value={String(b.level ?? 0)}
+        options={{ 0: 'Alle', 1: 'Follower und Mitglieder', 2: 'Nur Mitglieder' }}
+        on={(v) => update({ level: Number(v) })}
+      />
+      {b.level ? (
+        <small>
+          Bilder aus der Mediathek bleiben über ihre öffentliche Adresse erreichbar. Geschützte Dateien
+          gehören in einen Beitrag.
+        </small>
+      ) : null}
+      {(b.kind === 'series' || prefix || staticList) && (
+        <>
+          {plans ? (
+            <Choice
+              label="Darstellung"
+              value={b.view ?? ''}
+              options={{ '': 'Automatisch', ...views }}
+              on={(value) => update({ view: value || undefined })}
+            />
+          ) : (
+            <Choice
+              label="Darstellung"
+              value={b.view ?? (staticList ? 'list' : 'grid')}
+              options={views}
+              on={(view) => update({ view })}
+            />
+          )}
+          {plans && (
+            <Choice
+              label="Angebote anzeigen"
+              value={manual ? 'manual' : (b.offers ?? 'all')}
+              options={{
+                all: 'Alle Angebote',
+                memberships: 'Nur Mitgliedschaften',
+                other: 'Weitere Angebote',
+                manual: 'Stufen selbst auswählen',
+              }}
+              on={(v) =>
+                update({
+                  order: v === 'manual' ? 'manual' : undefined,
+                  offers: v === 'manual' ? 'memberships' : v,
+                  ...(v === 'manual' && !b.view && { view: 'grid' }),
+                })
+              }
+            />
+          )}
+          {b.view === 'slider' && plans && !manual && (
+            <Choice
+              label="Einträge insgesamt"
+              value={String(b.limit ?? '')}
+              options={{
+                '': `Alle (${availableOffers})`,
+                ...Object.fromEntries(
+                  Array.from({ length: Math.min(24, Math.max(availableOffers, b.limit ?? 0)) }, (_, i) => [
+                    i + 1,
+                    String(i + 1),
+                  ]),
+                ),
+              }}
+              on={(value) => update({ limit: value ? Number(value) : undefined })}
+            />
+          )}
+          {b.view === 'slider' && prefix && !plans && !manual && (
+            <Range
+              label="Einträge insgesamt"
+              n={b.limit ?? 4}
+              min={1}
+              max={24}
+              on={(limit) => update({ limit })}
+            />
+          )}
+          <Columns
+            view={b.view ?? (plans ? undefined : staticList ? 'list' : 'grid')}
+            cols={b.cols}
+            autoplaySeconds={b.autoplaySeconds}
+            sliderNav={b.sliderNav}
+            total={total}
+            on={update}
+          />
+          {['series', 'posts', 'shop', 'courses'].includes(b.kind) && (
+            <Choice
+              label="Bildformat"
+              value={b.ratio ?? 'wideimg'}
+              options={{ wideimg: 'Querformat', portrait: 'Hochformat', square: 'Quadratisch' }}
+              on={(ratio) => update({ ratio })}
+            />
+          )}
+        </>
+      )}
+      {hero && (
+        <>
+          <Choice
+            label="Anordnung"
+            value={b.arrange ?? 'right'}
+            options={arrangements}
+            on={(arrange) => update({ arrange })}
+          />
+          <Field label="Überzeile" value={b.kicker} on={(kicker) => update({ kicker })} />
+        </>
+      )}
+      <Field
+        label={b.kind === 'quote' ? 'Autor oder Quelle' : 'Überschrift'}
+        value={b.title}
+        on={(title) => update({ title })}
+      />
+      <Field
+        label={b.kind === 'quote' ? 'Zitat' : 'Text'}
+        value={b.text}
+        multi
+        max={16000}
+        on={(text) => update({ text })}
+      />
+      {(hero || b.kind === 'bio') && (
+        <>
+          {hero && (
+            <Media label="Profilbild" images={images} id={b.avatar} on={(avatar) => update({ avatar })} />
+          )}
+          <Media
+            label={b.img ? 'Bild wechseln' : 'Bild auswählen'}
+            images={images}
+            id={b.img}
+            on={(img) => update({ img })}
+          />
+          {b.img && (
+            <>
+              <Field label="Alternativtext" max={300} value={b.alt} on={(alt) => update({ alt })} />
+              <Range
+                label="Bildausschnitt"
+                n={b.focal ?? 50}
+                min={0}
+                max={100}
+                on={(focal) => update({ focal })}
+              />
+            </>
+          )}
+        </>
+      )}
+      {(b.kind === 'series' || (hero && b.arrange === 'wall')) && (
+        <>
+          {gallery.map((id, i) => (
+            <div className="we-row" key={i}>
+              <img src={mediaPath(id, 'thumbnail')} alt={'Foto ' + (i + 1)} />
+              <Move list={gallery} i={i} on={(gallery) => update({ gallery })} />
+            </div>
+          ))}
+          <button
+            className="btn small"
+            disabled={gallery.length >= (hero ? 2 : 30)}
+            onClick={() => images.choose((id) => update({ gallery: [...gallery, id] }))}
+          >
+            + Foto hinzufügen
+          </button>
+        </>
+      )}
+      {(b.kind === 'faq' || b.kind === 'events') && (
+        <>
+          {items.map((entry, i) => {
+            const event = b.kind === 'events';
+            const edit = (v: Partial<typeof entry>) =>
+              update({ entries: items.map((e, j) => (i === j ? { ...e, ...v } : e)) });
+            return (
+              <div key={i} className="we-item">
+                <Field
+                  label={event ? 'Termin' : 'Frage'}
+                  max={200}
+                  value={entry.heading}
+                  on={(heading) => edit({ heading })}
+                />
+                <Field
+                  label={event ? 'Datum' : 'Antwort'}
+                  max={2000}
+                  type={event ? 'date' : 'text'}
+                  multi={!event}
+                  value={entry.body}
+                  on={(body) => edit({ body })}
+                />
+                <div className="we-row">
+                  <Move list={items} i={i} on={(entries) => update({ entries })} />
+                </div>
+              </div>
+            );
+          })}
+          <button
+            className="btn small"
+            disabled={items.length >= 50}
+            onClick={() => update({ entries: [...items, { heading: '', body: '' }] })}
+          >
+            + Eintrag hinzufügen
+          </button>
+        </>
+      )}
+      {b.kind === 'links' && (
+        <ListLinks list={b.items ?? []} on={(items) => update({ items })} picker={picker} />
+      )}
+      {prefix && (!plans || manual) && (
+        <Panel title="Inhalte auswählen" open>
+          {source && (
+            <Choice
+              label={b.kind === 'forum' ? 'Forum' : 'Sammlung'}
+              value={b.filter ?? ''}
+              options={{
+                '': 'Alle',
+                ...Object.fromEntries(
+                  picker.targets.filter((d) => d.key.startsWith(source)).map((d) => [d.key, d.title]),
+                ),
+              }}
+              on={(key) => update({ filter: key || undefined, chosen: [] })}
+            />
+          )}
+          {!plans && (
+            <Choice
+              label="Reihenfolge"
+              value={b.order ?? 'new'}
+              options={{
+                new: 'Automatisch · neueste zuerst',
+                reverse: 'Automatisch · älteste zuerst',
+                manual: 'Eigene Auswahl',
+              }}
+              on={(order) => update({ order })}
+            />
+          )}
+          {manual ? (
+            <>
+              {chosen.map((k, i) => (
+                <div className="we-row" key={k}>
+                  <span className="we-fill">{rows.find((d) => d.key === k)?.title ?? 'Nicht verfügbar'}</span>
+                  <Move list={chosen} i={i} on={(chosen) => update({ chosen })} />
+                </div>
+              ))}
+              {rows
+                .filter((d) => !chosen.includes(d.key))
+                .map((d) => (
+                  <button
+                    className="we-pick"
+                    key={d.key}
+                    disabled={chosen.length >= 24}
+                    onClick={() => update({ chosen: [...chosen, d.key] })}
+                  >
+                    + {d.title}
+                  </button>
+                ))}
+            </>
+          ) : b.view !== 'slider' ? (
+            <Range label="Anzahl" n={b.limit ?? 4} min={1} max={24} on={(limit) => update({ limit })} />
+          ) : null}
+          {!rows.length && <small>Für diese Auswahl gibt es noch keine veröffentlichten Inhalte.</small>}
+          {!plans && (
+            <Toggle label="Zusatzinformationen" value={b.meta !== false} on={(meta) => update({ meta })} />
+          )}
+        </Panel>
+      )}
+      <Panel title="Buttons & Links" open={hero || b.kind === 'button' || b.kind === 'contact'}>
+        {button(false)}
+        {button(true)}
+      </Panel>
+      <Panel title="Gestaltung">
+        <Choice
+          label="Fläche"
+          value={b.tone ?? 'plain'}
+          options={{
+            plain: 'Seitenfarbe',
+            soft: 'Abgesetzt',
+            accent: 'Akzentfarbe',
+            flip: 'Umgekehrt',
+            custom: 'Eigene Farben',
+          }}
+          on={(tone) =>
+            update({ tone, background: b.background ?? '#ffffff', foreground: b.foreground ?? '#15161b' })
+          }
+        />
+        {b.tone === 'custom' && (
+          <div className="we-row">
+            <Field
+              type="color"
+              label="Hintergrund"
+              value={b.background}
+              on={(background) => update({ background })}
+            />
+            <Field
+              type="color"
+              label="Schrift"
+              value={b.foreground}
+              on={(foreground) => update({ foreground })}
+            />
+          </div>
+        )}
+        <Choice
+          label="Ausrichtung"
+          value={b.align ?? 'auto'}
+          options={{ auto: 'Vorlage', left: 'Links', center: 'Zentriert', right: 'Rechts' }}
+          on={(align) => update({ align })}
+        />
+        {b.kind === 'bio' && (
+          <Choice
+            label="Bildposition"
+            value={b.side ?? 'auto'}
+            options={{ auto: 'Vorlage', left: 'Links', right: 'Rechts' }}
+            on={(side) => update({ side })}
+          />
+        )}
+        <Range label="Innenabstand" n={b.pad ?? 32} min={8} max={100} on={(pad) => update({ pad })} />
+        {b.pad && <button onClick={() => update({ pad: undefined })}>Seitenabstand verwenden</button>}
+      </Panel>
+    </>
+  );
+}
+
+export function StyleInspector({
+  site,
+  images,
+  counts,
+  update,
+}: {
+  site: Website;
+  images: Images;
+  counts: Partial<Record<LayoutSection | 'posts', number>>;
+  update: (v: Partial<Website>) => void;
+}) {
+  const s = site.style;
+  const style = (v: Partial<typeof s>) => update({ style: { ...s, ...v } });
+  const article = (v: Website['article']) => update({ article: { ...site.article, ...v } });
+  return (
+    <>
+      <h3>Marke & Design</h3>
+      <Field label="Website-Name" value={site.brand} on={(brand) => update({ brand })} />
+      <div className="we-item">
+        <Media
+          label="Logo"
+          images={images}
+          id={site.logo}
+          logoColor={site.logoColor}
+          allowSvg
+          on={(logo) => update({ logo, logoColor: undefined })}
+        />
+        {site.logo ? (
+          <>
+            <Toggle
+              label="Logofarbe anpassen"
+              value={!!site.logoColor}
+              on={(enabled) => update({ logoColor: enabled ? s.color : undefined })}
+            />
+            {site.logoColor && (
+              <>
+                <Field
+                  label={`Logofarbe · ${site.logoColor}`}
+                  type="color"
+                  value={site.logoColor}
+                  on={(logoColor) => update({ logoColor })}
+                />
+                <button onClick={() => update({ logoColor: undefined })}>
+                  Originalfarben wiederherstellen
+                </button>
+              </>
+            )}
+            <small>Die Farbe gilt für alle sichtbaren Flächen. Transparente Bereiche bleiben frei.</small>
+          </>
+        ) : (
+          <small>SVG, PNG, JPG oder WebP. Transparente Logos kannst du hier umfärben.</small>
+        )}
+      </div>
+      <div className="we-palettes">
+        {(Object.keys(styles) as (keyof typeof styles)[]).map((key) => {
+          const p = styles[key];
+          return (
+            <button
+              key={key}
+              style={{ background: p.bg, color: p.ink }}
+              onClick={() => update({ style: palette(key) })}
+            >
+              <i style={{ background: p.color }} />
+              {p.name}
+            </button>
+          );
+        })}
+      </div>
+      <div className="we-row">
+        <Field label="Grund" type="color" value={s.bg} on={(bg) => style({ bg })} />
+        <Field label="Text" type="color" value={s.ink} on={(ink) => style({ ink })} />
+        <Field label="Akzent" type="color" value={s.color} on={(color) => style({ color })} />
+      </div>
+      {contrast(s.ink, s.bg) < 4.5 && (
+        <small role="alert">Bitte erhöhe den Kontrast zwischen Text und Hintergrund.</small>
+      )}
+      <Panel title="Schrift & Abstände" open>
+        <Choice label="Überschriften" value={s.font} options={fonts} on={(font) => style({ font })} />
+        <Choice
+          label="Fliesstext"
+          value={s.bodyFont ?? 'sans'}
+          options={fonts}
+          on={(bodyFont) => style({ bodyFont })}
+        />
+        <Range label="Titelgrösse" n={s.scale ?? 100} min={65} max={140} on={(scale) => style({ scale })} />
+        <Range label="Textgrösse" n={s.size ?? 100} min={80} max={140} on={(size) => style({ size })} />
+        <Range label="Seitenrand" n={s.inset ?? 5} min={1} max={15} on={(inset) => style({ inset })} />
+        <Range label="Abstand" n={s.gap} min={8} max={100} on={(gap) => style({ gap })} />
+        <Range label="Rundung" n={s.r} min={0} max={60} on={(r) => style({ r })} />
+        <Choice
+          label="Buttons"
+          value={s.buttons ?? 'solid'}
+          options={{ solid: 'Gefüllt', outline: 'Umrandet', pill: 'Rund', text: 'Textlink' }}
+          on={(buttons) => style({ buttons })}
+        />
+      </Panel>
+      <Panel title="Navigation & Fusszeile">
+        <Choice
+          label="Menü"
+          value={site.menuStyle ?? 'normal'}
+          options={{ normal: 'Horizontal', compact: 'Kompakt', center: 'Zentriert' }}
+          on={(menuStyle) => update({ menuStyle })}
+        />
+        <Toggle label="Menü oben fixieren" value={!!site.sticky} on={(sticky) => update({ sticky })} />
+        <Field label="Fusszeile" value={site.footerText} on={(footerText) => update({ footerText })} />
+      </Panel>
+      <Panel title="Bereichsseiten">
+        <small>Die Übersichtsseiten lassen sich unabhängig von den einzelnen Abschnitten gestalten.</small>
+        {layoutSections.map((key) => {
+          const layout = site.hubs?.[key];
+          const set = (next: typeof layout) => {
+            const hubs = { ...site.hubs };
+            if (next) hubs[key] = next;
+            else delete hubs[key];
+            update({ hubs });
+          };
+          return (
+            <div className="we-item" key={key}>
+              <Choice
+                label={hubNames[key]}
+                value={layout?.view ?? ''}
+                options={{ '': 'Automatisch', ...views }}
+                on={(view) => set(view ? { ...layout, view } : undefined)}
+              />
+              {layout && (
+                <Columns
+                  view={layout.view}
+                  cols={layout.cols}
+                  autoplaySeconds={layout.autoplaySeconds}
+                  sliderNav={layout.sliderNav}
+                  total={counts[key]}
+                  on={(options) => set({ ...layout, ...options })}
+                />
+              )}
+            </div>
+          );
+        })}
+      </Panel>
+      <Panel title="Beitragsseiten">
+        <Choice
+          label="Übersicht"
+          value={site.article?.list ?? ''}
+          options={{ '': 'Wie im Studio', ...views }}
+          on={(v) => article({ list: v || undefined })}
+        />
+        <Columns
+          view={site.article?.list}
+          cols={site.article?.cols}
+          autoplaySeconds={site.article?.autoplaySeconds}
+          sliderNav={site.article?.sliderNav}
+          total={counts.posts}
+          on={article}
+        />
+        <Choice
+          label="Lesebreite"
+          value={site.article?.width ?? 'normal'}
+          options={{ normal: 'Standard', narrow: 'Schmal', full: 'Breit' }}
+          on={(width) => article({ width })}
+        />
+        <Toggle
+          label="Datum und Autor"
+          value={site.article?.byline !== false}
+          on={(byline) => article({ byline })}
+        />
+        <Toggle
+          label="Passende Produkte"
+          value={site.article?.related !== false}
+          on={(related) => article({ related })}
+        />
+        <Toggle
+          label="Kommentare unter Beiträgen"
+          value={site.article?.forum !== false}
+          on={(forum) => article({ forum })}
+        />
+      </Panel>
+    </>
+  );
+}

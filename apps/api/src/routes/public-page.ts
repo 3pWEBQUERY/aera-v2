@@ -1,3 +1,4 @@
+import { website as websiteDocument } from '@aera/core/website';
 import { linkPageUrl, linkSettings } from '@aera/core/link-page';
 import { TAG_MAX } from '@aera/core/page';
 import { POST_SORTS } from '@aera/core/post-display';
@@ -25,6 +26,7 @@ import { wishlist } from '../lib/wishlist';
 import { publicOpenGoal } from '../lib/goals';
 import { inboxSettings, paidMessageOffer } from '../lib/inbox';
 import { linkPageView } from '../lib/link-page';
+import { destinations, project, liveWebsite } from '../lib/website';
 import { pageInclude, pageView } from '../lib/page';
 import { page as listPage, pageArgs, pageQuery } from '../lib/pagination';
 import { passEnds, passInclude, passView } from '../lib/passes';
@@ -40,7 +42,7 @@ import { byPrice, tierInclude, tierViews } from '../lib/tiers';
 import { translator } from '../lib/translation';
 import { requestPageLocale } from '../lib/users';
 import { currentMessages } from '../lib/platform';
-import { requireAuth } from '../plugins/sessions';
+import { requireAuth, requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 /** Gewünschte Sprache. Gibt es die Seite nicht darin, erscheint das Original (S-8). */
@@ -117,8 +119,8 @@ export async function publicPageRoutes(app: App) {
     if (preview_as) {
       if (!isOwner(auth, creator.id) || creator.status === 'suspended') throw notFound();
       if (preview_as !== 'tier') return { creator, viewer: { kind: preview_as } satisfies Viewer };
-      const tier = await db.tiers.count({ where: { id: tier_id ?? '', creator_id: creator.id } });
-      if (!tier_id || !tier) throw notFound();
+      if (!tier_id || !(await db.tiers.count({ where: { id: tier_id, creator_id: creator.id } })))
+        throw notFound();
       return { creator, viewer: { kind: 'tier', tierId: tier_id } satisfies Viewer };
     }
     if (creator.status !== 'published') throw notFound();
@@ -133,6 +135,35 @@ export async function publicPageRoutes(app: App) {
         })
       : null;
 
+  app.post(
+    '/creators/me/website/preview',
+    {
+      config: { access: 'user' },
+      schema: {
+        body: z.strictObject({
+          ...preview,
+          site: websiteDocument,
+          preview_as: z.enum(['visitor', 'follower', 'tier']),
+        }),
+      },
+    },
+    async (request) => {
+      const { creatorId } = requireCreator(request);
+      const c = await db.creators.findUniqueOrThrow({ where: { id: creatorId } });
+      const { creator, viewer } = await open(request, c.handle, request.body);
+      const level = viewer.kind === 'tier' ? 2 : viewer.kind === 'follower' ? 1 : 0;
+      const translate = (s: string) => s;
+      const targets = await destinations(db, creator, {
+        viewer,
+        on: await features(db, creatorId),
+        offers: true,
+        where: await listed(creator, viewer),
+        translate,
+        level,
+      });
+      return { site: project(request.body.site, targets, level, translate), targets };
+    },
+  );
   app.get(
     '/creators/:handle',
     {
@@ -237,7 +268,29 @@ export async function publicPageRoutes(app: App) {
         page.kind === 'links'
           ? await linkPageView(db, env, page, { following, translate: tr.t })
           : pageView(env, page);
+      const messages_enabled = on.has('inbox') && (await writable());
+      const website =
+        page.kind === 'home'
+          ? await liveWebsite(
+              db,
+              creator,
+              {
+                viewer,
+                on,
+                offers,
+                hasPass: passes.length > 0,
+                messages: messages_enabled,
+                forum: has('forum'),
+                chat: has('chat'),
+                where: null,
+                level: member || viewer.kind === 'tier' ? 2 : following ? 1 : 0,
+                translate: tr.t,
+              },
+              () => listed(creator, viewer),
+            )
+          : undefined;
       return {
+        ...(website && { website }),
         member_count,
         post_count,
         creator: {
@@ -299,7 +352,7 @@ export async function publicPageRoutes(app: App) {
           (await db.creator_ecosystems.findUnique({ where: { creator_id }, select: { listed: true } }))
             ?.listed && { sponsoring: true }),
         request_offers: await requestOffers(db, creator, { preview: viewer.kind !== 'user' }),
-        messages_enabled: on.has('inbox') && (await writable()),
+        messages_enabled,
         forum_enabled: has('forum'),
         chat_enabled: has('chat'),
         channels: on.has('stream_tools') ? await channelViews(db, creator_id) : [],

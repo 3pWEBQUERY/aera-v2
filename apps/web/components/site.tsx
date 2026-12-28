@@ -1,3 +1,7 @@
+import { Blocks, WebsiteFrame, previewLink } from './website/view';
+import type { ContentLayout } from '@aera/core/website';
+import { ContentList, WebsiteOffersList } from './website/content';
+import { SliderSection } from './website/slider';
 import { EpisodeList } from './episodes/public';
 import { LanguageSwitch } from './i18n';
 import { PlatformBadge } from './brand';
@@ -51,13 +55,13 @@ import {
   type SiteSection,
 } from './page-parts';
 import { TierCard, trialLabel } from './tier-card';
-import { MembershipTiers } from './membership-tiers';
 import { SectionTabs } from './section-tabs';
 import { menuTabs, savedMenu, type MenuTab } from '@/lib/page-menu';
 import { Tooltip } from './tooltip';
 
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
 export interface SiteLinks {
+  website?: (d: import('@aera/core/website').Destination) => string;
   home: string;
   sections?: MenuTab[];
   /** Übersicht der Foren. */
@@ -67,6 +71,8 @@ export interface SiteLinks {
   links?: string;
   post: (slug: string) => string;
   product: (slug: string) => string;
+  /** Produkt aus einem Beitrag im selben Editor öffnen. */
+  previewProduct?: (id: string) => void;
   bundle: (slug: string) => string;
   course: (slug: string) => string;
   /** Lernansicht eines Kurses, zu dem man Zugang hat. */
@@ -108,7 +114,7 @@ interface Shared {
 
 type PageHead = Pick<
   PublicPage,
-  'creator' | 'theme' | 'show_platform_badge' | 'podcast_enabled' | 'locale' | 'locales'
+  'creator' | 'theme' | 'website' | 'show_platform_badge' | 'podcast_enabled' | 'locale' | 'locales'
 >;
 /** Beiträge auf der Seite und in ihren Listen. */
 type ListShared = Shared & {
@@ -249,13 +255,27 @@ const PostGrid = ({ posts, page, saved = [], list, ...shared }: ListShared & { l
   const { t, locale, links, signedIn, preview } = shared;
   const { theme, creator } = page;
   const { post_display: display } = theme;
+  const design = signedIn === undefined && !links.website ? undefined : page.website;
+  const article = design?.site.article;
+  const listedPosts =
+    article?.forum === false
+      ? posts.map((post) => ({ ...post, comments_enabled: false, comment_count: null }))
+      : posts;
+  const club = design?.targets.find((d) => d.key === 'hub:club');
   // Beitreten, solange es Stufen gibt und man noch keine hat, sonst wenigstens folgen.
   const joinable =
     page.tiers.length > 0 &&
     !creator.membership_tier_id &&
-    page.page.sections.some(({ kind }) => kind === 'offers');
+    (club || page.page.sections.some(({ kind }) => kind === 'offers'));
   const action = joinable ? (
-    <a className="pill" href={`${list ? links.home : ''}#${sectionId('offers')}`}>
+    <a
+      className="pill"
+      href={
+        club
+          ? (links.website?.(club) ?? links.home + club.path)
+          : `${list ? links.home : ''}#${sectionId('offers')}`
+      }
+    >
       {t.page.join}
     </a>
   ) : (
@@ -263,8 +283,22 @@ const PostGrid = ({ posts, page, saved = [], list, ...shared }: ListShared & { l
   );
   return (
     <>
-      <PostTiles display={display}>
-        {posts.map((post) =>
+      <PostTiles
+        display={display}
+        columns={
+          article?.list === 'card'
+            ? 1
+            : article?.list === 'slider'
+              ? (article.cols ?? 1)
+              : article?.list === 'grid'
+                ? article.cols
+                : undefined
+        }
+        slider={article?.list === 'slider' ? t.site.posts : undefined}
+        autoplaySeconds={article?.autoplaySeconds}
+        sliderNav={article?.sliderNav}
+      >
+        {listedPosts.map((post) =>
           display.view === 'feed' ? (
             <FeedPost
               key={post.id}
@@ -370,7 +404,13 @@ export const shelfCards = ({
     label: product.name,
     keywords: product.prices.map((price) => formatPrice(price.amount_minor, price.currency)).join(' '),
     content: (
-      <a className="post" key={product.id} href={links.product(product.slug)}>
+      <a
+        className="post"
+        key={product.id}
+        href={links.product(product.slug)}
+        {...(links.previewProduct &&
+          previewLink('product:' + product.id, () => links.previewProduct?.(product.id)))}
+      >
         <span className="art">
           {product.cover ? (
             <img src={imagePath(product.cover)} alt="" />
@@ -392,19 +432,26 @@ export const shelfCards = ({
   })),
 ];
 
-const Shelf = (props: Parameters<typeof shelfCards>[0]) => (
-  <div className="cp-posts shelf">{shelfCards(props).map((item) => item.content)}</div>
+const Shelf = ({ layout, ...props }: Parameters<typeof shelfCards>[0] & { layout?: ContentLayout }) => (
+  <ContentList layout={layout} label={props.t.site.shop} className="cp-posts shelf">
+    {shelfCards(props).map((item) => item.content)}
+  </ContentList>
 );
 
 /** Kurse nebeneinander, mit Preis oder den Stufen, die sie enthalten (K-4). */
 const Courses = ({
   courses,
+  layout,
   currency,
   t,
   locale,
   links,
-}: Pick<Shared, 't' | 'locale' | 'links'> & { courses: CourseView[]; currency: string }) => (
-  <div className="cp-posts shelf">
+}: Pick<Shared, 't' | 'locale' | 'links'> & {
+  courses: CourseView[];
+  currency: string;
+  layout?: ContentLayout;
+}) => (
+  <ContentList layout={layout} label={t.area.sections.courses} className="cp-posts shelf">
     {courses.map((course) => (
       <a className="post" key={course.id} href={links.course(course.slug)}>
         <span className="art">
@@ -420,7 +467,7 @@ const Courses = ({
         )}
       </a>
     ))}
-  </div>
+  </ContentList>
 );
 
 /** Auf öffentlichen Seiten stehen Kopf und Fuss ausserhalb des jeweiligen Inhaltslayouts. */
@@ -444,7 +491,37 @@ export function SiteFrame({
   footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  if (signedIn === undefined) return <div {...look}>{children}</div>;
+  if (signedIn === undefined)
+    return (
+      <div {...look}>
+        {page.website && links.website ? (
+          <WebsiteFrame {...page.website} home={links.home} resolve={links.website}>
+            {children}
+          </WebsiteFrame>
+        ) : (
+          children
+        )}
+      </div>
+    );
+  if (page.website && !hideHeader) {
+    return (
+      <div {...look} className={look.className + ' cp-public'}>
+        <WebsiteFrame
+          {...page.website}
+          home={links.home}
+          message={links.message}
+          account={<MemberLinks creator={page.creator} t={t} links={links} signedIn={signedIn} path={path} />}
+        >
+          <main id="inhalt">{children}</main>
+        </WebsiteFrame>
+        {footer ?? (
+          <footer>
+            <Foot page={page} t={t} links={links} path={path} />
+          </footer>
+        )}
+      </div>
+    );
+  }
   return (
     <div {...look} className={`${look.className} cp-public`}>
       {!hideHeader && (
@@ -555,7 +632,11 @@ function SiteProfile({ page, path, ...shared }: Shared & { page: PublicPage; pat
 }
 
 /** Gleiche Karten und Kaufaktionen auf Start- und Link-Seite. */
-export function offerCards(page: Omit<PublicPage, 'page'>, { t, locale, links, preview }: Shared) {
+export function offerCards(
+  page: Omit<PublicPage, 'page'>,
+  { t, locale, links, preview }: Shared,
+  anchors = false,
+) {
   const { creator, tiers, passes, pass_ends_at, request_offers, call_offers, group_offers } = page;
   const memberships = tiers.map((tier) => {
     const months = tier.prices.filter((p) => p.billing_interval === 'month');
@@ -572,7 +653,7 @@ export function offerCards(page: Omit<PublicPage, 'page'>, { t, locale, links, p
         .join(' '),
       content: (
         <TierCard key={tier.id} tier={tier}>
-          <h3>{tier.name}</h3>
+          <h3 id={anchors ? 'stufe-' + tier.id : undefined}>{tier.name}</h3>
           {price && <Amount price={price} t={t} locale={locale} />}
           {tier.trial_days && !creator.membership_tier_id && (
             <p className="ok-line">{trialLabel(tier, t.trial)}</p>
@@ -786,11 +867,15 @@ export function Site({
   saved,
   collections,
   football,
+  websiteSlug = '',
+  extrasOnly = false,
   episodes,
   ...shared
 }: ListShared & {
   page: PublicPage;
   collections: Collection[];
+  websiteSlug?: string;
+  extrasOnly?: boolean;
   episodes?: import('@aera/core/episodes').Summary[];
   football?: import('@aera/core/fm').Book[];
 }) {
@@ -805,18 +890,19 @@ export function Site({
   const body = {
     header: () => null,
     about: ({ text }: { text?: string }) => <p className="cp-text">{text}</p>,
-    offers: () => {
-      const { memberships, other } = offerCards(page, shared);
-      return (
-        <div className="offers">
-          <MembershipTiers>{memberships.map((item) => item.content)}</MembershipTiers>
-          {other.map((item) => item.content)}
-        </div>
-      );
-    },
+    offers: () => (
+      <WebsiteOffersList
+        offers={offerCards(page, shared, websiteSlug === 'mitgliedschaft')}
+        label={t.page.memberships}
+        layout={design?.site.hubs?.club}
+        preview={preview}
+        classic={!design}
+      />
+    ),
     courses: () => (
       <Courses
         courses={page.courses}
+        layout={design?.site.hubs?.courses}
         currency={creator.default_currency}
         t={t}
         locale={locale}
@@ -863,6 +949,7 @@ export function Site({
     shop: () => (
       <Shelf
         handle={creator.handle}
+        layout={design?.site.hubs?.shop}
         bundles={bundles}
         products={products}
         currency={creator.default_currency}
@@ -873,7 +960,13 @@ export function Site({
     ),
     wishlist: () =>
       page.wishlist && (
-        <PublicWishlist list={page.wishlist} creatorId={creator.id} url={page.url} preview={preview} />
+        <PublicWishlist
+          list={page.wishlist}
+          creatorId={creator.id}
+          url={page.url}
+          preview={preview}
+          layout={design?.site.hubs?.wishlist}
+        />
       ),
     goal: () =>
       goal && (
@@ -895,7 +988,12 @@ export function Site({
         />
       ),
     recommendations: () => (
-      <ul className="recommended">
+      <ContentList
+        as="ul"
+        className="recommended"
+        layout={design?.site.hubs?.recommendations}
+        label={t.siteGrowth.recommendations}
+      >
         {page.recommendations.map((other) => (
           <li key={other.handle}>
             <a href={preview ? undefined : `${other.url}/?utm_source=empfehlung`}>
@@ -909,11 +1007,163 @@ export function Site({
             </a>
           </li>
         ))}
-      </ul>
+      </ContentList>
     ),
   };
   const joinable =
     tiers.length > 0 && !creator.membership_tier_id && sections.some(({ kind }) => kind === 'offers');
+  const design = shared.signedIn === undefined && !links.website ? undefined : page.website;
+  const books = football?.map((b) => (
+    <a key={b.id} className="bbtn line" href={links.home.replace(/\/$/, '') + '/vereinsheft/' + b.slug}>
+      {b.featured ? '★ ' : ''}
+      {b.title}
+    </a>
+  ));
+  const extras = (
+    <>
+      {' '}
+      {page.sponsoring && (
+        <a
+          className="bbtn line"
+          href={
+            links.platform
+              ? sponsoringUrl(links.platform, page.creator.handle)
+              : '/sponsoring?creator=' + page.creator.handle
+          }
+        >
+          {shared.locale === 'de' ? 'Media-Kit & Kooperationen' : 'Media kit & partnerships'} ↗
+        </a>
+      )}
+      {!!episodes?.length && (
+        <div data-area="episodes">
+          <EpisodeList
+            items={episodes}
+            handle={page.creator.handle}
+            home={links.home}
+            layout={design?.site.hubs?.episodes}
+          />
+        </div>
+      )}
+      {!!books?.length && (
+        <section className="fm-links" data-area="football">
+          <SliderSection
+            enabled={design?.site.hubs?.football?.sliderNav === 'title'}
+            heading={<h2>{t.fm.directory}</h2>}
+          >
+            {design?.site.hubs?.football ? (
+              <ContentList layout={design.site.hubs.football} label={t.fm.directory}>
+                {books}
+              </ContentList>
+            ) : (
+              books
+            )}
+          </SliderSection>
+        </section>
+      )}
+      {page.live.length > 0 && (
+        <section data-area="live" className="live-now" aria-labelledby="jetzt-live">
+          <SliderSection
+            enabled={design?.site.hubs?.live?.sliderNav === 'title'}
+            heading={
+              <h2 id="jetzt-live">
+                <i className="live-dot" />
+                {t.liveNow.title}
+              </h2>
+            }
+          >
+            <ContentList className="live-list" layout={design?.site.hubs?.live} label={t.liveNow.title}>
+              {page.live.map((live) => (
+                <LivePlayer key={live.url} live={live} preview={preview} />
+              ))}
+            </ContentList>
+          </SliderSection>
+          {(page.tips_enabled || joinable) && (
+            <div className="live-support">
+              <strong>{t.liveNow.support}</strong>
+              {page.tips_enabled && (
+                <BuyButton preview={preview} item={{ kind: 'tip', currency: creator.default_currency }}>
+                  {t.page.tip}
+                </BuyButton>
+              )}
+              {joinable && (
+                <a
+                  className="bbtn"
+                  href={design ? links.home + '/mitgliedschaft' : '#' + sectionId('offers')}
+                >
+                  {t.page.join}
+                </a>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+    </>
+  );
+  const additional = design && !websiteSlug && (
+    <div className="cp ow-areas">
+      <div className="cp-main">
+        {extras}
+        {sections
+          .filter((s) => ['wishlist', 'goal', 'recommendations'].includes(s.kind))
+          .map(({ kind, title, content }) => (
+            <section key={kind} data-area={kind} id={sectionId(kind)}>
+              <SliderSection heading={<h2>{title}</h2>}>{body[kind](content)}</SliderSection>
+            </section>
+          ))}
+        {!extrasOnly && (
+          <>
+            <div className="cp-act">
+              <Follow page={page} {...shared} />
+              {page.messages_enabled && links.message && (
+                <a className="bbtn line" href={links.message}>
+                  {t.page.message}
+                </a>
+              )}
+              {page.fan_referrals_enabled && creator.following && links.platform && (
+                <a className="bbtn line" href={links.platform + '/empfehlen'}>
+                  {t.siteGrowth.invite}
+                </a>
+              )}
+            </div>
+            <ChannelLinks channels={page.channels} profiles={page.theme.social_links} />
+          </>
+        )}
+      </div>
+    </div>
+  );
+  if (extrasOnly) return additional;
+  if (design) {
+    const custom = design.site.pages.find((p) => p.slug === websiteSlug);
+    const hubs = { beitraege: body.posts, kurse: body.courses, shop: body.shop, mitgliedschaft: body.offers };
+    const hub = design.targets.find((d) => d.key.startsWith('hub:') && d.path === '/' + websiteSlug);
+    const render = Object.hasOwn(hubs, websiteSlug) ? hubs[websiteSlug as keyof typeof hubs] : null;
+    return (
+      <SiteFrame page={page} {...shared} path={'/' + websiteSlug}>
+        {custom && (
+          <div className="ow-blocks">
+            <Blocks
+              {...design}
+              page={custom}
+              home={links.home}
+              message={links.message}
+              resolve={links.website}
+              offers={offerCards(page, shared)}
+            />
+            {additional}
+          </div>
+        )}
+        {hub && render && (
+          <div className="cp ow-areas">
+            <div className="cp-main">
+              <section>
+                <SliderSection heading={<h1>{hub.title}</h1>}>{render()}</SliderSection>
+              </section>
+            </div>
+          </div>
+        )}
+      </SiteFrame>
+    );
+  }
   return (
     <SiteFrame page={page} {...shared}>
       <div className="cp">
@@ -921,64 +1171,7 @@ export function Site({
         {banner && navigation}
         <div className="cp-main">
           {!banner && navigation}
-          {page.sponsoring && (
-            <a
-              className="bbtn line"
-              href={
-                links.platform
-                  ? sponsoringUrl(links.platform, page.creator.handle)
-                  : '/sponsoring?creator=' + page.creator.handle
-              }
-            >
-              {shared.locale === 'de' ? 'Media-Kit & Kooperationen' : 'Media kit & partnerships'} ↗
-            </a>
-          )}
-          {!!episodes?.length && (
-            <EpisodeList items={episodes} handle={page.creator.handle} home={links.home} />
-          )}
-          {!!football?.length && (
-            <section className="fm-links">
-              <h2>{t.fm.directory}</h2>
-              {football.map((b) => (
-                <a
-                  key={b.id}
-                  className="bbtn line"
-                  href={links.home.replace(/\/$/, '') + '/vereinsheft/' + b.slug}
-                >
-                  {b.featured ? '★ ' : ''}
-                  {b.title}
-                </a>
-              ))}
-            </section>
-          )}
-          {page.live.length > 0 && (
-            <section className="live-now" aria-labelledby="jetzt-live">
-              <h2 id="jetzt-live">
-                <i className="live-dot" />
-                {t.liveNow.title}
-              </h2>
-              <div className="live-list">
-                {page.live.map((live) => (
-                  <LivePlayer key={live.url} live={live} preview={preview} />
-                ))}
-              </div>
-              {(page.tips_enabled || joinable) && (
-                <div className="live-support">
-                  <strong>{t.liveNow.support}</strong>
-                  {page.tips_enabled && (
-                    <BuyButton preview={preview} item={{ kind: 'tip', currency: creator.default_currency }}>
-                      {t.page.tip}
-                    </BuyButton>
-                  )}
-                  {joinable && (
-                    <a className="bbtn" href={`#${sectionId('offers')}`}>
-                      {t.page.join}
-                    </a>
-                  )}
-                </div>
-              )}
-            </section>
-          )}
+          {extras}
           {sections.map(({ kind, title, content }) => (
             <section key={kind} id={sectionId(kind)}>
               <h2>{title}</h2>
@@ -1022,17 +1215,24 @@ export function SiteList({
     <SiteFrame page={page} active="posts" path={`/?${new URLSearchParams(filter)}`} {...shared}>
       <div className="article">
         {signedIn === undefined && <PreviewBack page={page} links={links} />}
-        <h1>
-          {collection?.title ?? ('schlagwort' in filter ? `#${filter.schlagwort}` : t.site.results(query!))}
-        </h1>
-        {collection && <p className="sub">{t.site.parts[collection.kind](collection.post_ids.length)}</p>}
-        {collection?.description && <p className="cp-text">{collection.description}</p>}
-        {query !== undefined && <SiteSearch t={t} links={links} value={query} />}
-        {posts.length ? (
-          <PostGrid list posts={posts} page={{ ...page, theme }} saved={saved} {...shared} />
-        ) : (
-          <p className="cp-text">{t.site.nothing}</p>
-        )}
+        <SliderSection
+          enabled={page.website?.site.article?.sliderNav === 'title'}
+          heading={
+            <h1>
+              {collection?.title ??
+                ('schlagwort' in filter ? `#${filter.schlagwort}` : t.site.results(query!))}
+            </h1>
+          }
+        >
+          {collection && <p className="sub">{t.site.parts[collection.kind](collection.post_ids.length)}</p>}
+          {collection?.description && <p className="cp-text">{collection.description}</p>}
+          {query !== undefined && <SiteSearch t={t} links={links} value={query} />}
+          {posts.length ? (
+            <PostGrid list posts={posts} page={{ ...page, theme }} saved={saved} {...shared} />
+          ) : (
+            <p className="cp-text">{t.site.nothing}</p>
+          )}
+        </SliderSection>
         {shared.preview && <Foot page={page} t={t} links={links} />}
       </div>
     </SiteFrame>
@@ -1094,6 +1294,9 @@ export function SitePost({
   post,
   collections = [],
   comments,
+  previewDiscussion,
+  previewQuery,
+  navigate,
   saved = false,
   ...shared
 }: Shared & {
@@ -1102,11 +1305,17 @@ export function SitePost({
   collections?: Collection[];
   /** Fehlt in Ansichten, die nur zeigen, und wo Kommentare aus sind. */
   comments?: CommentPage | null;
+  /** Die Website-Vorschau lädt nach den Rechten der gerade gewählten Rolle. */
+  previewDiscussion?: React.ReactNode;
+  /** Rollenabfrage für schon serverseitig geladene Kommentare in „Als Fan ansehen“. */
+  previewQuery?: string;
+  navigate?: (key: string, tag?: string) => void;
   /** Steht auf der eigenen Leseliste. */
   saved?: boolean;
 }) {
   const { t, locale, links, signedIn, preview } = shared;
   const offer = post.locked?.cheapest_offer;
+  const presentation = page.website?.site.article;
   const blurred = behindGlass(post);
   const of = (kind: string) => post.media.filter((media) => media.kind === kind);
   const why = {
@@ -1116,23 +1325,25 @@ export function SitePost({
   };
   return (
     <SiteFrame page={page} active="posts" path={`/beitrag/${post.slug}`} {...shared}>
-      <article className="article">
-        {signedIn === undefined && <PreviewBack page={page} links={links} />}
+      <article className={presentation?.width ? 'article reading-' + presentation.width : 'article'}>
+        {signedIn === undefined && links.home && <PreviewBack page={page} links={links} />}
         {post.sponsor_name && (
           <strong>
             {locale === 'de' ? 'Anzeige' : 'Sponsored'} · {post.sponsor_name}
           </strong>
         )}
         <h1>{post.title}</h1>
-        <p className="sub">
-          <time dateTime={post.published_at}>{eventDate(post.published_at, locale)}</time>
-          {post.guest && (
-            <>
-              {' · '}
-              <GuestName guest={post.guest} t={t} />
-            </>
-          )}
-        </p>
+        {presentation?.byline !== false && (
+          <p className="sub">
+            <time dateTime={post.published_at}>{eventDate(post.published_at, locale)}</time>
+            {post.guest && (
+              <>
+                {' · '}
+                <GuestName guest={post.guest} t={t} />
+              </>
+            )}
+          </p>
+        )}
         {collections
           .filter((item) => item.post_ids.includes(post.id))
           .map((item) => (
@@ -1140,7 +1351,12 @@ export function SitePost({
               {item.kind === 'series'
                 ? t.site.part(item.post_ids.indexOf(post.id) + 1, item.post_ids.length)
                 : t.site.fromCollection}{' '}
-              <a href={links.list({ sammlung: item.slug })}>{item.title}</a>
+              <a
+                href={links.list({ sammlung: item.slug })}
+                {...previewLink('collection:' + item.id, navigate)}
+              >
+                {item.title}
+              </a>
             </p>
           ))}
         {of('video').map((media) => (
@@ -1219,7 +1435,7 @@ export function SitePost({
               {post.locked.hidden_media_count > 0 && post.locked.blurred_images.length > 0 && (
                 <p className="sub">{t.site.hiddenImages(post.locked.blurred_images.length)}</p>
               )}
-              {post.comment_count !== null && post.comment_count > 0 && (
+              {presentation?.forum !== false && post.comment_count !== null && post.comment_count > 0 && (
                 <p className="sub">{t.comments.title(post.comment_count)}</p>
               )}
               {post.locked.duration_ms && (
@@ -1269,7 +1485,11 @@ export function SitePost({
         {post.tags.length > 0 && (
           <nav className="choices" aria-label={t.site.tags}>
             {post.tags.map((tag) => (
-              <a key={tag} href={links.list({ schlagwort: tag })}>
+              <a
+                key={tag}
+                href={links.list({ schlagwort: tag })}
+                {...previewLink('hub:posts', navigate && ((key) => navigate(key, tag)))}
+              >
                 #{tag}
               </a>
             ))}
@@ -1285,9 +1505,10 @@ export function SitePost({
             <GivePost post={post} {...shared} />
           </>
         )}
-        {post.related?.length ? (
+        {presentation?.related !== false && post.related?.length ? (
           <Shelf
             products={post.related}
+            layout={page.website?.site.hubs?.shop}
             handle={page.creator.handle}
             currency={page.creator.default_currency}
             t={t}
@@ -1295,24 +1516,28 @@ export function SitePost({
             links={links}
           />
         ) : null}
-        {post.has_access && !preview && (
-          <PostDiscussion
-            key={post.id}
-            post={{
-              id: post.id,
-              title: post.title,
-              reactions: post.reactions,
-              total: post.comment_count ?? 0,
-            }}
-            handle={page.creator.handle}
-            first={comments}
-            saved={saved}
-            href={links.post(post.slug)}
-            signIn={signedIn ? null : links.signIn(post.slug)}
-            report={links.report?.(`/beitrag/${post.slug}`)}
-            platform={links.platform}
-          />
-        )}
+        {post.has_access &&
+          (preview && !previewQuery ? (
+            previewDiscussion
+          ) : (
+            <PostDiscussion
+              key={post.id + (previewQuery ?? '')}
+              previewQuery={previewQuery}
+              post={{
+                id: post.id,
+                title: post.title,
+                reactions: post.reactions,
+                total: post.comment_count ?? 0,
+              }}
+              handle={page.creator.handle}
+              first={presentation?.forum === false ? null : comments}
+              saved={saved}
+              href={links.post(post.slug)}
+              signIn={signedIn ? null : links.signIn(post.slug)}
+              report={links.report?.(`/beitrag/${post.slug}`)}
+              platform={links.platform}
+            />
+          ))}
         {preview && <Foot page={page} t={t} links={links} path={`/beitrag/${post.slug}`} />}
       </article>
     </SiteFrame>
@@ -1322,8 +1547,9 @@ export function SitePost({
 export function SiteProduct({
   page,
   product,
+  navigate,
   ...shared
-}: Shared & { page: PublicPage; product: ProductView }) {
+}: Shared & { page: PublicPage; product: ProductView; navigate?: (key: string) => void }) {
   const { t, locale, links, preview } = shared;
   const currency = page.creator.default_currency;
   const price = priceIn(product.prices, currency);
@@ -1331,7 +1557,7 @@ export function SiteProduct({
   const path = `/produkt/${product.slug}`;
   const shopSection = page.page.sections.find(({ kind }) => kind === 'shop');
   const hasShop = shopSection && (page.products.length > 0 || page.bundles.length > 0);
-  const shop = hasShop ? `${links.home}#${sectionId('shop')}` : links.home;
+  const shop = navigate ? links.home + '/shop' : hasShop ? `${links.home}#${sectionId('shop')}` : links.home;
   // Einen kurzen ersten Absatz direkt beim Preis zeigen. Lange Texte folgen unter dem Kaufbereich.
   const paragraphs = product.description?.trim().split(/\r?\n\s*\r?\n/) ?? [];
   const intro = paragraphs[0] && paragraphs[0].length <= 160 ? paragraphs.shift() : undefined;
@@ -1347,12 +1573,12 @@ export function SiteProduct({
   const footer = (
     <footer className="product-footer">
       <div className="product-links">
-        <a className="cp-home-link" href={links.home}>
+        <a className="cp-home-link" href={links.home} {...previewLink('page:home', navigate)}>
           <PageLogo theme={page.theme} />
           <span>{page.creator.name}</span>
         </a>
-        {hasShop && (
-          <a href={shop}>
+        {(navigate || hasShop) && (
+          <a href={shop} {...previewLink('hub:shop', navigate)}>
             {t.shop.keepShopping}
             <Icon name="forth" size={17} />
           </a>
@@ -1363,23 +1589,29 @@ export function SiteProduct({
   );
   return (
     <SiteFrame page={page} path={path} active="shop" footer={footer} {...shared}>
-      <div className="cp cp-product">
-        <SiteProfile page={page} path={path} {...shared} />
+      <div className={navigate ? 'cp-product' : 'cp cp-product'}>
+        {!navigate && <SiteProfile page={page} path={path} {...shared} />}
         <div className="cp-main">
           <article className="product">
-            <div className="product-bar">
-              <a href={shop}>
-                <Icon name="back" size={18} />
-                {hasShop ? shopSection.content.title || t.area.sections.shop : page.creator.name}
-              </a>
-              {product.goods?.collection && (
-                <>
-                  <Icon name="right" size={15} />
-                  <span>{product.goods.collection}</span>
-                </>
-              )}
-              {!preview && <ShareButton name={product.name} />}
-            </div>
+            {(!navigate || product.goods?.collection) && (
+              <div className="product-bar">
+                <a href={shop} {...previewLink('hub:shop', navigate)}>
+                  <Icon name="back" size={18} />
+                  {navigate
+                    ? t.area.sections.shop
+                    : hasShop
+                      ? shopSection.content.title || t.area.sections.shop
+                      : page.creator.name}
+                </a>
+                {product.goods?.collection && (
+                  <>
+                    <Icon name="right" size={15} />
+                    <span>{product.goods.collection}</span>
+                  </>
+                )}
+                {!preview && <ShareButton name={product.name} />}
+              </div>
+            )}
             <div className="product-overview">
               {product.goods ? (
                 <GoodsBuy
@@ -1482,7 +1714,8 @@ export function SiteCourse({
   links,
   signedIn,
   preview,
-}: Shared & { page: PageHead; course: PublicCourse }) {
+  navigate,
+}: Shared & { page: PageHead; course: PublicCourse; navigate?: (key: string) => void }) {
   const currency = page.creator.default_currency;
   const price = priceIn(course.prices, currency);
   const c = t.courses;
@@ -1491,7 +1724,7 @@ export function SiteCourse({
   return (
     <SiteFrame page={page} links={links} t={t} signedIn={signedIn} path={path} active="courses">
       <article className="article product">
-        {signedIn === undefined && <PreviewBack page={page} links={links} />}
+        {signedIn === undefined && !navigate && <PreviewBack page={page} links={links} />}
         <div className="art">
           {course.cover ? (
             <img src={imagePath(course.cover)} alt={course.cover.alt ?? ''} />
@@ -1548,11 +1781,16 @@ export function SiteCourse({
                   {t.site.buy}
                 </BuyButton>
               )}
-              {course.tiers.length > 0 && (
-                <a className={price ? 'bbtn line' : 'bbtn'} href={`${links.home}#${sectionId('offers')}`}>
-                  {c.site.toTiers}
-                </a>
-              )}
+              {course.tiers.length > 0 &&
+                (!navigate || page.website?.targets.some((d) => d.key === 'hub:club')) && (
+                  <a
+                    className={price ? 'bbtn line' : 'bbtn'}
+                    href={navigate ? links.home + '/mitgliedschaft' : `${links.home}#${sectionId('offers')}`}
+                    {...previewLink('hub:club', navigate)}
+                  >
+                    {c.site.toTiers}
+                  </a>
+                )}
             </>
           )}
         </div>

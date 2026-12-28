@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./website": "./src/website.ts",
     "./market": "./src/market.ts",
     "./ecosystem": "./src/ecosystem.ts",
     "./episode-panel": "./src/episode-panel.ts",

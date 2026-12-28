@@ -1,5 +1,5 @@
 import { accentOn, palette, textOn } from '@aera/core/theme';
-import type { Theme } from './types';
+import type { PublicPage, Theme } from './types';
 
 /** CSS-Werte zur Farbe des Creators. */
 export const brandColors = (color: string) =>
@@ -33,4 +33,17 @@ export function pageLook(theme: Theme): { className: string; style: React.CSSPro
     });
   } else if (theme.mode !== 'auto') classes.push(`scheme-${theme.mode}`);
   return { className: classes.join(' '), style };
+}
+
+export function websiteTheme(page: PublicPage) {
+  if (!page.website) return page;
+  const { style, article } = page.website.site;
+  const theme = { ...page.theme, post_display: { ...page.theme.post_display } };
+  theme.background_color = style.bg;
+  theme.text_color = style.ink;
+  theme.accent_color = style.color;
+  theme.font = style.font === 'news' ? 'newsreader' : style.font === 'sans' ? 'system' : style.font;
+  // Die Kachel bleibt gleich. Der Slider ändert nur die Anordnung auf der individuellen Website.
+  if (article?.list) theme.post_display.view = article.list === 'list' ? 'list' : 'grid';
+  return { ...page, theme };
 }

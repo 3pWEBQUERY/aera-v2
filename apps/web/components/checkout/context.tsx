@@ -80,7 +80,7 @@ export function CheckoutProvider({
   return (
     <CheckoutContext value={buy}>
       <BasketProvider creator={creator} elsewhere={elsewhere} buy={buy}>
-        <div className="shop" data-unlocked={unlocked || undefined}>
+        <div className="checkout-shell" data-unlocked={unlocked || undefined}>
           {children}
         </div>
       </BasketProvider>

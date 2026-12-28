@@ -14,9 +14,11 @@ import {
   visibleComments,
   type CommentViewer,
 } from '../lib/comments';
+import { isOwner } from '../lib/creators';
 import { activeBan } from '../lib/forum';
 import { requireUploads } from '../lib/forum-write';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
+import { readable } from '../lib/posts';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
 import { requireFlag } from '../lib/platform';
@@ -88,19 +90,55 @@ export async function commentRoutes(app: App) {
   /** Eine Seite zählt Kommentare der obersten Ebene; ihre Antworten folgen jeweils direkt darauf, älteste zuerst. */
   app.get(
     '/posts/:postId/comments',
-    { schema: { params: postParams, querystring: pageQuery } },
+    {
+      schema: {
+        params: postParams,
+        querystring: pageQuery.extend({
+          preview_as: z.enum(['visitor', 'follower', 'tier']).optional(),
+          tier_id: z.uuid().optional(),
+        }),
+      },
+    },
     async (request) => {
-      const { post, creator, viewer } = await openPost(db, request, request.params.postId);
+      const { post, creator, viewer: actual } = await openPost(db, request, request.params.postId);
+      const { preview_as, tier_id } = request.query;
+      if (preview_as) {
+        if (
+          !isOwner(request.auth, creator.id) ||
+          creator.status === 'suspended' ||
+          post.status !== 'published'
+        )
+          throw notFound();
+        if (
+          preview_as === 'tier' &&
+          (!tier_id || !(await db.tiers.count({ where: { id: tier_id, creator_id: creator.id } })))
+        )
+          throw notFound();
+        const rules = await db.post_access_rules.findMany({ where: { post_id: post.id } });
+        const access = await readable(
+          db,
+          creator,
+          [{ id: post.id, post_access_rules: rules }],
+          preview_as === 'tier' ? { kind: 'tier', tierId: tier_id! } : { kind: preview_as },
+        );
+        if (!access.has(post.id)) throw notFound();
+      }
+      // Die Rollenansicht erhält weder verborgene Kommentare noch Moderationsrechte.
+      const viewer = preview_as ? { moderator: false, userId: null } : actual;
       const [user, ban, allowed] = await Promise.all([
         viewer.userId && !viewer.moderator
           ? db.users.findUnique({ where: { id: viewer.userId }, select: { display_name: true } })
           : null,
         viewer.moderator ? null : activeBan(db, creator.id, viewer.userId),
-        mayTalk(db, post, viewer),
+        preview_as ? false : mayTalk(db, post, viewer),
       ]);
       const extra = {
         viewer: {
-          role: viewer.moderator ? 'creator' : viewer.userId ? 'fan' : 'visitor',
+          role: viewer.moderator
+            ? 'creator'
+            : viewer.userId || preview_as === 'follower' || preview_as === 'tier'
+              ? 'fan'
+              : 'visitor',
           needs_name: user !== null && user.display_name === null,
           may_write: allowed && !ban,
           ban: ban && { kind: ban.kind, reason: ban.reason, ends_at: ban.ends_at },

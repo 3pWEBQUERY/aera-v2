@@ -22,6 +22,38 @@ const shown = async (who: Pick<Client, 'request'>, c: { handle: string }) =>
   (await read(who, `/v1/creators/${c.handle}/posts?slug=hallo`)).items[0];
 
 describe('Kommentare', () => {
+  it('zeigt in der Website-Vorschau nur sichtbare Gespräche der gewählten Rolle', async () => {
+    const c = await creator();
+    const lea = await fan();
+    const hidden = await write(lea, c.comments, 'Verborgen');
+    await write(c, c.comments, 'Antwort im verborgenen Gespräch', hidden.id);
+    await c.request('PATCH', `/v1/comments/${hidden.id}`, { hidden: true });
+    await write(c, c.comments, 'Erster');
+    await write(c, c.comments, 'Zweiter');
+    const guest = `${c.comments}?preview_as=visitor&limit=1`;
+    expect((await lea.request('GET', guest)).statusCode).toBe(404);
+    const first = await read(c, guest);
+    expect(first.viewer).toMatchObject({ role: 'visitor', may_write: false });
+    expect(first.items).toMatchObject([{ body: 'Zweiter', mine: false }]);
+    const older = await read(c, `${guest}&cursor=${first.next_cursor}`);
+    expect(bodies(older)).toEqual(['Erster']);
+    expect(older.next_cursor).toBeNull();
+    expect((await read(c, c.comments)).viewer.role).toBe('creator');
+    expect((await read(c, c.comments)).items).toHaveLength(4);
+
+    const restricted = await creator('follower');
+    await write(restricted, restricted.comments, 'Nur für Follower');
+    const url = `${restricted.comments}?preview_as=`;
+    expect((await restricted.request('GET', url + 'visitor')).statusCode).toBe(404);
+    const member = await read(restricted, url + 'follower');
+    expect(member.viewer).toMatchObject({ role: 'fan', may_write: false });
+    expect(bodies(member)).toEqual(['Nur für Follower']);
+    const tier = await h.db.tiers.create({ data: { creator_id: restricted.id, name: 'Club', rank: 1 } });
+    expect((await restricted.request('GET', url + 'tier')).statusCode).toBe(404);
+    expect((await restricted.request('GET', url + 'tier&tier_id=' + randomUUID())).statusCode).toBe(404);
+    expect(bodies(await read(restricted, url + 'tier&tier_id=' + tier.id))).toEqual(['Nur für Follower']);
+  });
+
   it('ordnet Antworten unter ihren Kommentar und zählt beide', async () => {
     const c = await creator();
     const lea = await fan();

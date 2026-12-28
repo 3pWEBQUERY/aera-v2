@@ -7,6 +7,8 @@ import type { ApiImage, PostDraft, PostView } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
+import { Slider } from './website/slider';
+import type { Block } from '@aera/core/website';
 
 /** Bild einer Kachel, solange der Beitrag kein eigenes hat. */
 export const POST_ICONS: Record<PostDraft['type'], IconName> = {
@@ -45,8 +47,23 @@ export const postShape = (post: PostView) => {
 const RATIOS = { landscape: '4 / 3', wide: '16 / 9', square: '1', portrait: '4 / 5' };
 
 /** Rahmen um die Kacheln: Anordnung, Form und Abstände, wie sie der Creator eingestellt hat (post-views.css). */
-export function PostTiles({ display, children }: { display: PostDisplay; children: React.ReactNode }) {
-  const { view, columns, phone_columns: phone, corners, spacing } = display;
+export function PostTiles({
+  display,
+  children,
+  columns = display.columns,
+  slider,
+  autoplaySeconds,
+  sliderNav,
+}: {
+  display: PostDisplay;
+  children: React.ReactNode;
+  columns?: number | null;
+  slider?: string;
+  autoplaySeconds?: number;
+  sliderNav?: Block['sliderNav'];
+}) {
+  const { view, corners, spacing } = display;
+  const phone = columns === 1 ? 1 : display.phone_columns;
   // Ohne eigene Wahl sind es Karten. Im Feed trennt eine feine Linie die Beiträge.
   const frame = display.frame === 'auto' ? (view === 'feed' ? 'none' : 'card') : display.frame;
   const ratio = display.ratio === 'auto' && view === 'feed' ? 'original' : display.ratio;
@@ -70,7 +87,13 @@ export function PostTiles({ display, children }: { display: PostDisplay; childre
   return (
     <div className="posts-box">
       <div className={classes.filter(Boolean).join(' ')} style={style}>
-        {children}
+        {slider ? (
+          <Slider label={slider} cols={columns ?? 1} autoplaySeconds={autoplaySeconds} sliderNav={sliderNav}>
+            {children}
+          </Slider>
+        ) : (
+          children
+        )}
       </div>
     </div>
   );

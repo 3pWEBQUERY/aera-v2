@@ -300,15 +300,17 @@ export function GoodsBuy({
     const update = () => {
       const diff = Date.parse(g.opens!) - Date.now();
       if (diff <= 0) {
-        location.reload();
+        clearInterval(timer);
+        if (preview) tick(0);
+        else location.reload();
         return;
       }
       tick(Math.ceil(diff / 1000));
     };
-    update();
     const timer = setInterval(update, 1000);
+    update();
     return () => clearInterval(timer);
-  }, [g.opens]);
+  }, [g.opens, preview]);
   return (
     <>
       <ProductGallery key={v.id} product={product} variant={v.image} showBrand={showBrand} />

@@ -756,6 +756,22 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
   const guest = { name: 'Tom', email: 'tom@example.com' };
   const access = [{ kind: 'tier', tier_id: ids.tier_id }];
   const template = { name: 'Vorlage', access, prices: [] };
+  const site = {
+    format: 1,
+    type: 'portfolio',
+    brand: 'Atelier',
+    style: { bg: '#ffffff', ink: '#222222', color: '#0033ff', font: 'sans', r: 8, gap: 24 },
+    pages: [
+      {
+        id: 'home',
+        name: 'Start',
+        slug: '',
+        blocks: [{ id: 'titel', kind: 'hero', title: 'Atelier', visible: true }],
+      },
+    ],
+    nav: [],
+    foot: [],
+  };
   const forum = {
     name: 'Neu',
     access: ['read', 'thread', 'comment'].map((action) => ({ action, kind: 'tier', tier_id: ids.tier_id })),
@@ -780,6 +796,9 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     steps: [{ type: 'access', delay_hours: 0, resource_type: 'post', resource_id: ids.post_id, days: null }],
   };
   return {
+    saveWebsite: { action: 'save', revision: 0, site: { ...site, logo: ids.logo_media_id } },
+    previewWebsite: { site, preview_as: 'tier', tier_id: ids.tier_id },
+    publishWebsite: { revision: 0, basis: 'anderer-stand', site: { ...site, logo: ids.logo_media_id } },
     createSplit: { to: 'neu@example.com', scope: 'post', post_id: ids.post_id, share_bps: 1000 },
     inviteGuestPost: { to: 'seite1', share_bps: 1000 },
     inviteBundlePartner: { to: 'seite1', share_bps: 1000 },
@@ -1002,6 +1021,7 @@ async function attack(
     if (OWN_SESSION.includes(id)) continue;
     const known: Record<string, unknown> = {
       ...mira.ids,
+      ...(id === 'previewWebsiteCommunity' && { preview_as: 'tier' }),
       ...(path.startsWith('/v1/episodes/') && { id: mira.ids.episode_id }),
       template_id: path.includes('inbox') ? mira.templates.inbox : mira.templates.pricing,
       ...(/threads|forum|community|chats/.test(path) && {
