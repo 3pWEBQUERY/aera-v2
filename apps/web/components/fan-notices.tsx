@@ -128,6 +128,12 @@ export function NoticeBell({ initial, zone }: { initial: number; zone: string })
             setError('');
             setResult(null);
             panel.current?.querySelector('button')?.focus({ preventScroll: true });
+          } else if (
+            document.activeElement === document.body ||
+            panel.current?.contains(document.activeElement)
+          ) {
+            // WebKit verliert beim Schliessen teilweise den Fokus. Ein aussen gewähltes Feld behält ihn.
+            bell.current?.focus({ preventScroll: true });
           }
         }}
       >
