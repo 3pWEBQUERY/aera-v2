@@ -58,28 +58,54 @@ export function NavLink({ item, view, sub }: { item: NavItem; view: string; sub?
   );
 }
 
-/** Kategorie zum Auf- und Zuklappen. Die offene Seite bleibt auch zugeklappt sichtbar. */
+export type Accordion = {
+  open: string | undefined;
+  toggle: (key: string) => void;
+};
+
+/** Bei geschlossenem Menü bleibt die aktive Seite sichtbar. */
 function Group({
   group,
   view,
   openAtFirst,
+  accordion,
 }: {
   group: Extract<NavPart, { items: NavItem[] }>;
   view: string;
   openAtFirst: boolean;
+  accordion?: Accordion;
 }) {
   const { state, change } = useSidebar();
   const id = useId();
-  const open = state.groups[group.key] ?? openAtFirst;
-  const shown = open ? group.items : group.items.filter((item) => item.key === view);
+  const open = accordion ? accordion.open === group.key : (state.groups[group.key] ?? openAtFirst);
+  const current = group.items.filter((item) => item.key === view);
+  const shown = open ? group.items : accordion?.open ? [] : current;
+  const trigger = useRef<HTMLButtonElement>(null);
+  const reveal = useRef(false);
+  useLayoutEffect(() => {
+    if (!reveal.current) return;
+    reveal.current = false;
+    const section = trigger.current?.parentElement;
+    if (section && open) {
+      // Bei langen Listen den Anfang zeigen, auch wenn gerade eine andere Gruppe zugegangen ist.
+      section.scrollIntoView({ block: 'nearest' });
+      trigger.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [open]);
   return (
     <div role="group" aria-label={group.name}>
       <button
         type="button"
-        className="nav-item nav-group"
+        ref={trigger}
+        className={current.length && !shown.length ? 'nav-item nav-group here' : 'nav-item nav-group'}
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => change({ ...state, groups: { ...state.groups, [group.key]: !open } })}
+        onClick={() => {
+          if (accordion) {
+            reveal.current = !open;
+            accordion.toggle(group.key);
+          } else change({ ...state, groups: { ...state.groups, [group.key]: !open } });
+        }}
       >
         <Icon name={group.icon} />
         <span className="nav-name">{group.name}</span>
@@ -98,16 +124,49 @@ function Group({
 export function NavParts({
   parts,
   view,
-  openAtFirst,
+  openAtFirst = [],
+  rail,
+  accordion,
 }: {
   parts: NavPart[];
   view: string;
   /** Kategorien, die offen sind, solange niemand etwas umgestellt hat. */
-  openAtFirst: string[];
+  openAtFirst?: string[];
+  rail?: boolean;
+  accordion?: Accordion;
 }) {
+  if (rail)
+    return parts.map((part) =>
+      'items' in part ? (
+        <Flyout
+          key={part.key}
+          icon={part.icon}
+          name={part.name}
+          here={part.items.some((item) => item.key === view)}
+          news={part.items.find((item) => item.news)?.news}
+          count={part.items.length}
+        >
+          {part.items.map((item) => (
+            <Link key={item.key} href={item.href} aria-current={item.key === view ? 'page' : undefined}>
+              {item.name}
+              {item.beta && <BetaBadge decorative />}
+              <News text={item.news} />
+            </Link>
+          ))}
+        </Flyout>
+      ) : (
+        <NavLink key={part.key} item={part} view={view} />
+      ),
+    );
   return parts.map((part) =>
     'items' in part ? (
-      <Group key={part.key} group={part} view={view} openAtFirst={openAtFirst.includes(part.key)} />
+      <Group
+        key={part.key}
+        group={part}
+        view={view}
+        openAtFirst={openAtFirst.includes(part.key)}
+        accordion={accordion}
+      />
     ) : (
       <NavLink key={part.key} item={part} view={view} />
     ),
@@ -166,21 +225,21 @@ let scrolled = 0;
 /** Seitenleiste von Studio und Admin-Bereich. */
 export function Side({
   label,
-  parts,
+  parts = [],
   view,
   openAtFirst,
   top,
-  search,
+  children,
   foot,
 }: {
   label: string;
-  parts: NavPart[];
+  parts?: NavPart[];
   view: string;
-  openAtFirst: string[];
+  openAtFirst?: string[];
   /** Zwischen Marke und Menü. */
   top?: React.ReactNode;
-  /** Erster Eintrag im Menü. */
-  search?: React.ReactNode;
+  /** Im Studio sind Schnellzugriff, Kategorien und Verwaltung getrennt. */
+  children?: React.ReactNode;
   foot: React.ReactNode;
 }) {
   const t = useMessages().sidebar;
@@ -190,8 +249,8 @@ export function Side({
   useLayoutEffect(() => {
     const list = nav.current!;
     list.scrollTop = scrolled;
-    list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
-  }, []);
+    list.querySelector('.nav-item.here, [aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }, [state.rail]);
   const shown = tip !== null;
   useEffect(() => {
     if (!shown) return;
@@ -235,38 +294,12 @@ export function Side({
         ref={nav}
         className="side-nav"
         aria-label={label}
-        onScroll={({ currentTarget }) => {
-          scrolled = currentTarget.scrollTop;
+        onScrollCapture={({ currentTarget, target }) => {
+          if (currentTarget === target) scrolled = currentTarget.scrollTop;
           setTip(null);
         }}
       >
-        {search}
-        {state.rail ? (
-          parts.map((part) =>
-            'items' in part ? (
-              <Flyout
-                key={part.key}
-                icon={part.icon}
-                name={part.name}
-                here={part.items.some((item) => item.key === view)}
-                news={part.items.find((item) => item.news)?.news}
-                count={part.items.length}
-              >
-                {part.items.map((item) => (
-                  <Link key={item.key} href={item.href} aria-current={item.key === view ? 'page' : undefined}>
-                    {item.name}
-                    {item.beta && <BetaBadge decorative />}
-                    <News text={item.news} />
-                  </Link>
-                ))}
-              </Flyout>
-            ) : (
-              <NavLink key={part.key} item={part} view={view} />
-            ),
-          )
-        ) : (
-          <NavParts parts={parts} view={view} openAtFirst={openAtFirst} />
-        )}
+        {children ?? <NavParts parts={parts} view={view} openAtFirst={openAtFirst} rail={state.rail} />}
       </nav>
       {foot}
       {tip && (

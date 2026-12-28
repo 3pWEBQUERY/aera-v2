@@ -13,8 +13,9 @@ import { Icon, type IconName } from '../icons';
 import { MEMBER_HOME } from '@/lib/paths';
 import { allowsStudioPath, may, mayOpen } from '@/lib/team';
 import { useUnread } from '../inbox/use-unread';
-import { Flyout, NavLink, NavParts, Side, useSidebar, type NavItem, type NavPart } from '../sidebar';
+import { Flyout, NavLink, Side, useSidebar, type NavItem } from '../sidebar';
 import { Find } from './find';
+import { StudioNavigation } from './navigation';
 
 export type StudioView =
   | 'start'
@@ -120,13 +121,12 @@ const ITEMS: Record<StudioView, Item> = {
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
 
-type GroupKey = 'contents' | 'community' | 'sales' | 'growth' | 'streaming' | 'site' | 'manage';
+type GroupKey = 'contents' | 'community' | 'sales' | 'growth' | 'site' | 'manage';
 const GROUP_ICONS: Record<GroupKey, IconName> = {
   contents: 'writing',
   community: 'community',
   sales: 'shop',
   growth: 'poll',
-  streaming: 'stream_tools',
   site: 'page',
   manage: 'settings',
 };
@@ -157,6 +157,8 @@ function menu({ creator, features, user, football }: AreaData): { group?: GroupK
         on('forum') && ITEMS.forum,
         on('forum') && ITEMS.chat,
         on('memberships') && ITEMS.discord,
+        on('stream_tools') && ITEMS.alerts,
+        on('stream_tools') && ITEMS.channels,
       ],
     },
     {
@@ -165,6 +167,7 @@ function menu({ creator, features, user, football }: AreaData): { group?: GroupK
         selling && ITEMS.offers,
         ITEMS.orders,
         ITEMS.shipping,
+        ITEMS.income,
         selling && ITEMS.goal,
         ITEMS.wishlist,
         on('inbox') && ITEMS.requests,
@@ -172,7 +175,6 @@ function menu({ creator, features, user, football }: AreaData): { group?: GroupK
         ITEMS.promos,
         selling && ITEMS.buttons,
         ITEMS.collab,
-        ITEMS.income,
       ],
     },
     {
@@ -186,7 +188,6 @@ function menu({ creator, features, user, football }: AreaData): { group?: GroupK
         ITEMS.tracking,
       ],
     },
-    { group: 'streaming', items: on('stream_tools') ? [ITEMS.alerts, ITEMS.channels] : [] },
     {
       group: 'site',
       items: [
@@ -321,27 +322,45 @@ export function Shell({
     name: nameOf(entry.key),
     news: entry.key === 'inbox' && unread ? t.unread : undefined,
   });
-  const parts = groups.flatMap(({ group, items }): NavPart[] =>
-    // Für einen einzigen Punkt lohnt sich keine Kategorie.
-    group && items.length > 1
-      ? [{ key: group, icon: GROUP_ICONS[group], name: t.groups[group], items: items.map(item) }]
-      : items.map(item),
+  const quick = groups.filter(({ group }) => !group).flatMap(({ items }) => items.map(item));
+  const categories = groups.flatMap(({ group, items }) =>
+    group ? [{ key: group, icon: GROUP_ICONS[group], name: t.groups[group], items: items.map(item) }] : [],
   );
-  parts.push({ key: 'help-center', icon: 'help', name: t.helpCenter, href: data.helpUrl });
-  // Ein Teammitglied hat wenige Punkte, darum steht bei ihm alles offen.
-  const openAtFirst = user.team ? Object.keys(GROUP_ICONS) : ['contents'];
   const dock = (user.team ? every : DOCK.flatMap((key) => every.find((entry) => entry.key === key) ?? []))
     .slice(0, DOCK_SIZE)
     .map(item);
   const docked = (key: string) => dock.some((entry) => entry.key === key);
-  const rest = parts.filter((part) => 'items' in part || !docked(part.key));
+  const navigation = (mobile = false) => (
+    <StudioNavigation
+      key={view}
+      view={view}
+      groups={categories}
+      quick={mobile ? quick.filter((item) => !docked(item.key)) : quick}
+      mobile={mobile}
+      search={
+        <button
+          type="button"
+          className="nav-item find-open"
+          aria-haspopup="dialog"
+          aria-keyshortcuts="Control+K Meta+K"
+          data-tip={searchKeys ? `${find.open} (${searchKeys})` : find.open}
+          onClick={() => {
+            setMore(false);
+            setSearch(true);
+          }}
+        >
+          <Icon name="search" />
+          <span className="nav-name">{find.open}</span>
+          {!mobile && searchKeys && <kbd aria-hidden="true">{searchKeys}</kbd>}
+        </button>
+      }
+    />
+  );
   return (
-    <div className="studio" data-rail={state.rail || undefined}>
+    <div className="studio studio-shell" data-rail={state.rail || undefined}>
       <Side
         label={t.nav}
-        parts={parts}
         view={view}
-        openAtFirst={openAtFirst}
         top={
           !user.team && (
             <>
@@ -351,20 +370,6 @@ export function Shell({
               </Flyout>
             </>
           )
-        }
-        search={
-          <button
-            type="button"
-            className="nav-item find-open"
-            aria-haspopup="dialog"
-            aria-keyshortcuts="Control+K Meta+K"
-            data-tip={searchKeys ? `${find.open} (${searchKeys})` : find.open}
-            onClick={() => setSearch(true)}
-          >
-            <Icon name="search" />
-            <span className="nav-name">{find.open}</span>
-            {searchKeys && <kbd aria-hidden="true">{searchKeys}</kbd>}
-          </button>
         }
         foot={
           <div className="side-foot" data-tip={`${creator.name}, ${status}`}>
@@ -385,7 +390,9 @@ export function Shell({
             {!user.team && <NoticeBell initial={data.notices} zone={user.time_zone} />}
           </div>
         }
-      />
+      >
+        {navigation()}
+      </Side>
       <main id="inhalt">
         {back && (
           <Link className="trail" href={back.href}>
@@ -429,18 +436,22 @@ export function Shell({
       )}
       {more && (
         <Dialog title={t.more} onClose={() => setMore(false)}>
+          <button
+            type="button"
+            className="icon-btn studio-more-close"
+            aria-label={area.close}
+            onClick={() => setMore(false)}
+          >
+            <Icon name="close" />
+          </button>
           <nav
             className="more-list"
             aria-label={t.more}
             onClick={({ target }) => {
-              if (!(target as Element).closest('.nav-group')) setMore(false);
+              if ((target as Element).closest('a')) setMore(false);
             }}
           >
-            <button type="button" className="nav-item" aria-haspopup="dialog" onClick={() => setSearch(true)}>
-              <Icon name="search" />
-              {find.open}
-            </button>
-            <NavParts parts={rest} view={view} openAtFirst={openAtFirst} />
+            {navigation(true)}
             {user.team_count > 0 && (
               <Link href="/team" className="nav-item">
                 <Icon name="community" />

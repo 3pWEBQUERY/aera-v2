@@ -1,4 +1,4 @@
-import { expect, expectAccessible, newEmail, openArea, shot, signIn, test } from './helpers';
+import { expect, expectAccessible, newEmail, openArea, send, shot, signIn, test } from './helpers';
 
 test('markiert Beta im Seitentitel, beim Vereinsheft und im Studio-Menü', async ({ page, isMobile }) => {
   test.setTimeout(90_000);
@@ -32,12 +32,19 @@ test('markiert Beta im Seitentitel, beim Vereinsheft und im Studio-Menü', async
   await expect(status).toHaveCount(0);
   if (isMobile) await page.getByRole('button', { name: 'Mehr', exact: true }).click();
   const nav = page.locator(isMobile ? '.more-list' : '.side-nav');
-  await nav.getByRole('button', { name: 'Deine Seite' }).click();
-  for (const href of studio) await expect(nav.locator(`a[href="${href}"] .beta-badge`)).toBeVisible();
-  await expect(nav.locator('.beta-badge')).toHaveCount(studio.length);
+  await nav.getByRole('button', { name: 'Inhalte' }).click();
+  await expect(nav.locator('a[href="/studio/vereinsheft"] .beta-badge')).toBeVisible();
+  await nav.getByRole('button', { name: 'Meine Seite' }).click();
+  for (const href of studio.slice(1))
+    await expect(nav.locator(`a[href="${href}"] .beta-badge`)).toBeVisible();
+  await expect(nav.locator('.beta-badge')).toHaveCount(2);
 });
 
-test('klappt die Seitenleiste und ihre Kategorien ein und merkt es sich', async ({ page, isMobile }) => {
+test('klappt die Seitenleiste und ihre Kategorien ein und merkt es sich', async ({
+  page,
+  isMobile,
+  browserName,
+}) => {
   test.skip(isMobile, 'Auf dem Handy gibt es unten eine Leiste.');
   test.setTimeout(90_000);
   const problems: string[] = [];
@@ -49,23 +56,34 @@ test('klappt die Seitenleiste und ihre Kategorien ein und merkt es sich', async 
   const side = page.locator('.side');
   const main = page.locator('main');
 
-  // Zu Beginn sind nur die Inhalte offen.
-  const group = (name: string) => nav.getByRole('button', { name });
-  await expect(group('Inhalte')).toHaveAttribute('aria-expanded', 'true');
-  await expect(group('Deine Seite')).toHaveAttribute('aria-expanded', 'false');
+  // Auf der Startseite ist zunächst alles kompakt.
+  const group = (name: string) => nav.getByRole('button', { name, exact: true });
+  await expect(nav.locator('.nav-group')).toHaveText([
+    'Inhalte',
+    'Community & Live',
+    'Verkauf',
+    'Wachstum',
+    'Meine Seite',
+    'Verwaltung',
+  ]);
+  await expect(group('Inhalte')).toHaveAttribute('aria-expanded', 'false');
+  await expect(group('Meine Seite')).toHaveAttribute('aria-expanded', 'false');
   await expect(nav.getByRole('link', { name: 'Design' })).toHaveCount(0);
   await expectAccessible(page);
   await shot(page, '220-seitenleiste');
-  await group('Deine Seite').click();
   await group('Inhalte').click();
+  await expect(nav.getByRole('link', { name: 'Kalender' })).toBeVisible();
+  await group('Meine Seite').click();
+  await expect(nav.locator('.nav-group[aria-expanded="true"]')).toHaveText('Meine Seite');
+  await expect(nav.getByRole('link', { name: 'Kalender' })).toHaveCount(0);
   await nav.getByRole('link', { name: 'Design' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Design' })).toBeVisible();
   await expect(group('Inhalte')).toHaveAttribute('aria-expanded', 'false');
 
   // Zugeklappt bleibt die offene Seite stehen, auch nach dem Neuladen.
-  await group('Deine Seite').click();
+  await group('Meine Seite').click();
   await page.reload();
-  await expect(group('Deine Seite')).toHaveAttribute('aria-expanded', 'false');
+  await expect(group('Meine Seite')).toHaveAttribute('aria-expanded', 'false');
   await expect(nav.getByRole('link', { name: 'Design' })).toHaveAttribute('aria-current', 'page');
   await expect(nav.getByRole('link', { name: 'Link-Seite' })).toHaveCount(0);
 
@@ -93,9 +111,9 @@ test('klappt die Seitenleiste und ihre Kategorien ein und merkt es sich', async 
   await page.keyboard.press('Escape');
   await expect(tip).toHaveCount(0);
   await nav.getByRole('link', { name: 'Start' }).focus();
-  await page.keyboard.press('Tab');
-  await expect(tip).toHaveText('Inhalte');
-  await group('Deine Seite').click();
+  await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
+  await expect(tip).toHaveText('Favoriten bearbeiten');
+  await group('Meine Seite').click();
   await expect(nav.locator('a[href="/studio/links"] .beta-badge')).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -134,6 +152,98 @@ test('ordnet auch unter «Mehr» nach Kategorien', async ({ page, isMobile }) =>
   await dialog.getByRole('link', { name: 'Auswertungen' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Auswertungen' })).toBeVisible();
   await expect(dialog).toHaveCount(0);
+});
+
+test('wählt bis zu drei Studio-Favoriten und berücksichtigt abgeschaltete Funktionen', async ({
+  page,
+  isMobile,
+}) => {
+  test.setTimeout(75_000);
+  await openArea(page);
+  await send(page, 'PATCH', '/creators/me/features/inbox', { enabled: true });
+  await send(page, 'PATCH', '/creators/me/features/stream_tools', { enabled: true });
+  const nav = page.locator(isMobile ? '.more-list' : '.side-nav');
+  const favorites = nav.locator('.studio-favorites');
+  const edit = favorites.getByRole('button', { name: 'Favoriten bearbeiten' });
+  const picker = page.getByRole('dialog', { name: 'Favoriten bearbeiten' });
+  const open = async () => {
+    await page.goto('/studio');
+    if (isMobile) await page.locator('.dock').getByRole('button', { name: 'Mehr', exact: true }).click();
+    await expect(edit).toBeVisible();
+  };
+  await open();
+  await expect(
+    page.locator(isMobile ? '.dock' : '.studio-quick').getByRole('link', { name: 'Postfach' }),
+  ).toBeVisible();
+  await nav.getByRole('button', { name: 'Community & Live' }).click();
+  await expect(nav.getByRole('link', { name: 'Kanäle' })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Stream-Alerts' })).toBeVisible();
+  await edit.click();
+  await expect(picker).toBeVisible();
+  const choice = (name: string) => picker.getByRole('checkbox', { name, exact: true });
+  await expect(choice('Start')).toHaveCount(0);
+  await expect(choice('Postfach')).toHaveCount(0);
+  await choice('Kalender').check();
+  await choice('Sammlungen').check();
+  await picker.getByRole('searchbox').fill('kanale');
+  await choice('Kanäle').check();
+  await picker.getByRole('searchbox').fill('');
+  await expect(choice('Beiträge')).toBeDisabled();
+  await expectAccessible(page);
+  await shot(page, 'studio-favoriten-auswahl');
+  await picker.getByRole('button', { name: 'Speichern' }).click();
+  await expect(favorites.getByRole('link')).toHaveText(['Kalender', 'Sammlungen', 'Kanäle']);
+  await open();
+  await expect(favorites.getByRole('link')).toHaveText(['Kalender', 'Sammlungen', 'Kanäle']);
+  await nav.getByRole('button', { name: 'Inhalte' }).click();
+  await expect(nav.getByRole('link', { name: 'Kalender' })).toHaveCount(1);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expectAccessible(page);
+  await shot(page, 'studio-favoriten-dunkel');
+  await edit.click();
+  await picker.getByRole('button', { name: 'Kalender entfernen' }).click();
+  await picker.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(favorites.getByRole('link')).toHaveCount(3);
+  await edit.click();
+  await choice('Sammlungen').uncheck();
+  await picker.getByRole('button', { name: 'Speichern' }).click();
+  await expect(nav.locator('.studio-sections').getByRole('link', { name: 'Sammlungen' })).toBeVisible();
+  await send(page, 'PATCH', '/creators/me/features/stream_tools', { enabled: false });
+  await open();
+  await expect(favorites.getByRole('link')).toHaveText(['Kalender']);
+  await expect(nav.getByRole('link', { name: 'Kanäle' })).toHaveCount(0);
+  if (!isMobile) {
+    await page.getByRole('button', { name: 'Seitenleiste einklappen' }).click();
+    await favorites.getByRole('button', { name: 'Favoriten', exact: true }).click();
+    await expect(favorites.getByRole('link', { name: 'Kalender' })).toBeInViewport({ ratio: 1 });
+  }
+  await favorites.getByRole('link', { name: 'Kalender' }).click();
+  await expect(page).toHaveURL('/studio/kalender');
+});
+
+test('hält die Verwaltung beim Blättern durch lange Studio-Kategorien unten', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Die Verwaltung liegt auf dem Handy unter Mehr.');
+  await openArea(page);
+  await page.setViewportSize({ width: 1280, height: 670 });
+  await page.goto('/studio');
+  const nav = page.locator('.side-nav');
+  const management = nav.getByRole('button', { name: 'Verwaltung' });
+  const position = await management.boundingBox();
+  await nav.getByRole('button', { name: 'Verkauf', exact: true }).click();
+  await nav.getByRole('link', { name: 'Kooperationen' }).scrollIntoViewIfNeeded();
+  await expect(management).toBeInViewport({ ratio: 1 });
+  expect((await management.boundingBox())!.y).toBeCloseTo(position!.y, 0);
+  await management.click();
+  await expect(nav.locator('.nav-group[aria-expanded="true"]')).toHaveText('Verwaltung');
+  await expect(nav.getByRole('link', { name: 'Kooperationen' })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Einstellungen' })).toBeInViewport({ ratio: 1 });
+  // Ein Direktlink soll die richtige Kategorie zeigen, auch wenn zuvor eine andere offen war.
+  await page.goto('/studio/kalender');
+  await expect(nav.locator('.nav-group[aria-expanded="true"]')).toHaveText('Inhalte');
+  await expect(nav.getByRole('link', { name: 'Kalender' })).toHaveAttribute('aria-current', 'page');
+  await management.click();
+  await expect(nav.locator('.nav-group[aria-expanded="true"]')).toHaveText('Verwaltung');
+  await expect(nav.getByRole('button', { name: 'Inhalte' })).toHaveClass(/\bhere\b/);
 });
 
 test('Mitgliedermenü mit vier Hauptzielen, Belegen und Kontomenü', async ({ page, isMobile }) => {
