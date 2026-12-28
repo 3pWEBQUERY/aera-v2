@@ -183,6 +183,16 @@ export const playerOptions = (players: Player[]) =>
   players.map((p) => [p.id, p.name + ' · ' + (p.position ?? '') + ' #' + p.id] as const);
 export const local = (iso: string | null | undefined, locale: string, timeZone?: string) =>
   iso ? new Date(iso).toLocaleString(locale, { timeZone, dateStyle: 'short', timeStyle: 'short' }) : '–';
+type FMLabels = ReturnType<typeof useMessages>['fm'];
+export const printDate = (day: string, t: FMLabels) =>
+  new Date(day + 'T00:00:00Z').toLocaleDateString(t.intl, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+export const teamName = (group: string | undefined, t: FMLabels) =>
+  group && /^\d+$/.test(group) ? t.team + ' ' + group : group;
 export const clubName = (s: Snapshot) => s.clubs.find((c) => c.id === s.club)?.name ?? '–';
 export const path = (b: Pick<Book, 'handle' | 'slug'>) => '/c/' + b.handle + '/vereinsheft/' + b.slug;
 export const options = (frames: Frame[]) =>

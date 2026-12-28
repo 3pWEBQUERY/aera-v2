@@ -1500,6 +1500,309 @@
   }
 }
 
+/* Player finder. The search field stays in place as the list narrows. */
+.fm-finder {
+  --finder-height: min(760px, 88dvh);
+  --finder-gutter: clamp(14px, 3vw, 24px);
+  --finder-ink: color-mix(in srgb, var(--fm-color) 22%, var(--text));
+  width: min(640px, calc(100vw - 24px));
+  max-height: var(--finder-height);
+  margin: calc((100dvh - var(--finder-height)) / 2) auto auto;
+  padding: 0;
+  overflow: hidden;
+  container: finder / inline-size;
+}
+.fm-finder[open] {
+  display: flex;
+  flex-direction: column;
+}
+.fm-finder-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px var(--finder-gutter) 18px;
+  color: #fffaf0;
+  background:
+    linear-gradient(
+      115deg,
+      transparent 64%,
+      #ffffff0a 64% 67%,
+      transparent 67% 68%,
+      #ffffff0a 68% 69%,
+      transparent 69%
+    ),
+    linear-gradient(110deg, var(--press-dark), color-mix(in srgb, var(--fm-color) 75%, #091625));
+}
+.fm .fm-finder-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 700 clamp(23px, 5cqi, 30px)/1.08 var(--fm-serif);
+  letter-spacing: -0.035em;
+}
+.fm-finder-head h2::before {
+  content: '';
+  flex: none;
+  height: 0.73em;
+  width: 16px;
+  margin-inline-start: 3px;
+  background: repeating-linear-gradient(90deg, var(--press-gold) 0 4px, transparent 4px 6px);
+  transform: skew(-17deg);
+}
+.fm-finder-head button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: inherit;
+  border: 1px solid #fff6;
+  background: #07172188;
+}
+.fm-finder-head button:hover {
+  background: #071721aa;
+}
+.fm .fm-finder-head :is(input, button):focus-visible {
+  outline: 2px solid var(--press-gold);
+  outline-offset: 2px;
+}
+.fm-finder-field {
+  position: relative;
+  grid-column: 1 / -1;
+}
+.fm-finder-field .icon {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  color: var(--secondary);
+  pointer-events: none;
+}
+.fm .fm-finder-field input {
+  border: 0;
+  padding-inline-start: 44px;
+  font-size: 16px;
+}
+.fm-finder-tools,
+.fm-finder-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: var(--finder-gutter);
+  background: var(--fm-paper);
+}
+.fm-finder-tools {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.fm-finder-tools label {
+  position: relative;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  min-height: 36px;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 680;
+}
+.fm .fm-finder-tools input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  opacity: 0;
+}
+.fm-finder-tools label:has(:focus-visible) {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
+}
+.fm-finder-tools label span {
+  font-size: 19px;
+  line-height: 1;
+}
+.fm-finder-tools label:has(:checked) {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-color: currentColor;
+}
+.fm-finder-tools small {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.fm-finder-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 4px;
+  scrollbar-width: thin;
+}
+.fm-finder-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  padding-inline: var(--finder-gutter);
+}
+.fm-finder-row + .fm-finder-row {
+  border-top: 1px solid var(--rule);
+}
+.fm-finder-row:has(a:is(:hover, :focus-visible)) {
+  background: var(--press-wash);
+}
+.fm .fm-finder-row a {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  padding-block: 10px;
+  color: var(--finder-ink);
+  text-decoration: none;
+  outline-offset: -2px;
+  line-height: 1.3;
+}
+.fm .fm-finder-row .fm-face {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  font-size: 18px;
+}
+.fm-finder-name {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+}
+.fm-finder-name strong {
+  font-size: 17px;
+  font-weight: 740;
+  letter-spacing: -0.02em;
+}
+.fm-finder-name small:not(.fm-finder-record) {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.fm-finder-name b {
+  color: var(--finder-ink);
+  background: color-mix(in srgb, var(--fm-color) 10%, var(--fm-paper));
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 730;
+}
+.fm-finder-record {
+  grid-area: 1 / 2 / 3;
+  max-width: 15ch;
+  display: grid;
+  gap: 4px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.fm-finder-record span {
+  min-width: 0;
+  word-break: break-all;
+  font-weight: 560;
+}
+.fm .fm-finder-row .fm-star {
+  width: 44px;
+  height: 44px;
+  font-size: 23px;
+  border-color: transparent;
+}
+.fm-finder-row .fm-star:not([aria-pressed='true']) {
+  background: none;
+  color: var(--secondary);
+}
+.fm .fm-finder-row .fm-star:hover {
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+.fm-finder-empty,
+.fm-finder-more {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 20px;
+}
+.fm-finder-foot {
+  border-top: 1px solid var(--line);
+  padding-block: 5px;
+}
+.fm-finder-foot :is(a, small) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fm-finder-foot small {
+  text-wrap: balance;
+}
+.fm-finder-foot a {
+  flex: none;
+  max-width: 50%;
+  min-height: 38px;
+  color: var(--finder-ink);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 690;
+}
+@media (max-width: 560px), (max-height: 480px) {
+  .fm-finder {
+    --finder-height: calc(100dvh - 32px);
+  }
+}
+@container finder (max-width: 495px) {
+  .fm-finder-row {
+    gap: 4px;
+  }
+  .fm .fm-finder-row a {
+    gap: 10px;
+  }
+  .fm .fm-finder-row .fm-face {
+    width: 50px;
+    height: 50px;
+  }
+  .fm-finder-name {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 8px;
+  }
+  .fm-finder-name strong {
+    flex: 1 0 100%;
+    font-size: 16px;
+  }
+  .fm .fm-finder-record {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+    gap: 3px 9px;
+    text-align: start;
+    font-size: 12px;
+  }
+  .fm-finder-foot small {
+    font-size: 12px;
+  }
+}
+@media (max-height: 500px) {
+  .fm-finder-head {
+    padding-block: 10px;
+  }
+  .fm .fm-finder-head h2 {
+    display: none;
+  }
+  .fm-finder-field {
+    grid-area: 1 / 1;
+  }
+}
+
 /* League leaders. Size the artwork from its column, including the filtered data centre. */
 .fm-standouts {
   container: leaders / inline-size;

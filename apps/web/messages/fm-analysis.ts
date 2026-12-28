@@ -11,6 +11,16 @@ export const analysisLabels = {
     'Nächste Ausgabe|Next issue|Próxima edición|Numéro suivant|Prossimo numero|Volgende editie|Edição seguinte',
   findFootballer:
     'Spieler suchen|Find a player|Buscar jugador|Chercher un joueur|Cerca giocatore|Speler zoeken|Procurar jogador',
+  playerSearchHint:
+    'Name, Position, Team oder ID|Name, position, team or ID|Nombre, posición, equipo o ID|Nom, poste, équipe ou ID|Nome, ruolo, squadra o ID|Naam, positie, team of ID|Nome, posição, equipa ou ID',
+  myPlayers:
+    'Meine Spieler|My players|Mis jugadores|Mes joueurs|I miei giocatori|Mijn spelers|Os meus jogadores',
+  morePlayers:
+    'Weitere Spieler anzeigen|Show more players|Mostrar más jugadores|Voir plus de joueurs|Mostra altri giocatori|Meer spelers tonen|Ver mais jogadores',
+  allPlayersFM:
+    'Alle Spieler anzeigen|Show all players|Mostrar todos los jugadores|Voir tous les joueurs|Mostra tutti i giocatori|Alle spelers tonen|Ver todos os jogadores',
+  noPlayerMatches:
+    'Keine Spieler gefunden.|No players found.|No se encontraron jugadores.|Aucun joueur trouvé.|Nessun giocatore trovato.|Geen spelers gevonden.|Nenhum jogador encontrado.',
   watchPlayers:
     'Meine Spieler auf diesem Gerät|My players on this device|Mis jugadores en este dispositivo|Mes joueurs sur cet appareil|I miei giocatori su questo dispositivo|Mijn spelers op dit apparaat|Os meus jogadores neste dispositivo',
   untilNow:

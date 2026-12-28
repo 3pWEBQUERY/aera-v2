@@ -4,7 +4,8 @@ import { fields, type Figures, type Scorebook } from '@/lib/fm-scorebook';
 import { useMessages } from '../i18n';
 import { Face } from './photography';
 import { Star } from './navigation';
-import { clubName } from './common';
+import { clubName, printDate, teamName } from './common';
+export { printDate, teamName };
 
 export type Words = ReturnType<typeof useMessages>['fm'];
 export const sourceName = (kind: Figures['kind'], t: Words) =>
@@ -48,15 +49,6 @@ export function metricName(metric: PortraitRule['metric'], t: Words) {
 export const attrName = (k: Attribute, t: Words) => (k === 'heading' ? t.headingFM : t[k]);
 export const formatNumber = (n: number | undefined, t: Words) =>
   n?.toLocaleString(t.intl, { maximumFractionDigits: 2 }) ?? '–';
-export const printDate = (day: string, t: Words) =>
-  new Date(day + 'T00:00:00Z').toLocaleDateString(t.intl, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-export const teamName = (group: string | undefined, t: Words) =>
-  group && /^\d+$/.test(group) ? t.team + ' ' + group : group;
 export const serial = (n: number) => String(n + 1).padStart(3, '0');
 export const band = (v?: number) =>
   v == null ? 'empty' : v >= 16 ? 'elite' : v >= 12 ? 'high' : v >= 8 ? 'mid' : 'low';
