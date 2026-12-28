@@ -18,8 +18,8 @@ test('gibt neuen Mitgliedern eine Probezeit', async ({ page, browser }) => {
   const editor = page.getByRole('dialog');
   await expect(async () => {
     await page
-      .getByRole('button', { name: /bearbeiten/i })
-      .first()
+      .getByRole('main')
+      .getByRole('button', { name: 'Backstage: Stufe bearbeiten', exact: true })
       .click({ timeout: 1000 });
     await expect(editor).toBeVisible({ timeout: 1000 });
   }).toPass();
