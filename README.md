@@ -319,6 +319,9 @@ Unter `/studio/discord` verbindet ein Creator seinen Server und ordnet jeder Stu
 - Titel, Vorschaubild und strukturierte Daten kommen aus `apps/web/lib/seo.ts`. Seiten im Entwurf sind nicht öffentlich und stehen in keiner Sitemap; von bezahlten Inhalten erscheint nur, was auch ohne Kauf zu lesen ist.
 - Ohne eigenes Bild zeichnet `/vorschaubild` eine Karte in den Farben der Seite. Neue öffentliche Bilder bekommen die Fassung `og_image` (JPEG, 1200 × 630), ältere fallen auf `display` zurück.
 - Jede Creator-Adresse hat ihre eigene `sitemap.xml` und `robots.txt`. Die Hauptdomain nennt nur ihre eigenen Seiten.
+- Unter `/studio/suche` sehen Creator die Hauptadresse, den Status der Veröffentlichung und die Vorschau. Der Titel fällt auf den Namen zurück, die Beschreibung auf die Kurzbeschreibung oder den sichtbaren «Über mich»-Text. Die öffentliche Suche unter `/entdecken` berücksichtigt auch die beiden Suchfelder und verlinkt die aktive Hauptdomain.
+- Die Sitemaps für Ovateo und das Hilfecenter enthalten die sieben Sprachfassungen. Bei Creatorn haben nur die übersetzbaren Seiten eigene Adressen je veröffentlichter Sprache. Beiträge, Diskussionen und Aktionen behalten eine einzige Hauptadresse. Umgeleitete Link-Seiten entfallen.
+- Nach einer Veröffentlichung lassen sich Erreichbarkeit und Indexierung mit der URL-Prüfung in der Google Search Console kontrollieren. Die Vorschau im Studio zeigt die hinterlegten Angaben. Welche Seiten Google in der Suche und in KI-Antworten anzeigt, entscheidet Google.
 
 ## Kurzlinks und Herkunft
 

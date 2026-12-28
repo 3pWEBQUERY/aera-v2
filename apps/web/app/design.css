@@ -247,6 +247,37 @@
 }
 
 /* Vorschau für Suchergebnis und Teilen */
+.search-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.search-status a {
+  color: var(--accent-text);
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.search-checks {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.search-checks li {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 10px;
+}
+.search-checks svg {
+  margin-top: 2px;
+}
+.result,
+.share {
+  overflow-wrap: anywhere;
+}
 .result {
   gap: 4px;
 }
@@ -264,6 +295,17 @@
 }
 .share .inner {
   gap: 4px;
+}
+.share .share-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 6.66%;
+  font-size: 12px;
+}
+.share-card span:first-child {
+  font-size: 2.3em;
+  line-height: 1.1;
 }
 .share-thumb {
   width: 160px;

@@ -473,7 +473,17 @@ export const studioEn: typeof studioDe = {
     searchPage: {
       texts: 'Title and description',
       textsHint:
-        'How your page appears on Google and when shared. If left empty, we use your name and short description.',
+        'Include your name, your topic and a specific offer. Ovateo fills empty fields from your profile. The preview is an example.',
+      visibility: 'Search visibility',
+      aiHint:
+        'On your public page, explain what you do and who it’s for. This helps search engines understand your work. Google decides whether to show your page in search results or AI answers.',
+      offline: 'Only public pages can appear in search.',
+      named: 'Your title includes your name or username.',
+      addName: 'Add the name your fans know you by to the title.',
+      publicText: 'Your profile includes a visible description.',
+      addText: 'Add a bio or a visible About section to your page.',
+      withPicture: 'Your image appears when people share the page.',
+      autoPicture: 'Without an image, Ovateo creates a card with your name.',
       title: 'Title',
       text: 'Description',
       left: (n: number) => `${n} characters left`,

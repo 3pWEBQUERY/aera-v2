@@ -70,6 +70,36 @@ it('sucht nach Name, Adresse und Beschreibung und filtert nach Tätigkeit', asyn
   expect(code(await guest.request('GET', '/v1/creators?cursor=falsch'))).toEqual([400, 'bad_request']);
 });
 
+it('findet die Suchtexte aus dem Studio und verlinkt nur eine aktive Hauptdomain', async () => {
+  const c = await creator(h);
+  const guest = h.browser();
+  await h.db.pages.create({
+    data: {
+      creator_id: c.id,
+      kind: 'home',
+      seo_title: 'Geigenbau',
+      seo_description: 'Restaurierung von Bratschen',
+    },
+  });
+  const domain = await h.db.custom_domains.create({
+    data: {
+      creator_id: c.id,
+      hostname: 'atelier.example.org',
+      verification_token: randomUUID(),
+    },
+  });
+  const first = async () => (await get(guest, '/creators?query=geigenbau')).items[0];
+  expect((await first()).url).toContain(c.handle + '.');
+  expect(await handles(guest, '&query=bratschen')).toEqual([c.handle]);
+  await h.db.custom_domains.update({
+    where: { id: domain.id },
+    data: { status: 'active', is_primary: true, activated_at: new Date() },
+  });
+  expect(new URL((await first()).url).hostname).toBe(domain.hostname);
+  await h.db.creators.update({ where: { id: c.id }, data: { status: 'draft' } });
+  expect(await first()).toBeUndefined();
+});
+
 it('blättert ohne Lücken und schlägt nur Unbekannte vor', async () => {
   const lea = await fan(h);
   const [first, second] = [await creator(h), await creator(h)];

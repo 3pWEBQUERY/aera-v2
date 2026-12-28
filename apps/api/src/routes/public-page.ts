@@ -1,4 +1,4 @@
-import { linkPageUrl } from '@aera/core/link-page';
+import { linkPageUrl, linkSettings } from '@aera/core/link-page';
 import { TAG_MAX } from '@aera/core/page';
 import { POST_SORTS } from '@aera/core/post-display';
 import { PAGE_LOCALES } from '@aera/core/translation';
@@ -562,7 +562,8 @@ export async function publicPageRoutes(app: App) {
     '/creators/:handle/sitemap',
     { schema: { params: handleParams, querystring: pageQuery } },
     async (request) => {
-      const { creator } = await open(request, request.params.handle, {});
+      const creator = await findPublicCreator(db, request.params.handle);
+      if (creator.status !== 'published') throw notFound();
       const { cursor, limit } = request.query;
       const { where, ...args } = pageArgs(request.query);
       const base = await listed(creator, { kind: 'user', userId: null });
@@ -635,10 +636,12 @@ export async function publicPageRoutes(app: App) {
       const access = await readable(db, creator, shown, { kind: 'user', userId: null });
       return {
         items: [
-          ...pages.map((page) => ({
-            path: page.kind === 'home' ? '/' : linkPageUrl(undefined, '', '', page.slug),
-            updated_at: page.updated_at,
-          })),
+          ...pages
+            .filter((page) => page.kind === 'home' || !linkSettings.parse(page.settings).redirect_url)
+            .map((page) => ({
+              path: page.kind === 'home' ? '/' : linkPageUrl(undefined, '', '', page.slug),
+              updated_at: page.updated_at,
+            })),
           ...products.map((product) => ({
             path: `/produkt/${product.slug}`,
             updated_at: product.updated_at,

@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Icon } from '@/components/icons';
 import { helpOrigin, webOrigin } from '@/lib/config';
+import { platformUrls } from '@/lib/platform-seo';
+import { previewRobots } from '@/lib/search-preview';
 import { textParam, type SearchParams } from '@/lib/paths';
 import { helpContent, videoLocale, videoTime, type Article } from '../inhalt';
 import { LanguageSwitch } from '@/components/i18n';
@@ -46,16 +48,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { title, article, library, results, t } = await resolve(path);
   const locale = await getLocale();
   const url = helpOrigin() + '/' + (path ?? []).join('/');
+  const alternates = results ? undefined : await platformUrls(url);
   const description = article?.intro ?? (library ? t.guides.description : t.description);
   return {
     title,
     description,
-    alternates: { canonical: url },
-    robots: results ? { index: false } : undefined,
+    alternates,
+    robots: results ? { index: false } : previewRobots,
     openGraph: {
       title,
       description,
-      url,
+      url: alternates?.canonical ?? url,
       images: [
         helpOrigin() +
           (article?.video ? `/tutorials/${article.video.id}-${videoLocale(locale)}.webp` : '/hilfe.webp'),

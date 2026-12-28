@@ -91,7 +91,7 @@ export default async function Page({ params, searchParams }: Props) {
   return (
     <>
       <Visit handle={handle} />
-      {!filter && <StructuredData data={siteData(page, page.url)} />}
+      {!filter && !cursor && <StructuredData data={siteData(shared.page, page.url)} />}
       <CheckoutProvider
         creator={{ id: page.creator.id, handle: page.creator.handle, name: page.creator.name }}
         stripeKey={stripeKey()}

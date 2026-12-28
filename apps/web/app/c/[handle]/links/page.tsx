@@ -18,7 +18,7 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { handle, slug } = await params;
   const page = await loadLinkPage(handle, slug);
-  return siteMetadata(page, page.url, linkPageUrl(undefined, handle, page.url, slug));
+  return siteMetadata(page, page.url, linkPageUrl(undefined, handle, page.url, slug), slug);
 }
 
 /** Link-Seite eines Creators unter name.<domain>/links oder auf der kurzen Domain (S-5). */

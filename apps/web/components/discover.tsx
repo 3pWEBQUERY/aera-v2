@@ -41,7 +41,7 @@ export function CreatorCards({
             </span>
             {detailed && <Icon name="external" size={18} />}
             <Heading>
-              <a href={page(creator.handle)}>{creator.name}</a>
+              <a href={creator.url ?? page(creator.handle)}>{creator.name}</a>
             </Heading>
             {detailed && <small className="creator-handle">@{creator.handle}</small>}
             {topics.length > 0 && (

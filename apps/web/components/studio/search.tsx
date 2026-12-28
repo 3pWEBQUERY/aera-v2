@@ -1,11 +1,15 @@
 'use client';
 import { SEO_TEXT_MAX, SEO_TITLE_MAX } from '@aera/core/page';
+import { textOn } from '@aera/core/theme';
+import Link from 'next/link';
 import { useId, useState } from 'react';
 import { api } from '@/lib/api';
 import { hostOf, mediaPath } from '@/lib/images';
+import { searchPreview } from '@/lib/search-preview';
 import type { SitePage } from '@/lib/types';
 import { useArea } from '../area/area';
 import { useMessages } from '../i18n';
+import { Icon } from '../icons';
 import { useAutosave } from '../use-autosave';
 import { PicturePicker } from './picture-picker';
 import { Saving } from './saving';
@@ -29,7 +33,11 @@ export function Search() {
     setText(next.text);
     later({ seo_title: next.title, seo_description: next.text });
   };
-  const shown = { title: title.trim() || creator.name, text: text.trim() || creator.bio || '' };
+  const shown = searchPreview(creator, { ...page, seo_title: title, seo_description: text });
+  const hasName = [creator.name, creator.handle].some((name) =>
+    shown.title.toLowerCase().includes(name.toLowerCase()),
+  );
+  const published = creator.status === 'published';
   const picture = image ?? creator.cover;
   const left = (value: string, max: number) => t.left(max - value.length);
 
@@ -62,11 +70,58 @@ export function Search() {
                   rows={3}
                   value={text}
                   maxLength={SEO_TEXT_MAX}
-                  placeholder={creator.bio ?? undefined}
+                  placeholder={shown.fallback}
                   aria-describedby={`${id}-text-left`}
                   onChange={({ target }) => change({ title, text: target.value })}
                 />
                 <small id={`${id}-text-left`}>{left(text, SEO_TEXT_MAX)}</small>
+              </div>
+            </div>
+          </section>
+          <section className="panel" aria-labelledby={`${id}-visibility`}>
+            <header>
+              <h2 id={`${id}-visibility`}>{t.visibility}</h2>
+              <p className="sub">{t.aiHint}</p>
+            </header>
+            <div className="inner">
+              <div className="search-status">
+                <strong>{messages.studio.pageStatus[creator.status]}</strong>
+                {published ? (
+                  <a href={creator.url} rel="noreferrer" target="_blank">
+                    {hostOf(creator.url)} <Icon name="external" size={15} />
+                  </a>
+                ) : (
+                  <span className="sub">{t.offline}</span>
+                )}
+              </div>
+              <ul className="search-checks">
+                <li>
+                  <Icon name={hasName ? 'ok' : 'info'} size={18} />
+                  {hasName ? t.named : t.addName}
+                </li>
+                <li>
+                  <Icon name={shown.fallback ? 'ok' : 'info'} size={18} />
+                  {shown.fallback ? t.publicText : t.addText}
+                </li>
+                <li>
+                  <Icon name={picture ? 'ok' : 'info'} size={18} />
+                  {picture ? t.withPicture : t.autoPicture}
+                </li>
+              </ul>
+              <div className="actions start">
+                {published && (
+                  <a
+                    className="btn small"
+                    href={creator.url + '/sitemap.xml'}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    Sitemap <Icon name="external" size={15} />
+                  </a>
+                )}
+                <Link className="btn small" href="/studio/sprachen">
+                  {messages.studio.languages}
+                </Link>
               </div>
             </div>
           </section>
@@ -94,7 +149,7 @@ export function Search() {
             <small>{t.asResult}</small>
             <span className="sub">{hostOf(creator.url)}</span>
             <strong>{shown.title}</strong>
-            <p>{shown.text || t.noText}</p>
+            <p>{shown.description || t.noText}</p>
           </div>
           <div className="panel share">
             {picture ? (
@@ -102,14 +157,17 @@ export function Search() {
             ) : (
               <div
                 className="share-card"
-                style={{ background: data.theme.accent_color }}
+                style={{ background: data.theme.accent_color, color: textOn(data.theme.accent_color) }}
                 aria-hidden="true"
-              />
+              >
+                <span>{creator.name}</span>
+                <span>{hostOf(creator.url)}</span>
+              </div>
             )}
             <div className="inner">
               <small>{t.asShare}</small>
               <strong>{shown.title}</strong>
-              {shown.text && <p className="sub">{shown.text}</p>}
+              {shown.description && <p className="sub">{shown.description}</p>}
             </div>
           </div>
         </section>

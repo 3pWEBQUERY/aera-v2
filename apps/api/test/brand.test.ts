@@ -210,6 +210,16 @@ const post = (c: Creator, slug: string, access: string, data: object = {}) =>
   });
 
 describe('Suchmaschinen (S-6)', () => {
+  it('lässt umgeleitete Link-Seiten aus der Sitemap', async () => {
+    const c = await creator({ published: true });
+    await h.db.pages.updateMany({
+      where: { creator_id: c.id, kind: 'links' },
+      data: { settings: { redirect_url: 'https://example.org/' } },
+    });
+    const { items } = await c.get('/creators/' + c.handle + '/sitemap');
+    expect(items.map((item: { path: string }) => item.path)).toEqual(['/']);
+  });
+
   it('nennt in der Sitemap nur, was ohne Anmeldung zu sehen ist', async () => {
     const c = await creator({ published: true });
     await post(c, 'offen', 'public');

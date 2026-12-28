@@ -6,9 +6,11 @@ import { Brand } from '@/components/brand';
 import { Discover } from '@/components/discover';
 import { FanHero } from '@/components/fan-hero';
 import { Icon } from '@/components/icons';
+import { StructuredData } from '@/components/structured-data';
 import { FanShell } from '@/components/fan-shell';
 import { TILE_NAMES, TILES } from '@/components/onboarding/form';
 import { webOrigin } from '@/lib/config';
+import { platformMetadata } from '@/lib/platform-seo';
 import { confirmPath, JOIN_PATH, type SearchParams } from '@/lib/paths';
 import { getMessages, getUser, serverApi } from '@/lib/server';
 import type { Discovery } from '@/lib/types';
@@ -17,11 +19,13 @@ const PATH = '/entdecken';
 
 export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
   const [{ member }, search] = await Promise.all([getMessages(), searchParams]);
+  const cursor =
+    typeof search.cursor === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(search.cursor) ? search.cursor : '';
+  const filtered = Boolean(search.suche || search.thema);
+  const path = cursor && !filtered ? PATH + '?cursor=' + cursor : PATH;
   return {
-    title: member.discover,
-    description: member.discoverText,
-    alternates: { canonical: PATH },
-    ...(Object.keys(search).length > 0 && { robots: { index: false, follow: true } }),
+    ...(await platformMetadata(path, member.discover + ' · Ovateo', member.discoverText)),
+    ...(filtered && { robots: { index: false, follow: true } }),
   };
 }
 
@@ -106,6 +110,24 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   }
   return (
     <>
+      {!query && !topic && !!found?.items.length && (
+        <StructuredData
+          data={{
+            '@context': 'https://schema.org',
+            '@type': 'CollectionPage',
+            name: member.discover,
+            mainEntity: {
+              '@type': 'ItemList',
+              itemListElement: found.items.map((person, index) => ({
+                '@type': 'ListItem',
+                position: index + 1,
+                name: person.name,
+                url: person.url ?? creatorUrl(webOrigin(), person.handle),
+              })),
+            },
+          }}
+        />
+      )}
       <header className="mast">
         <Brand />
         <div className="mast-tools">

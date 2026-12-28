@@ -474,19 +474,30 @@ export const studioIt: typeof studioDe = {
     searchPage: {
       texts: 'Titolo e descrizione',
       textsHint:
-        'Come appare la tua pagina su Google e quando condivisa. Se lasciata vuota, usiamo il tuo nome e la descrizione breve.',
+        'Indica il tuo nome, il tuo tema e un’offerta concreta. Ovateo completa i campi vuoti con i dati del profilo. L’anteprima è un esempio.',
+      visibility: 'Visibilità nelle ricerche',
+      aiHint:
+        'Spiega sulla pagina pubblica cosa fai e a chi ti rivolgi. Aiuterai i motori di ricerca a capire il tuo lavoro. Google decide se mostrare la pagina nei risultati o nelle risposte dell’IA.',
+      offline: 'Solo le pagine pubbliche possono comparire nelle ricerche.',
+      named: 'Il titolo contiene il tuo nome o nome utente.',
+      addName: 'Aggiungi al titolo il nome con cui ti conoscono i fan.',
+      publicText: 'Il profilo contiene una descrizione visibile.',
+      addText: 'Aggiungi una biografia o una sezione visibile su di te.',
+      withPicture: 'La tua immagine appare nelle condivisioni.',
+      autoPicture: 'Senza un’immagine, Ovateo crea una scheda con il tuo nome.',
       title: 'Titolo',
-      text: 'Designazione',
-      left: (n: number) => `${n} caratteri sinistra`,
-      image: 'Condivisione immagine',
+      text: 'Descrizione',
+      left: (n: number) => `${n} caratteri rimasti`,
+      image: 'Immagine di condivisione',
       imageHint:
-        'Mostrato quando qualcuno condivide la tua pagina. Senza uno usiamo la tua copertura. Idealmente 1200 × 630 pixel.',
+        'Appare quando qualcuno condivide la tua pagina. Se non la carichi, usiamo la copertina. Consigliamo 1200 × 630 pixel.',
       imageAdd: 'Carica immagine',
       imageChange: "Scegli un'altra immagine",
       imageRemove: "Rimuovi l'immagine",
       asResult: 'Risultati della ricerca',
       asShare: 'Quando condiviso',
-      noText: "Non c'è ancora una descrizione. I motori di ricerca mostrerà un estratto della tua pagina.",
+      noText:
+        'Non hai ancora una descrizione. I motori di ricerca possono mostrare un estratto della tua pagina.',
     },
     profiles: {
       title: 'Social media link',

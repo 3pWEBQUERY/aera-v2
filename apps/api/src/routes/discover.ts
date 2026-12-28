@@ -1,4 +1,6 @@
 import { CREATOR_TYPES, DEFAULT_COLOR } from '@aera/core/onboarding';
+import { domainUrl } from '@aera/core/domain';
+import { creatorUrl } from '@aera/core/page';
 import { z } from 'zod';
 import { discoverRows, discoverTypes, feedCreators, feedRows } from '../lib/discover';
 import { publicCreators } from '../lib/fan-views';
@@ -64,11 +66,21 @@ export async function discoverRoutes(app: App) {
         where: { id: { in: ids } },
         include: { themes: { select: { accent_color: true } } },
       });
-      const views = await publicCreators(db, env, creators, userId);
+      const [views, domains] = await Promise.all([
+        publicCreators(db, env, creators, userId),
+        db.custom_domains.findMany({
+          where: { creator_id: { in: ids }, is_primary: true, status: 'active' },
+          select: { creator_id: true, hostname: true },
+        }),
+      ]);
+      const primary = new Map(domains.map((row) => [row.creator_id, row.hostname]));
       return {
         items: ids.map((id) => {
           const { creator_types, themes } = creators.find((c) => c.id === id)!;
-          return { ...views.get(id)!, creator_types, accent_color: themes?.accent_color ?? DEFAULT_COLOR };
+          const view = views.get(id)!;
+          const host = primary.get(id);
+          const url = host ? domainUrl(env.WEB_ORIGIN, host) : creatorUrl(env.WEB_ORIGIN, view.handle);
+          return { ...view, url, creator_types, accent_color: themes?.accent_color ?? DEFAULT_COLOR };
         }),
         next_cursor,
         types: all,

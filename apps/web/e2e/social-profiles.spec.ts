@@ -32,6 +32,10 @@ test('Profil-Links bearbeiten, auf der öffentlichen Seite anzeigen und wieder e
   const visitor = await browser.newPage();
   await visitor.goto(baseURL!.replace('://', '://' + handle + '.'));
   const profiles = visitor.locator('.cp-channels');
+  const profile = JSON.parse((await visitor.locator('script[type="application/ld+json"]').textContent())!);
+  expect(profile.mainEntity.sameAs).toEqual(
+    expect.arrayContaining(['https://www.instagram.com/mira.vale', 'https://x.com/miravale']),
+  );
   await expect(profiles.getByRole('link', { name: 'Instagram' })).toHaveAttribute(
     'href',
     'https://www.instagram.com/mira.vale',

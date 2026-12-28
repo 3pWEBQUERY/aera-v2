@@ -30,6 +30,10 @@ export const load = async <T>(path: string) => (await serverApi<T>(path)) ?? not
 export const loadSite = cache(async (handle: string) =>
   load<PublicPage>(`/creators/${encodeURIComponent(handle)}?locale=${await getLocale()}`),
 );
+/** Für öffentlich cachebare Bilder und Suchmaschinen gilt immer die Sicht ohne Anmeldung. */
+export const publicSite = async (handle: string) =>
+  (await serverApi<PublicPage>(`/creators/${encodeURIComponent(handle)}`, 'notFound', 'public')) ??
+  notFound();
 export const loadLinkPage = cache(async (handle: string, slug = '') =>
   load<PublicLinkPage>(
     `/creators/${encodeURIComponent(handle)}?page=links&slug=${encodeURIComponent(slug)}&locale=${await getLocale()}`,

@@ -474,11 +474,21 @@ export const studioPt: typeof studioDe = {
     searchPage: {
       texts: 'Título e descrição',
       textsHint:
-        'Como sua página aparece em Google e quando compartilhada. Se deixada vazia, usamos seu nome e descrição curta.',
+        'Inclua seu nome, seu tema e uma oferta concreta. A Ovateo preenche os campos vazios com dados do seu perfil. A prévia é um exemplo.',
+      visibility: 'Visibilidade nas buscas',
+      aiHint:
+        'Explique na página pública o que você faz e para quem. Isso ajuda os buscadores a entender seu trabalho. O Google decide se exibe sua página nos resultados ou nas respostas de IA.',
+      offline: 'Somente páginas públicas podem aparecer nas buscas.',
+      named: 'O título inclui seu nome ou nome de usuário.',
+      addName: 'Inclua no título o nome pelo qual os fãs conhecem você.',
+      publicText: 'Seu perfil tem uma descrição visível.',
+      addText: 'Adicione uma biografia ou uma seção visível sobre você.',
+      withPicture: 'Sua imagem aparece quando a página é compartilhada.',
+      autoPicture: 'Sem imagem, a Ovateo cria um cartão com seu nome.',
       title: 'Título',
-      text: 'Designação das mercadorias',
+      text: 'Descrição',
       left: (n: number) => `${n} caracteres restantes`,
-      image: 'Partilhar a imagem',
+      image: 'Imagem de compartilhamento',
       imageHint:
         'Mostrado quando alguém compartilha sua página. Sem uma usamos sua capa. Idealmente 1200 × 630 pixels.',
       imageAdd: 'Enviar imagem',

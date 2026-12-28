@@ -31,10 +31,12 @@ async function patientFetch(url: string, init: RequestInit) {
 export async function serverApi<T>(
   path: string,
   missing: 'notFound' | 'null' = 'notFound',
+  viewer: 'session' | 'public' = 'session',
 ): Promise<T | null> {
   const incoming = await headers();
   const forwarded: Record<string, string> = {};
   for (const name of ['cookie', 'user-agent', 'x-forwarded-for', 'accept-language']) {
+    if (viewer === 'public' && name === 'cookie') continue;
     const value = incoming.get(name);
     if (value) forwarded[name] = value;
   }

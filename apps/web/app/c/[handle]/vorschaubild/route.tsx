@@ -1,14 +1,22 @@
 import { textOn } from '@aera/core/theme';
 import { ImageResponse } from 'next/og';
 import { hostOf } from '@/lib/images';
-import { loadPosts, loadSite } from '@/lib/site';
+import { serverApi } from '@/lib/server';
+import { publicSite } from '@/lib/site';
+import type { Page, PostView } from '@/lib/types';
 
 /** Karte zum Teilen für Seiten ohne eigenes Bild: Name oder Titel des Beitrags auf der Farbe der Seite (S-6). */
 export async function GET(request: Request, { params }: { params: Promise<{ handle: string }> }) {
-  const { creator, theme, url } = await loadSite((await params).handle);
+  const { creator, theme, url } = await publicSite((await params).handle);
   const slug = new URL(request.url).searchParams.get('beitrag');
   const post = slug
-    ? (await loadPosts(creator.handle, `slug=${encodeURIComponent(slug.slice(0, 100))}`)).items[0]
+    ? (
+        await serverApi<Page<PostView>>(
+          `/creators/${creator.handle}/posts?slug=${encodeURIComponent(slug.slice(0, 100))}`,
+          'null',
+          'public',
+        )
+      )?.items[0]
     : undefined;
   const title = post?.title ?? creator.name;
   return new ImageResponse(

@@ -22,7 +22,7 @@ async function load(params: Props['params']) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { page, campaign } = await load(params);
-  return campaignMetadata(page, campaign, page.url, `${page.url}/aktion/${campaign.slug}`);
+  return campaignMetadata(page, campaign, page.url);
 }
 
 /** Aktionsseite mit Countdown und Warteliste (W-6). */

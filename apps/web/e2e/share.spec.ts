@@ -3,6 +3,11 @@ import { expect, expectAccessible, openArea, PHOTO, publishPage, shot, test } fr
 test('zeigt Link-Seite, Suchergebnis und Vorschaubild', async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   const handle = await openArea(page);
+  await page.goto('/studio/suche');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await expect(page.locator('.result strong')).toHaveText('Mira Vale');
+  await expect(page.getByRole('link', { name: 'Sitemap' })).toHaveCount(0);
+  await expect(page.getByText('Nur öffentliche Seiten können in der Suche erscheinen.')).toBeVisible();
   await publishPage(page);
   const site = `http://${handle}.localhost:${new URL(baseURL!).port}`;
   /** Node kennt name.localhost nicht, darum mit Kopffeld an die Hauptadresse. */
@@ -27,7 +32,11 @@ test('zeigt Link-Seite, Suchergebnis und Vorschaubild', async ({ page, baseURL }
   await saved('/pages/links', () => page.getByRole('switch', { name: 'Neuste Beiträge anzeigen' }).uncheck());
 
   await page.goto('/studio/suche');
+  await expect(page.getByRole('link', { name: 'Sitemap' })).toHaveAttribute('href', site + '/sitemap.xml');
+  await page.getByLabel('Titel', { exact: true }).fill('Songs aus Zürich');
+  await expect(page.getByText(/Ergänze im Titel/)).toBeVisible();
   await page.getByLabel('Titel', { exact: true }).fill('Mira Vale, Musik aus Zürich');
+  await expect(page.getByText('Dein Name oder Nutzername steht im Titel.')).toBeVisible();
   await saved('/pages/home', () =>
     page.getByLabel('Beschreibung', { exact: true }).fill('Demos und <b>Lieder</b> von Mira.'),
   );
@@ -37,6 +46,7 @@ test('zeigt Link-Seite, Suchergebnis und Vorschaubild', async ({ page, baseURL }
   await shot(page, '96-suche', true);
 
   await page.goto(`${site}/links`);
+  await expect(page).toHaveTitle('Mira Vale · Links');
   await expect(page.getByRole('link', { name: /Neues Video/ })).toHaveAttribute(
     'href',
     'https://video.example/neu',
@@ -55,12 +65,19 @@ test('zeigt Link-Seite, Suchergebnis und Vorschaubild', async ({ page, baseURL }
   const image = await get((await meta('og:image'))!);
   expect(image.headers()['content-type']).toBe('image/jpeg');
   const data = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  expect(data).toMatchObject({ '@type': 'ProfilePage', mainEntity: { name: 'Mira Vale', url: site } });
+  expect(data).toMatchObject({
+    '@type': 'ProfilePage',
+    description: 'Demos und <b>Lieder</b> von Mira.',
+    mainEntity: { name: 'Mira Vale', alternateName: '@' + handle, url: site },
+  });
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /max-image-preview:large/);
 
   // Ein Beitrag ohne Bild teilt das Bild der Seite, und seine Angaben stimmen mit dem Inhalt überein.
   await page.getByRole('link', { name: 'Hallo' }).click();
   await expect(page).toHaveTitle('Hallo · Mira Vale');
   expect(await meta('og:description')).toBe('Hallo zusammen');
+  const article = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
+  expect(article).toMatchObject({ '@type': 'BlogPosting', description: 'Hallo zusammen' });
   expect(await page.locator('link[rel="canonical"]').getAttribute('href')).toBe(`${site}/beitrag/hallo`);
 
   const read = async (url: string) => (await get(url)).text();

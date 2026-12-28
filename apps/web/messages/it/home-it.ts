@@ -1,8 +1,8 @@
 export const homeIt = {
   home: {
-    metaTitle: 'Ovateo – Guadagna con il tuo lavoro, a tuo nome',
+    metaTitle: 'Ovateo – Abbonamenti e negozio per creator',
     metaDescription:
-      'Memberships, singoli post, consigli, messaggi a pagamento, download e beni fisici sulla tua pagina. Per i fan: supporta direttamente i creatori indipendenti.',
+      'Vendi abbonamenti, post, download e prodotti fisici sulla tua pagina. I fan possono seguirti gratis e lasciarti una mancia.',
     example: 'Esempio',
     close: 'Chiudi',
     menuTitle: 'Menu',
@@ -41,7 +41,7 @@ export const homeIt = {
     },
     manifest: {
       title: 'Cos’è Ovateo?',
-      text: 'Riunisci la tua community sulla tua pagina. I fan possono seguirti gratis, acquistare singole opere o sostenerti ogni mese con un abbonamento.',
+      text: 'Ovateo è una piattaforma per creator indipendenti. Sulla tua pagina i fan possono seguirti gratis, acquistare singole opere o abbonarsi.',
     },
     ways: {
       title: 'Cinque modi',

@@ -1,8 +1,8 @@
 export const homeDe = {
   home: {
-    metaTitle: 'Ovateo – Verdiene mit deiner Arbeit, unter deinem Namen',
+    metaTitle: 'Ovateo – Mitgliedschaften und Shop für Creator',
     metaDescription:
-      'Mitgliedschaften, einzelne Beiträge, Trinkgeld, bezahlte Nachrichten sowie digitale und physische Produkte auf deiner eigenen Seite. Für Fans: unabhängige Creator direkt unterstützen.',
+      'Verkaufe Mitgliedschaften, Beiträge, Downloads und physische Produkte auf deiner eigenen Creator-Seite. Fans können dir kostenlos folgen und Trinkgeld geben.',
     example: 'Beispiel',
     close: 'Schliessen',
     menuTitle: 'Menü',
@@ -40,7 +40,7 @@ export const homeDe = {
     },
     manifest: {
       title: 'Was Ovateo ist',
-      text: 'Gib deiner Community ein Zuhause. Auf Ovateo können Fans dir kostenlos folgen, einzelne Werke kaufen oder dich als Mitglied jeden Monat unterstützen.',
+      text: 'Ovateo ist eine Plattform für unabhängige Creator. Auf deiner Seite können Fans dir kostenlos folgen, einzelne Werke kaufen oder Mitglied werden.',
     },
     ways: {
       title: 'Fünf Wege,',

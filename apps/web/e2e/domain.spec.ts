@@ -67,6 +67,8 @@ test('verbindet eine eigene Domain und zeigt die Seite darunter', async ({ page,
 
   const visitor = await (await browser.newContext()).newPage();
   const site = `http://${host}:${port}`;
+  await visitor.goto('/entdecken?suche=' + handle);
+  await expect(visitor.locator('.creators a').first()).toHaveAttribute('href', site);
   // Die zweite Domain und alte Links führen auf die Hauptadresse.
   await visitor.goto(`http://www.${host}:${port}/beitrag/hallo?utm_source=x`);
   expect(visitor.url()).toBe(`${site}/beitrag/hallo?utm_source=x`);

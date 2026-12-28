@@ -205,6 +205,7 @@ export interface Section {
 }
 export interface SitePage {
   id: string;
+  kind: 'home';
   sections: Section[];
   seo_title: string | null;
   seo_description: string | null;
@@ -231,7 +232,11 @@ export type LinkLook = Omit<LinkSettings, 'background'> & {
   background?: LinkBackground & { image?: ApiImage | null };
 };
 /** Kompakte Link-Seite (S-5). */
-export type LinkPage = Omit<SitePage, 'sections'> & { sections: LinkBlock[]; settings: LinkLook };
+export type LinkPage = Omit<SitePage, 'sections' | 'kind'> & {
+  kind: 'links';
+  sections: LinkBlock[];
+  settings: LinkLook;
+};
 export type PublicLinkPage = Omit<PublicPage, 'page'> & { page: LinkPage };
 /** Termin, den jemand auf der Link-Seite gebucht hat. */
 export interface LinkBooking {
@@ -642,6 +647,7 @@ export interface PostView {
   published_at: string;
   pinned: boolean;
   has_access: boolean;
+  access_reason?: 'public' | 'follower' | 'tier' | 'purchase' | 'owner' | null;
   /** Ende einer Miete. */
   access_ends_at?: string | null;
   /** Einzelkauf; null, wenn es keinen gibt. */
@@ -764,7 +770,11 @@ export interface FeedItem {
   creator: CreatorRef;
   post: PostView;
 }
-export type DiscoveredCreator = PublicPage['creator'] & { creator_types: string[]; accent_color: string };
+export type DiscoveredCreator = PublicPage['creator'] & {
+  creator_types: string[];
+  accent_color: string;
+  url?: string;
+};
 export type Discovery = Page<DiscoveredCreator> & {
   /** Tätigkeiten, zu denen es Seiten gibt. */
   types: string[];

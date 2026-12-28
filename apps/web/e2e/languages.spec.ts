@@ -55,12 +55,23 @@ test('trennt die Entwürfe je Sprache und zeigt Besuchern nur veröffentlichte �
   };
   if (await shown.getByText('Music from Bern').isVisible()) await choose(/^Deutsch/);
   await expect(shown.getByText('Musik aus Bern')).toBeVisible();
+  await expect(visitor).toHaveTitle('Mira Vale');
   await expect(visitor.locator('html')).toHaveAttribute('lang', 'de-CH');
   await choose(/^English/);
   await expect(shown.getByText('Music from Bern')).toBeVisible();
   await expect(visitor.locator('html')).toHaveAttribute('lang', 'en');
   await expect(visitor.locator('link[rel=canonical]')).toHaveAttribute('href', /\?sprache=en$/);
   await expect(visitor.locator('link[hreflang=de]')).toHaveAttribute('href', /\?sprache=de$/);
+  await expect(visitor.locator('meta[property="og:url"]')).toHaveAttribute('content', site + '?sprache=en');
+  const map = await page.request.get(baseURL + '/sitemap.xml', { headers: { host: new URL(site).host } });
+  const xml = await map.text();
+  for (const language of ['de', 'en']) {
+    expect(xml).toContain(`<loc>${site}?sprache=${language}</loc>`);
+    expect(xml).toContain(`<loc>${site}links?sprache=${language}</loc>`);
+  }
+  expect(xml).not.toContain('sprache=fr');
+  expect(xml).toContain(`<loc>${site}beitrag/hallo</loc>`);
+  expect(xml).not.toContain('beitrag/hallo?');
   await expectAccessible(visitor);
   await shot(visitor, '101-seite-englisch');
   // Die Wahl bleibt auch ohne den Zusatz in der Adresse.

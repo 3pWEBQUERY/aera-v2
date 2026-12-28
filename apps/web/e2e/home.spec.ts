@@ -14,7 +14,7 @@ test('zeigt Fremden die Startseite und führt zur Registrierung', async ({ page 
   page.on('pageerror', (e) => problems.push(e.message));
   await page.goto('/');
   await ready(page);
-  await expect(page).toHaveTitle('Ovateo – Verdiene mit deiner Arbeit, unter deinem Namen');
+  await expect(page).toHaveTitle('Ovateo – Mitgliedschaften und Shop für Creator');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'Verdiene mit deiner Arbeit. Unter deinem Namen.',
   );

@@ -1,6 +1,8 @@
 import 'server-only';
 import type { Metadata } from 'next';
 import { imagePath, mediaPath } from './images';
+import { previewRobots, searchPreview, shorten } from './search-preview';
+import { languageUrls } from './search-urls';
 import type { CommunityAuthor, ForumComment, ForumThreadPage } from './community';
 import type {
   ApiImage,
@@ -24,56 +26,51 @@ function shareImage({ creator, page }: Head, home: string, card = '') {
     : { url: `${home}/vorschaubild${card}`, width: 1200, height: 630, alt: creator.name };
 }
 
-/** Jede veröffentlichte Sprache hat ihre eigene Adresse. Ohne Angabe entscheidet die Sprache des Besuchers. */
-function addresses({ locale, locales }: Head, url: string) {
-  if (locales.length < 2) return { canonical: url };
-  const at = (key: string) => `${url}?sprache=${key}`;
-  return {
-    canonical: at(locale),
-    languages: { ...Object.fromEntries(locales.map((key) => [key, at(key)])), 'x-default': url },
-  };
-}
-
 /** Titel, Beschreibung, Vorschau beim Teilen und Symbol im Browser für eine Seite eines Creators (S-6). */
-export function siteMetadata(head: Head, home: string, url: string): Metadata {
+export function siteMetadata(head: Head, home: string, url: string, linkSlug?: string): Metadata {
   const { creator, theme, page } = head;
-  const title = page.seo_title ?? creator.name;
-  const description = page.seo_description ?? creator.bio ?? undefined;
+  const { title, description } = searchPreview(creator, page, linkSlug);
+  const alternates = languageUrls(url, head.locale, head.locales);
   const icon = creator.avatar ?? theme.logo;
   return {
     title: { absolute: title },
     description,
-    alternates: addresses(head, url),
+    alternates,
+    robots: previewRobots,
     ...(icon && { icons: { icon: mediaPath(icon.media_id, 'thumbnail') } }),
     openGraph: {
       type: 'website',
       siteName: creator.name,
       title,
       description,
-      url,
+      url: alternates.canonical,
       images: [shareImage(head, home)],
     },
     twitter: { card: 'summary_large_image' },
   };
 }
 
-/** Anfang eines Textes, am Wortende gekürzt. */
-function shorten(full: string) {
-  const text = full.replace(/\s+/g, ' ').trim();
-  return text.length > 160 ? `${text.slice(0, 159).replace(/\s\S*$/, '')} …` : text || undefined;
-}
+/** Auch für zahlende Besucher dürfen freigeschaltete Inhalte nicht in die Vorschau gelangen. */
+const publicPreview = (post: PostView) => !post.has_access || post.access_reason === 'public';
+const excerpt = (post: PostView) =>
+  publicPreview(post)
+    ? shorten(post.excerpt?.trim() || post.blocks.map((block) => block.content.text ?? '').join(' '))
+    : undefined;
 
-/** Anfang des frei lesbaren Textes. Gesperrtes liefert die API hier gar nicht. */
-const excerpt = (post: PostView) => shorten(post.blocks.map((block) => block.content.text ?? '').join(' '));
+function postImage(post: PostView, home: string) {
+  if (!publicPreview(post)) return;
+  const own =
+    post.media.find((media) => media.kind === 'image') ?? post.media.find((media) => media.kind === 'video');
+  return own && { url: new URL(mediaPath(own.id, 'og_image'), home).href, alt: own.alt_text ?? post.title };
+}
 
 export function postMetadata(head: Head, post: PostView, home: string, url: string): Metadata {
   const { creator } = head;
   const base = siteMetadata(head, home, url);
   const description = excerpt(post) ?? base.description ?? undefined;
-  const own = ['image', 'video'].flatMap((kind) => post.media.find((media) => media.kind === kind) ?? [])[0];
-  const images = own
-    ? [{ url: new URL(mediaPath(own.id, 'og_image'), home).href, alt: own.alt_text ?? post.title }]
-    : [shareImage(head, home, `?beitrag=${encodeURIComponent(post.slug)}`)];
+  const images = [
+    postImage(post, home) ?? shareImage(head, home, `?beitrag=${encodeURIComponent(post.slug)}`),
+  ];
   return {
     ...base,
     // Beiträge gibt es nur in einer Sprache.
@@ -112,7 +109,7 @@ export function productMetadata(head: Head, product: Goods, home: string, url: s
       siteName: creator.name,
       title: product.name,
       description,
-      url,
+      url: languageUrls(url, head.locale, head.locales).canonical,
       images: [
         cover
           ? { url: new URL(mediaPath(cover.media_id, 'og_image'), home).href, alt: cover.alt ?? product.name }
@@ -122,8 +119,8 @@ export function productMetadata(head: Head, product: Goods, home: string, url: s
   };
 }
 
-/** Seiten im Forum (FO-17). `hidden` hält Suchtreffer, Filter und Ungeprüftes aus Suchmaschinen heraus. */
-export function forumMetadata(
+/** Inhalte ohne Übersetzungen. `hidden` hält Suchtreffer, Filter und Ungeprüftes aus Suchmaschinen heraus. */
+export function detailMetadata(
   head: Head,
   home: string,
   {
@@ -147,6 +144,7 @@ export function forumMetadata(
   const text = shorten(description ?? '');
   return {
     ...base,
+    alternates: { canonical: home + path },
     title: { absolute: title.includes(creator.name) ? title : `${title} · ${creator.name}` },
     description: text ?? base.description,
     ...(hidden && { robots: { index: false } }),
@@ -165,54 +163,55 @@ export function forumMetadata(
   };
 }
 
-export function campaignMetadata(head: Head, campaign: CampaignView, home: string, url: string): Metadata {
-  const base = siteMetadata(head, home, url);
-  const description = shorten(campaign.text) ?? base.description ?? undefined;
-  const { image, title } = campaign;
-  return {
-    ...base,
-    title: { absolute: `${title} · ${head.creator.name}` },
-    description,
-    openGraph: {
-      type: 'website',
-      siteName: head.creator.name,
-      title,
-      description,
-      url,
-      images: [
-        image
-          ? { url: new URL(mediaPath(image.media_id, 'og_image'), home).href, alt: image.alt ?? title }
-          : shareImage(head, home),
-      ],
-    },
-  };
+export const forumMetadata = detailMetadata;
+
+export function campaignMetadata(head: Head, campaign: CampaignView, home: string): Metadata {
+  return detailMetadata(head, home, {
+    title: campaign.title,
+    description: campaign.text,
+    image: campaign.image,
+    path: '/aktion/' + campaign.slug,
+  });
 }
 
 const person = ({ creator }: Head, home: string) => ({
   '@type': 'Person',
   '@id': `${home}#creator`,
   name: creator.name,
+  alternateName: '@' + creator.handle,
   url: home,
   ...(creator.bio && { description: creator.bio }),
   ...(creator.avatar && { image: new URL(imagePath(creator.avatar), home).href }),
 });
 
 /** Strukturierte Daten nach schema.org. */
-export const siteData = (head: Head, home: string) => ({
-  '@context': 'https://schema.org',
-  '@type': 'ProfilePage',
-  url: home,
-  mainEntity: person(head, home),
-});
+export function siteData(head: PublicPage, home: string) {
+  const profiles = [...head.theme.social_links, ...head.channels].map((link) => link.url);
+  const { title, description } = searchPreview(head.creator, head.page);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    name: title,
+    description,
+    url: languageUrls(home, head.locale, head.locales).canonical,
+    inLanguage: head.locale,
+    mainEntity: {
+      ...person(head, home),
+      ...(profiles.length && { sameAs: [...new Set(profiles)] }),
+    },
+  };
+}
 export const postData = (head: Head, post: PostView, home: string, url: string) => ({
   '@context': 'https://schema.org',
   '@type': 'BlogPosting',
   headline: post.title,
+  description: excerpt(post),
+  image: postImage(post, home)?.url,
   url,
   mainEntityOfPage: url,
   datePublished: post.published_at,
   author: person(head, home),
-  isAccessibleForFree: !post.locked,
+  isAccessibleForFree: !post.locked && publicPreview(post),
   // So erkennen Suchmaschinen eine Paywall und halten sie nicht für versteckten Text.
   ...(post.locked && {
     hasPart: { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '.locked' },
@@ -262,19 +261,23 @@ export function threadData(
         }),
   };
 }
-export const productData = (head: Head, product: Goods, home: string, url: string) => ({
-  '@context': 'https://schema.org',
-  '@type': 'Product',
-  name: product.name,
-  url,
-  ...(product.description && { description: product.description }),
-  ...(product.cover && { image: new URL(imagePath(product.cover), home).href }),
-  brand: person(head, home),
-  offers: product.prices.map((price) => ({
-    '@type': 'Offer',
+export const productData = (head: Head, product: Goods, home: string, address: string) => {
+  const { canonical: url } = languageUrls(address, head.locale, head.locales);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
     url,
-    price: price.amount_minor / 100,
-    priceCurrency: price.currency,
-    availability: `https://schema.org/${product.sold_out ? 'SoldOut' : 'InStock'}`,
-  })),
-});
+    ...(product.description && { description: product.description }),
+    ...(product.cover && { image: new URL(imagePath(product.cover), home).href }),
+    brand: { '@type': 'Brand', name: head.creator.name, url: home },
+    offers: product.prices.map((price) => ({
+      '@type': 'Offer',
+      seller: person(head, home),
+      url,
+      price: price.amount_minor / 100,
+      priceCurrency: price.currency,
+      availability: `https://schema.org/${product.sold_out ? 'SoldOut' : 'InStock'}`,
+    })),
+  };
+};

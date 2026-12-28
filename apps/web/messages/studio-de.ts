@@ -474,7 +474,17 @@ export const studioDe = {
     searchPage: {
       texts: 'Titel und Beschreibung',
       textsHint:
-        'So erscheint deine Seite bei Google und beim Teilen. Ohne Angabe gelten Name und Kurzbeschreibung.',
+        'Nenne deinen Namen, dein Thema und ein konkretes Angebot. Leere Felder übernimmt Ovateo aus deinem Profil. Die Vorschau ist ein Beispiel.',
+      visibility: 'Sichtbarkeit in der Suche',
+      aiHint:
+        'Beschreibe auf deiner öffentlichen Seite, was du machst und für wen. So können Suchmaschinen deine Arbeit einordnen. Google entscheidet, ob deine Seite in Suchergebnissen oder KI-Antworten erscheint.',
+      offline: 'Nur öffentliche Seiten können in der Suche erscheinen.',
+      named: 'Dein Name oder Nutzername steht im Titel.',
+      addName: 'Ergänze im Titel den Namen, unter dem dich Fans kennen.',
+      publicText: 'Dein Profil enthält einen sichtbaren Beschreibungstext.',
+      addText: 'Ergänze die Kurzbeschreibung oder den sichtbaren Abschnitt «Über mich» auf deiner Seite.',
+      withPicture: 'Beim Teilen erscheint dein Bild.',
+      autoPicture: 'Ohne eigenes Bild erstellt Ovateo eine Karte mit deinem Namen.',
       title: 'Titel',
       text: 'Beschreibung',
       left: (n: number) => `Noch ${n} Zeichen`,

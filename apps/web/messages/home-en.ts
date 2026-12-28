@@ -1,8 +1,8 @@
 export const homeEn = {
   home: {
-    metaTitle: 'Ovateo – Earn from your work, under your own name',
+    metaTitle: 'Ovateo – Memberships and online shops for creators',
     metaDescription:
-      'Memberships, single posts, tips, paid messages, downloads and physical goods on your own page. For fans: support independent creators directly.',
+      'Sell memberships, posts, downloads and physical products on your own creator page. Fans can follow you for free and send tips.',
     example: 'Example',
     close: 'Close',
     menuTitle: 'Menu',
@@ -40,7 +40,7 @@ export const homeEn = {
     },
     manifest: {
       title: 'What Ovateo is',
-      text: 'Give your community a home. On Ovateo, fans can follow you for free, buy individual works or support you every month as members.',
+      text: 'Ovateo is a platform for independent creators. On your page, fans can follow you for free, buy individual works or become members.',
     },
     ways: {
       title: 'Five ways',

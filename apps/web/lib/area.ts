@@ -69,6 +69,7 @@ async function load<T>(path: string) {
 const NONE = { items: [], next_cursor: null };
 const NO_PAGE: SitePage = {
   id: '',
+  kind: 'home',
   sections: [],
   seo_title: null,
   seo_description: null,

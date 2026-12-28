@@ -3249,7 +3249,7 @@ paths:
       - name: query
         in: query
         required: false
-        description: Name, Adresse oder Beschreibung
+        description: Name, Profiladresse, Kurzbeschreibung, Suchmaschinentitel oder Beschreibung der Hauptseite
         schema:
           type: string
       - name: types
@@ -28332,6 +28332,10 @@ components:
     DiscoveredCreator:
       type: object
       properties:
+        url:
+          type: string
+          format: uri
+          description: Aktive Hauptdomain des Creators oder seine Ovateo-Adresse
         id:
           type: string
           format: uuid

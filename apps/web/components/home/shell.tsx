@@ -208,7 +208,7 @@ function Masthead() {
 }
 
 function Footer() {
-  const t = useMessages().home;
+  const { home: t, help } = useMessages();
   return (
     <footer className={styles.footer}>
       <div className={styles.footerNav}>
@@ -228,6 +228,7 @@ function Footer() {
         </div>
         <div>
           <b>{t.footer.about}</b>
+          <a href="/hilfe">{help.label}</a>
           <Link href="/impressum">{t.footer.imprint}</Link>
           <Link href="/datenschutz">{t.footer.privacy}</Link>
           <Link href="/nutzungsbedingungen">{t.footer.terms}</Link>

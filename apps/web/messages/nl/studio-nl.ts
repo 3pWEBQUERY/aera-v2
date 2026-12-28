@@ -473,13 +473,23 @@ export const studioNl: typeof studioDe = {
     searchPage: {
       texts: 'Titel en beschrijving',
       textsHint:
-        'Hoe uw pagina verschijnt op Google en wanneer gedeeld. Indien leeg gelaten, gebruiken wij uw naam en korte beschrijving.',
+        'Vermeld je naam, je onderwerp en een concreet aanbod. Ovateo vult lege velden aan vanuit je profiel. De voorvertoning is een voorbeeld.',
+      visibility: 'Zichtbaarheid in zoekmachines',
+      aiHint:
+        'Vertel op je openbare pagina wat je doet en voor wie. Zo begrijpen zoekmachines je werk beter. Google bepaalt of je pagina in de zoekresultaten of in AI-antwoorden verschijnt.',
+      offline: 'Alleen openbare pagina’s kunnen in de zoekresultaten verschijnen.',
+      named: 'Je naam of gebruikersnaam staat in de titel.',
+      addName: 'Zet de naam waaronder fans je kennen in de titel.',
+      publicText: 'Je profiel heeft een zichtbare beschrijving.',
+      addText: 'Voeg een korte bio of een zichtbaar onderdeel over jezelf toe.',
+      withPicture: 'Je afbeelding is zichtbaar als iemand de pagina deelt.',
+      autoPicture: 'Zonder afbeelding maakt Ovateo een kaart met je naam.',
       title: 'Titel',
       text: 'Omschrijving',
       left: (n: number) => `${n} tekens over`,
       image: 'Afbeelding wordt gedeeld',
       imageHint:
-        'Getoond als iemand uw pagina deelt. Zonder dat we uw cover gebruiken. Idealiter 1200 × 630 pixels.',
+        'Verschijnt als iemand je pagina deelt. Standaard gebruiken we je omslagfoto. Kies bij voorkeur 1200 × 630 pixels.',
       imageAdd: 'Afbeelding uploaden',
       imageChange: 'Kies een andere afbeelding',
       imageRemove: 'Afbeelding verwijderen',

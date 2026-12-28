@@ -13,7 +13,7 @@ const unknown = (userId: string) =>
   Prisma.sql`c.owner_user_id <> ${userId}::uuid and c.id not in (${libraryCreators(userId)})`;
 const like = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 
-/** Creator nach Name, Adresse und Beschreibung, die neusten Seiten zuerst (F-11). */
+/** Durchsucht auch die Suchtexte der öffentlichen Hauptseite, nie Entwürfe oder versteckte Abschnitte. */
 export function discoverRows(
   db: DbLike,
   {
@@ -29,7 +29,17 @@ export function discoverRows(
     select c.id, date_trunc('milliseconds', coalesce(c.published_at, c.created_at)) as at
     from creators c
     where ${listed}
-      ${text ? Prisma.sql`and (c.name ilike ${text} or c.handle::text ilike ${text} or c.bio ilike ${text})` : Prisma.empty}
+      ${
+        text
+          ? Prisma.sql`and (
+        c.name ilike ${text} or c.handle::text ilike ${text} or c.bio ilike ${text}
+        or exists (
+          select 1 from pages p where p.creator_id = c.id and p.kind = 'home' and p.slug = ''
+            and (p.seo_title ilike ${text} or p.seo_description ilike ${text})
+        )
+      )`
+          : Prisma.empty
+      }
       ${types ? Prisma.sql`and c.creator_types && ${types}::text[]` : Prisma.empty}
       ${unknownTo ? Prisma.sql`and ${unknown(unknownTo)}` : Prisma.empty}
       ${

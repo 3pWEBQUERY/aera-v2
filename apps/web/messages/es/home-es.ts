@@ -1,8 +1,8 @@
 export const homeEs = {
   home: {
-    metaTitle: 'Ovateo – Vive de tu trabajo con tu propio nombre',
+    metaTitle: 'Ovateo – Membresías y tienda para creadores',
     metaDescription:
-      'Miembros, publicaciones individuales, consejos, mensajes pagados, descargas y bienes físicos en su propia página. Para los fans: apoyar a los creadores independientes directamente.',
+      'Vende membresías, publicaciones, descargas y productos físicos en tu página de creador. Tus fans pueden seguirte gratis y enviarte propinas.',
     example: 'Ejemplo',
     close: 'Cerrar',
     menuTitle: 'Menú',
@@ -40,7 +40,7 @@ export const homeEs = {
     },
     manifest: {
       title: '¿Qué es Ovateo?',
-      text: 'Reúne a tu comunidad en tu página. Tus fans pueden seguirte gratis, comprar obras sueltas o apoyarte cada mes con una membresía.',
+      text: 'Ovateo es una plataforma para creadores independientes. En tu página, tus fans pueden seguirte gratis, comprar obras sueltas o hacerse miembros.',
     },
     ways: {
       title: 'Cinco formas',

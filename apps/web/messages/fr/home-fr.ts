@@ -1,8 +1,8 @@
 export const homeFr = {
   home: {
-    metaTitle: 'Ovateo – Vivez de votre travail sous votre propre nom',
+    metaTitle: 'Ovateo – Abonnements et boutique pour créateurs',
     metaDescription:
-      'Les abonnements, les posts simples, les pourboires, les messages payants, les téléchargements et les biens physiques sur votre propre page. Pour les fans: soutenir les créateurs indépendants directement.',
+      'Vendez des abonnements, des publications, des fichiers et des produits physiques sur votre page. Vos fans peuvent vous suivre gratuitement et laisser un pourboire.',
     example: 'Exemple',
     close: 'Fermer',
     menuTitle: 'Menu',
@@ -40,7 +40,7 @@ export const homeFr = {
     },
     manifest: {
       title: 'Qu’est-ce qu’Ovateo ?',
-      text: 'Réunissez votre communauté sur votre page. Vos fans peuvent vous suivre gratuitement, acheter vos œuvres à l’unité ou vous soutenir chaque mois avec un abonnement.',
+      text: 'Ovateo est une plateforme pour les créateurs indépendants. Sur votre page, vos fans peuvent vous suivre gratuitement, acheter vos œuvres ou s’abonner.',
     },
     ways: {
       title: 'Cinq façons',

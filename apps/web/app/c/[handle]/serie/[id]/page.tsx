@@ -6,6 +6,7 @@ import { serverApi, getUser } from '@/lib/server';
 import { loadSite, siteLinks } from '@/lib/site';
 import { webOrigin } from '@/lib/config';
 import { pageLook } from '@/lib/color';
+import { detailMetadata } from '@/lib/seo';
 
 type Props = { params: Promise<{ handle: string; id: string }> };
 const read = cache(async (handle: string, id: string) => {
@@ -14,8 +15,12 @@ const read = cache(async (handle: string, id: string) => {
 });
 export async function generateMetadata({ params }: Props) {
   const { handle, id } = await params;
-  const { creator, episode } = await read(handle, id);
-  return { title: episode.content.title + ' · ' + creator, description: episode.content.intro.slice(0, 160) };
+  const [{ episode }, page] = await Promise.all([read(handle, id), loadSite(handle)]);
+  return detailMetadata(page, page.url, {
+    title: episode.content.title,
+    description: episode.content.intro,
+    path: '/serie/' + id,
+  });
 }
 export default async function Page({ params }: Props) {
   const { handle, id } = await params;

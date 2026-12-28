@@ -5,6 +5,7 @@ import { legalDe } from '@/legal/de';
 import { legalEn } from '@/legal/en';
 import { LEGAL_PAGES, type LegalBlock, type LegalPage, type Operator } from '@/legal/types';
 import { webOrigin } from '@/lib/config';
+import { platformUrls } from '@/lib/platform-seo';
 import { getLocale } from '@/lib/server';
 import { Brand } from './brand';
 import { LanguageSwitch } from './i18n';
@@ -88,7 +89,7 @@ function Block({ block }: { block: LegalBlock }) {
 
 export const legalMetadata = (page: LegalPage) => async (): Promise<Metadata> => {
   const { title, lead } = (await texts()).pages[page];
-  return { title, description: lead };
+  return { title, description: lead, alternates: await platformUrls(webOrigin() + '/' + page) };
 };
 
 export async function Legal({ page }: { page: LegalPage }) {

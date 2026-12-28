@@ -1,8 +1,8 @@
 export const homeNl = {
   home: {
-    metaTitle: 'Ovateo – Verdien met je werk onder je eigen naam',
+    metaTitle: 'Ovateo – Lidmaatschappen en een webshop voor makers',
     metaDescription:
-      'Lidmaatschappen, enkele berichten, tips, betaalde berichten, downloads en fysieke goederen op uw eigen pagina. Voor fans: ondersteuning onafhankelijke makers direct.',
+      'Verkoop lidmaatschappen, berichten, downloads en fysieke producten op je eigen pagina. Fans kunnen je gratis volgen en een fooi geven.',
     example: 'Voorbeeld',
     close: 'Sluiten',
     menuTitle: 'Menu',
@@ -41,7 +41,7 @@ export const homeNl = {
     },
     manifest: {
       title: 'Wat is Ovateo?',
-      text: 'Geef je community een eigen plek. Fans kunnen je gratis volgen, losse werken kopen of je elke maand steunen met een lidmaatschap.',
+      text: 'Ovateo is een platform voor onafhankelijke makers. Op je pagina kunnen fans je gratis volgen, losse werken kopen of lid worden.',
     },
     ways: {
       title: 'Vijf manieren',
