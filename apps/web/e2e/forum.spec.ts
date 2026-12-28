@@ -34,8 +34,17 @@ test('bündelt die Forumaktionen und unterscheidet leere Foren von leeren Filter
   const forum = await send(page, 'POST', '/forums', {
     name: 'Ideen & Fragen',
     description: 'Hast du eine Idee oder eine Frage? Teile sie hier mit uns!',
+    icon: '💬',
   });
   await page.goto('/studio/forum/' + forum.id);
+  const symbols = page.getByRole('radiogroup', { name: 'Symbol' });
+  await expect(symbols.getByRole('radio', { name: '💬' })).toBeChecked();
+  await symbols.getByRole('radio', { name: 'Standard' }).check();
+  await symbols.getByRole('radio', { name: 'Standard' }).press('ArrowRight');
+  await expect(symbols.getByRole('radio', { name: 'Diskussion' })).toBeChecked();
+  await symbols.getByRole('radio', { name: 'Idee' }).check();
+  const shape = await symbols.locator('input:checked + span > svg path').first().getAttribute('d');
+  expect(shape).toBeTruthy();
   await page.getByTestId('forum-cover').setInputFiles('public/beispiele/zimmerlautstaerke.jpg');
   await expect(page.getByRole('button', { name: 'Bild wechseln' })).toBeVisible({ timeout: 30_000 });
   const saved = page.waitForResponse(
@@ -44,8 +53,21 @@ test('bündelt die Forumaktionen und unterscheidet leere Foren von leeren Filter
   );
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   expect((await saved).ok()).toBe(true);
+  await page.reload();
+  await expect(symbols.getByRole('radio', { name: 'Idee' })).toBeChecked();
+  await expect(symbols.getByRole('radio')).toHaveCount(20);
+  await symbols.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  for (const item of await symbols.getByRole('radio').all()) {
+    await expect(item).toBeInViewport({ ratio: 0.99 });
+  }
+  await shot(page, 'forum-symbole');
   const board = `/c/${handle}/forum/${forum.slug}`;
   await page.goto(board);
+  const back = page.getByRole('link', { name: 'Zurück', exact: true });
+  await expect(back).toHaveText('');
+  await expect(back).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(back.locator('svg')).toBeVisible();
+  await expect(page.locator('.forum-title-symbol svg path').first()).toHaveAttribute('d', shape!);
   const intro = page.locator('.forum-intro');
   const create = intro.getByRole('link', { name: 'Neues Thema' });
   await expect(create).toHaveAttribute('href', /\/neu$/);
@@ -74,6 +96,11 @@ test('bündelt die Forumaktionen und unterscheidet leere Foren von leeren Filter
   await expect(page).toHaveURL(`http://${handle}.localhost:3100/forum/${forum.slug}`);
   await expect(intro.getByRole('combobox')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Noch keine Themen' })).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(`http://${handle}.localhost:3100/forum`);
+  await expect(page.locator('.forum-icon svg path').first()).toHaveAttribute('d', shape!);
+  await page.locator('.forum-heading').getByRole('link', { name: 'Zur Seite' }).click();
+  await expect(page).toHaveURL(`http://${handle}.localhost:3100/`);
   if (isMobile) await page.setViewportSize({ width: 320, height: 700 });
   await page.goto(board);
   await send(page, 'POST', `/forums/${forum.id}/threads`, {
@@ -102,7 +129,7 @@ test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, ba
   await expect(page).toHaveURL('/studio/forum');
   await page.getByLabel('Name', { exact: true }).fill('Allgemein');
   await page.getByLabel('Kurze Beschreibung').fill('Alles rund um die Videos');
-  await page.getByLabel('Symbol').fill('💬');
+  await page.getByRole('radiogroup', { name: 'Symbol' }).getByRole('radio', { name: 'Diskussion' }).check();
   await page.getByLabel('Regeln dieses Forums').fill('Seid nett zueinander.');
   await page.getByLabel('Pause zwischen zwei Einträgen in Sekunden').fill('0');
   await page.getByRole('button', { name: 'Kennzeichen', exact: true }).first().click();
@@ -114,6 +141,7 @@ test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, ba
   await page.getByRole('button', { name: 'Forum erstellen' }).click();
   await expect(page).toHaveURL(/\/studio\/forum\/[0-9a-f-]{36}$/);
   await expect(page.getByText('Forum erstellt.')).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Diskussion' })).toBeChecked();
   await expectAccessible(page);
 
   // Eine Followerin eröffnet ein Thema.
@@ -124,6 +152,8 @@ test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, ba
   await fan.goto(site);
   await expectAccessible(fan);
   await expect(fan.getByRole('link', { name: 'Allgemein' })).toBeVisible();
+  await expect(fan.locator('.forum-icon svg')).toBeVisible();
+  await expect(fan.locator('.forum-icon')).toHaveText('');
   await expect(fan.getByRole('banner').getByRole('link', { name: 'Dein Bereich' })).toBeVisible();
   const footer = fan.locator('.cp-foot');
   await expectCreatorLayout(fan, '.article.forum', '.forums');
@@ -148,6 +178,7 @@ test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, ba
   await fan.goto(`${site}/allgemein`);
   await expect(fan.getByRole('link', { name: 'Neues Thema' })).toBeVisible();
   await fan.goto(`${site}/allgemein/neu`);
+  await expect(fan.locator('.forum-back')).toHaveAttribute('href', /\/forum\/allgemein$/);
   await fan.getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(fan.getByText('Gib dem Thema einen Titel.')).toBeVisible();
   await fan.getByLabel('Titel').fill('Welche Kamera nutzt du?');
@@ -163,6 +194,7 @@ test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, ba
   await fan.getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(fan.getByRole('heading', { level: 1, name: 'Welche Kamera nutzt du?' })).toBeVisible();
   const thread = fan.url();
+  await expect(fan.locator('.forum-back')).toHaveAttribute('href', /\/forum\/allgemein$/);
   await expect(fan.getByText('Am Schluss gewinnt Tom')).toBeHidden();
   await clickUntil(fan.getByRole('button', { name: 'Spoiler zeigen' }), () =>
     expect(fan.getByText('Am Schluss gewinnt Tom')).toBeVisible({ timeout: 1000 }),

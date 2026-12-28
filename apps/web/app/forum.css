@@ -8,6 +8,7 @@
 }
 .crumbs {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   font-size: 13.5px;
   color: var(--secondary);
@@ -17,10 +18,33 @@
   color: inherit;
   overflow-wrap: anywhere;
 }
-.crumbs a + a::before {
+.crumbs a:not(.forum-back) + a::before {
   content: '/';
   display: inline-block;
   margin: 0 8px;
+}
+.forum-heading {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.forum-heading h1 {
+  overflow-wrap: anywhere;
+}
+.forum .forum-back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-inline: -8px 4px;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  text-decoration: none;
+}
+.forum .forum-back:is(:hover, :focus-visible) {
+  color: color-mix(in srgb, var(--brand) 45%, var(--text));
 }
 .forums,
 .threads {
@@ -82,6 +106,11 @@
   background: var(--press);
   font-size: 22px;
   color: var(--secondary);
+}
+.forum-title-symbol .icon {
+  vertical-align: -0.06em;
+  width: 0.88em;
+  height: 0.88em;
 }
 .thread-line .points {
   flex: none;
@@ -757,6 +786,82 @@
 }
 
 /* Studio und Mitteilungen */
+.forum-symbol-field {
+  container: symbols / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+}
+.forum-symbol-label {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.forum-symbol-label small {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.forum-symbols {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 332px;
+}
+@container symbols (min-width: 492px) {
+  .forum-symbols {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    max-width: 492px;
+  }
+}
+@container symbols (width < 242px) {
+  .forum-symbols {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.forum-symbols label {
+  position: relative;
+  min-width: 0;
+}
+.forum-symbols input[type='radio'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  opacity: 0;
+}
+.forum-symbols label > span {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--body);
+  overflow: hidden;
+  pointer-events: none;
+}
+.forum-symbols label:hover > span {
+  background: var(--press);
+}
+.forum-symbols input:checked + span {
+  background: var(--accent-soft);
+  border-color: currentColor;
+  color: var(--accent-text);
+}
+.forum-symbols input:focus-visible + span {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.forum-symbols i {
+  position: absolute;
+  inset: -3px -3px auto auto;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--surface);
+}
 .forum-form .number {
   max-width: 140px;
 }

@@ -19,6 +19,14 @@ export interface ForumShared {
   zone: string;
 }
 
+export function ForumBack({ href, label }: { href: string; label: string }) {
+  return (
+    <a className="forum-back" href={href} aria-label={label} title={label}>
+      <Icon name="back" size={22} />
+    </a>
+  );
+}
+
 /** Rahmen jeder Seite im Forum: Kopf mit dem Weg zurück, der Weg durch die Foren und der Fuss. */
 export function ForumFrame({
   page,
@@ -37,11 +45,13 @@ export function ForumFrame({
   wide?: boolean;
   children: React.ReactNode;
 }) {
+  const parent = path.startsWith('/forum') && trail?.at(-1);
   return (
     <SiteFrame page={page} t={t} links={links} signedIn={signedIn} path={path}>
       <div className={wide ? 'article forum wide' : 'article forum'}>
         {trail && (
           <nav className="crumbs" aria-label={t.forum.trail}>
+            {parent && <ForumBack href={parent.href} label={t.onboarding.back} />}
             {trail.map(({ label, href }) => (
               <a key={href} href={href}>
                 {label}

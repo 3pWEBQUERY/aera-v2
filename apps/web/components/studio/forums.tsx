@@ -10,6 +10,7 @@ import type { ForumSettings } from '@/lib/community';
 import { useArea } from '../area/area';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
+import { ForumSymbol } from '../forum/symbol';
 import { FeatureOff } from './feature-off';
 import { Shell } from './shell';
 
@@ -117,7 +118,11 @@ export function Forums({
               <li className="post-row forum-row" key={forum.id}>
                 <Link className="post-open" href={own ? `${area}/${forum.id}` : `${site}/${forum.slug}`}>
                   <span className="art" aria-hidden="true">
-                    {forum.icon ?? <Icon name={kind === 'chat' ? 'chat' : 'community'} size={22} />}
+                    {kind === 'chat' ? (
+                      (forum.icon ?? <Icon name="chat" size={22} />)
+                    ) : (
+                      <ForumSymbol value={forum.icon} />
+                    )}
                   </span>
                   <span className="post-info">
                     <strong>{forum.name}</strong>

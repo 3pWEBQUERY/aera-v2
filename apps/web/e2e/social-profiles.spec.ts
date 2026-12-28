@@ -41,6 +41,8 @@ test('Profil-Links bearbeiten, auf der öffentlichen Seite anzeigen und wieder e
     'https://x.com/miravale',
   );
   await expect(profiles.locator('rect')).toHaveCount(0);
+  await expect(profiles).toHaveText('');
+  await expect(profiles.locator('a > svg')).toHaveCount(2);
   await panel.getByRole('button', { name: /Bearbeiten.*Instagram/ }).click();
   await panel.getByText('Entfernen', { exact: true }).click();
   await expect(panel.getByRole('link', { name: /instagram.com/ })).toHaveCount(0);

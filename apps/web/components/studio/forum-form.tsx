@@ -19,6 +19,7 @@ import type { ForumFlair, ForumRule, ForumSettings } from '@/lib/community';
 import type { ApiImage } from '@/lib/types';
 import { useArea } from '../area/area';
 import { Confirm, Sheet } from '../area/sheet';
+import { ForumSymbol, forumSymbols } from '../forum/symbol';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
@@ -54,6 +55,51 @@ const NUMBERS = {
   seconds_between: 86_400,
 } as const;
 const COLORS = ['#3057ee', '#0a7a52', '#b8253b', '#a2430f', '#7a3fd1', '#0f7c8f'];
+
+function SymbolPicker({
+  original,
+  value,
+  onChange,
+}: {
+  original?: string | null;
+  value: string | null;
+  onChange: (value: string | null) => void;
+}) {
+  const { fields, symbols } = useMessages().forumStudio;
+  const choices = forumSymbols.map(({ name, value }) => ({ label: symbols[name], value }));
+  if (original && !choices.some((item) => item.value === original)) {
+    choices.push({ label: original, value: original });
+  }
+  return (
+    <div className="field forum-symbol-field">
+      <span className="forum-symbol-label">
+        <span id="forum-symbol-label">{fields.icon}</span>
+        <small>{choices.find((item) => item.value === value)?.label}</small>
+      </span>
+      <div className="forum-symbols" role="radiogroup" aria-labelledby="forum-symbol-label">
+        {choices.map((item) => (
+          <label key={item.value ?? ''} title={item.label}>
+            <input
+              type="radio"
+              name="forum-symbol"
+              aria-label={item.label}
+              checked={item.value === value}
+              onChange={() => onChange(item.value)}
+            />
+            <span aria-hidden="true">
+              <ForumSymbol value={item.value} />
+              {item.value === value && (
+                <i>
+                  <Icon name="ok" size={12} />
+                </i>
+              )}
+            </span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /** Einstellungen eines Forums (FO-1, FO-2, FO-7, FO-10, FO-14) oder eines Kanals (C-1, C-3). Gesichert wird mit der Schaltfläche. */
 export function ForumForm({
@@ -165,7 +211,11 @@ export function ForumForm({
         <h2 id="forum-basics">{f.basics}</h2>
         {text('name', FORUM_NAME_MAX)}
         {text('description', FORUM_DESCRIPTION_MAX)}
-        {text('icon', 16)}
+        {chat ? (
+          text('icon', 16)
+        ) : (
+          <SymbolPicker original={forum?.icon} value={draft.icon} onChange={(icon) => change({ icon })} />
+        )}
         {!chat && (
           <div className="field">
             <span>{f.cover}</span>

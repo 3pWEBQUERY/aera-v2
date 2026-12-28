@@ -43,6 +43,12 @@ export const KeyIcon = () => (
 
 const icons = {
   automation: <path d="M13 3 5 13.5h6L10 21l9-11.5h-6.5z" />,
+  bulb: (
+    <>
+      <path d="M9 17c0-3-4-3.7-4-8a7 7 0 0 1 14 0c0 4.3-4 5-4 8Z" />
+      <path d="M10 21h4M12 17v-6m-2-2 2 2 2-2" />
+    </>
+  ),
   contrast: (
     <>
       <circle cx="12" cy="12" r="8.5" />

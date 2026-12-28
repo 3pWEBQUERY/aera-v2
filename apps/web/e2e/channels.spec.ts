@@ -91,6 +91,8 @@ test('verknüpft Kanäle und zeigt den laufenden Stream auf der Seite', async ({
     'https://www.twitch.tv/mira',
   );
   await expect(shown.getByRole('link')).toHaveCount(3);
+  await expect(shown).toHaveText('');
+  await expect(shown.locator('a > svg')).toHaveCount(3);
   await expect(shown.getByRole('link', { name: 'Mira Kick auf Kick' })).toHaveAttribute(
     'href',
     'https://kick.com/mira',

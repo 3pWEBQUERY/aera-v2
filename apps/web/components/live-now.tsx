@@ -10,23 +10,21 @@ import { SocialIcon } from './social-icons';
 /** Verknüpfte Kanäle unter dem Namen des Creators, auch wenn gerade nichts läuft. */
 export function ChannelLinks({ channels, profiles }: { channels: PublicChannel[]; profiles: ProfileLink[] }) {
   const t = useMessages().liveNow;
+  const links = [
+    ...channels.map(({ platform, channel, url }) => ({
+      network: platform,
+      url,
+      label: `${channel} ${t.on(PLATFORM_NAMES[platform])}`,
+    })),
+    ...profiles.map(({ network, url }) => ({ network, url, label: NETWORKS[network].name })),
+  ];
   return (
-    (channels.length > 0 || profiles.length > 0) && (
+    links.length > 0 && (
       <ul className="cp-channels" aria-label={t.channels}>
-        {channels.map(({ platform, channel, url }) => (
-          <li key={url}>
-            <a href={url} target="_blank" rel="noopener noreferrer">
-              <SocialIcon network={platform} size={20} unframed />
-              {channel}
-              <span className="vh"> {t.on(PLATFORM_NAMES[platform])}</span>
-            </a>
-          </li>
-        ))}
-        {profiles.map(({ network, url }) => (
-          <li key={network}>
-            <a href={url} target="_blank" rel="noopener noreferrer">
-              <SocialIcon network={network} size={20} unframed />
-              {NETWORKS[network].name}
+        {links.map(({ network, url, label }) => (
+          <li key={`${network}:${url}:${label}`}>
+            <a href={url} target="_blank" rel="noopener noreferrer" aria-label={label} title={label}>
+              <SocialIcon network={network} size={23} unframed />
             </a>
           </li>
         ))}

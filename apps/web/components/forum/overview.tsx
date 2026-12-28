@@ -6,7 +6,8 @@ import type { Page } from '@/lib/types';
 import type { ThreadPeriod, ThreadSort } from '@aera/core/forum';
 import { Icon } from '../icons';
 import { ForumGate } from './gate';
-import { Author, ForumFrame, ForumSearch, Threads, Time, type ForumShared } from './parts';
+import { Author, ForumBack, ForumFrame, ForumSearch, Threads, Time, type ForumShared } from './parts';
+import { ForumSymbol } from './symbol';
 
 /** Stummgeschaltet oder gesperrt: Die Person erfährt warum und bis wann. */
 export const BanNote = ({
@@ -70,7 +71,10 @@ export function ForumOverview({ forums, ...shared }: ForumShared & { forums: For
   const f = t.forum;
   return (
     <ForumFrame {...shared} path="/forum">
-      <h1>{f.of(page.creator.name)}</h1>
+      <div className="forum-heading">
+        <ForumBack href={links.home} label={t.site.back} />
+        <h1>{f.of(page.creator.name)}</h1>
+      </div>
       <BanNote viewer={forums.viewer} t={t} locale={locale} />
       <Tools viewer={forums.viewer} links={links} t={t} />
       {forums.items.length ? (
@@ -144,7 +148,7 @@ export function ForumCard({ forum, links, t, locale }: ForumShared & { forum: Fo
   return (
     <li>
       <span className="forum-icon" aria-hidden="true">
-        {forum.icon ?? <Icon name={chat ? 'chat' : 'community'} />}
+        {chat ? (forum.icon ?? <Icon name="chat" />) : <ForumSymbol value={forum.icon} />}
       </span>
       <div>
         <h2>
@@ -251,7 +255,11 @@ export function ForumBoard({
         <header className="forum-intro">
           <div>
             <h1>
-              {forum.icon && <span aria-hidden="true">{forum.icon} </span>}
+              {forum.icon && (
+                <span className="forum-title-symbol" aria-hidden="true">
+                  <ForumSymbol value={forum.icon} size={28} />{' '}
+                </span>
+              )}
               {forum.name}
             </h1>
             {forum.description && <p className="cp-text">{forum.description}</p>}
