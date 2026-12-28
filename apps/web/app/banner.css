@@ -54,15 +54,9 @@
   font-size: 30px;
 }
 /* Die Knöpfe sitzen auf dem Rand des grösseren Bildes, trotz des Abstands darunter. */
-.layout-banner .face-edit .round-btn {
-  right: -2px;
+.layout-banner .face-tools {
+  left: calc(100% - 32px);
   bottom: 4px;
-}
-.layout-banner .face-edit .round-btn.second {
-  right: -40px;
-}
-.layout-banner .face-edit .round-btn.third {
-  right: -78px;
 }
 /* Schmale Schnitte derselben Schrift geben Name und Titeln ihr Gewicht. */
 .layout-banner .cp-name {

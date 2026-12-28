@@ -64,7 +64,7 @@ test('stellt die Farben für das ganze Konto um', async ({ page }) => {
   expect(await background(page)).toBe(DARK);
 });
 
-test('zeigt die eigene Seite mit breitem Titelbild und Reitern', async ({ page }) => {
+test('zeigt die eigene Seite mit breitem Titelbild und Reitern', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await openArea(page);
   await expect(page.getByRole('navigation', { name: 'Abschnitte' })).toHaveCount(0);
@@ -82,6 +82,7 @@ test('zeigt die eigene Seite mit breitem Titelbild und Reitern', async ({ page }
     await dialog.getByLabel('Text', { exact: true }).fill('Hallo zusammen');
     await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
     await expect(dialog).toBeHidden();
+    await expect(page.locator('.editing .cp-main')).toContainText(kind);
   }
 
   await page.goto('/konto/darstellung');
@@ -109,6 +110,28 @@ test('zeigt die eigene Seite mit breitem Titelbild und Reitern', async ({ page }
   await expect(page.getByRole('button', { name: 'Profilbild ändern' })).toBeVisible({ timeout: 30_000 });
   await expectAccessible(page);
   await shot(page, '82-bearbeiten', true);
+
+  const tools = page.locator('.cp-hero .image-tool');
+  const hint = page.locator('.cp-hero .tooltip');
+  await expect(tools).toHaveCount(7);
+  await expect(tools).toHaveText(Array(7).fill(''));
+  await expect(page.locator('.cp-hero button[title]')).toHaveCount(0);
+  await tools.first().focus();
+  // Auf dem Mac überspringt WebKit mit Tab allein die Schaltflächen.
+  await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
+  await expect(tools.nth(1)).toBeFocused();
+  await expect(hint).toHaveText('Titelbild anpassen');
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  await shot(page, '82-werkzeuge');
+  await page.keyboard.press('Escape');
+  await expect(hint).toHaveCount(0);
+  for (const tool of await tools.all()) {
+    await tool.hover();
+    await expect(hint).toHaveText((await tool.getAttribute('aria-label'))!);
+    await expect(hint).toBeInViewport({ ratio: 1 });
+  }
+  await page.mouse.move(0, 0);
+  await expect(hint).toHaveCount(0);
 
   // Mit einem eigenen «content» zeichnet Safari das Bild nicht.
   await expect(page.locator('.cover-frame > img')).toHaveCSS('content', 'normal');

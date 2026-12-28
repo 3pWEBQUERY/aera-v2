@@ -419,7 +419,6 @@ a.address:hover {
   overflow-wrap: anywhere;
 }
 .cp-tools {
-  container-type: inline-size;
   position: absolute;
   z-index: 2;
   top: 16px;
@@ -429,39 +428,83 @@ a.address:hover {
   flex-wrap: wrap;
   gap: 8px;
 }
-.cp-tools .btn,
-.round-btn {
-  border-color: #fff;
-  background: #fff;
-  color: #0f1115;
-}
-.cp-tools .btn:hover,
-.round-btn:hover {
-  background: #e4e6eb;
-}
 .face-edit {
   position: relative;
   margin-right: 34px;
 }
-.round-btn {
+.face-tools {
   position: absolute;
-  right: -8px;
+  left: calc(100% - 24px);
   bottom: -6px;
+  display: flex;
+  gap: 6px;
+}
+.image-tool {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border: 0;
-  border-radius: 50%;
-  box-shadow: 0 1px 4px #0005;
+  border: 1px solid #ffffff59;
+  border-radius: 12px;
+  background: rgb(11 17 29 / 58%);
+  backdrop-filter: blur(12px);
+  color: white;
+  box-shadow: 0 2px 6px #0002;
   cursor: pointer;
+  transition:
+    background 150ms,
+    border-color 150ms;
 }
-.round-btn.second {
-  right: -46px;
+.image-tool:is(:hover, :focus-visible) {
+  border-color: #ffffffa6;
+  background: rgb(11 17 29 / 82%);
 }
-.round-btn.third {
-  right: -84px;
+.image-tool:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #111827;
+}
+.image-tool[aria-disabled='true'] {
+  cursor: progress;
+}
+.face-tools .image-tool {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+/* Auf dem Titelbild nach unten öffnen, damit der Hinweis auch im geteilten Layout ganz sichtbar ist. */
+:is(.cp-tools, .face-tools) .tooltip {
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 180px;
+  box-shadow: 0 3px 14px #0003;
+}
+:is(.cp-tools, .face-tools) .tooltip::after {
+  left: calc(50% - 6px);
+}
+.cp-tools .tooltip {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+.cp-tools .tooltip::before {
+  inset: auto 0 100%;
+}
+.cp-tools .tooltip::after {
+  top: -6px;
+  transform: rotate(180deg);
+}
+/* Am linken Bildrand bleibt der Pfeil über bzw. unter dem zugehörigen Symbol. */
+.cp-tools .has-tooltip:nth-of-type(-n + 2) .tooltip,
+.face-tools .has-tooltip:first-of-type .tooltip {
+  left: 0;
+  transform: none;
+}
+.cp-tools .has-tooltip:nth-of-type(-n + 2) .tooltip::after {
+  left: 14px;
+}
+.face-tools .has-tooltip:first-of-type .tooltip::after {
+  left: 11px;
 }
 .editing section {
   position: relative;
@@ -1372,12 +1415,13 @@ main:not(.stage) > .cpage,
 }
 .narrow {
   display: grid;
+  /* Auch in WebKit muss die Handy-Vorschau samt beiden Rändern in die verfügbare Breite passen. */
+  grid-template-columns: minmax(0, 1fr);
   place-items: start center;
   padding: 28px 16px 60px;
 }
 .narrow .cpage {
-  width: 390px;
-  max-width: 100%;
+  width: min(390px, 100%);
   overflow: hidden;
   border-radius: 28px;
   box-shadow: var(--shadow-l);
@@ -2242,15 +2286,5 @@ textarea.code,
   }
   .crop-controls {
     padding-block: 8px;
-  }
-}
-@container (max-width: 480px) {
-  .cp-tools:has(.adjust-label) .tool-label {
-    display: none;
-  }
-}
-@container (max-width: 270px) {
-  .cp-tools .adjust-label {
-    display: none;
   }
 }

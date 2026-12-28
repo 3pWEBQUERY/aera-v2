@@ -219,6 +219,61 @@ test('behält den Seitennamen beim schnellen Wechsel aus einem neuen Textfeld', 
   await expect(about).toHaveValue('Musik aus Basel');
 });
 
+test('öffnet die Fan-Ansicht erst mit dem letzten Profil und den letzten Abschnitten', async ({ page }) => {
+  await openArea(page);
+  // Beide Speicherwege sind langsamer als der Wechsel in die Vorschau.
+  const writes = new Set<string>();
+  page.on('response', (response) => {
+    if (response.request().method() === 'PATCH' && response.ok())
+      writes.add(new URL(response.url()).pathname);
+  });
+  let savedAtPreview: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/seite/ansicht') savedAtPreview = [...writes].sort();
+  });
+  await page.route(/\/v1\/(creators\/me|pages\/home)$/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await route.fallback();
+  });
+  await page.getByRole('textbox', { name: 'Name der Seite' }).fill('Mira am See');
+  await page.getByRole('textbox', { name: 'Kurzbeschreibung' }).fill('Konzerte am Wasser');
+  await page.getByRole('button', { name: 'Text schreiben' }).click();
+  await page.getByRole('textbox', { name: 'Text zu «Über mich»' }).fill('Jeden Freitag in Basel.');
+  await page.getByRole('link', { name: 'Als Fan ansehen' }).click();
+  await expect(page).toHaveURL('/seite/ansicht');
+  expect(savedAtPreview).toEqual(['/v1/creators/me', '/v1/pages/home']);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mira am See');
+  await expect(page.locator('.cp-profile .cp-bio')).toHaveText('Konzerte am Wasser');
+  await expect(page.locator('.cp-main .cp-text')).toHaveText('Jeden Freitag in Basel.');
+
+  // Auch beim zweiten Aufruf darf keine vorher geladene Fassung stehen bleiben.
+  await page.getByRole('link', { name: 'Seite', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Kurzbeschreibung' }).fill('');
+  await page.getByRole('link', { name: 'Als Fan ansehen' }).click();
+  await expect(page.locator('.cp-profile')).toBeVisible();
+  await expect(page.locator('.cp-profile .cp-bio')).toHaveCount(0);
+});
+
+test('lässt bei Speicherfehlern die Eingabe im Editor und versucht die Vorschau erneut', async ({
+  page,
+  isMobile,
+}) => {
+  await openArea(page);
+  const path = '**/v1/creators/me';
+  await page.route(path, (route) => route.abort());
+  const bio = page.getByRole('textbox', { name: 'Kurzbeschreibung' });
+  await bio.fill('Neue Musik aus Basel');
+  const link = isMobile ? page.getByRole('link', { name: 'Als Fan ansehen' }) : page.locator('.address');
+  await link.click();
+  await expect(page.locator('.save-note')).toHaveText('Nicht gespeichert');
+  await expect(page.locator('.toast')).toContainText('Nicht gespeichert');
+  await expect(page).toHaveURL('/seite');
+  await expect(bio).toHaveValue('Neue Musik aus Basel');
+  await page.unroute(path);
+  await link.click();
+  await expect(page.locator('.cp-profile .cp-bio')).toHaveText('Neue Musik aus Basel');
+});
+
 test('lässt einen Fan folgen und wieder aufhören', async ({ page, browser }) => {
   test.setTimeout(90_000);
   await addAuthenticator(page);
@@ -454,9 +509,13 @@ test('speichert Zoom und Position des Titelbilds und kann sie erneut bearbeiten'
   await expect(cover).toHaveAttribute('src', oldImage!);
   await page.getByRole('button', { name: 'Titelbild entfernen' }).click();
   await expect(cover).toHaveCount(0);
+  await page.route('**/v1/creators/me', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.fallback();
+  });
   await page.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect(cover).toHaveCSS('object-position', final);
-  await page.goto('/seite/ansicht');
+  await page.getByRole('link', { name: 'Als Fan ansehen' }).click();
+  await expect(page).toHaveURL('/seite/ansicht');
   await expect(cover).toHaveCSS('object-position', final);
   await expect(cover).toHaveCSS('transform', 'matrix(1.3, 0, 0, 1.3, 0, 0)');
 });

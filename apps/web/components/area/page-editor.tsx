@@ -1,7 +1,8 @@
 'use client';
 import { IMAGE_TYPES, NAME_MAX } from '@aera/core/onboarding';
 import { BIO_MAX, HOME_SECTIONS, SECTION_TITLE_MAX, type SectionKind } from '@aera/core/page';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, useTransition, type RefObject } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { pageLook } from '@/lib/color';
 import { imagePath } from '@/lib/images';
@@ -11,16 +12,17 @@ import { PlatformBadge } from '../brand';
 import { CoverImage } from '../cover-image';
 import { initials } from '../creator-page';
 import { useMessages } from '../i18n';
-import { Icon } from '../icons';
+import { Icon, type IconName } from '../icons';
 import { PageName } from '../page-logo';
 import { sectionId, type SiteSection } from '../page-parts';
 import { PageMenuBar } from './page-menu-editor';
+import { Tooltip } from '../tooltip';
 import { useAutosave } from '../use-autosave';
 import { useUpload } from '../use-upload';
 import { useArea } from './area';
 import { ImageEditor, type ImageDraft } from './image-editor';
 import { Editable } from './editable';
-import { Head, Status } from './head';
+import { FAN_PATH, Head, Status } from './head';
 import { Progress } from './progress';
 import { SectionBody } from './sections';
 import { Sheet } from './sheet';
@@ -38,6 +40,8 @@ export function PageEditor({
   const t = messages.area;
   const { data, say, refresh } = useArea();
   const { creator } = data;
+  const router = useRouter();
+  const [opening, startPreview] = useTransition();
   const [name, setName] = useState(creator.name);
   const [bio, setBio] = useState(creator.bio ?? '');
   const [sections, setSections] = useState(data.page.sections);
@@ -45,11 +49,27 @@ export function PageEditor({
   const [dragged, setDragged] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
 
-  const profile = useAutosave<{ name?: string; bio: string }>((body) => api('PATCH', '/creators/me', body));
+  const savedName = useRef(creator.name);
+  const profile = useAutosave<{ name?: string; bio: string }>(async (body) => {
+    const saved = await api<{ name: string }>('PATCH', '/creators/me', body);
+    savedName.current = saved.name;
+  });
+  // Entfernen und Rückgängig laufen ohne Dialog. Die Vorschau muss auch darauf warten.
+  const images = useRef(new Set<Promise<void>>());
+  const saveImage: SaveImage = async (body) => {
+    const request = api('PATCH', '/creators/me', body);
+    images.current.add(request);
+    try {
+      await request;
+    } finally {
+      images.current.delete(request);
+    }
+  };
   /** Für «Rückgängig», das erst später und mit dem dann gültigen Stand läuft. */
   const latest = useRef(sections);
   /** Stand, auf dem die nächste Änderung beruht. */
   const version = useRef(data.page.updated_at);
+  const conflicts = useRef(0);
   const writeSections = async (list: Section[]) => {
     const saved = await api<SitePage>('PATCH', '/pages/home', {
       updated_at: version.current,
@@ -62,7 +82,7 @@ export function PageEditor({
       await writeSections(list);
     } catch (err) {
       if (!(err instanceof ApiError && err.code === 'page_changed')) throw err;
-      version.current = '';
+      conflicts.current++;
       say(t.pageChanged);
       refresh();
     }
@@ -77,9 +97,24 @@ export function PageEditor({
 
   const status = [profile.status, page.status];
   const saving = status.includes('error') ? 'error' : status.includes('saving') ? 'saving' : 'saved';
+  const flush = () => Promise.all([profile.settle(), page.settle(), ...images.current]);
   const settle = () => {
-    void profile.settle().catch(() => {});
-    void page.settle().catch(() => {});
+    void flush().catch(() => {});
+  };
+  const preview = (event: { preventDefault(): void }) => {
+    event.preventDefault();
+    if (opening) return;
+    const before = conflicts.current;
+    startPreview(async () => {
+      try {
+        await flush();
+      } catch {
+        say(t.unsaved);
+        return;
+      }
+      // Bei einer parallelen Änderung zuerst den aktuellen Stand im Editor zeigen.
+      if (before === conflicts.current) router.push(FAN_PATH);
+    });
   };
   const change = (next: Section[]) => {
     latest.current = next;
@@ -136,13 +171,13 @@ export function PageEditor({
 
   return (
     <>
-      <Head view="page">
-        <Status saving={saving} />
+      <Head view="page" onPreview={preview}>
+        <Status saving={saving} onPreview={preview} />
       </Head>
-      <main id="inhalt" className={`${look.className} editing`} style={look.style}>
+      <main id="inhalt" className={`${look.className} editing`} style={look.style} inert={opening}>
         <h1 className="vh">{t.title}</h1>
         <div className="cp">
-          <Hero>
+          <Hero name={name} saveImage={saveImage}>
             <PageName theme={data.theme}>
               <Editable
                 className="cp-name"
@@ -151,7 +186,7 @@ export function PageEditor({
                 max={NAME_MAX}
                 onChange={(value) => changeProfile({ name: value, bio })}
                 onDone={() => {
-                  if (!name.trim()) setName(creator.name);
+                  if (!name.trim()) setName(savedName.current);
                   settle();
                 }}
               />
@@ -334,14 +369,44 @@ const SECTION_ICONS = {
   faq: 'community',
 } as const satisfies Record<SectionKind, string>;
 
+type SaveImage = (body: object) => Promise<void>;
+
+function ImageTool({
+  label,
+  icon,
+  busy,
+  onClick,
+}: {
+  label: string;
+  icon: IconName;
+  busy?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip text={label}>
+      <button type="button" className="image-tool" aria-label={label} aria-disabled={busy} onClick={onClick}>
+        <Icon name={icon} size={18} />
+      </button>
+    </Tooltip>
+  );
+}
+
 /** Titelbild, Profilbild und Farbe mit ihren Schaltflächen direkt auf dem Bild. */
-function Hero({ children }: { children: React.ReactNode }) {
+function Hero({
+  name,
+  saveImage,
+  children,
+}: {
+  name: string;
+  saveImage: SaveImage;
+  children: React.ReactNode;
+}) {
   const t = useMessages().area;
   const { data, open } = useArea();
-  const { cover, avatar, name } = data.creator;
+  const { cover, avatar } = data.creator;
   const frame = useRef<HTMLSpanElement>(null);
-  const coverPicker = useImage('cover', frame);
-  const avatarPicker = useImage('avatar');
+  const coverPicker = useImage('cover', saveImage, frame);
+  const avatarPicker = useImage('avatar', saveImage);
   const error = coverPicker.error || avatarPicker.error;
   return (
     <div className={cover ? 'cp-hero' : 'cp-hero plain'}>
@@ -350,16 +415,7 @@ function Hero({ children }: { children: React.ReactNode }) {
       </span>
       <div className="cp-tools">
         {coverPicker.element}
-        <button
-          type="button"
-          className="btn small"
-          aria-label={t.color}
-          title={t.color}
-          onClick={() => open({ kind: 'color' })}
-        >
-          <Icon name="edit" size={16} />
-          <span className="tool-label">{t.color}</span>
-        </button>
+        <ImageTool label={t.color} icon="palette" onClick={() => open({ kind: 'color' })} />
         {error && (
           <p className="notice" role="alert">
             {error}
@@ -369,7 +425,7 @@ function Hero({ children }: { children: React.ReactNode }) {
       <div className="cp-intro">
         <div className="face-edit">
           <div className="cp-ava">{avatar ? <img src={imagePath(avatar)} alt="" /> : initials(name)}</div>
-          {avatarPicker.element}
+          <div className="face-tools">{avatarPicker.element}</div>
         </div>
         {children}
       </div>
@@ -377,7 +433,7 @@ function Hero({ children }: { children: React.ReactNode }) {
   );
 }
 
-function useImage(kind: 'cover' | 'avatar', frame?: RefObject<HTMLSpanElement | null>) {
+function useImage(kind: 'cover' | 'avatar', saveImage: SaveImage, frame?: RefObject<HTMLSpanElement | null>) {
   const t = useMessages().area;
   const { data, refresh, act, say } = useArea();
   const input = useRef<HTMLInputElement>(null);
@@ -385,12 +441,11 @@ function useImage(kind: 'cover' | 'avatar', frame?: RefObject<HTMLSpanElement | 
   const [draft, setDraft] = useState<ImageDraft | null>(null);
   const image = data.creator[kind];
   const save = (id: string | null, crop?: ImageDraft['crop']) =>
-    api('PATCH', '/creators/me', {
+    saveImage({
       [`${kind}_media_id`]: id,
       ...(crop && { [`${kind}_crop`]: crop }),
     });
   const label = picture.busy ? t.uploading : image ? t[kind].change : t[kind].add;
-  const small = kind === 'avatar';
   return {
     error: picture.error,
     element: (
@@ -407,45 +462,27 @@ function useImage(kind: 'cover' | 'avatar', frame?: RefObject<HTMLSpanElement | 
             }}
           />
         )}
-        <button
-          type="button"
-          className={small ? 'round-btn' : 'btn small'}
-          aria-label={label}
-          title={label}
-          aria-disabled={picture.busy}
+        <ImageTool
+          icon={kind === 'avatar' ? 'edit' : 'art'}
+          label={label}
+          busy={picture.busy}
           onClick={() => !picture.busy && input.current?.click()}
-        >
-          <Icon name={small ? 'edit' : 'art'} size={16} />
-          {!small && <span className="tool-label">{label}</span>}
-        </button>
+        />
         {image && !picture.busy && (
-          <button
-            type="button"
-            className={small ? 'round-btn second' : 'btn small'}
-            title={t[kind].adjust}
-            aria-label={t[kind].adjust}
-            onClick={() => setDraft(image)}
-          >
-            <Icon name="crop" size={16} />
-            {!small && <span className="adjust-label">{t.cover.adjustShort}</span>}
-          </button>
-        )}
-        {image && !picture.busy && (
-          <button
-            type="button"
-            className={small ? 'round-btn third' : 'btn small'}
-            aria-label={t[kind].remove}
-            title={t[kind].remove}
-            onClick={() =>
-              act(
-                () => save(null),
-                t[kind].removed,
-                () => save(image.media_id, image.crop),
-              )
-            }
-          >
-            <Icon name="trash" size={16} />
-          </button>
+          <>
+            <ImageTool icon="crop" label={t[kind].adjust} onClick={() => setDraft(image)} />
+            <ImageTool
+              icon="trash"
+              label={t[kind].remove}
+              onClick={() =>
+                act(
+                  () => save(null),
+                  t[kind].removed,
+                  () => save(image.media_id, image.crop),
+                )
+              }
+            />
+          </>
         )}
         <input
           ref={input}

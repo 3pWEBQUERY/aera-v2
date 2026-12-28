@@ -13,26 +13,37 @@ import { useArea } from './area';
 import { Menu } from './menu';
 
 export type View = 'page' | 'studio' | 'fan';
+type ViewProps = {
+  view: View;
+  onPreview?: React.ComponentProps<typeof Link>['onNavigate'];
+};
+export const FAN_PATH = '/seite/ansicht';
 const VIEWS = [
   ['page', '/seite'],
   ['studio', '/studio'],
-  ['fan', '/seite/ansicht'],
+  ['fan', FAN_PATH],
 ] as const;
 
-export function ViewLinks({ view }: { view: View }) {
+export function ViewLinks({ view, onPreview }: ViewProps) {
   const t = useMessages().area;
   const names = { page: t.page, studio: t.studio, fan: t.asFan };
   return VIEWS.map(([key, href]) => (
-    <Link key={key} href={href} aria-current={key === view ? 'page' : undefined}>
+    <Link
+      key={key}
+      href={href}
+      aria-current={key === view ? 'page' : undefined}
+      prefetch={key === 'fan' && onPreview ? false : undefined}
+      onNavigate={key === 'fan' ? onPreview : undefined}
+    >
       {names[key]}
     </Link>
   ));
 }
 
 /** Umschalter zwischen Seite, Studio und Ansicht als Fan (MB-3). */
-export const Views = ({ view }: { view: View }) => (
+export const Views = (props: ViewProps) => (
   <nav className="segments" aria-label={useMessages().area.views}>
-    <ViewLinks view={view} />
+    <ViewLinks {...props} />
   </nav>
 );
 
@@ -137,12 +148,12 @@ export function AccountMenu() {
 }
 
 /** Kopf von Seite und Ansicht als Fan. Das Studio hat seinen eigenen Rahmen. */
-export function Head({ view, children }: { view: View; children?: React.ReactNode }) {
+export function Head({ children, ...views }: ViewProps & { children?: React.ReactNode }) {
   return (
     <header className="area-head">
       <div className="area-mast">
         <Brand />
-        <Views view={view} />
+        <Views {...views} />
         <div className="area-tools">
           <CreateMenu />
           <AccountMenu />
@@ -154,7 +165,7 @@ export function Head({ view, children }: { view: View; children?: React.ReactNod
 }
 
 /** Zeile unter dem Kopf: Stand der Seite, Adresse und der nächste Schritt dazu (MB-1, MB-8). */
-export function Status({ saving }: { saving?: SaveStatus }) {
+export function Status({ saving, onPreview }: { saving?: SaveStatus } & Pick<ViewProps, 'onPreview'>) {
   const t = useMessages().area;
   const { data, open, say } = useArea();
   const { creator, state } = data;
@@ -166,13 +177,15 @@ export function Status({ saving }: { saving?: SaveStatus }) {
         {live ? t.live : creator.status === 'suspended' ? t.suspended : t.draft}
       </span>
       {/* Ein Entwurf ist unter seiner Adresse noch nicht zu sehen. Dann führt sie zur Ansicht als Fan. */}
-      <a
-        className="address"
-        href={live ? creator.url : '/seite/ansicht'}
-        target={live ? '_blank' : undefined}
-      >
-        {hostOf(creator.url)}
-      </a>
+      {live ? (
+        <a className="address" href={creator.url} target="_blank">
+          {hostOf(creator.url)}
+        </a>
+      ) : (
+        <Link className="address" href={FAN_PATH} prefetch={false} onNavigate={onPreview}>
+          {hostOf(creator.url)}
+        </Link>
+      )}
       <span className={saving === 'error' ? 'save-note err' : 'save-note'} role="status">
         {saving === 'error' ? t.unsaved : saving === 'saving' ? t.saving : saving ? t.saved : ''}
       </span>
