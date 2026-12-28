@@ -1,10 +1,73 @@
 /* Fan-Bereich. Der Rahmen kommt vom Studio, hier stehen nur die eigenen Teile. */
+/* Hauptziele und Gruppen teilen sich auf allen Mitgliederseiten dieselben Zustände. */
+.fan .side-nav .nav-item,
+.fan-more-body .nav-item {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.fan .nav-item:not([aria-current], .here) > .icon,
+.fan-profile .side-foot > .icon {
+  color: var(--secondary);
+}
+.fan .nav-item[aria-current] {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+.fan .nav-group,
+.fan-more h3 {
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+.fan .side-nav .nav-group {
+  min-height: 36px;
+  color: var(--secondary);
+}
+.fan .nav-group[aria-expanded='false'] {
+  color: var(--text);
+  font-size: 14px;
+}
+.fan-group,
+.fan-account {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  margin-top: 8px;
+}
 .fan-page {
   margin-top: auto;
 }
-.fan-page + .side-foot {
-  margin-top: 0;
+.fan-profile {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  margin-top: -8px;
 }
+.fan-profile .side-foot {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  border-radius: var(--r);
+  cursor: pointer;
+  text-align: start;
+}
+.fan-profile .side-foot:hover,
+.fan-profile .side-foot[aria-expanded='true'] {
+  background: var(--hover);
+}
+.fan-profile .side-foot .face {
+  flex: none;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.fan-profile .side-foot > .icon {
+  margin-inline-start: auto;
+}
+.fan-profile .menu-list {
+  inset: auto 0 calc(100% + 6px);
+  min-width: 0;
+  width: auto;
+}
+
 .people {
   display: flex;
   gap: 6px;
@@ -405,28 +468,95 @@
   -webkit-line-clamp: 3;
   overflow-wrap: anywhere;
 }
-.owned {
-  display: none;
+body:has(.fan-more[open]) {
+  overflow: hidden;
+}
+.fan-more {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  padding: 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: calc(100dvh - 16px - env(safe-area-inset-top));
+  background: var(--surface);
+  border-radius: 20px 20px 0 0;
+}
+.fan-more[open] {
+  display: flex;
+  flex-direction: column;
+}
+.fan-more-body {
+  padding: 0 max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 60px;
+}
+.fan-more-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--surface);
+  padding: 6px 0 2px 8px;
+}
+.fan-more-title h2 {
+  font-size: 22px;
+}
+.fan-more-title .icon-btn {
+  width: 44px;
+  height: 44px;
+}
+.fan-more .fan-group:first-child {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+.fan-more h3 {
+  margin: 0 8px 3px;
+}
+.fan-more-body .nav-item {
+  min-height: 44px;
+  padding: 5px 8px;
+}
+.fan-more-body .nav-item .nav-name {
+  flex: 1;
+}
+.fan-more-body .nav-item > .icon:last-child {
+  color: var(--secondary);
+}
+.fan-account {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.fan-more .dock {
+  position: static;
+  flex: none;
+  width: 100%;
 }
 @media (max-width: 1020px) {
-  .owned {
-    display: flex;
-    flex-wrap: wrap;
+  .fan .dock .nav-item {
+    cursor: pointer;
+    text-align: center;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
   }
-  .owned a {
-    flex: 1 1 auto;
-    padding: 0 8px;
+  .fan .dock .nav-item:is([aria-current], .here) {
+    color: var(--accent-text);
+    background: none;
   }
-  .owned a:has(> .beta-badge) {
-    display: flex;
-    justify-content: center;
-    gap: 6px;
+  .fan-more .dock .nav-item[aria-current] {
+    color: var(--secondary);
+    font-weight: 500;
   }
   .fan .side {
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: 12px;
   }
-  .fan .side-foot {
+  .fan .fan-profile {
     display: none;
   }
   .fan .fan-page {

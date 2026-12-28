@@ -1,6 +1,9 @@
 import { expect, expectAccessible, openArea, shot, test } from './helpers';
 
-test('markiert die fünf Beta-Bereiche in Navigation und Seitentitel', async ({ page, isMobile }) => {
+test('markiert Beta für Mitglieder nur im Seitentitel und im Studio zusätzlich im Menü', async ({
+  page,
+  isMobile,
+}) => {
   test.setTimeout(90_000);
   await openArea(page);
   const heading = page.getByRole('heading', { level: 1 });
@@ -15,9 +18,10 @@ test('markiert die fünf Beta-Bereiche in Navigation und Seitentitel', async ({ 
     await shot(page, 'beta-' + path.split('/').pop());
   }
 
-  const fanMenu = page.locator(isMobile ? '.owned' : '.side-nav');
-  for (const href of fan) await expect(fanMenu.locator(`a[href="${href}"] .beta-badge`)).toBeVisible();
-  await expect(fanMenu.locator('.beta-badge')).toHaveCount(fan.length);
+  if (isMobile) await page.locator('.fan > .dock').getByRole('button', { name: 'Mehr' }).click();
+  const fanMenu = page.locator(isMobile ? '.fan-more-body' : '.side-nav');
+  await expect(fanMenu.getByRole('link', { name: 'Video-Calls' })).toHaveAttribute('aria-current', 'page');
+  await expect(fanMenu.locator('.beta-badge')).toHaveCount(0);
 
   await page.goto('/studio');
   await expect(status).toHaveCount(0);
@@ -125,4 +129,74 @@ test('ordnet auch unter «Mehr» nach Kategorien', async ({ page, isMobile }) =>
   await dialog.getByRole('link', { name: 'Auswertungen' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Auswertungen' })).toBeVisible();
   await expect(dialog).toHaveCount(0);
+});
+
+test('Mitgliedermenü mit vier Hauptzielen, Belegen und Kontomenü', async ({ page, isMobile }) => {
+  await openArea(page);
+  await page.goto('/uebersicht');
+  const side = page.locator('.fan .side-nav');
+  const dock = page.locator('.fan > .dock');
+  const primary = isMobile ? dock : side;
+  const more = dock.getByRole('button', { name: 'Mehr' });
+  const sheet = page.getByRole('dialog', { name: 'Mehr', exact: true });
+  const profile = page.getByRole('button', { name: /Konto & Sprache/ });
+  await expect(primary.locator(':scope > a')).toHaveText(['Start', 'Entdecken', 'Bibliothek', 'Postfach']);
+  await expect(primary.getByRole('link', { name: 'Start', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Deine Seite' })).toHaveAttribute(
+    'href',
+    '/seite',
+  );
+  await expectAccessible(page);
+  await shot(page, 'mitgliedermenue');
+  if (isMobile) {
+    await more.click();
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole('link', { name: 'Kooperationen' })).toHaveAttribute(
+      'href',
+      '/kooperationen',
+    );
+    await expectAccessible(page);
+    await shot(page, 'mitgliedermenue-mehr');
+    await page.keyboard.press('Escape');
+    await expect(more).toBeFocused();
+    await more.click();
+  } else {
+    const personal = side.getByRole('button', { name: 'Mein Bereich' });
+    const creators = side.getByRole('button', { name: 'Mit Creatorn' });
+    await expect(personal).toHaveAttribute('aria-expanded', 'true');
+    await expect(creators).toHaveAttribute('aria-expanded', 'false');
+    await creators.click();
+    await expect(personal).toHaveAttribute('aria-expanded', 'false');
+    await expect(side.getByRole('link', { name: 'Kooperationen' })).toHaveAttribute('href', '/kooperationen');
+    await personal.click();
+  }
+  await (isMobile ? sheet : side).getByRole('link', { name: 'Käufe & Belege' }).click();
+  await expect(page).toHaveURL('/kaeufe');
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1, name: 'Käufe & Belege' })).toBeVisible();
+  if (isMobile) {
+    await expect(more).toHaveClass(/here/);
+    await more.click();
+    await expect(sheet.getByRole('link', { name: 'Käufe & Belege' })).toHaveAttribute('aria-current', 'page');
+  } else {
+    await side.getByRole('button', { name: 'Mit Creatorn' }).click();
+    await expect(side.getByRole('link', { name: 'Käufe & Belege' })).toHaveAttribute('aria-current', 'page');
+    await profile.click();
+    await expectAccessible(page);
+  }
+  const account = isMobile ? sheet : page.locator('.fan-profile');
+  await expect(account.getByRole('link', { name: 'Konto' })).toHaveAttribute('href', '/konto');
+  await account.getByRole('button', { name: /Deutsch/ }).click();
+  await expect(page.getByRole('searchbox')).toBeVisible();
+  await page.keyboard.press('Escape');
+  if (isMobile) {
+    await sheet.getByRole('button', { name: 'Schliessen' }).click();
+    await more.click();
+  } else await profile.click();
+  await account.getByRole('link', { name: 'Konto' }).click();
+  await expect(page).toHaveURL('/konto');
+  await expect(page.getByRole('heading', { level: 1, name: 'Dein Konto' })).toBeVisible();
 });
