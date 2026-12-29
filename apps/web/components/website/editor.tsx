@@ -27,7 +27,7 @@ import { Icon, type IconName } from '../icons';
 import { Shell } from '../studio/shell';
 import { NOWHERE } from '../studio/preview';
 import { Site, offerCards } from '../site';
-import { Blocks, WebsiteFrame, channelHero, hrefFor, inEditor } from './view';
+import { Blocks, WebsiteFrame, channelHero, channelPosition, hrefFor, inEditor } from './view';
 import { DestinationPreview } from './destination-preview';
 import { applyPreset, fromProfile, newBlock, uid, presets, withEditableAreas } from './presets';
 import { Choice, Tool, DestinationDialog, Library, type Picker, type Images } from './fields';
@@ -75,13 +75,15 @@ export function WebsiteEditor({
       (original.wishlist.items.length || original.wishlist.suggestions)
     ),
   };
-  const [profile] = useState(() => withEditableAreas(fromProfile(data, initial), areas));
+  // Nur der explizite Profilimport übernimmt auch das bisherige Layout.
+  const [startSite] = useState(() => withEditableAreas(fromProfile(data, initial, 'classic'), areas));
+  const profile = () => fromProfile(data, initial);
   const [state, setState] = useState(() => ({
     ...initial,
     draft: initial.draft && withEditableAreas(initial.draft, areas),
     live: initial.live && withEditableAreas(initial.live, areas),
   }));
-  const [site, setSite] = useState(state.draft ?? state.live ?? profile);
+  const [site, setSite] = useState(state.draft ?? state.live ?? startSite);
   const [before, undo] = useState<Website[]>([]),
     [after, redo] = useState<Website[]>([]);
   const [tab, setTab] = useState('Links');
@@ -110,7 +112,7 @@ export function WebsiteEditor({
     [error, fail] = useState('');
   const viewport = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const current = state.draft ?? state.live ?? profile;
+  const current = state.draft ?? state.live ?? startSite;
   const dirty = JSON.stringify(current) !== JSON.stringify(site);
   const saved = state.draft ? 'Entwurf gesichert' : state.live ? 'Veröffentlicht' : 'Klassische Seite aktiv';
   const page = site.pages.find((p) => p.id === pageId) ?? site.pages[0]!;
@@ -222,6 +224,7 @@ export function WebsiteEditor({
     if (
       v.article &&
       (v.article.list !== site.article?.list ||
+        v.article.gift !== site.article?.gift ||
         v.article.cols !== site.article?.cols ||
         v.article.sliderNav !== site.article?.sliderNav ||
         v.article.sliderRadius !== site.article?.sliderRadius ||
@@ -229,8 +232,11 @@ export function WebsiteEditor({
         v.article.autoplaySeconds !== site.article?.autoplaySeconds) &&
       state.targets.some((d) => d.key === 'hub:posts')
     ) {
-      setTrail([step('hub:posts')]);
-      viewport.current?.scrollTo(0, 0);
+      if (hub === 'hub:posts') setTrail(trail);
+      else {
+        setTrail([step('hub:posts')]);
+        viewport.current?.scrollTo(0, 0);
+      }
     }
   };
   const change = (v: Partial<WebPage>) =>
@@ -424,7 +430,7 @@ export function WebsiteEditor({
         ...(action === 'save' ? { draft: site } : action === 'discard' ? { draft: null } : {}),
       });
       if (action === 'discard') {
-        setSite(state.live ?? profile);
+        setSite(state.live ?? startSite);
         select('home');
         undo([]);
         redo([]);
@@ -449,7 +455,7 @@ export function WebsiteEditor({
         { site: doc, revision: state.revision, basis: state.basis },
       );
       setState({ ...state, ...response, live: doc, draft: doc ? null : state.draft });
-      setSite(doc ?? state.draft ?? profile);
+      setSite(doc ?? state.draft ?? startSite);
       undo([]);
       redo([]);
       select('home');
@@ -597,8 +603,9 @@ export function WebsiteEditor({
                         key={block.id}
                         b={block}
                         style={site.style}
+                        channelPosition={channelPosition(site, page, block)}
                         networks={
-                          channelHero(site) === block
+                          block.kind === 'hero'
                             ? [
                                 ...new Set([
                                   ...original.channels.map((c) => c.platform),
@@ -617,7 +624,9 @@ export function WebsiteEditor({
                         images={images}
                         back={() => switchTab('Aufbau')}
                         remove={remove}
-                        duplicate={() => add({ ...block, id: uid() })}
+                        duplicate={() =>
+                          add({ ...block, id: uid(), ...(block.kind === 'hero' && { channels: undefined }) })
+                        }
                       />
                       {site.pages.length > 1 && (
                         <Choice
@@ -646,13 +655,21 @@ export function WebsiteEditor({
                       add={(k) =>
                         add({
                           ...newBlock(k, data, state.targets),
+                          ...(k === 'hero' &&
+                            site.type !== 'empty' && { arrange: presets[site.type].arrange }),
                           ...((k === 'wishlist' || k === 'football') && site.hubs?.[k]),
                         })
                       }
                     />
                   ))}
                 {tab === 'Stil' && (
-                  <StyleInspector site={site} update={update} images={images} counts={counts} />
+                  <StyleInspector
+                    site={site}
+                    update={update}
+                    images={images}
+                    counts={counts}
+                    tiers={original.tiers}
+                  />
                 )}
                 {tab === 'Seiten' && <Pages {...structure} />}
                 {tab === 'Links' && <LinkPanel {...structure} add={add} show={navigate} />}
@@ -862,7 +879,7 @@ export function WebsiteEditor({
               Zur klassischen Seite wechseln
             </button>
           )}
-          <button className="btn" onClick={() => load(profile)}>
+          <button className="btn" onClick={() => load(profile())}>
             Klassische Seite als Entwurf übernehmen
           </button>
           {(state.draft || dirty) && (
@@ -877,7 +894,7 @@ export function WebsiteEditor({
             </>
           )}
           {state.history.map((v, i) => (
-            <button key={i} className="we-pick" onClick={() => load(v.site ?? profile)}>
+            <button key={i} className="we-pick" onClick={() => load(v.site ?? profile())}>
               {name(v.site)} · {new Date(v.date).toLocaleString('de-CH')}
             </button>
           ))}

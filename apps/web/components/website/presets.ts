@@ -4,6 +4,7 @@ import { textOn } from '@aera/core/theme';
 import type { AreaData } from '@/lib/area';
 
 export const presets = {
+  classic: { name: 'Klassisch', style: 'white', arrange: 'banner', order: ['bio', 'posts', 'club', 'shop'] },
   portfolio: {
     name: 'Portfolio',
     style: 'paper',
@@ -98,7 +99,6 @@ export const presets = {
     short: 'Zwischenräume',
     order: ['series', 'quote', 'events', 'shop'],
   },
-  classic: { name: 'Klassisch', style: 'white', arrange: 'banner', order: ['bio', 'posts', 'club', 'shop'] },
   split: {
     name: 'Geteilt',
     style: 'sage',
@@ -247,15 +247,21 @@ export function withEditableAreas(
 }
 
 // Das bisherige Profil bleibt eine eigenständige Seite. Die Übernahme erzeugt nur einen bearbeitbaren Ausgangspunkt.
-export function fromProfile(data: AreaData, state: EditorState): Website {
+export function fromProfile(
+  data: AreaData,
+  state: EditorState,
+  design: 'profile' | 'classic' = 'profile',
+): Website {
   const { creator: c, theme: t, page } = data;
+  const type = design === 'profile' && t.layout === 'split' ? 'split' : 'classic';
   const logo = t.logo && state.images.includes(t.logo.media_id) ? t.logo.media_id : undefined;
   const bg = t.background_color ?? (t.mode === 'dark' ? '#17191d' : '#ffffff');
   const blocks = page.sections.map(({ kind, is_visible, content }) => {
-    const type = kind === 'header' ? 'hero' : kind === 'about' ? 'bio' : kind === 'offers' ? 'club' : kind;
-    const b = newBlock(type, data, state.targets, 'old-' + kind);
-    if (type === 'hero') {
-      b.arrange = t.layout === 'split' ? 'split' : 'banner';
+    const blockKind =
+      kind === 'header' ? 'hero' : kind === 'about' ? 'bio' : kind === 'offers' ? 'club' : kind;
+    const b = newBlock(blockKind, data, state.targets, 'old-' + kind);
+    if (blockKind === 'hero') {
+      b.arrange = presets[type].arrange;
       if (c.avatar && c.avatar.media_id !== b.img && state.images.includes(c.avatar.media_id))
         b.avatar = c.avatar.media_id;
     }
@@ -266,11 +272,14 @@ export function fromProfile(data: AreaData, state: EditorState): Website {
         'question' in i ? { heading: i.question, body: i.answer } : { heading: i.title, body: i.date },
       );
     if (b.img && !state.images.includes(b.img)) delete b.img;
-    b.visible = is_visible && ((type !== 'faq' && type !== 'events') || !!b.entries?.length);
+    b.visible = is_visible && ((blockKind !== 'faq' && blockKind !== 'events') || !!b.entries?.length);
     return b;
   });
   if (!blocks.some((b) => b.kind === 'hero'))
-    blocks.unshift(newBlock('hero', data, state.targets, 'old-header'));
+    blocks.unshift({
+      ...newBlock('hero', data, state.targets, 'old-header'),
+      arrange: presets[type].arrange,
+    });
   const home: WebPage = { id: 'home', slug: '', name: 'Startseite', blocks };
   const header = page.sections.find((b) => b.kind === 'header')?.content;
   const menu =
@@ -290,7 +299,7 @@ export function fromProfile(data: AreaData, state: EditorState): Website {
   return {
     format: 1,
     brand: c.name,
-    type: t.layout === 'split' ? 'split' : 'classic',
+    type,
     style: {
       ...palette('white'),
       bg,
@@ -357,7 +366,7 @@ export function applyPreset(
   return {
     ...site,
     type,
-    style: palette(preset.style),
+    style: { ...site.style, ...palette(preset.style) },
     pages: [{ ...home, blocks: [...blocks, ...remaining] }, ...rest],
   };
 }

@@ -1,7 +1,6 @@
 import { website as websiteDocument } from '@aera/core/website';
 import { linkPageUrl, linkSettings } from '@aera/core/link-page';
 import { TAG_MAX } from '@aera/core/page';
-import { POST_SORTS } from '@aera/core/post-display';
 import { PAGE_LOCALES } from '@aera/core/translation';
 import type { creators, Prisma } from '@aera/db';
 import { followCreator } from '@aera/db/follows';
@@ -26,11 +25,12 @@ import { wishlist } from '../lib/wishlist';
 import { publicOpenGoal } from '../lib/goals';
 import { inboxSettings, paidMessageOffer } from '../lib/inbox';
 import { linkPageView } from '../lib/link-page';
-import { destinations, project, liveWebsite } from '../lib/website';
+import { destinations, project, liveWebsite, recommendedPosts } from '../lib/website';
 import { pageInclude, pageView } from '../lib/page';
 import { page as listPage, pageArgs, pageQuery } from '../lib/pagination';
 import { passEnds, passInclude, passView } from '../lib/passes';
 import { postInclude, postViews, readable, type PostRow, type Viewer } from '../lib/posts';
+import { archiveQuery, emptyArchive, postArchive } from '../lib/post-archive';
 import { notFound, Problem } from '../lib/problem';
 import { callOffers } from '../lib/calls';
 import { groupOffers } from '../lib/group-sessions';
@@ -463,7 +463,7 @@ export async function publicPageRoutes(app: App) {
    * Beiträge, die auf der Seite stehen. Ohne Auszahlung gibt es keine Mitgliedschaft; ein Beitrag nur für Mitglieder
    * wäre dann eine Sackgasse. Was jemand einzeln gekauft hat, bleibt für diese Person stehen.
    */
-  async function listed(creator: creators, viewer: Viewer): Promise<Prisma.postsWhereInput | null> {
+  async function postListing(creator: creators, viewer: Viewer) {
     const [on, paid, member] = await Promise.all([
       features(db, creator.id),
       paidOffersVisible(db, creator.id),
@@ -482,34 +482,46 @@ export async function publicPageRoutes(app: App) {
             select: { resource_id: true },
           })
         : [];
-    return publishedPosts(
+    const where = publishedPosts(
       creator.id,
       paid || !!member || viewer.kind !== 'user',
       owned.map((e) => e.resource_id),
     );
+    return { where, showTiers: on.has('memberships') && (paid || viewer.kind !== 'user') };
   }
+
+  const listed = async (creator: creators, viewer: Viewer) =>
+    (await postListing(creator, viewer))?.where ?? null;
 
   app.get(
     '/creators/:handle/posts',
     {
       schema: {
         params: handleParams,
-        querystring: pageQuery.extend({
-          slug: z.string().max(100).optional(),
-          query: z.string().trim().max(120).optional(),
-          tag: z.string().trim().max(TAG_MAX).optional(),
-          collection: z.uuid().optional(),
-          sort: z.enum(POST_SORTS).default('newest'),
-          ...preview,
-        }),
+        querystring: archiveQuery
+          .extend({
+            slug: z.string().max(100).optional(),
+            query: z.string().trim().max(120).optional(),
+            tag: z.string().trim().max(TAG_MAX).optional(),
+            collection: z.uuid().optional(),
+            recommendations: z.literal('1').optional(),
+            ...preview,
+          })
+          .refine(
+            (q) =>
+              (!q.archive || !q.slug) &&
+              (!q.recommendations || (q.slug && !q.collection)) &&
+              (q.archive || q.sort !== 'comments'),
+          ),
       },
     },
     async (request) => {
       const { slug, query, tag, collection, sort, limit } = request.query;
       let { cursor } = request.query;
       const { creator, viewer } = await open(request, request.params.handle, request.query);
-      const base = await listed(creator, viewer);
-      if (!base) return { items: [], next_cursor: null };
+      const listing = await postListing(creator, viewer);
+      if (!listing) return request.query.archive ? emptyArchive() : { items: [], next_cursor: null };
+      const base = listing.where;
       const and: Prisma.postsWhereInput[] = [];
       if (query) and.push({ id: { in: await searchPosts(db, creator.id, query) } });
       if (tag) and.push({ post_tags: { some: { tags: { name: { equals: tag, mode: 'insensitive' } } } } });
@@ -551,6 +563,10 @@ export async function publicPageRoutes(app: App) {
         }
         return visible;
       };
+      if (request.query.archive) {
+        if (collection) and.push({ collection_posts: { some: { collection_id: collection } } });
+        return postArchive(db, creator, viewer, base, listing.showTiers, and, request.query, show);
+      }
       if (collection) {
         // Eine Sammlung hat ihre eigene Reihenfolge; der Cursor ist darum die Stelle darin.
         const start = cursor ? Number(Buffer.from(cursor, 'base64url').toString()) : 0;
@@ -604,9 +620,22 @@ export async function publicPageRoutes(app: App) {
           ? []
           : await db.posts.findMany({ where: { ...where, pinned_at: { not: null } }, include: postInclude });
       const next = popular ? `p:${start + limit}` : last && `${last.published_at!.toISOString()}|${last.id}`;
+      const items = await show([...pinned, ...rows.slice(0, limit)]);
       return {
-        items: await show([...pinned, ...rows.slice(0, limit)]),
+        items,
         next_cursor: last ? Buffer.from(next!).toString('base64url') : null,
+        ...(request.query.recommendations &&
+          slug &&
+          items[0] && {
+            recommendations: await recommendedPosts(
+              db,
+              creator,
+              viewer,
+              base,
+              items[0].id,
+              requestPageLocale(request),
+            ),
+          }),
       };
     },
   );

@@ -121,12 +121,24 @@ it('übernimmt automatische Bereiche einmalig mit ihrem bisherigen Layout und er
   expect(withEditableAreas(moved, available)).toBe(moved);
 });
 
-it('zeigt ausgewählte Profile nur einmal im sichtbaren Titelbereich der geteilten Startseite', () => {
+it('startet klassisch und übernimmt die alte geteilte Ansicht nur beim Profilimport', () => {
+  const profile = { ...data, theme: { ...data.theme, layout: 'split' as const } };
+  const fresh = fromProfile(profile, state, 'classic');
+  const imported = fromProfile(profile, state);
+  expect(fresh.type).toBe('classic');
+  expect(fresh.pages[0]?.blocks[0]?.arrange).toBe('banner');
+  expect(imported.type).toBe('split');
+  expect(imported.pages[0]?.blocks[0]?.arrange).toBe('split');
+  expect(fresh.nav).toEqual(imported.nav);
+  expect(fresh.style).toEqual(imported.style);
+});
+
+it('zeigt ausgewählte Profile standardmässig einmal im ersten sichtbaren Titelbereich', () => {
   const original = fromProfile(data, state);
   const site = applyPreset(original, 'split', data, state);
   const page = site.pages[0]!;
   const hero = page.blocks[0]!;
-  expect(channelHero(original)).toBeUndefined();
+  expect(channelHero(original)?.kind).toBe('hero');
   const source = {
     channels: [{ platform: 'youtube', url: 'https://www.youtube.com/@atelier', channel: 'Atelier' }],
     theme: { social_links: [{ network: 'instagram', url: 'https://www.instagram.com/atelier' }] },
@@ -140,8 +152,43 @@ it('zeigt ausgewählte Profile nur einmal im sichtbaren Titelbereich der geteilt
   expect(render().match(/class="cp-channels"/g)).toHaveLength(1);
   expect(render()).toContain('youtube.com/@atelier');
   expect(render()).not.toContain('instagram.com/atelier');
+  hero.channelDisplay = 'both';
+  hero.channelAlign = 'right';
+  site.style.cardBorder = false;
+  for (const design of templates.filter((t) => t !== 'empty')) {
+    const next = applyPreset(site, design, data, state);
+    expect(next.style.cardBorder).toBe(false);
+    const html = renderToStaticMarkup(
+      createElement(Blocks, {
+        site: next,
+        page: next.pages[0]!,
+        home: 'https://atelier.example',
+        targets: state.targets,
+        source,
+      }),
+    );
+    expect(html.match(/class="cp-channels"/g), design).toHaveLength(1);
+    expect(html, design).toContain('data-align="right"');
+    expect(html, design).toContain('<span>YouTube</span>');
+    expect(html, design).not.toContain('instagram.com/atelier');
+  }
   hero.channels = 'hidden';
   expect(render()).not.toContain('cp-channels');
+  const subpage = { ...page, id: 'team', slug: 'team', name: 'Team' };
+  const renderSubpage = () =>
+    renderToStaticMarkup(
+      createElement(Blocks, {
+        site: { ...site, pages: [page, subpage] },
+        page: subpage,
+        home: 'https://atelier.example',
+        targets: state.targets,
+        source,
+      }),
+    );
+  expect(renderSubpage()).not.toContain('cp-channels');
+  subpage.blocks = [{ ...hero, id: 'teamtitel', channels: 'text', channelDisplay: 'names' }];
+  expect(renderSubpage()).toContain('<span>YouTube</span>');
+  expect(renderSubpage()).not.toContain('instagram.com/atelier');
   hero.visible = false;
   expect(channelHero(site)?.id).toBe('zweiter');
   expect(render()).toContain('instagram.com/atelier');
@@ -291,8 +338,10 @@ it('verlinkt Wünsche auf der gewählten Unterseite eindeutig und blendet leere 
   const source = {
     url: home + '/',
     creator: { id: 'fc' },
+    channels: [],
+    theme: { social_links: [] },
     wishlist: { enabled: true, items: [{ id: 'test', title: 'Trikot' }] },
-  } as PublicPage;
+  } as unknown as PublicPage;
   const render = (preview: boolean) =>
     renderToStaticMarkup(
       createElement(Blocks, {

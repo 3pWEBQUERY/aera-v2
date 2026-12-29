@@ -28,6 +28,23 @@ it('liest bisherige Websites ohne neue Layoutvorgaben', () => {
   expect(managedAreas(site)).toEqual([]);
 });
 
+it('prüft die Geschenkkarte und nimmt ihr Bild in die Besitzprüfung auf', () => {
+  const image = '20ab9538-240a-43cc-b4cc-bf4d2dbdb59c';
+  const tier = 'ca4340c4-5f94-4293-9b80-c82d67105376';
+  const gift = { image, tier, visible: true, showImage: true, text: 'Zugang verschenken', months: 6 };
+  const doc = { ...site, article: { gift } };
+  expect(website.parse(doc)).toStrictEqual(doc);
+  expect(imageIds(website.parse(doc))).toEqual([image]);
+  for (const invalid of [
+    { months: 2 },
+    { tier: 'abc' },
+    { image: 'https://test.example/' },
+    { text: 'a'.repeat(121) },
+  ]) {
+    expect(website.safeParse({ ...site, article: { gift: invalid } }).success).toBe(false);
+  }
+});
+
 it('speichert Karten, Übersichtslinks und den Bildausschnitt je Abschnitt', () => {
   const custom = (settings: object) => ({
     ...site,
@@ -61,6 +78,8 @@ it('prüft die individuellen Titel, Kanäle, Navigation und Fusszeile', () => {
     titleColor: '#ffdd33',
     channels: 'text',
     channelSize: 30,
+    channelAlign: 'right',
+    channelDisplay: 'both',
     hiddenNetworks: ['twitch', 'instagram'],
   };
   const custom = (values = {}) => ({
@@ -84,6 +103,8 @@ it('prüft die individuellen Titel, Kanäle, Navigation und Fusszeile', () => {
     { titleSize: 141 },
     { titleColor: 'red' },
     { channelSize: 15 },
+    { channelAlign: 'bottom' },
+    { channelDisplay: 'custom' },
     { hiddenNetworks: ['unknown'] },
     { channels: 'side' },
   ])

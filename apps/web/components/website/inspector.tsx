@@ -8,7 +8,8 @@ import {
 } from '@aera/core/website';
 import { offerItems, type WebsiteOffers } from './content';
 import { defaultSliderSize } from './slider';
-import { PostSource, PostAppearance } from './post-settings';
+import { GiftSettings, PostSource, PostAppearance } from './post-settings';
+import type { Tier } from '@/lib/types';
 import { FooterInspector } from './footer-inspector';
 import { NETWORKS } from '@aera/core/link-page';
 import { contrast, textOn } from '@aera/core/theme';
@@ -283,6 +284,7 @@ export function BlockInspector({
   b,
   style,
   networks,
+  channelPosition,
   offers,
   football = [],
   wishCount,
@@ -296,6 +298,7 @@ export function BlockInspector({
   b: Block;
   style: Website['style'];
   networks?: Block['hiddenNetworks'];
+  channelPosition: NonNullable<Block['channels']>;
   offers: WebsiteOffers;
   football?: import('@aera/core/fm').Book[];
   wishCount: number;
@@ -626,7 +629,7 @@ export function BlockInspector({
         <Panel icon="share" title="Kanäle" open>
           <Choice
             label="Position im Titelbereich"
-            value={b.channels ?? 'actions'}
+            value={channelPosition}
             options={{
               title: 'Unter dem Titel',
               text: 'Unter dem Text',
@@ -635,15 +638,29 @@ export function BlockInspector({
             }}
             on={(channels) => update({ channels })}
           />
-          {b.channels !== 'hidden' && (
+          {channelPosition !== 'hidden' && (
             <>
-              <Range
-                label="Symbolgrösse in px"
-                n={b.channelSize ?? 23}
-                min={16}
-                max={40}
-                on={(channelSize) => update({ channelSize })}
+              <Choice
+                label="Ausrichtung der Kanäle"
+                value={b.channelAlign ?? 'auto'}
+                options={{ auto: 'Wie Titelbereich', left: 'Links', center: 'Zentriert', right: 'Rechts' }}
+                on={(channelAlign) => update({ channelAlign })}
               />
+              <Choice
+                label="Anzeige der Kanäle"
+                value={b.channelDisplay ?? 'icons'}
+                options={{ icons: 'Nur Symbole', both: 'Symbole und Namen', names: 'Nur Namen' }}
+                on={(channelDisplay) => update({ channelDisplay })}
+              />
+              {b.channelDisplay !== 'names' && (
+                <Range
+                  label="Symbolgrösse in px"
+                  n={b.channelSize ?? 23}
+                  min={16}
+                  max={40}
+                  on={(channelSize) => update({ channelSize })}
+                />
+              )}
               {networks.map((name) => (
                 <Toggle
                   key={name}
@@ -910,10 +927,12 @@ export function StyleInspector({
   site,
   images,
   counts,
+  tiers,
   update,
 }: {
   site: Website;
   images: Images;
+  tiers: Tier[];
   counts: Partial<Record<LayoutSection | 'posts' | 'goal', number>>;
   update: (v: Partial<Website>) => void;
 }) {
@@ -964,11 +983,7 @@ export function StyleInspector({
         {(Object.keys(styles) as (keyof typeof styles)[]).map((key) => {
           const p = styles[key];
           return (
-            <button
-              key={key}
-              style={{ background: p.bg, color: p.ink }}
-              onClick={() => update({ style: palette(key) })}
-            >
+            <button key={key} style={{ background: p.bg, color: p.ink }} onClick={() => style(palette(key))}>
               <i style={{ background: p.color }} />
               {p.name}
             </button>
@@ -1135,6 +1150,12 @@ export function StyleInspector({
           label="Kommentare unter Beiträgen"
           value={site.article?.forum !== false}
           on={(forum) => article({ forum })}
+        />
+        <GiftSettings
+          gift={site.article?.gift}
+          tiers={tiers}
+          images={images}
+          on={(gift) => article({ gift })}
         />
       </Panel>
     </>

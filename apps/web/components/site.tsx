@@ -1,3 +1,7 @@
+import { PostArchive } from './website/post-archive';
+import { GiftSpotlight } from './website/gift-spotlight';
+import { PostRecommendations } from './website/post-recommendations';
+import { archiveHref, type ArchiveData, type Recommendations } from '@/lib/post-archive';
 import { Blocks, WebsiteFrame, frameVars, channelHero, previewLink } from './website/view';
 import { managedAreas, type ContentLayout, type extraSections } from '@aera/core/website';
 import { ContentList, WebsiteOffersList } from './website/content';
@@ -36,7 +40,7 @@ import { SiteGoal } from './goal';
 import { FeedPost } from './feed-post';
 import { ChannelLinks, LivePlayer } from './live-now';
 import { JoinButton } from './join';
-import { behindGlass, GuestName, PostCard, PostTiles } from './post-tiles';
+import { behindGlass, firstImage, GuestName, PostCard, PostTiles } from './post-tiles';
 import { RichText } from './rich-text';
 import { Icon, LESSON_ICONS } from './icons';
 import { AudioPlayer } from './audio-player';
@@ -879,6 +883,7 @@ export function Site({
   saved,
   collections,
   football,
+  archive,
   websiteSlug = '',
   extrasOnly = false,
   episodes,
@@ -886,6 +891,7 @@ export function Site({
 }: ListShared & {
   page: PublicPage;
   collections: Collection[];
+  archive?: ArchiveData;
   websiteSlug?: string;
   extrasOnly?: boolean;
   episodes?: import('@aera/core/episodes').Summary[];
@@ -1168,6 +1174,58 @@ export function Site({
   if (extrasOnly) return additional;
   if (design) {
     const custom = design.site.pages.find((p) => p.slug === websiteSlug);
+    if (archive && websiteSlug === 'beitraege') {
+      const { selection, results } = archive;
+      const base = links.keep ? links.home + '&seite=beitraege' : links.home + '/beitraege';
+      const { sort, ...filters } = selection;
+      const clear = Object.keys(filters).length ? archiveHref(base, { sort }) : undefined;
+      return (
+        <SiteFrame page={page} {...shared} path="/beitraege" active="posts">
+          <PostArchive
+            key={archiveHref(base, selection)}
+            title={locale === 'de' ? 'Beiträge' : t.site.posts}
+            base={base}
+            selection={selection}
+            facets={results.facets}
+            tiers={tiers.map(({ id, name }) => ({ id, name }))}
+            discussion={design.site.article?.forum !== false}
+            gift={<GiftSpotlight page={page} preview={preview} />}
+            clear={clear}
+            more={links.older}
+            popular={results.popular.map((post) => ({
+              key: 'post:' + post.id,
+              title: post.title || t.area.untitled,
+              path: links.post(post.slug),
+              locked: !post.has_access,
+              img: post.has_access ? (firstImage(post.media) ?? undefined) : undefined,
+              desc: postDate(post.published_at, results.time_zone, locale),
+            }))}
+          >
+            {display.show_collections && collections.length > 0 && !clear && (
+              <nav className="choices" aria-label={t.site.collections}>
+                {collections.map((item) => (
+                  <a key={item.id} href={links.list({ sammlung: item.slug })}>
+                    {item.title}
+                  </a>
+                ))}
+              </nav>
+            )}
+            {posts.length ? (
+              <PostGrid
+                posts={posts}
+                page={page}
+                saved={saved}
+                {...shared}
+                links={{ ...links, older: null }}
+                list
+              />
+            ) : (
+              <p className="cp-text">{t.site.nothing}</p>
+            )}
+          </PostArchive>
+        </SiteFrame>
+      );
+    }
     const hubs = { beitraege: body.posts, kurse: body.courses, shop: body.shop, mitgliedschaft: body.offers };
     const hub = design.targets.find((d) => d.key.startsWith('hub:') && d.path === '/' + websiteSlug);
     const render = Object.hasOwn(hubs, websiteSlug) ? hubs[websiteSlug as keyof typeof hubs] : null;
@@ -1332,6 +1390,7 @@ export function SitePost({
   collections = [],
   comments,
   previewDiscussion,
+  recommendations,
   previewQuery,
   navigate,
   saved = false,
@@ -1344,6 +1403,7 @@ export function SitePost({
   comments?: CommentPage | null;
   /** Die Website-Vorschau lädt nach den Rechten der gerade gewählten Rolle. */
   previewDiscussion?: React.ReactNode;
+  recommendations?: Recommendations;
   /** Rollenabfrage für schon serverseitig geladene Kommentare in „Als Fan ansehen“. */
   previewQuery?: string;
   navigate?: (key: string, tag?: string) => void;
@@ -1577,6 +1637,21 @@ export function SitePost({
           ))}
         {preview && <Foot page={page} t={t} links={links} path={`/beitrag/${post.slug}`} />}
       </article>
+      {page.website && (
+        <PostRecommendations
+          home={links.home}
+          current={post.id}
+          recommendations={recommendations}
+          targets={page.website.targets}
+          archiveHref={links.keep ? links.home + '&seite=beitraege' : undefined}
+          postHref={navigate ? undefined : links.post}
+          navigate={navigate}
+          locale={locale}
+          discussion={presentation?.forum !== false}
+          sliderSize={presentation?.sliderSize}
+          sliderRadius={presentation?.sliderRadius}
+        />
+      )}
     </SiteFrame>
   );
 }

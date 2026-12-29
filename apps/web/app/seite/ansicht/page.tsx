@@ -1,3 +1,4 @@
+import { archiveRequest, archiveSelection, type ArchiveResults, type PostResults } from '@/lib/post-archive';
 import { websiteTheme } from '@/lib/color';
 import { isLocale } from '@aera/core/translation';
 import type { Metadata } from 'next';
@@ -22,7 +23,6 @@ import type {
   Collection,
   CommentPage,
   Page as ApiPage,
-  PostView,
   ProductView,
   PublicCourse,
   PublicPage,
@@ -36,7 +36,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const search = await searchParams;
   const { als, breite, beitrag, produkt, bundle: paket, kurs, cursor, sprache } = search;
-  const chosen = readFilter(search);
+  const slug = typeof search.seite === 'string' ? search.seite : '';
+  const selected = readFilter(search);
+  const archive = slug === 'beitraege' && !beitrag && (!selected || 'suche' in selected);
+  const chosen = archive ? null : selected;
   const data = await loadArea('/seite/ansicht');
   const tier = data.tiers.find((x) => x.id === als && x.status === 'published');
   const role = tier?.id ?? (als === 'follower' ? 'follower' : 'visitor');
@@ -47,13 +50,15 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const path = `/creators/${data.creator.handle}`;
   const collections =
     (await serverApi<ApiPage<Collection>>(`${path}/collections?limit=100&${query}`))?.items ?? [];
-  const { query: selection, collection } = filterQuery(chosen, collections);
+  const { query: filterParams, collection } = filterQuery(chosen, collections);
+  const selection = archive ? archiveSelection(search, data.theme.post_display.sort) : null;
   const filter = new URLSearchParams(
     typeof beitrag === 'string'
-      ? { slug: beitrag }
+      ? { slug: beitrag, recommendations: '1' }
       : {
           ...postOrder(data.theme.post_display, chosen),
-          ...selection,
+          ...filterParams,
+          ...(selection && archiveRequest(selection)),
           ...(typeof cursor === 'string' && { cursor }),
         },
   );
@@ -61,7 +66,9 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     getMessages(),
     getLocale(),
     serverApi<PublicPage>(`${path}?${translated}`),
-    serverApi<ApiPage<PostView>>(`${path}/posts?${query}&${filter}`),
+    selection
+      ? serverApi<ArchiveResults>(`${path}/posts?${query}&${filter}`)
+      : serverApi<PostResults>(`${path}/posts?${query}&${filter}`),
     typeof produkt === 'string'
       ? serverApi<ProductView>(`${path}/products/${encodeURIComponent(produkt)}?${translated}`)
       : null,
@@ -85,7 +92,6 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     );
     return `/seite/ansicht?${params}`;
   };
-  const slug = typeof search.seite === 'string' ? search.seite : '';
   const links: SiteLinks = {
     website: (d) => {
       const url = new URL(d.path, page.url);
@@ -121,7 +127,12 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     signIn: () => null,
     older:
       posts.next_cursor &&
-      href({ ...chosen, ...(page.website && !chosen && { seite: 'beitraege' }), cursor: posts.next_cursor }),
+      href({
+        ...chosen,
+        ...selection,
+        ...(page.website && !chosen && { seite: 'beitraege' }),
+        cursor: posts.next_cursor,
+      }),
   };
   const post = beitrag ? posts.items[0] : undefined;
   if (beitrag && !post) notFound();
@@ -138,7 +149,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           ? { bundle: paket }
           : typeof kurs === 'string'
             ? { kurs }
-            : { ...chosen, seite: slug };
+            : { ...chosen, ...selection, seite: slug };
   const roles = ['visitor', 'follower', ...data.tiers.map((x) => x.id)];
   const shared = { page: websiteTheme(page), t, locale, links, preview: true };
   return (
@@ -155,6 +166,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         {post ? (
           <SitePost
             post={post}
+            recommendations={'recommendations' in posts ? posts.recommendations : undefined}
             collections={collections}
             comments={comments}
             previewQuery={query}
@@ -171,6 +183,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         ) : (
           <Site
             websiteSlug={slug}
+            archive={selection && 'facets' in posts ? { selection, results: posts } : undefined}
             posts={posts.items}
             collections={collections}
             football={football?.items}

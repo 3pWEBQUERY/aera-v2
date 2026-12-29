@@ -7,6 +7,7 @@ import {
   sectionKey,
   sectionName,
   type Website,
+  type Block,
   type WebPage,
   type Destination,
   type SiteLink,
@@ -139,7 +140,7 @@ export function WebsiteFrame({
           'btn-' + site.style.buttons,
         ].join(' ')}
       >
-        <WebsiteHeader split={site.type === 'split'}>
+        <WebsiteHeader split={site.pages.some((p) => p.blocks.find((b) => b.visible)?.arrange === 'split')}>
           {a(
             'page:home',
             <>
@@ -169,11 +170,13 @@ export function WebsiteFrame({
   );
 }
 
-/** Auch bei mehreren Titelbereichen erscheinen die Profile auf der Startseite nur einmal. */
+/** Nur der erste sichtbare Titelbereich auf der Startseite zeigt Kanäle automatisch. */
 export function channelHero(site: Website) {
-  return site.type === 'split'
-    ? site.pages[0]?.blocks.find((b) => b.visible && b.kind === 'hero')
-    : undefined;
+  return site.pages[0]?.blocks.find((b) => b.visible && b.kind === 'hero');
+}
+
+export function channelPosition(site: Website, page: WebPage, block: Block) {
+  return block.channels ?? (page.id === 'home' && channelHero(site)?.id === block.id ? 'actions' : 'hidden');
 }
 
 export function Blocks({
@@ -197,7 +200,6 @@ export function Blocks({
   const { targets } = settings;
   const a = linksFor(settings);
   const wishlist = source?.wishlist;
-  const channelBlock = channelHero(settings.site);
   const pageUrl = (slug: string) =>
     (source?.url || settings.home).replace(/\/$/, '') + (slug ? '/' + slug : '');
   const firstList = page.blocks.find((b) => b.visible && b.kind === 'wishlist');
@@ -269,16 +271,16 @@ export function Blocks({
               zoom: 1,
             }),
           };
-          const channels = page.id === 'home' &&
-            b.id === channelBlock?.id &&
-            source &&
-            b.channels !== 'hidden' && (
-              <ChannelLinks
-                channels={source.channels.filter((c) => !b.hiddenNetworks?.includes(c.platform))}
-                profiles={source.theme.social_links.filter((p) => !b.hiddenNetworks?.includes(p.network))}
-                size={b.channelSize}
-              />
-            );
+          const position = hero ? channelPosition(settings.site, page, b) : 'hidden';
+          const channels = source && position !== 'hidden' && (
+            <ChannelLinks
+              channels={source.channels.filter((c) => !b.hiddenNetworks?.includes(c.platform))}
+              profiles={source.theme.social_links.filter((p) => !b.hiddenNetworks?.includes(p.network))}
+              size={b.channelSize}
+              align={b.channelAlign}
+              display={b.channelDisplay}
+            />
+          );
           const inlineList = b.kind === 'links' || b.kind === 'events' || b.kind === 'faq';
           const renderCards = (children: ReactNode[]) => {
             if (!children.length) return null;
@@ -410,11 +412,11 @@ export function Blocks({
                     <SliderHeading action={titleActions}>
                       <h1 style={titleStyle}>{b.title}</h1>
                     </SliderHeading>
-                    {b.channels === 'title' && channels}
+                    {position === 'title' && channels}
                     {b.text && <p>{b.text}</p>}
-                    {b.channels === 'text' && channels}
+                    {position === 'text' && channels}
                     {!buttonsAtTitle && actions}
-                    {(!b.channels || b.channels === 'actions') && channels}
+                    {position === 'actions' && channels}
                   </div>
                 </div>
               ) : (

@@ -1,5 +1,6 @@
 'use client';
 import { NETWORKS, type ProfileLink } from '@aera/core/link-page';
+import type { Block } from '@aera/core/website';
 import { PLATFORM_NAMES } from '@aera/core/channels';
 import { useState } from 'react';
 import type { LiveChannel, PublicChannel } from '@/lib/types';
@@ -12,10 +13,14 @@ export function ChannelLinks({
   channels,
   profiles,
   size = 23,
+  align,
+  display = 'icons',
 }: {
   channels: PublicChannel[];
   profiles: ProfileLink[];
   size?: number;
+  align?: Block['channelAlign'];
+  display?: Block['channelDisplay'];
 }) {
   const t = useMessages().liveNow;
   const links = [
@@ -28,11 +33,17 @@ export function ChannelLinks({
   ];
   return (
     links.length > 0 && (
-      <ul className="cp-channels" aria-label={t.channels}>
+      <ul
+        className="cp-channels"
+        aria-label={t.channels}
+        data-align={align === 'auto' ? undefined : align}
+        data-display={display}
+      >
         {links.map(({ network, url, label }) => (
           <li key={`${network}:${url}:${label}`}>
             <a href={url} target="_blank" rel="noopener noreferrer" aria-label={label} title={label}>
-              <SocialIcon network={network} size={size} unframed />
+              {display !== 'names' && <SocialIcon network={network} size={size} unframed />}
+              {display !== 'icons' && <span>{NETWORKS[network].name}</span>}
             </a>
           </li>
         ))}

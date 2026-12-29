@@ -21,7 +21,7 @@ Bei gleichzeitiger Bearbeitung schützt eine Revisionsnummer vor Überschreiben.
 
 ## Gestaltung
 
-- **Vorlagen** bietet 16 Designs, eine leere Startseite und eigene Vorlagen. Ein Vorlagenwechsel ordnet die Startseite neu und behält eigene Texte, Links und Unterseiten.
+- **Vorlagen** bietet 16 Designs, eine leere Startseite und eigene Vorlagen. Neue Websites starten mit **Klassisch**. Gesicherte Entwürfe und veröffentlichte Websites behalten ihre Vorlage. Über **Versionen → Klassische Seite als Entwurf übernehmen** kannst du auch das bisherige Profillayout übernehmen. Ein Vorlagenwechsel ordnet die Startseite neu und behält eigene Texte, Links und Unterseiten.
 - **Aufbau** bietet 19 Abschnittstypen, darunter **Beitrag**, **Beiträge**, **Q & A**, **Wunschliste** und **Vereinsheft**. Ein Abschnitt kann mehrfach vorkommen, verschoben, kopiert, ausgeblendet oder auf eine andere Seite gesetzt werden. Menülinks und Buttons folgen einem verschobenen Abschnitt.
 - **Stil** enthält zwölf Farbstile, eigene Farben, Schriften, Abstände, Buttons, Menü, Logo, Fusszeile und Einstellungen für die Beitragsansicht.
 - **Seiten** verwaltet die Startseite und bis zu 31 Unterseiten. Beim Ändern einer Adresse speichert Ovateo die bisherige Adresse als Weiterleitung.
@@ -29,9 +29,11 @@ Bei gleichzeitiger Bearbeitung schützt eine Revisionsnummer vor Überschreiben.
 
 ### Geteilte Ansicht, Titel, Menü und Fusszeile
 
-Bei **Geteilt** bleibt das Titelbild links bis zum Seitenende stehen, wenn der Titelbereich mit der Anordnung „Geteilt“ an erster Stelle steht und die Website mindestens 850 Pixel breit ist. In schmaleren Ansichten steht das Bild über dem Inhalt. Im Studio zählt die Breite der Vorschau.
+In jeder Vorlage bleibt das Titelbild links bis zum Seitenende stehen, wenn der Titelbereich mit der Anordnung **Geteilt** an erster Stelle steht und die Website mindestens 850 Pixel breit ist. In schmaleren Ansichten steht das Bild über dem Inhalt. Im Studio zählt die Breite der Vorschau.
 
-Unter **Aufbau → Titelbereich → Kanäle** lassen sich die öffentlichen Kanäle und Profile unter dem Titel, dem Text oder den Buttons anzeigen. Die Symbolgrösse ist einstellbar. Einzelne Netzwerke oder die ganze Gruppe können ausgeblendet werden. Bei mehreren Titelbereichen zeigt nur der erste sichtbare Titelbereich der geteilten Startseite die Kanäle.
+Unter **Aufbau → Titelbereich → Kanäle** kannst du in jeder Vorlage festlegen, welche öffentlichen Netzwerke unter dem Titel, dem Text oder den Buttons erscheinen. Wähle Symbole, Namen oder beides und passe die Symbolgrösse an. Die Kanäle können der Ausrichtung des Titelbereichs folgen oder unabhängig davon links, zentriert oder rechts stehen.
+
+Auf der Startseite erscheinen die Kanäle automatisch im ersten sichtbaren Titelbereich. Du kannst sie dort ausblenden und in weiteren Titelbereichen oder auf Unterseiten einzeln aktivieren. Ohne sichtbaren Titelbereich bleiben die Links am Ende der Startseite erreichbar.
 
 - Unter **Aufbau** steht die **Titelgrösse (px)** direkt bei der Überschrift jedes Abschnitts. Gib einen Wert von 12 bis 140 ein oder nutze den Schieberegler unter **Titel gestalten**. Dort kannst du auch die Titelfarbe ändern. Ein leeres Feld übernimmt die Vorgabe der Vorlage. Auf kleinen Geräten werden sehr grosse Überschriften verkleinert.
 - Unter **Aufbau → Titelbereich → Bildausschnitt** kannst du das Bild horizontal und vertikal verschieben und bis auf 300 % vergrössern. Hat das Bild auf einer Achse keinen Überstand, vergrössere es zuerst. **Bildausschnitt zurücksetzen** zentriert es bei 100 %. Das Original bleibt erhalten.
@@ -108,6 +110,14 @@ Die simulierten Ansichten als Gast, Follower oder Mitglied sind schreibgeschütz
 Ein Klick auf einen Beitrag, eine Sammlung, einen Forumsbereich, eine Diskussion, einen Chat-Raum, ein Produkt oder einen Kurs öffnet die Detailansicht im selben Vorschaufenster. Über „Zurück“ geht es wieder zur vorherigen Ansicht und zur zuletzt betrachteten Karte. Der Entwurf bleibt erhalten. Externe Websites öffnen sich weiterhin separat.
 
 Die Vorschau von Diskussionen und Chats zeigt bis zu 50 der neuesten sichtbaren Antworten oder Nachrichten. Sie setzt keine Lesebestätigung. Zum Testen der Zugriffsrechte unter **Vorschau** zwischen Gast, Follower und Mitgliedsstufe wechseln. Käufe und das Schreiben von Nachrichten sind in der Vorschau deaktiviert.
+
+## Beitragsübersicht und Empfehlungen
+
+Unter **Stil → Beitragsseiten → Mitgliedschaft verschenken** kannst du die Karte ein- und ausblenden, einen kurzen Text schreiben, ein öffentliches Bild hochladen sowie Stufe und vorausgewählte Dauer festlegen. Zur Wahl stehen veröffentlichte Stufen mit Monatspreis, freigeschalteten Geschenken und ohne Platzlimit. Ist die gewählte Stufe nicht mehr verfügbar, bleibt die Karte verborgen. Fans können die Dauer an der Kasse ändern.
+
+Auf `/beitraege` stehen die Suche und die beliebtesten Beiträge neben der Liste. Auf schmalen Geräten steht die Suche über den Beiträgen. Sortierung, Suche und Filter lassen sich kombinieren und über die Adresse teilen. Die Auswahl umfasst Beitragsarten, Zugang, Mitgliedsstufen, Veröffentlichungsjahr und bei abspielbaren Medien den Wiedergabestand. Es gelten immer die Rechte der Person, die den Link öffnet.
+
+Nach der Diskussion eines Beitrags zeigen zwei getrennte Slider weitere Beiträge. Für **Ähnliche Posts** zählen gemeinsame Sammlungen, Schlagwörter und Wörter im Titel. Für **Beliebte Posts** zählen Reaktionen, bei Gleichstand Kommentare und Aktualität. Der geöffnete Beitrag und verborgene Beiträge sind ausgeschlossen.
 
 ## Beiträge, Diskussionen und Angebote verlinken
 

@@ -3672,16 +3672,46 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: archive
+        in: query
+        description: Liefert Trefferzahlen, Filteroptionen und bis zu fünf beliebte Beiträge. Nicht zusammen mit slug.
+        schema: {type: string, enum: ['1']}
+      - name: recommendations
+        in: query
+        description: Liefert zu einem sichtbaren Einzelbeitrag mit slug ähnliche und beliebte Beiträge.
+        schema: {type: string, enum: ['1']}
+      - name: types
+        in: query
+        description: Kommagetrennte Beitragsarten im Archiv.
+        style: form
+        explode: false
+        schema: {type: array, maxItems: 7, items: {enum: [text, image, audio, video, file, poll, link]}}
+      - name: status
+        in: query
+        description: Wiedergabestand der zugänglichen Audio- und Videodateien.
+        schema: {enum: [unplayed, progress, played]}
+      - name: access
+        in: query
+        schema: {anyOf: [{enum: [public, follower, purchase]}, {type: string, format: uuid}]}
+      - name: accessible
+        in: query
+        description: Nur Beiträge, die dieser Besucher lesen kann.
+        schema: {type: string, enum: ['1']}
+      - name: year
+        in: query
+        description: Veröffentlichungsjahr in der Zeitzone des Creators.
+        schema: {type: string, pattern: '^[1-9][0-9]{3}$'}
       - name: sort
         in: query
         required: false
-        description: 'Reihenfolge ausserhalb von Suche und Sammlungen. popular: am meisten Reaktionen.'
+        description: Sortierung nach Datum oder Reaktionen. Im Archiv ist auch eine Sortierung nach Kommentarzahl möglich.
         schema:
           type: string
           enum:
           - newest
           - oldest
           - popular
+          - comments
           default: newest
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
@@ -3700,6 +3730,22 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/PostView'
+                  total: {type: integer, minimum: 0}
+                  time_zone: {type: string}
+                  popular: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/PostView'}}
+                  facets:
+                    type: object
+                    properties:
+                      total: {type: integer, minimum: 0}
+                      types: {type: object, additionalProperties: {type: integer}}
+                      status: {type: object, additionalProperties: {type: integer}}
+                      access: {type: object, additionalProperties: {type: integer}}
+                      years: {type: object, additionalProperties: {type: integer}}
+                  recommendations:
+                    type: object
+                    properties:
+                      similar: {type: array, maxItems: 9, items: {type: object}}
+                      popular: {type: array, maxItems: 9, items: {type: object}}
                   next_cursor:
                     type:
                     - string
@@ -28396,6 +28442,16 @@ components:
             forum: {type: boolean, description: Kommentare unter Beiträgen anzeigen}
             byline: {type: boolean}
             related: {type: boolean}
+            gift:
+              type: object
+              additionalProperties: false
+              properties:
+                visible: {type: boolean, default: true}
+                tier: {type: string, format: uuid}
+                months: {enum: [1, 3, 6, 12], default: 3}
+                text: {type: string, maxLength: 120}
+                showImage: {type: boolean, default: true}
+                image: {type: string, format: uuid, description: Öffentliches Bild des Creators}
             width: {enum: [normal, narrow, full]}
         pages:
           type: array
@@ -28421,7 +28477,9 @@ components:
                     cardBackground: {type: boolean, description: Hintergrund der Karten im Abschnitt anzeigen}
                     cardBorder: {type: boolean, description: Überschreibt den Kartenrahmen aus dem Stil}
                     sectionDivider: {type: boolean, description: Überschreibt die Trennlinie aus dem Stil}
-                    channels: {enum: [title, text, actions, hidden], description: Position der Kanäle im geteilten Titelbereich}
+                    channels: {enum: [title, text, actions, hidden], description: Position der Kanäle im Titelbereich}
+                    channelAlign: {enum: [auto, left, center, right], default: auto}
+                    channelDisplay: {enum: [icons, both, names], default: icons}
                     channelSize: {type: integer, minimum: 16, maximum: 40}
                     hiddenNetworks:
                       type: array

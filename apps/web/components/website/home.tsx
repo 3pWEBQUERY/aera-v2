@@ -12,6 +12,7 @@ import { getLocale, getMessages, getUser, serverApi } from '@/lib/server';
 import {
   checkoutSite,
   filterQuery,
+  load,
   loadCollections,
   loadPosts,
   loadSite,
@@ -20,6 +21,7 @@ import {
   siteLinks,
   detailLinks,
 } from '@/lib/site';
+import { archiveHref, archiveRequest, archiveSelection, type ArchiveResults } from '@/lib/post-archive';
 import type { ReadingItem } from '@/lib/types';
 
 interface Props {
@@ -41,7 +43,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     ...metadata,
     ...(title && { title: { absolute: title }, openGraph: { ...metadata.openGraph, title } }),
     // Listen und ältere Seiten führen zu den Beiträgen, sollen aber selbst nicht in Suchergebnissen stehen.
-    ...((readFilter(search) || search.cursor) && { robots: { index: false, follow: true } }),
+    ...((readFilter(search) || search.cursor || (slug === 'beitraege' && Object.keys(search).length)) && {
+      robots: { index: false, follow: true },
+    }),
   };
 }
 
@@ -49,7 +53,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 export default async function Page({ params, searchParams }: Props) {
   const { handle, slug } = await params;
   const search = await searchParams;
-  const filter = readFilter(search);
+  const selected = readFilter(search);
+  const isArchive = slug === 'beitraege' && (!selected || 'suche' in selected);
+  const filter = isArchive ? null : selected;
   const { items: collections } = await loadCollections(handle);
   const { query, collection } = filterQuery(filter, collections);
   const { cursor } = search;
@@ -70,17 +76,19 @@ export default async function Page({ params, searchParams }: Props) {
     if (!design) redirect(webOrigin() + '/' + encodeURIComponent(slug));
     notFound();
   }
+  const selection = isArchive ? archiveSelection(search, page.theme.post_display.sort) : null;
+  const postParams = new URLSearchParams({
+    ...postOrder(page.theme.post_display, filter),
+    ...query,
+    ...(selection && archiveRequest(selection)),
+    ...(typeof cursor === 'string' && { cursor }),
+  });
   const [t, locale, posts, user, football, episodes] = await Promise.all([
     getMessages(),
     getLocale(),
-    loadPosts(
-      handle,
-      new URLSearchParams({
-        ...postOrder(page.theme.post_display, filter),
-        ...query,
-        ...(typeof cursor === 'string' && { cursor }),
-      }).toString(),
-    ),
+    selection
+      ? load<ArchiveResults>(`/creators/${encodeURIComponent(handle)}/posts?${postParams}`)
+      : loadPosts(handle, postParams.toString()),
     getUser(),
     serverApi<{ items: import('@aera/core/fm').Book[] }>(
       '/fm/index?handle=' + encodeURIComponent(handle),
@@ -117,7 +125,10 @@ export default async function Page({ params, searchParams }: Props) {
     const older = new URL(shared.links.older);
     // Bei lokalen IP-Adressen gehört /c/<handle> zur Adresse der Creator-Seite.
     older.pathname = older.pathname.replace(/\/$/, '') + '/beitraege';
-    shared.links.older = older.href;
+    shared.links.older =
+      selection && posts.next_cursor
+        ? archiveHref(shared.links.home + '/beitraege', selection, posts.next_cursor)
+        : older.href;
   }
   return (
     <>
@@ -135,6 +146,7 @@ export default async function Page({ params, searchParams }: Props) {
         ) : (
           <Site
             {...shared}
+            archive={selection && 'facets' in posts ? { selection, results: posts } : undefined}
             websiteSlug={slug ?? (cursor && design ? 'beitraege' : '')}
             collections={collections}
             football={football?.items}

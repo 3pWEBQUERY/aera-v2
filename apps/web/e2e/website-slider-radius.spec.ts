@@ -95,7 +95,7 @@ test('setzt Grösse und Eckenradius aller Slider-Buttons pro Abschnitt und Berei
     ['mitgliedschaft', '28px', '56px'],
   ] as const) {
     await page.goto(home + '/' + path);
-    const arrow = page.locator('.ow-areas .ow-slider-controls button').first();
+    const arrow = page.getByRole('main').locator('.ow-slider-controls button').first();
     await expect(arrow).toHaveCSS('border-radius', expectedRadius);
     await expect(arrow).toHaveCSS('width', expectedSize);
     await expect(arrow).toHaveCSS('height', expectedSize);

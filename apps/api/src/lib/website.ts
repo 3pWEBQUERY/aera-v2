@@ -1,6 +1,7 @@
 import { formatLocale } from '@aera/core/translation';
 import {
   entriesFor,
+  recommendationsFor,
   references,
   available,
   hubPaths,
@@ -105,6 +106,109 @@ async function postCards(db: DbLike, creator_id: string, targets: Destination[])
   }
 }
 
+async function postTargets(
+  db: DbLike,
+  c: creators,
+  where: Prisma.postsWhereInput,
+  view: Viewer | undefined,
+  withTags: boolean,
+  language?: string,
+) {
+  const creator_id = c.id;
+  const out: Destination[] = [];
+  const rows = await db.posts.findMany({
+    where,
+    select: {
+      id: true,
+      title: true,
+      slug: true,
+      locked_visibility: true,
+      published_at: true,
+      comments_enabled: true,
+      post_access_rules: true,
+      _count: { select: { reactions: true } },
+      collection_posts: { select: { collection_id: true } },
+    },
+    orderBy: [{ published_at: 'desc' }, { id: 'desc' }],
+  });
+  const [rights, owner] = await Promise.all([
+    view ? readable(db, c, rows, view) : null,
+    rows.length
+      ? db.users.findUniqueOrThrow({ where: { id: c.owner_user_id }, select: { time_zone: true } })
+      : null,
+  ]);
+  // Der Kalendertag gehört zur Zeitzone des Creators. Die Schreibweise folgt der Seitensprache.
+  const locale = formatLocale(language ?? c.locale);
+  const date =
+    owner &&
+    new Intl.DateTimeFormat(locale, {
+      timeZone: owner.time_zone,
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  const dateLabel =
+    owner && new Intl.DateTimeFormat(locale, { timeZone: owner.time_zone, day: 'numeric', month: 'long' });
+  const comments = await commentCounts(
+    db,
+    rows.filter((p) => p.comments_enabled && (!rights || rights.has(p.id))).map((p) => p.id),
+  );
+  // Suche und Empfehlungen benötigen Schlagwörter nur für tatsächlich lesbare Beiträge.
+  const tags = new Map<string, string[]>();
+  if (withTags && rows.length) {
+    const postIds = rows.filter((p) => !rights || rights.has(p.id)).map((p) => p.id);
+    for (const tag of await db.post_tags.findMany({
+      where: { creator_id, post_id: { in: postIds } },
+      select: { post_id: true, tags: { select: { name: true } } },
+    })) {
+      tags.set(tag.post_id, [...(tags.get(tag.post_id) ?? []), tag.tags.name]);
+    }
+  }
+  const visibleCollections = new Set<string>();
+  for (const p of rows) {
+    const locked = !!rights && !rights.has(p.id);
+    if (locked && p.locked_visibility === 'hidden') continue;
+    const parents = p.collection_posts.map((e) => {
+      visibleCollections.add(e.collection_id);
+      return 'collection:' + e.collection_id;
+    });
+    out.push({
+      key: 'post:' + p.id,
+      title: p.title,
+      path: '/beitrag/' + p.slug,
+      group: 'Beiträge',
+      locked,
+      parents,
+      tags: tags.get(p.id),
+      desc: p.published_at ? date?.format(p.published_at) : undefined,
+      dateLabel: p.published_at ? dateLabel?.format(p.published_at) : undefined,
+      likes: locked ? undefined : p._count.reactions,
+      comments: !locked && p.comments_enabled ? (comments.get(p.id) ?? 0) : undefined,
+    });
+  }
+  return { out, visibleCollections };
+}
+
+/** Gleiche Sichtbarkeit wie im Archiv. Erst die ausgewählten Karten erhalten Bilder und Auszüge. */
+export async function recommendedPosts(
+  db: DbLike,
+  creator: creators,
+  viewer: Viewer,
+  where: Prisma.postsWhereInput,
+  current: string,
+  locale?: string,
+) {
+  const { out } = await postTargets(db, creator, where, viewer, true, locale);
+  const result = recommendationsFor(out, current);
+  const cards = [...new Set([...result.similar, ...result.popular])];
+  await postCards(db, creator.id, cards);
+  for (const card of cards) {
+    delete card.tags;
+    delete card.parents;
+  }
+  return result;
+}
+
 // Nur aus dem aktuellen Mandanten auflösen. Der Entwurf enthält weder Zugriffstoken noch fertige Inhaltskopien.
 export async function destinations(db: DbLike, c: creators, a?: Audience): Promise<Destination[]> {
   const creator_id = c.id,
@@ -160,79 +264,19 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
     out.push({ key: 'hub:message', title: 'Kontakt', path: '/nachricht/' + c.handle, group: 'Bereiche' });
   const view = a?.viewer;
   if (on.has('posts') && (!a || a.where) && (include('post:') || include('collection:'))) {
-    const rows = await db.posts.findMany({
-      where: {
+    const posts = await postTargets(
+      db,
+      c,
+      {
         ...(a?.where ?? { creator_id, status: 'published', deleted_at: null }),
         ...(!include('collection:') && only('post:')),
       },
-      select: {
-        id: true,
-        title: true,
-        slug: true,
-        locked_visibility: true,
-        published_at: true,
-        comments_enabled: true,
-        post_access_rules: true,
-        _count: { select: { reactions: true } },
-        collection_posts: { select: { collection_id: true } },
-      },
-      orderBy: [{ published_at: 'desc' }, { id: 'desc' }],
-    });
-    const [rights, owner] = await Promise.all([
-      view ? readable(db, c, rows, view) : null,
-      rows.length
-        ? db.users.findUniqueOrThrow({ where: { id: c.owner_user_id }, select: { time_zone: true } })
-        : null,
-    ]);
-    // Der Kalendertag gehört zur Zeitzone des Creators. Die Schreibweise folgt der Seitensprache.
-    const locale = formatLocale(a?.locale ?? c.locale);
-    const date =
-      owner &&
-      new Intl.DateTimeFormat(locale, {
-        timeZone: owner.time_zone,
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      });
-    const dateLabel =
-      owner && new Intl.DateTimeFormat(locale, { timeZone: owner.time_zone, day: 'numeric', month: 'long' });
-    const comments = await commentCounts(
-      db,
-      rows.filter((p) => p.comments_enabled && (!rights || rights.has(p.id))).map((p) => p.id),
+      view,
+      !a?.wanted,
+      a?.locale,
     );
-    // Die Suche im Editor benötigt Schlagwörter nur für tatsächlich lesbare Beiträge.
-    const tags = new Map<string, string[]>();
-    if (!a?.wanted && rows.length) {
-      const postIds = rows.filter((p) => !rights || rights.has(p.id)).map((p) => p.id);
-      for (const tag of await db.post_tags.findMany({
-        where: { creator_id, post_id: { in: postIds } },
-        select: { post_id: true, tags: { select: { name: true } } },
-      })) {
-        tags.set(tag.post_id, [...(tags.get(tag.post_id) ?? []), tag.tags.name]);
-      }
-    }
-    const visibleCollections = new Set<string>();
-    for (const p of rows) {
-      const locked = !!rights && !rights.has(p.id);
-      if (locked && p.locked_visibility === 'hidden') continue;
-      const parents = p.collection_posts.map((e) => {
-        visibleCollections.add(e.collection_id);
-        return 'collection:' + e.collection_id;
-      });
-      out.push({
-        key: 'post:' + p.id,
-        title: p.title,
-        path: '/beitrag/' + p.slug,
-        group: 'Beiträge',
-        locked,
-        parents,
-        tags: tags.get(p.id),
-        desc: p.published_at ? date?.format(p.published_at) : undefined,
-        dateLabel: p.published_at ? dateLabel?.format(p.published_at) : undefined,
-        likes: locked ? undefined : p._count.reactions,
-        comments: !locked && p.comments_enabled ? (comments.get(p.id) ?? 0) : undefined,
-      });
-    }
+    for (const post of posts.out) out.push(post);
+    const { visibleCollections } = posts;
     const collections = include('collection:')
       ? await db.collections.findMany({
           where: { creator_id, ...only('collection:') },

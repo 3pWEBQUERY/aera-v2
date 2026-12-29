@@ -1,0 +1,82 @@
+.rows {
+  width: min(100% - 2 * var(--pad, 20px), 1012px);
+  margin-inline: auto;
+  padding-bottom: clamp(36px, 6cqi, 72px);
+  font-family: var(--bodytype);
+  color: var(--ink);
+}
+
+.rows section + section {
+  margin-top: clamp(34px, 5cqi, 58px);
+}
+
+.rows .heading {
+  margin: 0;
+  font: var(--weight) calc(clamp(20px, 2.4cqi, 25px) * var(--heading-scale)) / 1.22 var(--display);
+  letter-spacing: -0.03em;
+}
+
+.rows :where(a) {
+  text-decoration: none;
+}
+
+.heading a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  color: inherit;
+}
+
+.heading a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+
+/* Der Slider meldet die Position beim Blättern auch ohne sichtbaren Zähler. */
+.rows :global(.ow-slider-controls) > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.rows section .track {
+  margin-top: 16px;
+  /* Einzelne Empfehlungen bleiben so breit wie die Karten der zweiten Reihe. */
+  --ow-visible: 3;
+}
+
+@container website-slider (max-width: 760px) {
+  .rows section .track {
+    --ow-visible: 2;
+  }
+}
+
+@container website-slider (max-width: 500px) {
+  .rows section .track {
+    --ow-visible: 1;
+  }
+}
+
+.cover {
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  border-radius: var(--post-radius);
+  padding: 6cqi;
+  background: color-mix(in srgb, var(--cta) 14%, var(--paper));
+  color: var(--ink);
+  font: var(--weight) clamp(18px, 6.6cqi, 30px) / 1.2 var(--display);
+  letter-spacing: -0.025em;
+  overflow: hidden;
+}
+
+.cover span {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

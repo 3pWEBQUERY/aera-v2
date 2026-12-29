@@ -58,7 +58,7 @@ test('baut eine Website im Studio, veröffentlicht gezielt und stellt das klassi
   await tools();
   await expectAccessible(page);
   await button('Beiträge ansehen').click();
-  const row = page.locator('.we-hub').getByRole('link', { name: 'Hallo' });
+  const row = page.locator('.we-hub section').getByRole('link', { name: 'Hallo' });
   const search = page.locator('.we-hub').getByRole('searchbox');
   await search.fill('Hall');
   await row.click();
@@ -77,7 +77,7 @@ test('baut eine Website im Studio, veröffentlicht gezielt und stellt das klassi
   await expect(search).toHaveValue('Hall');
   await search.clear();
   await page.locator('.we-hub').getByRole('link', { name: 'Aus der Werkstatt' }).click();
-  await row.click();
+  await page.locator('.we-hub').getByRole('link', { name: 'Hallo' }).click();
   await checkPost();
   await expect(back).toContainText('Aus der Werkstatt');
   await back.click();
@@ -713,6 +713,11 @@ test('zeigt Mitgliedschaften als Raster oder Slider und lässt den Wechsel zur v
   const view = page.locator('.we-viewport');
   const club = '.site-block:has(.feature.club)';
   const track = view.locator('.ow-plans.slider');
+  await tools('Vorlagen');
+  await page
+    .locator('.we-templates')
+    .getByRole('button', { name: /Geteilt/ })
+    .click();
   await tools('Aufbau');
   await page.locator('.we-section .we-fill').filter({ hasText: 'Mitgliedschaft' }).first().click();
   const layout = page.getByRole('combobox', { name: 'Darstellung', exact: true });

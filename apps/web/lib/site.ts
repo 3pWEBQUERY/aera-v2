@@ -5,6 +5,7 @@ import { creatorUrl, TAG_MAX } from '@aera/core/page';
 import type { PostDisplay } from '@aera/core/post-display';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
+import type { PostResults } from './post-archive';
 import type { SiteLinks } from '@/components/site';
 import { headers } from 'next/headers';
 import { OWN_DOMAIN_HEADER, webOrigin } from './config';
@@ -17,7 +18,6 @@ import type {
   Collection,
   CommentPage,
   Page,
-  PostView,
   BundleView,
   PublicCourse,
   ProductView,
@@ -42,7 +42,7 @@ export const loadLinkPage = cache(async (handle: string, slug = '') =>
   ),
 );
 export const loadPosts = cache((handle: string, query: string) =>
-  load<Page<PostView>>(`/creators/${encodeURIComponent(handle)}/posts?${query}`),
+  load<PostResults>(`/creators/${encodeURIComponent(handle)}/posts?${query}`),
 );
 
 export const loadProduct = cache(async (handle: string, slug: string) =>

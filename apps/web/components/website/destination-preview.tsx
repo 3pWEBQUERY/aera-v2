@@ -3,6 +3,7 @@ import type { PublicPage } from '@/lib/types';
 import { mediaPath } from '@/lib/images';
 import { CommunityPreview } from './community-preview';
 import { OfferPreview } from './offer-preview';
+import { ArchivePreview } from './archive-preview';
 import { PostPreview } from './post-preview';
 import { PostDiscussionLink } from './post-discussion-link';
 import { ContentList, WebsiteOffersList, type WebsiteOffers } from './content';
@@ -136,6 +137,30 @@ export function DestinationPreview({
       card
     );
   };
+  const entries = (shown: Destination[]) => (
+    <>
+      {key === 'hub:posts' &&
+        !query &&
+        targets.filter((d) => d.key.startsWith('collection:')).map((d) => entry(d, true))}
+      {!shown.length ? (
+        <p>{query ? 'Keine passenden Beiträge.' : 'Noch keine sichtbaren Einträge.'}</p>
+      ) : layout?.view && layout.view !== 'list' ? (
+        <ContentList layout={layout} label={title}>
+          {shown.map((d) => entry(d, false))}
+        </ContentList>
+      ) : (
+        shown.map((d) => entry(d, true))
+      )}
+    </>
+  );
+  if (key === 'hub:posts') {
+    const byKey = new Map(targets.map((d) => [d.key, d]));
+    return (
+      <ArchivePreview {...{ original, display, role, title, resolve, navigate, tag, search, onSearch }}>
+        {(ids) => entries(ids ? ids.flatMap((id) => byKey.get(id) ?? []) : cards)}
+      </ArchivePreview>
+    );
+  }
   return (
     <div className="we-hub">
       <SliderSection heading={<h2>{title}</h2>}>
@@ -149,18 +174,7 @@ export function DestinationPreview({
             onChange={(e) => onSearch(e.target.value)}
           />
         )}
-        {key === 'hub:posts' &&
-          !query &&
-          targets.filter((d) => d.key.startsWith('collection:')).map((d) => entry(d, true))}
-        {!cards.length ? (
-          <p>{query ? 'Keine passenden Beiträge.' : 'Noch keine sichtbaren Einträge.'}</p>
-        ) : layout?.view && layout.view !== 'list' ? (
-          <ContentList layout={layout} label={title}>
-            {cards.map((d) => entry(d, false))}
-          </ContentList>
-        ) : (
-          cards.map((d) => entry(d, true))
-        )}
+        {entries(cards)}
       </SliderSection>
     </div>
   );

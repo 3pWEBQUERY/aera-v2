@@ -1,10 +1,101 @@
 import { useState } from 'react';
-import { entriesFor, selectableEntries, type Block, type Destination } from '@aera/core/website';
+import { GIFT_MONTHS } from '@aera/core/gifts';
+import {
+  entriesFor,
+  selectableEntries,
+  type Block,
+  type Destination,
+  type Website,
+} from '@aera/core/website';
 import { mediaPath } from '@/lib/images';
+import type { Tier } from '@/lib/types';
 import { Icon } from '../icons';
-import { Choice, Field, Move, Panel, Range, Toggle } from './fields';
+import { Choice, Field, Media, Move, Panel, Range, Toggle, type Images } from './fields';
+import { canGift } from './gift-spotlight';
 
 type Settings = { b: Block; update: (patch: Partial<Block>) => void };
+
+type Gift = NonNullable<NonNullable<Website['article']>['gift']>;
+
+export function GiftSettings({
+  gift = {},
+  tiers,
+  images,
+  on,
+}: {
+  gift?: Gift;
+  tiers: Tier[];
+  images: Images;
+  on: (value: Gift) => void;
+}) {
+  const choices = tiers.filter(canGift);
+  const missing = gift.tier && !choices.some((tier) => tier.id === gift.tier);
+  const set = (patch: Gift) => on({ ...gift, ...patch });
+  return (
+    <Panel title="Mitgliedschaft verschenken" icon="gift">
+      <Toggle
+        label="Geschenkkarte anzeigen"
+        value={gift.visible !== false}
+        on={(visible) => set({ visible })}
+      />
+      {gift.visible !== false && (
+        <>
+          <small>Die Karte erscheint unter der Suche in der Beitragsübersicht.</small>
+          {choices.length ? (
+            <Choice
+              label="Stufe zum Verschenken"
+              value={gift.tier ?? ''}
+              options={{
+                '': 'Automatisch · ' + choices[0]!.name,
+                ...(gift.tier && missing && { [gift.tier]: 'Nicht mehr verfügbar' }),
+                ...Object.fromEntries(choices.map((tier) => [tier.id, tier.name])),
+              }}
+              on={(tier) => set({ tier: tier || undefined })}
+            />
+          ) : (
+            <small>
+              Die Karte bleibt verborgen, bis du bei einer veröffentlichten Stufe mit Monatspreis ohne
+              Platzlimit das Verschenken erlaubst.{' '}
+              <a href="/studio/angebote#offers-tiers" target="_blank" rel="noopener noreferrer">
+                Stufen verwalten ↗
+              </a>
+            </small>
+          )}
+          {missing && choices.length > 0 && (
+            <small>Wähle eine verfügbare Stufe, um die Karte wieder anzuzeigen.</small>
+          )}
+          <Choice
+            label="Vorausgewählte Dauer"
+            value={String(gift.months ?? 3)}
+            options={Object.fromEntries(GIFT_MONTHS.map((m) => [m, m === 1 ? '1 Monat' : m + ' Monate']))}
+            on={(value) => set({ months: GIFT_MONTHS.find((m) => String(m) === value) })}
+          />
+          <small>Fans können die Dauer an der Kasse ändern.</small>
+          <Field
+            label="Text auf der Karte"
+            value={gift.text}
+            max={120}
+            placeholder="Mitgliedschaft verschenken"
+            on={(text) => set({ text })}
+          />
+          <Toggle
+            label="Geschenkbild anzeigen"
+            value={gift.showImage !== false}
+            on={(showImage) => set({ showImage })}
+          />
+          {gift.showImage !== false && (
+            <>
+              <Media label="Geschenkbild" id={gift.image} images={images} on={(image) => set({ image })} />
+              <small>
+                Ideal ist ein Querformat von 3 zu 1. Ohne eigenes Bild wird das Standardmotiv verwendet.
+              </small>
+            </>
+          )}
+        </>
+      )}
+    </Panel>
+  );
+}
 
 export function PostSource({ b, targets, update }: Settings & { targets: Destination[] }) {
   const single = b.kind === 'post';

@@ -149,8 +149,9 @@ export async function readable(
   // Echte Zugriffe entscheidet nur can_access.
   const allowed = await db.$queryRaw<{ id: string }[]>`
     select id from posts where id = any(${rows.map((r) => r.id)}::uuid[]) and can_access(${userId}::uuid, 'post', id)`;
+  const byId = new Map(rows.map((post) => [post.id, post]));
   for (const { id } of allowed) {
-    const post = rows.find((r) => r.id === id)!;
+    const post = byId.get(id)!;
     result.set(
       id,
       rule(post, 'public')

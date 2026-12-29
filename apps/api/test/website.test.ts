@@ -153,6 +153,7 @@ it('prüft Bildbesitz, URLs, konkurrierende Änderungen, reservierte Pfade und a
   const draft = (changes: object) =>
     request('PATCH', path, { revision: 0, action: 'save', site: { ...doc, ...changes } });
   expect((await draft({ logo: randomUUID() })).statusCode).toBe(422);
+  expect((await draft({ article: { gift: { image: randomUUID() } } })).statusCode).toBe(422);
   expect(
     (await draft({ nav: [{ id: 'x', label: 'X', target: 'url:javascript:alert(1)' }] })).statusCode,
   ).toBe(422);

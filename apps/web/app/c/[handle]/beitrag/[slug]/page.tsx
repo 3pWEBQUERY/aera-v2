@@ -17,13 +17,14 @@ async function load(params: Props['params']) {
   const { handle, slug } = await params;
   const [page, posts, collections, links] = await Promise.all([
     loadSite(handle),
-    loadPosts(handle, `slug=${encodeURIComponent(slug)}`),
+    loadPosts(handle, `slug=${encodeURIComponent(slug)}&recommendations=1`),
     loadCollections(handle),
     detailLinks(handle),
   ]);
   return {
     page,
     collections: collections.items,
+    recommendations: posts.recommendations,
     post: posts.items[0] ?? notFound(),
     links,
   };

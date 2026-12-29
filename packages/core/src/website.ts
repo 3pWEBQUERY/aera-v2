@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PLATFORMS } from './channels';
+import { GIFT_MONTHS } from './gifts';
 import { PROFILE_NETWORKS } from './link-page';
 import { webAddress } from './page';
 import { contrast, MIN_CONTRAST } from './theme';
@@ -168,6 +169,8 @@ const blockFields = z.strictObject({
   bookButton: short.optional(),
   arrange: z.enum(layouts).optional(),
   channels: z.enum(['title', 'text', 'actions', 'hidden']).optional(),
+  channelAlign: z.enum(['auto', 'left', 'center', 'right']).optional(),
+  channelDisplay: z.enum(['icons', 'both', 'names']).optional(),
   channelSize: size(16, 40).optional(),
   hiddenNetworks: z.array(z.enum(channelNetworks)).max(channelNetworks.length).optional(),
   button: short.optional(),
@@ -245,6 +248,16 @@ export const website = z
         byline: z.boolean().optional(),
         forum: z.boolean().optional(),
         related: z.boolean().optional(),
+        gift: z
+          .strictObject({
+            visible: z.boolean().optional(),
+            tier: z.uuid().optional(),
+            months: z.literal(GIFT_MONTHS).optional(),
+            text: z.string().max(120).optional(),
+            showImage: z.boolean().optional(),
+            image: z.uuid().optional(),
+          })
+          .optional(),
       })
       .optional(),
     pages: z.array(page).min(1).max(32).refine(unique),
@@ -324,6 +337,7 @@ export const imageIds = (site: Website) =>
     new Set(
       [
         site.logo,
+        site.article?.gift?.image,
         ...site.pages.flatMap((p) => p.blocks.flatMap((b) => [b.img, b.avatar, ...(b.gallery ?? [])])),
       ].filter((s): s is string => !!s),
     ),
@@ -474,4 +488,37 @@ export function moveBlock(site: Website, from: WebPage, block: Block, to: WebPag
       };
     }),
   };
+}
+
+/** Nur bereits für diese Ansicht freigegebene Ziele verwenden. Bei Gleichstand
+ * bleibt die Reihenfolge der Veröffentlichung erhalten, wie im Beitragsarchiv. */
+export function recommendationsFor(targets: Destination[], current: string) {
+  const key = 'post:' + current;
+  const source = targets.find((d) => d.key === key);
+  const others = targets.filter((d) => d.key.startsWith('post:') && d.key !== key);
+  const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [];
+  const collections = new Set(source?.parents);
+  const tags = new Set(source?.tags?.map((s) => s.toLowerCase()));
+  const terms = new Set(words(source?.title ?? ''));
+  const overlap = (set: Set<string>, values: string[] = []) => values.filter((s) => set.has(s)).length;
+  const similar = others
+    .map((d) => ({
+      post: d,
+      score:
+        3 * overlap(collections, d.parents) +
+        2 *
+          overlap(
+            tags,
+            d.tags?.map((s) => s.toLowerCase()),
+          ) +
+        overlap(terms, [...new Set(words(d.title))]),
+    }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 9)
+    .map(({ post }) => post);
+  const popular = entriesFor(
+    { id: 'popular', kind: 'posts', title: '', visible: true, order: 'popular', limit: 9 },
+    others,
+  );
+  return { similar, popular };
 }

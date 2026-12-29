@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { previewLink } from './preview-link';
 import { formatLocale } from '@aera/core/translation';
 import type { Block, Destination } from '@aera/core/website';
@@ -15,12 +15,14 @@ export function PostCard({
   href,
   navigate,
   discussion,
+  fallback,
 }: {
   b: Block;
   d: Destination;
   href: string;
   navigate?: (key: string, tag?: string, comments?: boolean) => void;
   discussion: boolean;
+  fallback?: ReactNode;
 }) {
   const { area, comments, site } = useMessages();
   const locale = formatLocale(useLocale());
@@ -52,7 +54,7 @@ export function PostCard({
       }
     >
       <div className={styles.surface}>
-        {image && <img className={styles.image} src={mediaPath(image)} alt="" loading="lazy" />}
+        {image ? <img className={styles.image} src={mediaPath(image)} alt="" loading="lazy" /> : fallback}
         <div className={styles.copy}>
           <a className="ow-card" href={href} {...previewLink(d.key, navigate)}>
             <strong>{title}</strong>
