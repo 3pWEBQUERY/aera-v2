@@ -11,6 +11,7 @@ import { LanguageSwitch, useMessages } from './i18n';
 import { Icon, type IconName } from './icons';
 import { useUnread } from './inbox/use-unread';
 import { useAction } from './use-action';
+import { useHydrated } from './use-hydrated';
 
 type Destination = Exclude<FanView, 'notices'>;
 const links: Record<Destination, [string, IconName]> = {
@@ -88,6 +89,7 @@ export function FanNavigation({
     creators.some((key) => key === view) ? 'withCreators' : 'mine',
   );
   const id = useId();
+  const ready = useHydrated();
   const [more, setMore] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -165,6 +167,7 @@ export function FanNavigation({
         <button
           type="button"
           className={here ? 'nav-item here' : 'nav-item'}
+          disabled={!ready}
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => (open ? dialog.current?.close() : setMore(true))}
