@@ -1,7 +1,7 @@
 import {
   test,
   expect,
-  linkFor,
+  mailsTo,
   newEmail,
   send,
   shot,
@@ -9,6 +9,37 @@ import {
   expectCreatorLayout,
 } from './helpers';
 import { openShop, visitor } from './shop';
+
+// Die Versandbestätigung verlinkt direkt auf die Bestellung. Nur der Beleg meldet Gäste an.
+function receiptLink(mails: { text: string }[], orderId: string) {
+  for (const mail of mails) {
+    for (const line of mail.text.split('\n')) {
+      const url = URL.parse(line);
+      if (
+        url?.pathname === '/anmelden/link' &&
+        url.searchParams.get('weiter') === '/bestellungen#' + orderId &&
+        url.hash.length > 1
+      )
+        return url.href;
+    }
+  }
+}
+
+test('findet den Gastlink der richtigen Bestellung unabhängig von der Reihenfolge der E-Mails', () => {
+  const receipt = { text: 'Beleg\nhttp://localhost:3100/anmelden/link?weiter=%2Fbestellungen%23abc#gast' };
+  const shipping = { text: 'Versendet\nhttp://localhost:3100/bestellungen#abc' };
+  const other = { text: 'http://localhost:3100/anmelden/link?weiter=%2Fbestellungen%23xyz#gast' };
+  expect(receiptLink([shipping, other], 'abc')).toBeUndefined();
+  for (const mails of [
+    [receipt, shipping],
+    [shipping, other, receipt],
+  ]) {
+    expect(receiptLink(mails, 'abc')).toBe(
+      'http://localhost:3100/anmelden/link?weiter=%2Fbestellungen%23abc#gast',
+    );
+  }
+});
+
 test('verkauft einen bestickten Schal und bearbeitet seine Rückgabe', async ({ page }) => {
   test.setTimeout(150000);
   const shop = await openShop(page);
@@ -135,8 +166,19 @@ test('verkauft einen bestickten Schal und bearbeitet seine Rückgabe', async ({ 
   await order.getByRole('button', { name: 'Aktualisieren' }).click();
   await expect(order.locator('.shop-badge')).toHaveText('Versendet');
   await shot(page, 'shop-orders', true);
-  // Auf localhost haben Creator-Seite und Hauptdomain getrennte Cookies. Der Beleg meldet Gäste an.
-  await buyer.goto(await linkFor(email));
+  const orderId = await order.evaluate((element) => element.id);
+  expect(orderId).toBeTruthy();
+  let link: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        link = receiptLink(await mailsTo(email), orderId);
+        return !!link;
+      },
+      { timeout: 10_000, message: 'Kaufbeleg mit Gastlink für diese Bestellung' },
+    )
+    .toBe(true);
+  await buyer.goto(link!);
   await buyer.getByRole('button', { name: 'Jetzt anmelden' }).click();
   await expect(buyer.getByText(/CH1234/)).toBeVisible();
   await buyer.getByText('Rückgabe anfragen').click();
