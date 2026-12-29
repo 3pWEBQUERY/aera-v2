@@ -1,6 +1,7 @@
 import type { Website } from '@aera/core/website';
 import { expect, send, test } from './helpers';
 import { openShop } from './shop';
+import { expectClosedPanels, openWebsitePanel } from './website';
 
 test('ordnet Ansehen-Links, Titel und transparente Karten je Abschnitt unabhängig an', async ({
   page,
@@ -61,23 +62,45 @@ test('ordnet Ansehen-Links, Titel und transparente Karten je Abschnitt unabhäng
   const close = async () => {
     if (await back.isVisible()) await back.click();
   };
-  const size = page.getByRole('spinbutton', { name: 'Titelgrösse (px)' });
+  const size = page.getByRole('spinbutton', { name: 'Titelgrösse in px' });
+  const slider = page.getByRole('slider', { name: /Titelgrösse in px/ });
   const bg = page.getByLabel('Kartenhintergrund anzeigen');
   const transparent = 'rgba(0, 0, 0, 0)';
   await news.locator('h2').click();
+  await expectClosedPanels(page);
+  const copy = await openWebsitePanel(page, 'Abschnittstext');
+  await expect(copy.locator('input[type="number"]')).toHaveCount(0);
+  await openWebsitePanel(page, 'Titel gestalten');
+  const defaultSize = await slider.inputValue();
+  await expect(size).toHaveValue('');
+  await size.pressSequentially('39');
+  await expect(slider).toHaveValue('39');
+  await slider.press('ArrowRight');
+  await expect(size).toHaveValue('40');
+  const reset = page.getByRole('button', { name: 'Titelgrösse zurücksetzen' });
+  await reset.click();
+  await expect(size).toHaveValue('');
+  await expect(reset).toBeDisabled();
+  await expect(slider).toHaveValue(defaultSize);
   await size.fill('34');
+  await expect(slider).toHaveValue('34');
+  await openWebsitePanel(page, 'Karten gestalten');
   await bg.uncheck();
+  await openWebsitePanel(page, 'Layout');
   await page.getByLabel('Position von „Beiträge ansehen“').selectOption('title');
   await close();
   await expect(news.locator('.ow-card').first()).toHaveCSS('background-color', transparent);
   await expect(club.locator('.offer').first()).not.toHaveCSS('background-color', transparent);
   await club.locator('h2').click();
+  await expectClosedPanels(page);
+  await openWebsitePanel(page, 'Titel gestalten');
   await size.fill('30');
+  await openWebsitePanel(page, 'Layout');
   await bg.uncheck();
   await page.getByLabel('Position von „Mitgliedschaft ansehen“').selectOption('right');
   await close();
   await faq.locator('h2').click();
-  await page.locator('.we-group summary').filter({ hasText: 'Buttons & Links' }).click();
+  await openWebsitePanel(page, 'Buttons & Links');
   await page.getByLabel('Position der Buttons').selectOption('title');
   await close();
   const tools = page.getByRole('button', { name: 'Werkzeuge', exact: true });
@@ -85,7 +108,8 @@ test('ordnet Ansehen-Links, Titel und transparente Karten je Abschnitt unabhäng
   await page.locator('.we-tabs').getByRole('button', { name: 'Stil' }).click();
   await page.getByText('Automatische Abschnitte', { exact: true }).click();
   const goal = page.getByRole('group', { name: 'Finanzierungsziel' });
-  await goal.getByRole('spinbutton', { name: 'Titelgrösse (px)' }).fill('29');
+  await goal.getByRole('spinbutton', { name: 'Titelgrösse in px' }).fill('29');
+  await expect(goal.getByRole('slider', { name: 'Titelgrösse in px' })).toHaveValue('29');
   await goal.getByLabel('Kartenhintergrund anzeigen').uncheck();
   await close();
 

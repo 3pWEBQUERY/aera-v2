@@ -1,6 +1,7 @@
 import type { Website } from '@aera/core/website';
 import { expect, send, test } from './helpers';
 import { openShop } from './shop';
+import { openWebsitePanel } from './website';
 
 test('setzt Grösse und Eckenradius aller Slider-Buttons pro Abschnitt und Bereichsseite', async ({
   page,
@@ -56,6 +57,7 @@ test('setzt Grösse und Eckenradius aller Slider-Buttons pro Abschnitt und Berei
   await expect(controls.first()).toHaveCSS('border-radius', '22px');
   await expect(controls.first()).toHaveCSS('width', '34px');
   await news.locator('h2').click();
+  await openWebsitePanel(page, 'Layout');
   const size = page.getByRole('slider', { name: /Grösse der Slider-Buttons/ });
   await expect(size).toHaveValue('34');
   await size.press('Home');

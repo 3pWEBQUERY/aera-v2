@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { DEMO_CREATORS } from '@aera/core/demo';
 import { FEATURES } from '@aera/core/onboarding';
 import { seedDemo } from '../src/demo/seed';
+import { seedDemoWebsites } from '../src/demo/websites';
 import { code, createFakeBilling, createHarness, type Harness } from './harness';
 
 let h: Harness;
@@ -19,10 +20,13 @@ it('zeigt Live-Demos ohne freigeschaltete Logins oder Auszahlungen und lehnt Kä
     const production = { ...env, NODE_ENV: 'production' as const };
     expect(await seedDemo(live.db, storage, production)).toBe(10);
     expect(await seedDemo(live.db, storage, production)).toBe(0);
+    expect(await seedDemoWebsites(live.db, production)).toBe(10);
+    expect(await seedDemoWebsites(live.db, production)).toBe(0);
     expect(await live.db.users.count({ where: { status: 'suspended' } })).toBe(10);
     expect(await live.db.payout_accounts.count()).toBe(0);
     const visitor = live.browser();
     const site = (await visitor.request('GET', '/v1/creators/demo-mira')).json();
+    expect(site.website.site.type).toBe('classic');
     expect(site.creator.name).toBe('Mira Vale · Demo');
     expect(site.messages_enabled).toBe(true);
     expect(site.products).toHaveLength(5);
@@ -101,6 +105,16 @@ it('veröffentlicht zehn Demo-Seiten mit nutzbaren Angeboten und schützt die Mi
   expect(await h.db.payments.count()).toBe(0);
   expect(await h.db.subscriptions.count()).toBe(0);
 
+  const original = await h.db.pages.count();
+  const draft = { creator_id: DEMO_CREATORS['demo-elias'], revision: 7, draft: { title: 'Eigener Entwurf' } };
+  await h.db.creator_websites.create({ data: draft });
+  expect(await seedDemoWebsites(h.db, env)).toBe(9);
+  expect(await h.db.creator_websites.findUnique({ where: { creator_id: draft.creator_id } })).toMatchObject({
+    ...draft,
+    live: null,
+  });
+  expect(await h.db.pages.count()).toBe(original);
+
   const visitor = h.browser();
   const get = async (path: string, who = visitor) => {
     const res = await who.request('GET', '/v1' + path);
@@ -110,8 +124,15 @@ it('veröffentlicht zehn Demo-Seiten mit nutzbaren Angeboten und schützt die Mi
   const found = await get('/creators?query=demo-&limit=24');
   expect(found.items).toHaveLength(10);
   const pictures = new Set<string>();
+  const designs = new Set<string>();
   for (const { handle } of found.items) {
     const site = await get('/creators/' + handle);
+    if (handle !== 'demo-elias') {
+      const design = site.website.site;
+      designs.add(design.type);
+      expect(design.pages[0].blocks[0]).toMatchObject({ kind: 'hero', img: site.creator.cover.media_id });
+      expect(design.pages[0].blocks).toContainEqual(expect.objectContaining({ kind: 'wishlist' }));
+    }
     expect(site).toMatchObject({
       member_count: 1,
       post_count: 6,
@@ -150,6 +171,7 @@ it('veröffentlicht zehn Demo-Seiten mit nutzbaren Angeboten und schützt die Mi
   }
 
   expect(pictures.size).toBe(30);
+  expect(designs.size).toBe(9);
   const { items } = await get('/creators/demo-mira/posts');
   expect(items[0]).toMatchObject({ pinned: true, has_access: true, comment_count: 1 });
   expect(items[0].media).toMatchObject([{ kind: 'image' }, { kind: 'audio' }]);

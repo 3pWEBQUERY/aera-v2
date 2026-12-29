@@ -1,6 +1,7 @@
 import type { Website } from '@aera/core/website';
 import { season } from '../../../packages/core/test/fm-fixture';
 import { expect, openArea, publishPage, send, test } from './helpers';
+import { openWebsitePanel } from './website';
 
 test('bearbeitet automatisch ergänzte Vereinshefte und Wünsche direkt im bestehenden Aufbau', async ({
   page,
@@ -92,6 +93,7 @@ test('bearbeitet automatisch ergänzte Vereinshefte und Wünsche direkt im beste
       await heading.hover();
       await area.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
     }
+    await openWebsitePanel(page, 'Abschnittstext');
     await page.getByLabel('Überschrift', { exact: true }).fill(title);
     await returnToPreview();
     await expect(heading).toHaveText(title);

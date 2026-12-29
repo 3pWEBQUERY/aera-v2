@@ -3,6 +3,7 @@ import type { Locator } from '@playwright/test';
 import type { Website } from '@aera/core/website';
 import { clickUntil, expect, openArea, publishPage, send, shot, test } from './helpers';
 import { visitor } from './shop';
+import { expectClosedPanels, openWebsitePanel } from './website';
 
 async function checkAlignment(row: Locator, align: 'left' | 'center' | 'right') {
   await expect(row).toBeVisible();
@@ -83,11 +84,14 @@ test('verwaltet Folgen und Nachricht im linken Titelbereich einer bestehenden We
   const alignment = page.getByLabel('Ausrichtung der Kontaktbuttons');
   const row = page.locator(contact);
   await page.locator(hero + ' h1').click();
+  await expectClosedPanels(page);
+  await openWebsitePanel(page, 'Bilder');
   await button('Bild auswählen').click();
   await page
     .getByLabel('Neues öffentliches Bild hochladen')
     .setInputFiles(join(import.meta.dirname, '../public/beispiele/mira-vale-hoch.jpg'));
   await expect(page.locator('.hero.split img.hero-photo')).toHaveCount(1);
+  await openWebsitePanel(page, 'Kontaktbuttons');
   await toggleFollow.uncheck();
   await expect(row).toHaveText('Nachricht');
   await toggleMessage.uncheck();
@@ -105,6 +109,8 @@ test('verwaltet Folgen und Nachricht im linken Titelbereich einer bestehenden We
   await checkAlignment(row, 'center');
 
   await page.locator(hero + ' h1').click();
+  await expectClosedPanels(page);
+  await openWebsitePanel(page, 'Kontaktbuttons');
   await toggleMessage.check();
   await alignment.selectOption('right');
   if (isMobile) await button('Zur Seite').click();

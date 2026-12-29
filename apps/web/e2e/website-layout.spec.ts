@@ -1,6 +1,7 @@
 import type { Website } from '@aera/core/website';
 import type { Page } from '@playwright/test';
 import { expect, openArea, PHOTO, publishPage, send, test } from './helpers';
+import { openWebsitePanel } from './website';
 
 // Im Studio scrollt nur die Vorschau. Auf der veröffentlichten Seite scrollt das Fenster.
 async function checkSplit(page: Page) {
@@ -122,24 +123,23 @@ test('hält den geteilten Titelbereich mit Kanälen fest und übernimmt Menü, T
 
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await page.locator('.hero.split h1').click();
-  await page
-    .locator('.we-group summary')
-    .filter({ hasText: /^Titel gestalten$/ })
-    .click();
+  await openWebsitePanel(page, 'Titel gestalten');
+  const titleSize = page.getByRole('spinbutton', { name: 'Titelgrösse in px' });
+  await expect(titleSize).toHaveValue('35');
   await page.getByRole('slider', { name: /Titelgrösse in px/ }).press('ArrowRight');
+  await expect(titleSize).toHaveValue('36');
   await page.getByLabel('Titelfarbe').fill('#ffd890');
+  await openWebsitePanel(page, 'Bilder');
   await button('Bild auswählen').click();
   await page.getByLabel('Neues öffentliches Bild hochladen').setInputFiles(PHOTO);
   await expect(page.locator('.hero.split img.hero-photo')).toHaveCount(1);
+  await openWebsitePanel(page, 'Kanäle');
   await page.getByLabel('Position im Titelbereich').selectOption('title');
   const instagram = page.getByRole('checkbox', { name: 'Instagram' });
   await instagram.uncheck();
   await expect(page.locator('.cp-channels')).toHaveCount(0);
   await instagram.check();
-  await page
-    .locator('.we-group summary')
-    .filter({ hasText: /^Gestaltung$/ })
-    .click();
+  await openWebsitePanel(page, 'Gestaltung');
   const alignment = page.getByRole('combobox', { name: 'Ausrichtung', exact: true });
   for (const [value, position] of [
     ['right', 'end'],

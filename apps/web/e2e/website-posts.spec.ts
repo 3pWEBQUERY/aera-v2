@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { Website } from '@aera/core/website';
 import { expect, expectAccessible, openArea, publishPage, send, shot, test, uploadFile } from './helpers';
+import { expectClosedPanels, openWebsitePanel } from './website';
 
 test('kombiniert Einzelbeitrag und Karten mit eigenen Inhalten, Reihenfolgen und Bildformaten', async ({
   page,
@@ -88,6 +89,8 @@ test('kombiniert Einzelbeitrag und Karten mit eigenen Inhalten, Reihenfolgen und
   };
   await structure();
   await tools.locator('.we-section .we-fill').first().click();
+  await expectClosedPanels(page);
+  await openWebsitePanel(page, 'Titel & Text');
   await expect(tools.getByLabel('Überschrift', { exact: true })).toBeVisible();
   await checkWidth();
   if (isMobile) {
@@ -104,6 +107,8 @@ test('kombiniert Einzelbeitrag und Karten mit eigenen Inhalten, Reihenfolgen und
   await tools.getByLabel('Abschnitt suchen').fill('Beitr');
   await expect(tools.locator('.we-add button')).toHaveCount(2);
   await tools.locator('.we-add').getByRole('button', { name: 'Beitrag', exact: true }).click();
+  await expectClosedPanels(page);
+  await openWebsitePanel(page, 'Inhalte auswählen');
   const source = tools.getByRole('combobox', { name: 'Beitrag anzeigen', exact: true });
   const current = tools.locator('.we-current-post');
   await expect(current).toContainText(stories[2][1]);
@@ -118,9 +123,12 @@ test('kombiniert Einzelbeitrag und Karten mit eigenen Inhalten, Reihenfolgen und
   await shot(page, 'website-einzelbeitrag');
   await structure();
   await tools.locator('.we-add').getByRole('button', { name: 'Beiträge', exact: true }).click();
+  await expectClosedPanels(page);
+  await openWebsitePanel(page, 'Inhalte auswählen');
   await tools.getByLabel('Reihenfolge').selectOption('popular');
   await tools.getByRole('slider', { name: /Anzahl/ }).press('ArrowLeft');
   await checkWidth();
+  await openWebsitePanel(page, 'Karten gestalten');
   await tools.getByLabel('Textauszug anzeigen').uncheck();
   const grid = page.locator('.feature.posts');
   await expect(grid).not.toContainText(stories[0][2]);

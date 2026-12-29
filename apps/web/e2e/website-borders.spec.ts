@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import type { Website } from '@aera/core/website';
 import { expect, send, shot, test, uploadFile } from './helpers';
 import { openShop } from './shop';
+import { openWebsitePanel } from './website';
 
 test('vererbt Rahmen und Trennlinien und lässt sie im Shop separat einschalten', async ({
   page,
@@ -92,12 +93,6 @@ test('vererbt Rahmen und Trennlinien und lässt sie im Shop separat einschalten'
   const closeTools = async () => {
     if (await button('Zur Seite').isVisible()) await button('Zur Seite').click();
   };
-  const panel = async (title: string) => {
-    const summary = page.locator('.we-tools .we-group > summary').filter({ hasText: title });
-    const group = summary.locator('..');
-    if ((await group.getAttribute('open')) === null) await summary.click();
-    return group;
-  };
   const intro = page.locator('[data-block="intro"]');
   const news = page.locator('[data-block="news"]');
   const magazine = news.locator('[data-layout][data-background] > div');
@@ -111,13 +106,14 @@ test('vererbt Rahmen und Trennlinien und lässt sie im Shop separat einschalten'
   await expect(item).toHaveCSS('border-top-width', '1px');
   await expect(magazine.locator('img')).toHaveCSS('outline-width', '1px');
   await intro.locator('h1').click();
+  await openWebsitePanel(page, 'Bilder');
   await button('Bild auswählen').click();
   await page
     .getByLabel('Neues öffentliches Bild hochladen')
     .setInputFiles(join(import.meta.dirname, '../public/beispiele/atelier-kobalt-hoch.jpg'));
   await intro.locator('img.hero-photo').evaluate((el: HTMLImageElement) => el.decode());
   await page.locator('.we-tabs').getByRole('button', { name: 'Stil' }).click();
-  const style = await panel('Rahmen & Trennlinien');
+  const style = await openWebsitePanel(page, 'Rahmen & Trennlinien');
   const lines = style.getByLabel('Trennlinien anzeigen');
   await expect(lines).not.toBeChecked();
   await lines.check();
@@ -166,7 +162,7 @@ test('vererbt Rahmen und Trennlinien und lässt sie im Shop separat einschalten'
     await expect(editShop).toHaveCSS('opacity', '1');
     await editShop.click();
   }
-  const design = await panel('Gestaltung');
+  const design = await openWebsitePanel(page, 'Gestaltung');
   const shopBorder = design.getByLabel('Kartenrahmen anzeigen');
   const shopDivider = design.getByLabel('Trennlinie anzeigen');
   await shopBorder.check();

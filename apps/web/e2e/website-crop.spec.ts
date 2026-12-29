@@ -1,5 +1,6 @@
 import type { Website } from '@aera/core/website';
 import { expect, openArea, PHOTO, publishPage, send, test } from './helpers';
+import { openWebsitePanel } from './website';
 
 test('verschiebt und vergrössert das Titelbild in Vorschau und veröffentlichter Website', async ({
   page,
@@ -34,10 +35,12 @@ test('verschiebt und vergrössert das Titelbild in Vorschau und veröffentlichte
   const hero = page.locator('.hero');
   const photo = hero.locator('img');
   await hero.locator('h1').click();
+  await openWebsitePanel(page, 'Bilder');
   await button('Bild auswählen').click();
   await page.getByLabel('Neues öffentliches Bild hochladen').setInputFiles(PHOTO);
   // Vorhandene Werte steuern weiter die Höhe. Die neue horizontale Achse startet in der Mitte.
   await expect(photo).toHaveCSS('object-position', '50% 25%');
+  await openWebsitePanel(page, 'Bildausschnitt');
   const horizontal = page.getByRole('slider', { name: /Horizontal/ });
   const vertical = page.getByRole('slider', { name: /Vertikal/ });
   const zoom = page.getByRole('slider', { name: /Zoom in %/ });
@@ -52,9 +55,14 @@ test('verschiebt und vergrössert das Titelbild in Vorschau und veröffentlichte
   await horizontal.press('End');
   await vertical.press('Home');
   await zoom.press('End');
+  await openWebsitePanel(page, 'Titel & Text');
   const layout = page.getByRole('combobox', { name: 'Anordnung', exact: true });
   await layout.selectOption('circle');
   await expect(hero.locator('.hero-photo')).toHaveCSS('border-radius', '50%');
+  await layout.selectOption('wall');
+  await expect(button('+ Foto hinzufügen')).toBeHidden();
+  await openWebsitePanel(page, 'Galeriebilder');
+  await expect(button('+ Foto hinzufügen')).toBeVisible();
   await layout.selectOption('plain');
   await expect(zoom).toHaveCount(0);
   await layout.selectOption('split');

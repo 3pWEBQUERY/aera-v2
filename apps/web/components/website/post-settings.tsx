@@ -111,7 +111,7 @@ export function PostSource({ b, targets, update }: Settings & { targets: Destina
   );
 
   return (
-    <Panel title="Inhalte auswählen" icon="posts" open>
+    <Panel title="Inhalte auswählen" icon="posts">
       <Choice
         label={single ? 'Beitrag anzeigen' : 'Reihenfolge'}
         value={b.order ?? 'new'}

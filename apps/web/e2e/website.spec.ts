@@ -2,6 +2,7 @@ import type { Locator } from '@playwright/test';
 import { season } from '../../../packages/core/test/fm-fixture';
 import { expect, expectAccessible, openArea, PHOTO, publishPage, send, test } from './helpers';
 import { openShop } from './shop';
+import { expectClosedPanels, openWebsitePanel } from './website';
 
 test('baut eine Website im Studio, veröffentlicht gezielt und stellt das klassische Profil wieder her', async ({
   page,
@@ -105,6 +106,7 @@ test('baut eine Website im Studio, veröffentlicht gezielt und stellt das klassi
   await button('+ Unterseite erstellen').click();
   await tab('Aufbau');
   await page.locator('.we-add').getByRole('button', { name: 'Text', exact: true }).click();
+  await openWebsitePanel(page, 'Abschnittstext');
   await page.getByLabel('Überschrift', { exact: true }).fill('Meine Projekte aus Holz');
   await tab('Links');
   await button('Einzelnes Ziel auswählen').click();
@@ -485,6 +487,7 @@ test('öffnet Community und Angebote im Editor und veröffentlicht Grid und Slid
   await expectSectionLayout(view, isMobile);
   await tools('Aufbau');
   await page.locator('.we-section .we-fill').filter({ hasText: 'Beiträge' }).first().click();
+  await openWebsitePanel(page, 'Layout');
   const layout = page.getByRole('combobox', { name: 'Darstellung', exact: true });
   await layout.selectOption('list');
   await expect(view.locator('.ow-grid.list .ow-card').first()).toBeAttached();
@@ -493,6 +496,7 @@ test('öffnet Community und Angebote im Editor und veröffentlicht Grid und Slid
   await layout.selectOption('slider');
   const track = view.locator('.ow-grid.slider').first();
   const count = page.getByRole('slider', { name: /Gleichzeitig sichtbar/ });
+  await openWebsitePanel(page, 'Inhalte auswählen');
   await expect(page.getByRole('slider', { name: /Einträge insgesamt/ })).toHaveValue('4');
   await count.press('End');
   if (!isMobile) await expect.poll(() => visibleCards(track)).toEqual([1, 2, 3, 4]);
@@ -610,10 +614,14 @@ test('zeigt vier Beiträge und vier Stufen in der Gastvorschau paarweise und spi
   for (const title of ['Beiträge', 'Mitgliedschaft']) {
     await tab('Aufbau');
     await page.locator('.we-section .we-fill').filter({ hasText: title }).first().click();
+    await openWebsitePanel(page, 'Layout');
     await page.getByRole('combobox', { name: 'Darstellung', exact: true }).selectOption('slider');
     if (title === 'Mitgliedschaft')
       await page.getByRole('combobox', { name: 'Einträge insgesamt' }).selectOption('4');
-    else await expect(page.getByRole('slider', { name: /Einträge insgesamt/ })).toHaveValue('4');
+    else {
+      await openWebsitePanel(page, 'Inhalte auswählen');
+      await expect(page.getByRole('slider', { name: /Einträge insgesamt/ })).toHaveValue('4');
+    }
     const visible = page.getByRole('slider', { name: /Gleichzeitig sichtbar/ });
     await visible.press('Home');
     await visible.press('ArrowRight');
@@ -720,6 +728,7 @@ test('zeigt Mitgliedschaften als Raster oder Slider und lässt den Wechsel zur v
     .click();
   await tools('Aufbau');
   await page.locator('.we-section .we-fill').filter({ hasText: 'Mitgliedschaft' }).first().click();
+  await openWebsitePanel(page, 'Layout');
   const layout = page.getByRole('combobox', { name: 'Darstellung', exact: true });
   await layout.selectOption('grid');
   await page.getByLabel('Angebote anzeigen').selectOption('memberships');
@@ -828,8 +837,14 @@ test('blättert in FAQ, Terminen und Linklisten und öffnet nur bei einem Klick'
         0,
       );
     await page.locator('.we-add').getByRole('button', { name, exact: true }).click();
+    await expectClosedPanels(page);
+    await openWebsitePanel(page, 'Layout');
     await page.getByRole('combobox', { name: 'Darstellung', exact: true }).selectOption('slider');
-    if (kind !== 'links') {
+    if (kind === 'links') {
+      const links = await openWebsitePanel(page, 'Links verwalten');
+      await expect(links.getByRole('button', { name: 'Link hinzufügen' })).toBeVisible();
+    } else {
+      await openWebsitePanel(page, 'Einträge');
       for (const n of [1, 2]) {
         await btn('+ Eintrag hinzufügen').click();
         await page
@@ -912,6 +927,7 @@ test('veröffentlicht die Wunschliste als Slider und ein individuell gestaltetes
     await page.locator('.we-add').getByRole('button', { name, exact: true }).click();
   };
   await add('Wunschliste');
+  await openWebsitePanel(page, 'Layout');
   await page.getByRole('combobox', { name: 'Darstellung', exact: true }).selectOption('slider');
   const visible = page.getByRole('slider', { name: /Gleichzeitig sichtbar/ });
   await visible.press('Home');
@@ -922,8 +938,7 @@ test('veröffentlicht die Wunschliste als Slider und ein individuell gestaltetes
   await page.getByRole('slider', { name: /Wechselintervall/ }).press('Home');
   await expect(page.getByRole('slider', { name: /Wechselintervall/ })).toHaveValue('2');
 
-  const designGroup = page.locator('.we-group summary').filter({ hasText: /^Gestaltung$/ });
-  await designGroup.click();
+  await openWebsitePanel(page, 'Gestaltung');
   await page.getByLabel('Kartenrahmen anzeigen').uncheck();
 
   const wishlist = '.site-block:has(.feature.wishlist)';
@@ -931,10 +946,10 @@ test('veröffentlicht die Wunschliste als Slider und ein individuell gestaltetes
   const preview = page.locator('.we-viewport');
   const bookCard = preview.locator(football).locator('article');
   await add('Vereinsheft');
+  await expectClosedPanels(page);
   await page.getByLabel('Heft auswählen').selectOption(book);
-  const panel = page.locator('.we-group').filter({ hasText: 'Vereinsheft gestalten' });
+  const panel = await openWebsitePanel(page, 'Vereinsheft gestalten');
   const style = panel.getByLabel('Kartenstil');
-  if (!(await style.isVisible())) await panel.locator('summary').click();
   await style.selectOption('cover');
   await expect(bookCard).toHaveAttribute('data-book-style', 'cover');
   await style.selectOption('compact');
@@ -943,7 +958,7 @@ test('veröffentlicht die Wunschliste als Slider und ein individuell gestaltetes
   await page.getByLabel('Neues öffentliches Bild hochladen').setInputFiles(PHOTO);
   await panel.getByRole('slider', { name: /Bildausschnitt/ }).press('End');
   await panel.getByRole('slider', { name: /Farbüberlagerung/ }).press('ArrowLeft');
-  await designGroup.click();
+  await openWebsitePanel(page, 'Gestaltung');
   await page.getByLabel('Kartenrahmen anzeigen').uncheck();
   await page.getByRole('combobox', { name: 'Fläche', exact: true }).selectOption('custom');
   await page.getByLabel('Hintergrund', { exact: true }).fill('#123456');

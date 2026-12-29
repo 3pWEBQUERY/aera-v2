@@ -599,10 +599,7 @@
     align-self: center;
   }
   .website[data-template='classic'] {
-    --page-width: 1060px;
     max-width: var(--page-width);
-    /* Freier Platz aussen deckt den Standardrand ab. Grössere Seitenränder bleiben einstellbar. */
-    --outer-gutter: clamp(0px, (100cqi - var(--page-width)) / 2, 5cqi);
   }
   .hero.banner {
     display: block;
@@ -1108,8 +1105,6 @@
     }
   }
   .website {
-    --g: clamp(14px, var(--inset), 140px);
-    --content-gutter: max(0px, var(--g) - var(--outer-gutter, 0px));
     --hair: color-mix(in srgb, var(--ink) 17%, transparent);
     --low: color-mix(in srgb, var(--ink) 78%, var(--paper));
     font-family: var(--bodytype);
@@ -1360,6 +1355,24 @@
     .website .hero.split h1 {
       font-size: 4.5cqi;
     }
+  }
+}
+/* Die Ovateo-Fusszeile liegt ausserhalb der Website und erhält den Seitenrand separat. */
+.ov-page .website,
+.cp-public > .ov-page + footer {
+  --g: clamp(14px, var(--inset, var(--ow-inset, 5cqi)), 140px);
+  --content-gutter: max(0px, var(--g) - var(--outer-gutter, 0px));
+}
+.ov-page .website[data-template='classic'],
+.cp-public
+  > .ov-page:has(> .website[data-template='classic'] > .ow-body > :is(.ow-blocks, .ow-areas))
+  + footer {
+  --page-width: 1060px;
+  --page-margin: max(0px, (100cqi - var(--page-width)) / 2);
+  /* Freier Platz aussen deckt den Standardrand ab. Grössere Seitenränder bleiben einstellbar. */
+  --outer-gutter: min(var(--page-margin), 5cqi);
+  &:is(footer) {
+    margin-inline: calc(var(--page-margin) + var(--content-gutter));
   }
 }
 @container (min-width:850px) {

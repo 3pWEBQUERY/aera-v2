@@ -1,5 +1,6 @@
 import { presets } from '../components/website/presets';
 import { expect, openArea, publishPage, send, shot, test } from './helpers';
+import { openWebsitePanel } from './website';
 
 test('startet klassisch und übernimmt die Kanäle im Titelbereich in allen Vorlagen', async ({
   page,
@@ -38,11 +39,9 @@ test('startet klassisch und übernimmt die Kanäle im Titelbereich in allen Vorl
   await preview();
 
   await hero.locator('h1').click();
-  await page
-    .locator('.we-group summary')
-    .filter({ hasText: /^Gestaltung$/ })
-    .click();
+  await openWebsitePanel(page, 'Gestaltung');
   await page.getByRole('combobox', { name: 'Ausrichtung', exact: true }).selectOption('left');
+  await openWebsitePanel(page, 'Kanäle');
   const position = page.getByLabel('Position im Titelbereich');
   await position.selectOption('hidden');
   await expect(page.locator('.cp-channels')).toHaveCount(0);
@@ -94,6 +93,7 @@ test('startet klassisch und übernimmt die Kanäle im Titelbereich in allen Vorl
   }
 
   if (!isMobile) {
+    await openWebsitePanel(page, 'Titel & Text');
     await page.getByRole('combobox', { name: 'Anordnung', exact: true }).selectOption('split');
     await expect(page.locator('.website')).toHaveAttribute('data-template', 'classic');
     await expect(page.locator('.site-block:has(> .hero.split)')).toHaveCSS('position', 'sticky');

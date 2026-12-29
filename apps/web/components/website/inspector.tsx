@@ -30,7 +30,7 @@ import {
   type Images,
 } from './fields';
 import { entriesFor, feeds, selectableEntries } from '@aera/core/website';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 const views = { grid: 'Raster (Grid)', slider: 'Slider', list: 'Liste', card: 'Grosse Karten' };
 const hubNames: Record<LayoutSection, string> = {
@@ -208,33 +208,60 @@ function ActionPosition({
   );
 }
 
-function TitleSize({ value, on }: { value?: number; on: (value?: number) => void }) {
+function TitleSize({
+  value,
+  fallback = 36,
+  on,
+}: {
+  value?: number;
+  fallback?: number;
+  on: (value?: number) => void;
+}) {
+  const id = useId();
+  const min = 12;
+  const max = 140;
   // Beim Tippen sind einstellige Zwischenwerte erlaubt, im Entwurf nur gültige Grössen.
   const [draft, setDraft] = useState<string>();
   return (
-    <div className="we-row we-size">
-      <label className="we-field we-fill">
-        Titelgrösse (px)
+    <div className="we-field">
+      <label id={id + '-label'} htmlFor={id}>
+        Titelgrösse in px
+      </label>
+      <div className="we-size">
         <input
+          id={id}
           type="number"
-          min={12}
-          max={140}
-          placeholder="Vorlage"
+          min={min}
+          max={max}
+          placeholder="Auto"
           value={draft ?? value ?? ''}
           onChange={(event) => {
             const input = event.currentTarget;
-            setDraft(input.value);
+            setDraft(input.validity.valid ? undefined : input.value);
             if (input.validity.valid) on(input.value ? input.valueAsNumber : undefined);
           }}
           onBlur={(event) => {
             const field = event.currentTarget;
             if (field.value && !field.validity.valid)
-              on(Math.min(140, Math.max(12, Math.round(field.valueAsNumber))));
+              on(Math.min(max, Math.max(min, Math.round(field.valueAsNumber))));
             setDraft(undefined);
           }}
         />
-      </label>
-      {value !== undefined && <Tool icon="undo" title="Titelgrösse zurücksetzen" run={() => on(undefined)} />}
+        <input
+          type="range"
+          aria-labelledby={id + '-label'}
+          min={min}
+          max={max}
+          value={value ?? fallback}
+          onChange={(event) => on(event.currentTarget.valueAsNumber)}
+        />
+        <Tool
+          icon="undo"
+          title="Titelgrösse zurücksetzen"
+          disabled={value === undefined}
+          run={() => on(undefined)}
+        />
+      </div>
     </div>
   );
 }
@@ -420,7 +447,7 @@ export function BlockInspector({
         />
       )}
       {b.kind !== 'post' && (b.kind === 'series' || prefix || staticList || extra) && (
-        <Panel title="Layout" icon="sidebar" open>
+        <Panel title="Layout" icon="sidebar">
           {plans ? (
             <Choice
               label="Darstellung"
@@ -517,11 +544,11 @@ export function BlockInspector({
         </Panel>
       )}
       {posts && (
-        <Panel title={b.kind === 'post' ? 'Beitrag gestalten' : 'Karten gestalten'} open icon="card">
+        <Panel title={b.kind === 'post' ? 'Beitrag gestalten' : 'Karten gestalten'} icon="card">
           <PostAppearance b={b} update={update} />
         </Panel>
       )}
-      <Panel icon="text" title={hero ? 'Titel & Text' : 'Abschnittstext'} open>
+      <Panel icon="text" title={hero ? 'Titel & Text' : 'Abschnittstext'}>
         {hero && (
           <>
             <Choice
@@ -538,7 +565,6 @@ export function BlockInspector({
           value={b.title}
           on={(title) => update({ title })}
         />
-        <TitleSize value={b.titleSize} on={(titleSize) => update({ titleSize })} />
         <Field
           label={b.kind === 'quote' ? 'Zitat' : 'Text'}
           value={b.text}
@@ -548,11 +574,9 @@ export function BlockInspector({
         />
       </Panel>
       <Panel icon="heading" title={b.kind === 'quote' ? 'Quelle gestalten' : 'Titel gestalten'}>
-        <Range
-          label="Titelgrösse in px"
-          n={b.titleSize ?? (hero ? 56 : b.kind === 'quote' ? 14 : 36)}
-          min={12}
-          max={140}
+        <TitleSize
+          value={b.titleSize}
+          fallback={hero ? 56 : b.kind === 'quote' ? 14 : 36}
           on={(titleSize) => update({ titleSize })}
         />
         <small>
@@ -569,7 +593,7 @@ export function BlockInspector({
         )}
       </Panel>
       {(hero || b.kind === 'bio') && (
-        <Panel icon="picture" title="Bilder" open>
+        <Panel icon="picture" title="Bilder">
           {hero && (
             <Media label="Profilbild" images={images} id={b.avatar} on={(avatar) => update({ avatar })} />
           )}
@@ -585,7 +609,7 @@ export function BlockInspector({
               {b.img && (
                 <>
                   <Field label="Alternativtext" max={300} value={b.alt} on={(alt) => update({ alt })} />
-                  <Panel icon="crop" title="Bildausschnitt" open>
+                  <Panel icon="crop" title="Bildausschnitt">
                     <Range
                       label="Zoom in %"
                       n={b.imageZoom ?? 100}
@@ -628,7 +652,7 @@ export function BlockInspector({
         </Panel>
       )}
       {contact && (
-        <Panel icon="chat" title="Kontaktbuttons" open>
+        <Panel icon="chat" title="Kontaktbuttons">
           <Toggle
             label="Kostenlos folgen anzeigen"
             value={b.showFollow !== false}
@@ -671,7 +695,7 @@ export function BlockInspector({
         </Panel>
       )}
       {networks && (
-        <Panel icon="share" title="Kanäle" open>
+        <Panel icon="share" title="Kanäle">
           <Choice
             label="Position im Titelbereich"
             value={channelPosition}
@@ -735,7 +759,7 @@ export function BlockInspector({
         </Panel>
       )}
       {b.kind === 'football' && (
-        <Panel icon="library" title="Vereinsheft gestalten" open>
+        <Panel icon="library" title="Vereinsheft gestalten">
           <Choice
             label="Kartenstil"
             value={b.bookStyle ?? 'cover'}
@@ -784,7 +808,7 @@ export function BlockInspector({
         </Panel>
       )}
       {(b.kind === 'series' || (hero && b.arrange === 'wall')) && (
-        <>
+        <Panel icon="picture" title="Galeriebilder">
           {gallery.map((id, i) => (
             <div className="we-row" key={i}>
               <img src={mediaPath(id, 'thumbnail')} alt={'Foto ' + (i + 1)} />
@@ -798,10 +822,10 @@ export function BlockInspector({
           >
             + Foto hinzufügen
           </button>
-        </>
+        </Panel>
       )}
       {(b.kind === 'faq' || b.kind === 'events') && (
-        <>
+        <Panel icon="bullets" title="Einträge">
           {items.map((entry, i) => {
             const event = b.kind === 'events';
             const edit = (v: Partial<typeof entry>) =>
@@ -835,13 +859,15 @@ export function BlockInspector({
           >
             + Eintrag hinzufügen
           </button>
-        </>
+        </Panel>
       )}
       {b.kind === 'links' && (
-        <ListLinks list={b.items ?? []} on={(items) => update({ items })} picker={picker} />
+        <Panel icon="link" title="Links verwalten">
+          <ListLinks list={b.items ?? []} on={(items) => update({ items })} picker={picker} />
+        </Panel>
       )}
       {prefix && !posts && (!plans || manual) && (
-        <Panel icon="posts" title="Inhalte auswählen" open>
+        <Panel icon="posts" title="Inhalte auswählen">
           {source && (
             <Choice
               label="Forum"
@@ -898,7 +924,7 @@ export function BlockInspector({
           )}
         </Panel>
       )}
-      <Panel icon="link" title="Buttons & Links" open={hero || b.kind === 'button' || b.kind === 'contact'}>
+      <Panel icon="link" title="Buttons & Links">
         {(b.button || b.second) && (
           <ActionPosition
             label="Position der Buttons"
