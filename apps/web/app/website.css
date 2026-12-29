@@ -90,6 +90,16 @@
     max-height: 60dvh;
     overflow: auto;
   }
+  .ow-menu[data-direction='horizontal'] nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px clamp(18px, 2.7cqi, 32px);
+  }
+  .ow-menu nav a {
+    min-width: 0;
+    max-width: 100%;
+  }
   .ow-head a,
   .ow-foot a,
   .site-block a {
@@ -114,6 +124,12 @@
   }
   .hero-content > p {
     white-space: pre-line;
+  }
+  .hero-content > .cp-channels {
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
   .site-block .action {
     display: inline-flex;
@@ -184,9 +200,19 @@
     margin-top: 20px;
   }
   .ow-grid:not(.slider) {
+    --grid-gap: clamp(10px, 1.75cqi, 28px);
+    --grid-cols: var(--columns);
     display: grid;
-    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-    gap: clamp(10px, 1.75cqi, 28px);
+    grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
+    gap: var(--grid-gap);
+  }
+  /* Eine unvollständige Reihe behält die eingestellte Kartenbreite. */
+  :where(.align-center, .align-right) .ow-grid.grid {
+    grid-template-columns: repeat(
+      auto-fit,
+      calc((100% + var(--grid-gap)) / var(--grid-cols) - var(--grid-gap))
+    );
+    justify-content: var(--ow-position);
   }
   .ow-grid.grid,
   .ow-grid.ow-plans:not(.slider) {
@@ -275,7 +301,7 @@
       display: flex;
     }
     .ow-grid:not(.slider) {
-      grid-template-columns: repeat(min(2, var(--columns)), minmax(0, 1fr));
+      --grid-cols: min(2, var(--columns));
     }
     .website .offers {
       grid-template-columns: minmax(0, 1fr);
@@ -292,7 +318,7 @@
   .site-block {
     position: relative;
   }
-  .editable {
+  .ow-editable {
     cursor: pointer;
   }
   .edit-chip {
@@ -313,12 +339,12 @@
     transition: opacity 0.12s;
   }
   @media (hover: hover) {
-    .site-block.editable:hover {
+    .site-block.ow-editable:hover {
       outline: 2px solid #4266f4;
       outline-offset: -2px;
       z-index: 1;
     }
-    .editable:hover .edit-chip {
+    .ow-editable:hover .edit-chip {
       opacity: 1;
       pointer-events: all;
     }
@@ -1030,29 +1056,58 @@
     --cta: var(--body-bg);
     --on: var(--body-ink);
   }
-  .align-left .feature,
-  .align-left .hero-content {
-    text-align: left;
-    align-items: flex-start;
-    justify-items: start;
+  .site-block.align-left {
+    --ow-text: left;
+    --ow-position: start;
+    --ow-margins: 0 auto;
   }
-  .align-center .feature,
-  .align-center .hero-content {
-    text-align: center;
-    align-items: center;
-    justify-items: center;
+  .site-block.align-center {
+    --ow-text: center;
+    --ow-position: center;
+    --ow-margins: auto;
   }
-  .align-center p {
-    margin-inline: auto;
+  .site-block.align-right {
+    --ow-text: right;
+    --ow-position: end;
+    --ow-margins: auto 0;
   }
-  .align-right .feature,
-  .align-right .hero-content {
-    text-align: right;
-    align-items: flex-end;
-    justify-items: end;
-  }
-  .align-right p {
-    margin-left: auto;
+  /* Explizite Ausrichtung hat Vorrang vor der Vorlage. Der Titelbereich nutzt
+     je nach Vorlage Grid oder Flex, bei Bild und Text bleibt die Bildposition separat. */
+  .site-block:is(.align-left, .align-center, .align-right) {
+    & .hero-content,
+    & .ow-copy,
+    & .ow-card,
+    & .ow-row,
+    & .ow-offers,
+    & blockquote {
+      text-align: var(--ow-text);
+    }
+    & .hero-content {
+      align-items: var(--ow-position);
+      justify-items: var(--ow-position);
+    }
+    & .hero.profile > .hero-photo,
+    & .hero.top .hero-actions {
+      align-self: var(--ow-position);
+    }
+    & .hero.top .hero-content {
+      display: flex;
+    }
+    & .hero .avatar {
+      margin-inline: 0;
+    }
+    & .hero-actions,
+    & .hero-content > .cp-channels,
+    & a.ow-row {
+      justify-content: var(--ow-position);
+    }
+    & .ow-copy > :is(p, blockquote),
+    & details > p {
+      margin-inline: var(--ow-margins);
+    }
+    & .ow-entries > .ow-row:has(time) {
+      align-items: var(--ow-position);
+    }
   }
   .website .feature.image-left > img {
     order: -1;
@@ -1131,37 +1186,76 @@
   .site-block .feature .hero-actions {
     margin-top: 12px;
   }
-  .site-block.align-center .hero-actions {
-    justify-content: center;
-  }
-  .site-block.align-right .hero-actions {
-    justify-content: flex-end;
-  }
   .head-center .word {
     max-width: 100%;
   }
   @container (min-width:850px) {
-    .website[data-template='split'] .ow-blocks:has(> .site-block:first-child .hero.split) {
-      display: grid;
-      grid-template-columns: 38% minmax(0, 1fr);
-      align-items: start;
+    /* Vor dem Titelbereich können Sprungziele für alte Links liegen. */
+    .website[data-template='split']:has(.ow-blocks > .site-block:first-of-type > .hero.split) {
+      --split-head: 0px;
+      --split-viewport: 100dvh;
+      --split-top: 0px;
+      --split-room: calc(var(--split-viewport) - var(--split-head));
+      &.stickyhead {
+        --split-top: var(--split-head);
+      }
+      /* Bild und Fusszeile teilen sich denselben Scrollbereich, auch bei langen Linklisten. */
+      & > .ow-body {
+        display: flex;
+        flex-direction: column;
+        min-height: var(--split-room);
+      }
+      & .ow-blocks {
+        display: contents;
+      }
+      & .ow-foot {
+        margin-block-start: auto;
+      }
+      & .ow-blocks > *,
+      & .ow-foot {
+        width: auto;
+        margin-inline-start: 38%;
+      }
+      /* Die linke Spalte belegt rechts keinen Platz in der Höhe. So bleibt sie
+         auch neben der Fusszeile stehen, unabhängig von der Zahl der Abschnitte. */
+      & .ow-blocks > .site-block:first-of-type {
+        order: -1;
+        position: sticky;
+        top: var(--split-top);
+        width: 38%;
+        height: calc(var(--split-viewport) - var(--split-top));
+        margin-inline-start: 0;
+        margin-block: calc(var(--split-top) - var(--split-head)) calc(-1 * var(--split-room));
+        & > .edit-chip {
+          top: calc(7px + var(--split-head) - var(--split-top));
+        }
+        & > .hero.split {
+          height: 100%;
+          min-height: 0;
+          border-bottom: 0;
+        }
+        & .hero-content {
+          max-height: var(--split-room);
+          overflow: auto;
+          scrollbar-width: thin;
+        }
+      }
       /* In der rechten Spalte teilen sich Überschrift und Navigation nur 62 % der Seite. */
       & .feature .ow-copy:has(.ow-slider-controls) h2 {
         font-size: clamp(27px, 3.6cqi, 58px);
       }
-      & > .site-block:first-child {
-        grid-column: 1;
-        grid-row: 1 / span 64;
-        position: sticky;
-        top: 0;
-      }
-    }
-    .website[data-template='split'] .hero.split {
-      min-height: 75vh;
     }
     .website[data-template='split'] .hero.split h1 {
       font-size: 4.5cqi;
     }
+  }
+}
+@container (min-width:850px) {
+  .cp-public
+    > .ov-page:has(.website[data-template='split'] .ow-blocks > .site-block:first-of-type > .hero.split)
+    + footer {
+    --ow-gutter: clamp(14px, var(--ow-inset, 5cqi), 140px);
+    margin-inline: calc(38% + var(--ow-gutter)) var(--ow-gutter);
   }
 }
 .ov-page .article.reading-narrow {

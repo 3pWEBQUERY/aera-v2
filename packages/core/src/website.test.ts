@@ -25,6 +25,53 @@ it('liest bisherige Websites ohne neue Layoutvorgaben', () => {
   expect(managedAreas(site)).toEqual([]);
 });
 
+it('prüft die individuellen Titel, Kanäle, Navigation und Fusszeile', () => {
+  const hero: Block = {
+    id: 'start',
+    kind: 'hero',
+    title: 'Willkommen',
+    visible: true,
+    arrange: 'split',
+    titleSize: 64,
+    titleColor: '#ffdd33',
+    channels: 'text',
+    channelSize: 30,
+    hiddenNetworks: ['twitch', 'instagram'],
+  };
+  const custom = (values = {}) => ({
+    ...site,
+    type: 'split',
+    menuStyle: 'compact',
+    menuDirection: 'horizontal',
+    footerTitle: 'Atelier',
+    footerTitleSize: 20,
+    footerTitleColor: '#222222',
+    footerTextSize: 15,
+    footerAlign: 'center',
+    footerPad: 0,
+    footerDivider: false,
+    footerBackground: '#ffffff',
+    footerColor: '#444444',
+    pages: [{ ...site.pages[0]!, blocks: [{ ...hero, ...values }, posts] }],
+  });
+  expect(website.parse(custom())).toStrictEqual(custom());
+  for (const invalid of [
+    { titleSize: 141 },
+    { titleColor: 'red' },
+    { channelSize: 15 },
+    { hiddenNetworks: ['unknown'] },
+    { channels: 'side' },
+  ])
+    expect(website.safeParse(custom(invalid)).success).toBe(false);
+  for (const invalid of [
+    { menuDirection: 'row' },
+    { footerTitleSize: 81 },
+    { footerColor: 'black' },
+    { footerPad: -1 },
+  ])
+    expect(website.safeParse({ ...custom(), ...invalid }).success).toBe(false);
+});
+
 it('speichert Wunschlisten und Vereinshefte unabhängig und prüft die Gestaltung', () => {
   const img = '183864eb-b4f6-4f39-a97e-ad4ae8d63c4b';
   const book: Block = {

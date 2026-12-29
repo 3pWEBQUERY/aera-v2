@@ -59,6 +59,7 @@ export async function pageTexts(db: DbLike, creator: creators) {
     const site = live.data;
     add(
       'home',
+      site.footerTitle ?? null,
       site.footerText ?? null,
       ...[...site.nav, ...site.foot].filter((l) => !l.hidden).map((l) => l.label),
     );

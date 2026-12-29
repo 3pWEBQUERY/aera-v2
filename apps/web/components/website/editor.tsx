@@ -26,9 +26,9 @@ import { Icon, type IconName } from '../icons';
 import { Shell } from '../studio/shell';
 import { NOWHERE } from '../studio/preview';
 import { Site, offerCards } from '../site';
-import { Blocks, WebsiteFrame, hrefFor, inEditor } from './view';
+import { Blocks, WebsiteFrame, channelHero, hrefFor, inEditor } from './view';
 import { DestinationPreview } from './destination-preview';
-import { applyPreset, fromProfile, newBlock, uid, presets } from './presets';
+import { applyPreset, fromProfile, newBlock, uid, presets, withEditableAreas } from './presets';
 import { Choice, Tool, DestinationDialog, Library, type Picker, type Images } from './fields';
 import { BlockInspector, StyleInspector } from './inspector';
 import { Templates, StructurePanel, LinkPanel, Pages } from './panels';
@@ -67,9 +67,20 @@ export function WebsiteEditor({
   const messages = useMessages(),
     locale = useLocale();
   const { creator } = data;
-  const [profile] = useState(() => fromProfile(data, initial));
-  const [state, setState] = useState(initial);
-  const [site, setSite] = useState(initial.draft ?? initial.live ?? profile);
+  const areas = {
+    football: !!football?.length,
+    wishlist: !!(
+      original.wishlist?.enabled &&
+      (original.wishlist.items.length || original.wishlist.suggestions)
+    ),
+  };
+  const [profile] = useState(() => withEditableAreas(fromProfile(data, initial), areas));
+  const [state, setState] = useState(() => ({
+    ...initial,
+    draft: initial.draft && withEditableAreas(initial.draft, areas),
+    live: initial.live && withEditableAreas(initial.live, areas),
+  }));
+  const [site, setSite] = useState(state.draft ?? state.live ?? profile);
   const [before, undo] = useState<Website[]>([]),
     [after, redo] = useState<Website[]>([]);
   const [tab, setTab] = useState('Links');
@@ -120,6 +131,7 @@ export function WebsiteEditor({
   };
   const managed = managedAreas(display.site);
   const hasExtras = Boolean(
+    (!channelHero(display.site) && (original.channels.length || original.theme.social_links.length)) ||
     (original.wishlist && !managed.includes('wishlist')) ||
     original.recommendations.length ||
     original.funding_goal ||
@@ -172,6 +184,12 @@ export function WebsiteEditor({
     const next = { ...site, ...v };
     if (v.pages && managed.length) next.managedAreas = managed;
     edit(next);
+    if (!v.pages && (v.foot || Object.keys(v).some((key) => key.startsWith('footer')))) {
+      requestAnimationFrame(() => {
+        const view = viewport.current;
+        if (view?.querySelector('.ow-foot')) view.scrollTop = view.scrollHeight;
+      });
+    }
     const changed = v.hubs && layoutSections.find((key) => v.hubs?.[key] !== site.hubs?.[key]);
     if (changed) {
       if (state.targets.some((d) => d.key === 'hub:' + changed)) {
@@ -250,7 +268,7 @@ export function WebsiteEditor({
     switchTab('Aufbau');
   };
   const load = (doc: Website) => {
-    edit(doc);
+    edit(withEditableAreas(doc, areas));
     select('home');
     show(undefined);
     setTools(false);
@@ -557,6 +575,17 @@ export function WebsiteEditor({
                       <BlockInspector
                         key={block.id}
                         b={block}
+                        style={site.style}
+                        networks={
+                          channelHero(site) === block
+                            ? [
+                                ...new Set([
+                                  ...original.channels.map((c) => c.platform),
+                                  ...original.theme.social_links.map((p) => p.network),
+                                ]),
+                              ]
+                            : undefined
+                        }
                         offers={offers}
                         football={football}
                         wishCount={counts.wishlist}

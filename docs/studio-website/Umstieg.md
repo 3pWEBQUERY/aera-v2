@@ -27,6 +27,16 @@ Bei gleichzeitiger Bearbeitung schützt eine Revisionsnummer vor Überschreiben.
 - **Seiten** verwaltet die Startseite und bis zu 31 Unterseiten. Beim Ändern einer Adresse speichert Ovateo die bisherige Adresse als Weiterleitung.
 - **Links** verbindet die Website mit Ovateo und externen Zielen. Beim Auge öffnet sich die Ansicht. Das Plus fügt den Bereich an der ausgewählten Stelle ein.
 
+### Geteilte Ansicht, Titel, Menü und Fusszeile
+
+Bei **Geteilt** bleibt das Titelbild links bis zum Seitenende stehen, wenn der Titelbereich mit der Anordnung „Geteilt“ an erster Stelle steht und die Website mindestens 850 Pixel breit ist. In schmaleren Ansichten steht das Bild über dem Inhalt. Im Studio zählt die Breite der Vorschau.
+
+Unter **Aufbau → Titelbereich → Kanäle** lassen sich die öffentlichen Kanäle und Profile unter dem Titel, dem Text oder den Buttons anzeigen. Die Symbolgrösse ist einstellbar. Einzelne Netzwerke oder die ganze Gruppe können ausgeblendet werden. Bei mehreren Titelbereichen zeigt nur der erste sichtbare Titelbereich der geteilten Startseite die Kanäle.
+
+- **Aufbau → Abschnitt → Titel gestalten** ändert Grösse und Farbe nur für diese Überschrift. Ohne eigene Einstellung gilt die Gestaltung der Vorlage.
+- **Stil → Navigation → Menü → Kompakt** bietet eine vertikale oder horizontale Anordnung. Horizontale Menüs umbrechen bei wenig Platz. Bisherige Kompaktmenüs bleiben vertikal.
+- **Stil → Fusszeile** bietet einen eigenen Titel, Text, Schriftgrössen, Farben, Ausrichtung, Innenabstand und eine Trennlinie. Unter **Links → Fuss** lassen sich zusätzlich die Links bearbeiten. Die Ovateo-Leiste mit Sprachauswahl und rechtlichen Links bleibt erhalten.
+
 ### Logo und Farbe
 
 Unter **Stil → Logo** lässt sich eine SVG-, PNG-, JPG- oder WebP-Datei auswählen. Für SVGs erzeugt der Browser eine transparente Bilddatei mit bis zu 1600 Pixeln an der längsten Seite. Das SVG selbst bleibt auf dem Gerät.
@@ -50,7 +60,7 @@ Unter **Stil → Beitragsseiten → Übersicht** lässt sich die separate Beitra
 
 Unter **Stil → Bereichsseiten** stellst du die Übersichten für Mitgliedschaft, Shop, Kurse, Forum und Chat ein. Die Einstellung fürs Forum gilt auch für Themenlisten. Chatnachrichten und Kommentarverläufe behalten ihre Reihenfolge. Für Empfehlungen, Serien und Live-Kanäle gelten die Layouts direkt auf der Startseite.
 
-Wunschliste und Vereinshefte erscheinen wie bisher automatisch auf der Startseite, bis du den jeweiligen Abschnitt unter **Aufbau** einfügst. Dabei übernimmt der Abschnitt das bisherige Layout. Ab dann bestimmst du dort die Position und Sichtbarkeit. Wenn du den Abschnitt löschst, bleiben deine Inhalte im Studio erhalten. Du kannst den Abschnitt jederzeit wieder hinzufügen.
+Wunschliste und Vereinshefte, die bisher automatisch auf der Startseite erschienen, stehen beim Öffnen des Editors direkt unter **Aufbau**. Öffne den Abschnitt in der Liste oder klicke in der Vorschau auf **Bearbeiten**. Das bisherige Raster oder der Slider wird übernommen. Deine öffentliche Seite bleibt bis zur Veröffentlichung unverändert. Ausgeblendete, verschobene oder gelöschte Abschnitte werden nicht erneut hinzugefügt. Beim Löschen eines Abschnitts bleiben deine Wünsche und Vereinshefte im Studio erhalten.
 
 - **Wunschliste** zeigt deine öffentlichen Wünsche. Wähle unter **Darstellung** den Slider, lege die Anzahl der Einträge und der gleichzeitig sichtbaren Karten fest und stelle bei Bedarf Navigation und automatischen Wechsel ein.
 - **Vereinsheft** zeigt alle veröffentlichten Hefte oder ein einzelnes Heft. Solange kein Heft verfügbar ist, siehst du beim Bearbeiten eine Beispielkarte. Unter **Vereinsheft gestalten** wählst du Kartenstil, Bildformat, Buttontext und ein Hintergrundbild mit Bildausschnitt und Farbüberlagerung. Du kannst die Beschreibung ein- und ausblenden. Unter **Gestaltung → Fläche → Eigene Farben** legst du Hintergrund und Schriftfarbe fest.

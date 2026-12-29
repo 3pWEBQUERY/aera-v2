@@ -1,5 +1,5 @@
 import type { Block, Destination, EditorState, Kind, SiteLink, Website, WebPage } from '@aera/core/website';
-import { anchor, sectionKey } from '@aera/core/website';
+import { anchor, managedAreas, sectionKey, website } from '@aera/core/website';
 import { textOn } from '@aera/core/theme';
 import type { AreaData } from '@/lib/area';
 
@@ -211,6 +211,36 @@ export function newBlock(kind: Kind, data: AreaData, targets: Destination[], id:
       return base;
   }
 }
+
+/** Frühere Websites zeigen diese Bereiche ausserhalb des Aufbaus. Im Editor werden sie
+ * zu normalen Abschnitten. Erst Speichern oder Veröffentlichen übernimmt die Kopie. */
+export function withEditableAreas(
+  site: Website,
+  available: { football: boolean; wishlist: boolean },
+): Website {
+  const managed = managedAreas(site);
+  let result = site;
+  for (const kind of ['football', 'wishlist'] as const) {
+    if (!available[kind] || managed.includes(kind)) continue;
+    const [home, ...rest] = result.pages;
+    if (!home) break;
+    const base = 'auto-' + kind;
+    let id = base;
+    for (let n = 2; home.blocks.some((b) => b.id === id); n++) id = base + '-' + n;
+    const block: Block = {
+      id,
+      kind,
+      title: kind === 'football' ? 'Vereinshefte' : kinds.wishlist,
+      visible: true,
+      ...site.hubs?.[kind],
+    };
+    const next = { ...result, pages: [{ ...home, blocks: [...home.blocks, block] }, ...rest] };
+    // Bei ausgeschöpften Dokumentgrenzen bleibt die bisherige Ausgabe verfügbar.
+    if (website.safeParse(next).success) result = next;
+  }
+  return result;
+}
+
 // Das bisherige Profil bleibt eine eigenständige Seite. Die Übernahme erzeugt nur einen bearbeitbaren Ausgangspunkt.
 export function fromProfile(data: AreaData, state: EditorState): Website {
   const { creator: c, theme: t, page } = data;
@@ -278,7 +308,15 @@ export function applyPreset(
 ): Website {
   const [home, ...rest] = site.pages;
   if (!home) return site;
-  if (type === 'empty') return { ...site, type, pages: [{ ...home, blocks: [] }], nav: [], foot: [] };
+  if (type === 'empty')
+    return {
+      ...site,
+      type,
+      managedAreas: managedAreas(site),
+      pages: [{ ...home, blocks: [] }],
+      nav: [],
+      foot: [],
+    };
   const preset = presets[type];
   const remaining = [...home.blocks];
   const blocks: Block[] = [];

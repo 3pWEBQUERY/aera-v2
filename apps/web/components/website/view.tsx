@@ -15,8 +15,11 @@ import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { mediaPath } from '@/lib/images';
 import type { PublicPage } from '@/lib/types';
 import type { Book } from '@aera/core/fm';
+import { ChannelLinks } from '../live-now';
 import { PublicWishlist } from '../wishlist/public';
 import { FootballBooks } from './football';
+import { WebsiteFooter } from './footer';
+import { CompactMenu, WebsiteHeader } from './header';
 import { ContentList, WebsiteOffersList, type WebsiteOffers } from './content';
 import { SliderHeading, SliderSection } from './slider';
 
@@ -64,8 +67,6 @@ export function previewLink(key: string, navigate?: (key: string) => void) {
     onClick: (e: MouseEvent<HTMLAnchorElement>) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      const menu = e.currentTarget.closest('details');
-      if (menu) menu.open = false;
       navigate(key);
     },
   };
@@ -115,9 +116,11 @@ export function WebsiteLogo({ id, color, thumbnail }: { id: string; color?: stri
 export function WebsiteFrame({
   children,
   account,
+  publicMain = false,
   ...settings
-}: Settings & { children: ReactNode; account?: ReactNode }) {
+}: Settings & { children: ReactNode; account?: ReactNode; publicMain?: boolean }) {
   const { site } = settings;
+  const Body = publicMain ? 'main' : 'div';
   const a = linksFor(settings);
   const links = (list: SiteLink[]) =>
     list
@@ -137,7 +140,7 @@ export function WebsiteFrame({
           'btn-' + site.style.buttons,
         ].join(' ')}
       >
-        <header className="ow-head">
+        <WebsiteHeader split={site.type === 'split'}>
           {a(
             'page:home',
             <>
@@ -151,24 +154,27 @@ export function WebsiteFrame({
               <nav className="ow-nav" aria-label="Website">
                 {nav}
               </nav>
-              <details className="ow-menu">
-                <summary>Menü</summary>
-                <nav aria-label="Website">{nav}</nav>
-              </details>
+              <CompactMenu direction={site.menuStyle === 'compact' ? site.menuDirection : undefined}>
+                {nav}
+              </CompactMenu>
             </>
           )}
           {account}
-        </header>
-        {children}
-        {(site.footerText || foot.length > 0) && (
-          <div className="ow-foot">
-            <span>{site.footerText}</span>
-            {foot.length > 0 && <nav aria-label="Weitere Links">{foot}</nav>}
-          </div>
-        )}
+        </WebsiteHeader>
+        <Body className="ow-body" id={publicMain ? 'inhalt' : undefined}>
+          {children}
+          <WebsiteFooter site={site} links={foot} />
+        </Body>
       </div>
     </div>
   );
+}
+
+/** Auch bei mehreren Titelbereichen erscheinen die Profile auf der Startseite nur einmal. */
+export function channelHero(site: Website) {
+  return site.type === 'split'
+    ? site.pages[0]?.blocks.find((b) => b.visible && b.kind === 'hero')
+    : undefined;
 }
 
 export function Blocks({
@@ -192,6 +198,7 @@ export function Blocks({
   const { targets } = settings;
   const a = linksFor(settings);
   const wishlist = source?.wishlist;
+  const channelBlock = channelHero(settings.site);
   const pageUrl = (slug: string) =>
     (source?.url || settings.home).replace(/\/$/, '') + (slug ? '/' + slug : '');
   const firstList = page.blocks.find((b) => b.visible && b.kind === 'wishlist');
@@ -251,6 +258,23 @@ export function Blocks({
                 : null;
           if (empty && !edit) return null;
           const hero = b.kind === 'hero';
+          const titleStyle: CSSProperties = {
+            color: b.titleColor,
+            ...(b.titleSize && {
+              fontSize: `min(${b.titleSize}px, max(48px, 14cqi))`,
+              zoom: 1,
+            }),
+          };
+          const channels = page.id === 'home' &&
+            b.id === channelBlock?.id &&
+            source &&
+            b.channels !== 'hidden' && (
+              <ChannelLinks
+                channels={source.channels.filter((c) => !b.hiddenNetworks?.includes(c.platform))}
+                profiles={source.theme.social_links.filter((p) => !b.hiddenNetworks?.includes(p.network))}
+                size={b.channelSize}
+              />
+            );
           const data = b.kind === 'club' ? [] : entriesFor(b, targets);
           const inlineList = b.kind === 'links' || b.kind === 'events' || b.kind === 'faq';
           const renderCards = (children: ReactNode[]) => {
@@ -312,7 +336,7 @@ export function Blocks({
                 hero ? '' : 'ow-section',
                 'tone-' + b.tone,
                 'align-' + b.align,
-                edit ? 'editable' : '',
+                edit ? 'ow-editable' : '',
                 b.id === selected ? 'selected' : '',
               ].join(' ')}
               {...(edit && {
@@ -341,9 +365,12 @@ export function Blocks({
                   <div className="hero-content">
                     {b.avatar && <img className="avatar" src={mediaPath(b.avatar)} alt="" />}
                     {b.kicker && <div className="eyebrow">{b.kicker}</div>}
-                    <h1>{b.title}</h1>
+                    <h1 style={titleStyle}>{b.title}</h1>
+                    {b.channels === 'title' && channels}
                     {b.text && <p>{b.text}</p>}
+                    {b.channels === 'text' && channels}
                     {actions}
+                    {(!b.channels || b.channels === 'actions') && channels}
                   </div>
                 </div>
               ) : (
@@ -355,13 +382,13 @@ export function Blocks({
                     {b.kind === 'quote' ? (
                       <blockquote>
                         {b.text}
-                        {b.title && <cite>{b.title}</cite>}
+                        {b.title && <cite style={titleStyle}>{b.title}</cite>}
                       </blockquote>
                     ) : (
                       <>
                         {b.title && (
                           <SliderHeading>
-                            <h2>{b.title}</h2>
+                            <h2 style={titleStyle}>{b.title}</h2>
                           </SliderHeading>
                         )}
                         {b.text && <p>{b.text}</p>}

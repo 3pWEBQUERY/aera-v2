@@ -14,6 +14,7 @@ import { useArea } from '../area/area';
 import { Icon, type IconName } from '../icons';
 import { link, kinds, newBlock, presets, slugify, styles, uid } from './presets';
 import { Choice, Field, ListLinks, Move, Panel, Tool, type Picker } from './fields';
+import { FooterInspector } from './footer-inspector';
 
 export function Templates({
   site,
@@ -340,7 +341,8 @@ export function LinkPanel({
         </>
       ) : (
         <>
-          <h3>{group === 'nav' ? 'Hauptmenü' : 'Fusszeile'}</h3>
+          {group === 'foot' && <FooterInspector site={site} update={update} open />}
+          <h3>{group === 'nav' ? 'Hauptmenü' : 'Links in der Fusszeile'}</h3>
           {group === 'nav' ? (
             <ListLinks picker={picker} list={site.nav} on={(nav) => update({ nav })} />
           ) : (

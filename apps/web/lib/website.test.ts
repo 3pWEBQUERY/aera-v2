@@ -12,14 +12,16 @@ import {
   type EditorState,
   type Destination,
 } from '@aera/core/website';
-import { applyPreset, fromProfile } from '../components/website/presets';
+import { applyPreset, fromProfile, withEditableAreas } from '../components/website/presets';
 import { offerItems } from '../components/website/content';
-import { Blocks, WebsiteFrame } from '../components/website/view';
+import { Blocks, WebsiteFrame, channelHero } from '../components/website/view';
 import type { AreaData } from './area';
 import type { PublicPage } from './types';
 
 vi.mock('@/lib/images', () => ({ mediaPath: (id: string) => '/v1/images/' + id + '/display' }));
-vi.mock('../components/i18n', () => ({ useMessages: () => ({}) }));
+vi.mock('../components/i18n', () => ({
+  useMessages: () => ({ liveNow: { channels: 'Kanäle', on: (platform: string) => platform } }),
+}));
 vi.mock('../components/wishlist/public', () => ({
   PublicWishlist: ({ url, anchorPrefix }: { url: string; anchorPrefix: string }) =>
     url + '#' + anchorPrefix + 'wunsch-test',
@@ -92,6 +94,60 @@ it('übernimmt eine Kopie des bisherigen Profils und rendert alle 16 Designs mit
     expect(original).toEqual(before);
   }
 });
+it('übernimmt automatische Bereiche einmalig mit ihrem bisherigen Layout und erhält vorhandene Abschnitte', () => {
+  const original = fromProfile(data, state);
+  const available = { football: true, wishlist: true };
+  original.hubs = {
+    wishlist: { view: 'slider', cols: 2, sliderNav: 'title', autoplaySeconds: 5 },
+    football: { view: 'list' },
+  };
+  original.pages[0]!.blocks.push({ id: 'auto-wishlist', kind: 'text', visible: true, title: 'Intro' });
+  const before = structuredClone(original);
+  const site = withEditableAreas(original, available);
+  expect(original).toEqual(before);
+  const home = site.pages[0]!;
+  expect(home.blocks.slice(-2)).toMatchObject([
+    { kind: 'football', visible: true, ...original.hubs.football },
+    { kind: 'wishlist', visible: true, ...original.hubs.wishlist },
+  ]);
+  expect(website.safeParse(site).success).toBe(true);
+  expect(withEditableAreas(site, available)).toBe(site);
+  const empty = applyPreset(site, 'empty', data, state);
+  expect(withEditableAreas(empty, available).pages[0]!.blocks).toEqual([]);
+  const team = { id: 'club', slug: 'team', name: 'Team', blocks: [] };
+  const moved = moveBlock({ ...site, pages: [home, team] }, home, home.blocks.at(-1)!, team);
+  moved.pages[0]!.blocks.find((b) => b.kind === 'football')!.visible = false;
+  expect(withEditableAreas(moved, available)).toBe(moved);
+});
+
+it('zeigt ausgewählte Profile nur einmal im sichtbaren Titelbereich der geteilten Startseite', () => {
+  const original = fromProfile(data, state);
+  const site = applyPreset(original, 'split', data, state);
+  const page = site.pages[0]!;
+  const hero = page.blocks[0]!;
+  expect(channelHero(original)).toBeUndefined();
+  const source = {
+    channels: [{ platform: 'youtube', url: 'https://www.youtube.com/@atelier', channel: 'Atelier' }],
+    theme: { social_links: [{ network: 'instagram', url: 'https://www.instagram.com/atelier' }] },
+  } as unknown as PublicPage;
+  const render = () =>
+    renderToStaticMarkup(
+      createElement(Blocks, { site, page, home: 'https://atelier.example', targets: state.targets, source }),
+    );
+  page.blocks.push({ ...hero, id: 'zweiter' });
+  hero.hiddenNetworks = ['instagram'];
+  expect(render().match(/class="cp-channels"/g)).toHaveLength(1);
+  expect(render()).toContain('youtube.com/@atelier');
+  expect(render()).not.toContain('instagram.com/atelier');
+  hero.channels = 'hidden';
+  expect(render()).not.toContain('cp-channels');
+  hero.visible = false;
+  expect(channelHero(site)?.id).toBe('zweiter');
+  expect(render()).toContain('instagram.com/atelier');
+  page.blocks = [];
+  expect(channelHero(site)).toBeUndefined();
+});
+
 it('übernimmt die Farbe eines klassischen SVG-Logos nur mit dem zugehörigen Bild', () => {
   const theme = {
     ...data.theme,

@@ -289,6 +289,7 @@ export function project(site: Website, targets: Destination[], level: number, t:
   return {
     ...site,
     ...(managed.length && { managedAreas: managed }),
+    footerTitle: site.footerTitle ? t(site.footerTitle) : undefined,
     footerText: site.footerText ? t(site.footerText) : undefined,
     nav: links(site.nav),
     foot: links(site.foot),

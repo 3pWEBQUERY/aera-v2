@@ -18,7 +18,7 @@
   border-radius: var(--round);
   background: var(--paper);
   color: var(--ink);
-  text-align: start;
+  text-align: var(--ow-text, start);
   overflow-wrap: anywhere;
 }
 .cover {
@@ -46,7 +46,7 @@
 .copy {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: var(--ow-position, flex-start);
   flex: 1;
   min-width: 0;
   gap: 0.65em;

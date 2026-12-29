@@ -897,6 +897,12 @@ test('veröffentlicht die Wunschliste als Slider und ein individuell gestaltetes
   const add = async (name: string) => {
     if (await button('Werkzeuge').isVisible()) await button('Werkzeuge').click();
     await page.locator('.we-tabs').getByRole('button', { name: 'Aufbau' }).click();
+    // Bereits vorhandene Inhalte sind sofort bearbeitbar. Hier auch das manuelle Wiedereinfügen prüfen.
+    await page
+      .locator('.we-section')
+      .filter({ hasText: name })
+      .getByRole('button', { name: 'Entfernen' })
+      .click();
     await page.locator('.we-add').getByRole('button', { name, exact: true }).click();
   };
   await add('Wunschliste');

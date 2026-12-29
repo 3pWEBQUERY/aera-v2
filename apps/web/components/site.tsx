@@ -1,4 +1,4 @@
-import { Blocks, WebsiteFrame, previewLink } from './website/view';
+import { Blocks, WebsiteFrame, channelHero, previewLink } from './website/view';
 import { managedAreas, type ContentLayout } from '@aera/core/website';
 import { ContentList, WebsiteOffersList } from './website/content';
 import { SliderSection } from './website/slider';
@@ -508,14 +508,17 @@ export function SiteFrame({
       <div {...look} className={look.className + ' cp-public'}>
         <WebsiteFrame
           {...page.website}
+          publicMain
           home={links.home}
           message={links.message}
           account={<MemberLinks creator={page.creator} t={t} links={links} signedIn={signedIn} path={path} />}
         >
-          <main id="inhalt">{children}</main>
+          {children}
         </WebsiteFrame>
         {footer ?? (
-          <footer>
+          <footer
+            style={{ '--ow-inset': (page.website.site.style.inset ?? 5) + 'cqi' } as React.CSSProperties}
+          >
             <Foot page={page} t={t} links={links} path={path} />
           </footer>
         )}
@@ -1116,22 +1119,22 @@ export function Site({
             </section>
           ))}
         {!extrasOnly && (
-          <>
-            <div className="cp-act">
-              <Follow page={page} {...shared} />
-              {page.messages_enabled && links.message && (
-                <a className="bbtn line" href={links.message}>
-                  {t.page.message}
-                </a>
-              )}
-              {page.fan_referrals_enabled && creator.following && links.platform && (
-                <a className="bbtn line" href={links.platform + '/empfehlen'}>
-                  {t.siteGrowth.invite}
-                </a>
-              )}
-            </div>
-            <ChannelLinks channels={page.channels} profiles={page.theme.social_links} />
-          </>
+          <div className="cp-act">
+            <Follow page={page} {...shared} />
+            {page.messages_enabled && links.message && (
+              <a className="bbtn line" href={links.message}>
+                {t.page.message}
+              </a>
+            )}
+            {page.fan_referrals_enabled && creator.following && links.platform && (
+              <a className="bbtn line" href={links.platform + '/empfehlen'}>
+                {t.siteGrowth.invite}
+              </a>
+            )}
+          </div>
+        )}
+        {!channelHero(design.site) && (
+          <ChannelLinks channels={page.channels} profiles={page.theme.social_links} />
         )}
       </div>
     </div>

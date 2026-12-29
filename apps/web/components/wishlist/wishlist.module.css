@@ -43,7 +43,7 @@
 }
 :global(.site-block) .public .cards {
   margin-top: 0;
-  text-align: start;
+  text-align: var(--ow-text, start);
 }
 :global(.site-block) .external {
   text-decoration: underline;

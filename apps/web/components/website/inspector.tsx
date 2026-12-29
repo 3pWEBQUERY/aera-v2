@@ -6,7 +6,9 @@ import {
   type Website,
 } from '@aera/core/website';
 import { offerItems, type WebsiteOffers } from './content';
-import { contrast } from '@aera/core/theme';
+import { FooterInspector } from './footer-inspector';
+import { NETWORKS } from '@aera/core/link-page';
+import { contrast, textOn } from '@aera/core/theme';
 import { mediaPath } from '@/lib/images';
 import { fonts, kinds, palette, styles } from './presets';
 import {
@@ -132,6 +134,8 @@ function Columns({
 }
 export function BlockInspector({
   b,
+  style,
+  networks,
   offers,
   football = [],
   wishCount,
@@ -143,6 +147,8 @@ export function BlockInspector({
   remove,
 }: {
   b: Block;
+  style: Website['style'];
+  networks?: Block['hiddenNetworks'];
   offers: WebsiteOffers;
   football?: import('@aera/core/fm').Book[];
   wishCount: number;
@@ -152,6 +158,16 @@ export function BlockInspector({
   remove: () => void;
 } & WithTools) {
   const hero = b.kind === 'hero';
+  const titleColor =
+    hero && (b.arrange === 'split' || b.arrange === 'cinema')
+      ? '#ffffff'
+      : b.tone === 'custom' && b.foreground
+        ? b.foreground
+        : b.tone === 'flip'
+          ? style.bg
+          : b.tone === 'accent'
+            ? textOn(style.color)
+            : style.ink;
   const items = b.entries ?? [];
   const gallery = b.gallery ?? [];
   const prefix = feeds[b.kind];
@@ -344,6 +360,36 @@ export function BlockInspector({
         value={b.title}
         on={(title) => update({ title })}
       />
+      <Panel title={b.kind === 'quote' ? 'Quelle gestalten' : 'Titel gestalten'}>
+        <Toggle
+          label="Eigene Titelgrösse"
+          value={b.titleSize !== undefined}
+          on={(custom) =>
+            update({ titleSize: custom ? (hero ? 56 : b.kind === 'quote' ? 14 : 36) : undefined })
+          }
+        />
+        {b.titleSize !== undefined && (
+          <>
+            <Range
+              label="Titelgrösse in px"
+              n={b.titleSize}
+              min={12}
+              max={140}
+              on={(titleSize) => update({ titleSize })}
+            />
+            <small>Sehr grosse Titel werden auf schmalen Bildschirmen verkleinert.</small>
+          </>
+        )}
+        <Field
+          label="Titelfarbe"
+          type="color"
+          value={b.titleColor ?? titleColor}
+          on={(titleColor) => update({ titleColor })}
+        />
+        {b.titleColor && (
+          <button onClick={() => update({ titleColor: undefined })}>Titelfarbe der Vorlage verwenden</button>
+        )}
+      </Panel>
       <Field
         label={b.kind === 'quote' ? 'Zitat' : 'Text'}
         value={b.text}
@@ -351,6 +397,56 @@ export function BlockInspector({
         max={16000}
         on={(text) => update({ text })}
       />
+      {networks && (
+        <Panel title="Kanäle" open>
+          <Choice
+            label="Position im Titelbereich"
+            value={b.channels ?? 'actions'}
+            options={{
+              title: 'Unter dem Titel',
+              text: 'Unter dem Text',
+              actions: 'Unter den Buttons',
+              hidden: 'Ausblenden',
+            }}
+            on={(channels) => update({ channels })}
+          />
+          {b.channels !== 'hidden' && (
+            <>
+              <Range
+                label="Symbolgrösse in px"
+                n={b.channelSize ?? 23}
+                min={16}
+                max={40}
+                on={(channelSize) => update({ channelSize })}
+              />
+              {networks.map((name) => (
+                <Toggle
+                  key={name}
+                  label={NETWORKS[name].name}
+                  value={!b.hiddenNetworks?.includes(name)}
+                  on={(visible) =>
+                    update({
+                      hiddenNetworks: visible
+                        ? b.hiddenNetworks?.filter((network) => network !== name)
+                        : [...(b.hiddenNetworks ?? []), name],
+                    })
+                  }
+                />
+              ))}
+            </>
+          )}
+          {!networks.length && <small>Es sind noch keine öffentlichen Kanäle oder Profile verknüpft.</small>}
+          <small>
+            <a href="/studio/kanaele" target="_blank" rel="noopener noreferrer">
+              Kanäle verwalten ↗
+            </a>
+            {' · '}
+            <a href="/studio/design#netzwerke" target="_blank" rel="noopener noreferrer">
+              Profile verwalten ↗
+            </a>
+          </small>
+        </Panel>
+      )}
       {b.kind === 'football' && (
         <Panel title="Vereinsheft gestalten" open>
           <Choice
@@ -692,16 +788,24 @@ export function StyleInspector({
           on={(buttons) => style({ buttons })}
         />
       </Panel>
-      <Panel title="Navigation & Fusszeile">
+      <Panel title="Navigation">
         <Choice
           label="Menü"
           value={site.menuStyle ?? 'normal'}
           options={{ normal: 'Horizontal', compact: 'Kompakt', center: 'Zentriert' }}
           on={(menuStyle) => update({ menuStyle })}
         />
+        {site.menuStyle === 'compact' && (
+          <Choice
+            label="Ausrichtung im Kompaktmenü"
+            value={site.menuDirection ?? 'vertical'}
+            options={{ vertical: 'Vertikal', horizontal: 'Horizontal' }}
+            on={(menuDirection) => update({ menuDirection })}
+          />
+        )}
         <Toggle label="Menü oben fixieren" value={!!site.sticky} on={(sticky) => update({ sticky })} />
-        <Field label="Fusszeile" value={site.footerText} on={(footerText) => update({ footerText })} />
       </Panel>
+      <FooterInspector site={site} update={update} />
       <Panel title="Bereichsseiten">
         <small>Die Übersichtsseiten lassen sich unabhängig von den einzelnen Abschnitten gestalten.</small>
         {layoutSections.map((key) => {

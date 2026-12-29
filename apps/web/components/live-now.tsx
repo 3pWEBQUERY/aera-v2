@@ -8,7 +8,15 @@ import { Icon } from './icons';
 import { SocialIcon } from './social-icons';
 
 /** Verknüpfte Kanäle unter dem Namen des Creators, auch wenn gerade nichts läuft. */
-export function ChannelLinks({ channels, profiles }: { channels: PublicChannel[]; profiles: ProfileLink[] }) {
+export function ChannelLinks({
+  channels,
+  profiles,
+  size = 23,
+}: {
+  channels: PublicChannel[];
+  profiles: ProfileLink[];
+  size?: number;
+}) {
   const t = useMessages().liveNow;
   const links = [
     ...channels.map(({ platform, channel, url }) => ({
@@ -24,7 +32,7 @@ export function ChannelLinks({ channels, profiles }: { channels: PublicChannel[]
         {links.map(({ network, url, label }) => (
           <li key={`${network}:${url}:${label}`}>
             <a href={url} target="_blank" rel="noopener noreferrer" aria-label={label} title={label}>
-              <SocialIcon network={network} size={23} unframed />
+              <SocialIcon network={network} size={size} unframed />
             </a>
           </li>
         ))}

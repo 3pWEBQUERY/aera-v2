@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { PLATFORMS } from './channels';
+import { PROFILE_NETWORKS } from './link-page';
 import { webAddress } from './page';
 import { contrast, MIN_CONTRAST } from './theme';
 export const templates = [
@@ -113,6 +115,7 @@ const target = z
         ),
   );
 const link = z.strictObject({ id, label: short, target, hidden: z.boolean().optional() });
+const channelNetworks = [...PLATFORMS, ...PROFILE_NETWORKS] as const;
 const style = z.strictObject({
   bg: color,
   ink: color,
@@ -130,6 +133,8 @@ const block = z.strictObject({
   id,
   kind: z.enum(blockKinds),
   title: short,
+  titleSize: size(12, 140).optional(),
+  titleColor: color.optional(),
   visible: z.boolean(),
   level: size(0, 2).optional(),
   text: z.string().max(16000).optional(),
@@ -143,6 +148,9 @@ const block = z.strictObject({
   bookStyle: z.enum(['cover', 'compact']).optional(),
   bookButton: short.optional(),
   arrange: z.enum(layouts).optional(),
+  channels: z.enum(['title', 'text', 'actions', 'hidden']).optional(),
+  channelSize: size(16, 40).optional(),
+  hiddenNetworks: z.array(z.enum(channelNetworks)).max(channelNetworks.length).optional(),
   button: short.optional(),
   target: target.optional(),
   second: short.optional(),
@@ -186,7 +194,17 @@ export const website = z
     logoColor: color.optional(),
     sticky: z.boolean().optional(),
     menuStyle: z.enum(['normal', 'compact', 'center']).optional(),
+    menuDirection: z.enum(['vertical', 'horizontal']).optional(),
+    footerTitle: short.optional(),
+    footerTitleSize: size(14, 80).optional(),
+    footerTitleColor: color.optional(),
     footerText: short.optional(),
+    footerTextSize: size(12, 32).optional(),
+    footerColor: color.optional(),
+    footerBackground: color.optional(),
+    footerAlign: z.enum(['left', 'center', 'right']).optional(),
+    footerPad: size(0, 100).optional(),
+    footerDivider: z.boolean().optional(),
     hubs: z.partialRecord(z.enum(layoutSections), contentLayout).optional(),
     managedAreas: z.array(z.enum(optionalAreas)).max(optionalAreas.length).optional(),
     article: z

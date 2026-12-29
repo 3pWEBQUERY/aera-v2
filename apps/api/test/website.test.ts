@@ -29,6 +29,20 @@ const doc: Website = {
     },
   ],
 };
+it('übersetzt Titel und Text der Fusszeile und behält die Gestaltung bei', () => {
+  const design = {
+    ...doc,
+    footerTitle: 'Atelier',
+    footerText: 'Montags geöffnet',
+    footerTitleColor: '#123456',
+  };
+  expect(project(design, [], 0, (s) => s.toUpperCase())).toMatchObject({
+    footerTitle: 'ATELIER',
+    footerText: 'MONTAGS GEÖFFNET',
+    footerTitleColor: '#123456',
+  });
+});
+
 it('ersetzt ausgeblendete oder geschützte Bereiche nicht durch automatische Listen', () => {
   const custom: Website = {
     ...doc,
