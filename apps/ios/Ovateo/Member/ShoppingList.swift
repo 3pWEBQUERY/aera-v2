@@ -128,6 +128,22 @@ struct ShoppingListView: View {
                 }
                 if !remaining.isEmpty {
                     Section {
+                        #if os(macOS)
+                        Button("Drucken", systemImage: "printer") {
+                            let info = NSPrintInfo.shared.copy() as? NSPrintInfo ?? .shared
+                            let width = max(100, info.paperSize.width - info.leftMargin - info.rightMargin)
+                            let text = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 100))
+                            text.string = shopping.shareText(excluding: basket)
+                            text.font = .systemFont(ofSize: 13)
+                            text.textColor = .black
+                            text.drawsBackground = false
+                            text.isVerticallyResizable = true
+                            text.sizeToFit()
+                            let operation = NSPrintOperation(view: text, printInfo: info)
+                            operation.showsPrintPanel = true
+                            operation.run()
+                        }
+                        #endif
                         ShareLink(item: shopping.shareText(excluding: basket)) {
                             Label("Offene Zutaten teilen", systemImage: "square.and.arrow.up")
                         }

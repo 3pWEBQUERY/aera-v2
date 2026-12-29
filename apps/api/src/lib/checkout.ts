@@ -14,6 +14,8 @@ import { rulesOf } from '@aera/core/sales-rules';
 import type { creators, DbLike, posts, prices } from '@aera/db';
 import type { Currency, OrderLine } from '@aera/db/purchases';
 import { z } from 'zod';
+import { sponsorBooking } from '@aera/core/market';
+import { bookingTarget } from '@aera/db/requests';
 import type { Env } from '../env';
 import type { Billing, ChargeMethod } from './billing';
 import { bundleInclude, isComplete } from './bundles';
@@ -64,6 +66,7 @@ const item = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('message_unlock'), id: z.uuid() }),
   z.strictObject({
     kind: z.literal('request'),
+    partnership: sponsorBooking.optional(),
     id: z.uuid(),
     /** Je Frage des Angebots eine Antwort. */
     answers: z.record(
@@ -135,6 +138,7 @@ export const checkoutInput = z.strictObject({
   promo_code: promoCode.optional(),
   gift_code_id: z.uuid().optional(),
   tracking_code: z.string().max(60).optional(),
+  offer_test_id: z.uuid().optional(),
   /** Link eines Fans, der den Creator empfohlen hat (W-4). */
   referral_code: z.string().max(40).optional(),
   utm: z
@@ -323,6 +327,7 @@ export async function findPurchase(
       title: offer.title,
       deliveryDays: offer.delivery_days,
       answers: readAnswers(offer.fields, item.answers),
+      partnership: item.partnership,
     } as const;
     return result(
       `${offer.title}, ${creator.name}`,
@@ -561,7 +566,7 @@ const resourceOf = (line: OrderLine) =>
 const alreadyOwned = () => new Problem(409, 'already_owned', 'Das ist schon freigeschaltet');
 
 /** Hat die Person das schon? Trinkgeld und Nachrichten gehen mehrmals. */
-export async function requireNew(db: DbLike, { creator, what }: Purchase, userId: string) {
+export async function requireNew(db: DbLike, { creator, what, currency }: Purchase, userId: string) {
   if (creator.owner_user_id === userId) throw new Problem(409, 'own_page', 'Das ist die eigene Seite');
   if (what.kind === 'tier') {
     const live = await db.subscriptions.count({
@@ -581,6 +586,18 @@ export async function requireNew(db: DbLike, { creator, what }: Purchase, userId
     )
       throw alreadyOwned();
     return;
+  }
+  if (line.kind === 'request' && line.partnership) {
+    const current = await bookingTarget(db, line.partnership, {
+      creator: creator.id,
+      buyer: userId,
+      package: line.typeId,
+      title: line.title,
+      days: line.deliveryDays,
+      amount: line.amount,
+      currency,
+    });
+    if (!current) throw notForSale();
   }
   if (line.kind === 'question') await questionHeld(db, creator, line, userId);
   if (['paid_message', 'request', 'booking', 'group_session', 'question'].includes(line.kind)) {
@@ -637,6 +654,17 @@ export async function openCheckouts(db: DbLike, { creator, what }: Purchase, use
   }
   const { line } = what;
   if (line.kind === 'product' && line.parcel) return [];
+  if (line.kind === 'request' && line.partnership) {
+    const { proposal, period } = line.partnership;
+    const rows = await db.orders.findMany({
+      where: {
+        ...mine,
+        status: 'pending',
+        requests: { sponsor_bookings: { proposal_id: proposal, period } },
+      },
+    });
+    return rows.map((row) => ({ id: row.id, session: row.stripe_checkout_session_id, stalled: isOld(row) }));
+  }
   const id = resourceOf(line);
   // Wer eine andere Zeit wählt, gibt die zuerst reservierte wieder frei.
   const same = line.kind === 'booking' ? { kind: line.kind } : id ? { [`${line.kind}_id`]: id } : null;

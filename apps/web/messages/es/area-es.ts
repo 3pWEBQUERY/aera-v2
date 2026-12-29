@@ -2,6 +2,30 @@ import type { areaDe } from '../area-de';
 
 export const areaEs: typeof areaDe = {
   area: {
+    pilot: {
+      title: 'Acompañamiento personal',
+      invitation: 'Acompañamos a diez creadores desde su primera publicación hasta su primer cobro.',
+      manage: 'Ver participación',
+      practice: 'Simulación con una cuenta de prueba. No habrá contacto personal.',
+      unavailable: 'Las solicitudes para esta cuenta están cerradas.',
+      full: 'Las diez plazas están ocupadas.',
+      open: 'Hablamos de tu oferta, revisamos tu página contigo y resolvemos tus dudas. Participar es voluntario. La solicitud no reserva una plaza.',
+      applied: 'Hemos recibido tu solicitud. La revisaremos antes de admitirte.',
+      enrolled: 'Ya estás en el grupo. Acuerda los siguientes pasos con tu persona de contacto.',
+      stopped: 'El acompañamiento ha terminado. El último registro se conserva hasta que se elimine.',
+      measure:
+        'Al incorporarte medimos el tiempo desde el registro hasta la publicación, la primera visita registrada, la primera venta, el acceso y la recepción confirmada del pago. Anotamos conversaciones, obstáculos y citas. Puedes retirar tu consentimiento aquí en cualquier momento.',
+      consent:
+        'Quiero participar y acepto este análisis y el contacto personal a través del correo de mi cuenta.',
+      apply: 'Solicitar participar',
+      withdraw: 'Retirar mi consentimiento',
+      confirm:
+        'Se eliminarán tu solicitud, las notas y las métricas del programa. Tu cuenta, tu página y tus pagos seguirán igual.',
+      remove: 'Retirar y eliminar',
+      removed: 'Se han eliminado tus datos del programa.',
+      changed: 'El estado ha cambiado. Revisa la información actual.',
+    },
+    overviewUnavailable: 'No se ha podido cargar parte del resumen.',
     title: 'Mi espacio',
     tabs: 'Secciones',
     tabStart: 'Inicio',
@@ -52,6 +76,18 @@ export const areaEs: typeof areaDe = {
     saved: 'Guardado',
     saving: 'Guardando…',
     unsaved: 'Sin guardar',
+    recovery: {
+      retry: 'Volver a intentarlo',
+      local: 'Cambios locales',
+      conflictTitle: 'La versión del servidor ha cambiado',
+      conflictText: 'Puedes descargar tus cambios. Se conservará la versión del servidor.',
+      restoreTitle: '¿Restaurar los cambios locales?',
+      restoreText:
+        'Un cambio anterior solo está guardado en este navegador. Ahora puedes guardarlo en el servidor.',
+      download: 'Descargar',
+      restore: 'Restaurar',
+      filename: 'ovateo-borrador.json',
+    },
     undo: 'Deshacer',
     undone: 'Cambio deshecho.',
     close: 'Cerrar',
@@ -116,6 +152,21 @@ export const areaEs: typeof areaDe = {
       publishText: 'Después de eso, todo el mundo puede verlo.',
       publishReady: (address) => `Los fans te encontrarán en el ${address}.`,
       publishAction: 'Publicar',
+    },
+    firstSale: {
+      title: 'Tu primera venta',
+      show: 'Mostrar consejos de venta',
+      hide: 'Ocultar consejos de venta',
+      offer: 'Ofrece una suscripción o un producto, o activa las propinas.',
+      create: 'Crear una oferta',
+      payout: 'Completa los datos de cobro para que tus fans puedan pagar.',
+      previewText: 'Comprueba cómo ven tus fans la oferta y el precio. La vista previa no realiza compras.',
+      preview: 'Ver como fan',
+      shareText: 'Comparte el enlace de tu página con tus fans.',
+      share: 'Compartir enlace',
+      wait: 'Tu primer pago confirmado aparecerá aquí y en Ingresos.',
+      confirmed: 'Tu primera venta está confirmada. Encontrarás los detalles en Ingresos.',
+      income: 'Ver ingresos',
     },
     overview: {
       title: 'Resumen',

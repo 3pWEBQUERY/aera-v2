@@ -24,7 +24,13 @@ export type Alarm =
 export async function findAlarms(db: Db, now = new Date()): Promise<Alarm[]> {
   const ago = (ms: number) => new Date(now.getTime() - ms);
   const waiting = await db.webhook_events.count({
-    where: { provider: 'stripe', status: { not: 'processed' }, received_at: { lt: ago(BACKLOG_MS) } },
+    where: {
+      provider: 'stripe',
+      status: { not: 'processed' },
+      received_at: { lt: ago(BACKLOG_MS) },
+      // Fremde Belastungen bleiben zuordenbar, sollen aber nicht auf Dauer alle sechs Stunden alarmieren.
+      OR: [{ waiting_charge_id: null }, { received_at: { gt: ago(3 * DAY) } }],
+    },
   });
   // Gescheitert ist ein Kauf in der Kasse oder eine Abbuchung für eine Mitgliedschaft.
   const count = async (from: Date, to: Date) => {

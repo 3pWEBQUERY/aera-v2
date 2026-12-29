@@ -1,5 +1,5 @@
 import { FAN_NOTIFICATIONS, NOTIFICATIONS } from '@aera/core/page';
-import { iosEndpoint, iosPush, isPushEndpoint, vapidPublicKey } from '@aera/core/push';
+import { iosEndpoint, iosPush, isPushEndpoint, macEndpoint, vapidPublicKey } from '@aera/core/push';
 import { z } from 'zod';
 import { avatarView } from '../lib/images';
 import { libraryCreators, validEntitlement } from '../lib/library';
@@ -174,19 +174,24 @@ export async function notificationRoutes(app: App) {
     });
   }
 
-  app.put(
-    '/me/ios-push',
-    {
-      config: { access: 'user', perMinute: 30 },
-      schema: { body: iosPush },
-    },
-    async (request, reply) => {
-      if (!env.APNS_ENABLED) throw notFound();
-      const { userId, sessionId } = requireAuth(request);
-      await registerDevice(userId, sessionId, iosEndpoint(request.body));
-      return reply.code(204).send();
-    },
-  );
+  for (const [route, endpoint] of [
+    ['/me/ios-push', iosEndpoint],
+    ['/me/mac-push', macEndpoint],
+  ] as const) {
+    app.put(
+      route,
+      {
+        config: { access: 'user', perMinute: 30 },
+        schema: { body: iosPush },
+      },
+      async (request, reply) => {
+        if (!env.APNS_ENABLED) throw notFound();
+        const { userId, sessionId } = requireAuth(request);
+        await registerDevice(userId, sessionId, endpoint(request.body));
+        return reply.code(204).send();
+      },
+    );
+  }
 
   /** Schaltet Mitteilungen auf diesem Gerät ein. Sie gelten, bis die Sitzung endet. */
   app.put(

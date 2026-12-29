@@ -1,6 +1,7 @@
 import SwiftUI
 import AVKit
 
+#if os(iOS)
 struct ArticleView: View {
     let handle: String
     let slug: String
@@ -154,6 +155,8 @@ struct ArticleView: View {
     }
 }
 
+#endif
+
 /// The public post carries the selected price under locked.cheapest_offer.
 struct PostCheckout {
     let creatorID: String
@@ -190,7 +193,11 @@ private struct ArticlePoll: View {
 struct ContentBlocks: View {
     let data: Record
     var body: some View {
+        #if os(macOS)
+        let blocks = ArticleContent.visibleBlocks(data)
+        #else
         let blocks = data["blocks"].array.filter { !$0["is_locked"].bool }
+        #endif
         let inline = Set(blocks.map { $0["content"]["media_id"].string })
         let media = data["media"].array.filter { !$0["is_locked"].bool }
         Records(media.filter { !inline.contains($0.id) }) { NativeMedia(item: $0) }
@@ -200,14 +207,19 @@ struct ContentBlocks: View {
             switch block["kind"].string {
             case "media":
                 if let item = media.first(where: { $0.id == value["media_id"].string }) { NativeMedia(item: item) }
+            #if os(macOS)
+            case "heading", "paragraph", "quote", "list":
+                StyledBlock(kind: block["kind"].string, content: value)
+            #else
             case "heading": Text(text).font(.title2.bold())
-            case "divider": Divider()
             case "quote": Text(text).italic().padding(.leading, 12).overlay(alignment: .leading) { Color.ovateo.frame(width: 3) }
-            case "code": Text(text).font(.system(.body, design: .monospaced)).textSelection(.enabled)
             case "list":
                 ForEach(Array(text.components(separatedBy: "\n").enumerated()), id: \.offset) { i, line in
                     Text((value["ordered"].bool ? "\(i + 1). " : "• ") + line)
                 }
+            #endif
+            case "divider": Divider()
+            case "code": Text(text).font(.system(.body, design: .monospaced)).textSelection(.enabled)
             default:
                 if value["styles"].array.contains(where: { $0["type"].string == "spoiler" }) {
                     DisclosureGroup("Spoiler anzeigen") { Text(text) }
@@ -248,6 +260,9 @@ struct NativeMedia: View {
             }.fullWidthMediaRow().task(id: item.id) { await load() }
         case "audio", "video":
             if let player {
+                #if os(macOS)
+                DesktopPlayback(player: player, item: item, link: $link)
+                #else
                 VideoPlayer(player: player).frame(minHeight: item["kind"].string == "audio" ? 105 : 225)
                     .onDisappear { player.pause(); Task { await save(player) } }
                     .task(id: item.id) {
@@ -260,6 +275,7 @@ struct NativeMedia: View {
                 Records(item["chapters"].array) { chapter in
                     Button(chapter.name) { player.seek(to: CMTime(value: Int64(chapter["starts_at_ms"].number), timescale: 1000)) }
                 }
+                #endif
             } else {
                 ActionButton(item["title"].string.nonempty ?? (item["kind"].string == "audio" ? "Audio anhören" : "Video abspielen"), system: "play.circle.fill") {
                     let access = try await session.api.record("/media/" + item.id.segment + "/link", .post)
@@ -292,6 +308,7 @@ struct NativeMedia: View {
     }
 }
 
+#if os(iOS)
 private struct ZoomImage: UIViewRepresentable {
     let image: UIImage
     class Coordinator: NSObject, UIScrollViewDelegate {
@@ -314,6 +331,8 @@ private struct ZoomImage: UIViewRepresentable {
     func updateUIView(_ uiView: UIScrollView, context: Context) {}
 }
 
+#endif
+
 extension Record {
     var mediaURL: URL? {
         let path = self["url"].string
@@ -334,6 +353,7 @@ struct SharedFile: Identifiable {
         try data.write(to: url, options: [.atomic, .completeFileProtection])
     }
 }
+#if os(iOS)
 struct FileShare: UIViewControllerRepresentable {
     let file: SharedFile
     func makeUIViewController(context: Context) -> UIActivityViewController {
@@ -343,6 +363,8 @@ struct FileShare: UIViewControllerRepresentable {
     }
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
+
+#endif
 
 struct FileButton: View {
     let path: String
@@ -377,23 +399,56 @@ struct ReportView: View {
     @State private var category = "other"
     @State private var note = ""
     @State private var done = false
+    #if os(macOS)
+    @State private var contact = ""
+    @State private var claim = RightsClaim()
+    private var canSubmit: Bool {
+        UUID(uuidString: id) != nil && note.utf16.count <= 3000 &&
+        (category != "copyright" || claim.payload != nil) &&
+        (session.member != nil || GuestPurchase.email(contact) != nil)
+    }
+    #endif
     var body: some View {
         List {
             if done { Label("Meldung eingegangen", systemImage: "checkmark.circle.fill") }
             else {
+                #if os(macOS)
+                if type == "message" { Text("Die Moderation sieht nur diese Nachricht samt Anhängen, sonst nichts aus eurem Gespräch.") }
+                if session.member == nil { TextField("Deine E-Mail", text: $contact) }
+                #endif
                 Picker("Grund", selection: $category) {
                     Text("Belästigung").tag("harassment"); Text("Betrug").tag("fraud")
                     Text("Jugendschutz").tag("minor_safety"); Text("Spam").tag("spam")
                     Text("Rechtswidriger Inhalt").tag("illegal"); Text("Nicht jugendfrei").tag("adult")
+                    #if os(macOS)
+                    Text("Verletzt mein Urheberrecht").tag("copyright")
+                    #endif
                     Text("Sonstiges").tag("other")
                 }
                 TextField("Beschreibung", text: $note, axis: .vertical).lineLimit(3...10)
+                #if os(macOS)
+                if category == "copyright" {
+                    TextField("Wem gehört das Werk?", text: $claim.holder)
+                    TextField("Welches Werk ist es?", text: $claim.work, axis: .vertical).lineLimit(2...8)
+                    TextField("Adresse des Originals", text: $claim.original)
+                    Toggle("Ich bin sicher, dass diese Nutzung nicht erlaubt ist, und darf für die Rechte an diesem Werk handeln.", isOn: $claim.confirmed)
+                    TextField("Dein voller Name als Unterschrift", text: $claim.signature)
+                }
+                #endif
                 ActionButton("Meldung senden", confirm: "Meldung an Ovateo übermitteln?") {
                     var fields: [String: Any] = ["target_type": type, "target_id": id, "category": category]
+                    #if os(macOS)
+                    guard canSubmit else { throw APIError.rejected }
+                    if category == "copyright" { fields["copyright_claim"] = claim.payload }
+                    if session.member == nil { fields["email"] = GuestPurchase.email(contact) }
+                    #endif
                     if !note.isEmpty { fields["description"] = note }
                     _ = try await session.api.record("/reports", .post, fields)
                     done = true
                 }.disabled(id.isEmpty)
+                #if os(macOS)
+                .disabled(!canSubmit)
+                #endif
             }
         }.navigationTitle("Melden")
     }

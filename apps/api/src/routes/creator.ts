@@ -17,6 +17,7 @@ import { contrast, MIN_CONTRAST, PAGE_FONTS, PAGE_MODES } from '@aera/core/theme
 import type { creators, DbLike, Prisma } from '@aera/db';
 import { z } from 'zod';
 import { withAvatar } from '../lib/avatar';
+import { eligible } from '../lib/pilot';
 import {
   creatorImages,
   editing,
@@ -160,9 +161,16 @@ export async function creatorRoutes(app: App) {
   const { db, env } = app.ctx;
   const own = (creatorId: string) => db.creators.findUniqueOrThrow({ where: { id: creatorId } });
 
-  app.get('/creators/me', { config: { access: 'user', team: 'any' } }, async (request) =>
-    creatorView(app, db, await own(requireCreator(request).creatorId)),
-  );
+  app.get('/creators/me', { config: { access: 'user', team: 'any' } }, async (request) => {
+    const { creatorId, team } = requireCreator(request);
+    const creator = await own(creatorId);
+    if (team || !env.CREATOR_PILOT_MODE) return creatorView(app, db, creator);
+    const [view, pilot_available] = await Promise.all([
+      creatorView(app, db, creator),
+      eligible(db, creatorId, env.CREATOR_PILOT_MODE === 'real'),
+    ]);
+    return { ...view, pilot_available };
+  });
 
   app.patch('/creators/me', { config: { access: 'user' }, schema: { body: profileBody } }, (request) =>
     withAvatar(

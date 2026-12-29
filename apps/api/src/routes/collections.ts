@@ -3,7 +3,7 @@ import type { DbLike } from '@aera/db';
 import { z } from 'zod';
 import { collectionInclude, collectionView } from '../lib/collections';
 import { editing } from '../lib/creators';
-import { page, pageArgs, pageQuery } from '../lib/pagination';
+import { containsText, page, pageArgs, pageQuery, searchPageQuery } from '../lib/pagination';
 import { invalidField, notFound } from '../lib/problem';
 import { uniqueSlug } from '../lib/slug';
 import { requireCreator } from '../plugins/sessions';
@@ -50,11 +50,15 @@ export async function collectionRoutes(app: App) {
 
   app.get(
     '/collections',
-    { config: { access: 'user', team: ['editorial'] }, schema: { querystring: pageQuery } },
+    { config: { access: 'user', team: ['editorial'] }, schema: { querystring: searchPageQuery } },
     async (request) => {
       const { where, ...args } = pageArgs(request.query);
       const rows = await db.collections.findMany({
-        where: { ...where, creator_id: requireCreator(request).creatorId },
+        where: {
+          ...where,
+          creator_id: requireCreator(request).creatorId,
+          ...(request.query.query && { title: containsText(request.query.query) }),
+        },
         include: collectionInclude,
         ...args,
       });

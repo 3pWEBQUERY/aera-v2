@@ -1,0 +1,2284 @@
+{
+  "fees": {
+    "standardBps": 500,
+    "proBps": 200,
+    "proMonthlyMinor": 3900,
+    "comparisonBps": 1000,
+    "referralBps": 2000
+  },
+  "names": {
+    "standard": "Standard",
+    "pro": "Pro",
+    "premium": "Premium",
+    "business": "Business"
+  },
+  "ways": ["membership", "post", "tip", "message", "product"],
+  "de": {
+    "metaTitle": "Ovateo – Mitgliedschaften und Shop für Creator",
+    "metaDescription": "Verkaufe Mitgliedschaften, Beiträge, Downloads und physische Produkte auf deiner eigenen Creator-Seite. Fans können dir kostenlos folgen und Trinkgeld geben.",
+    "example": "Beispiel",
+    "close": "Schliessen",
+    "menuTitle": "Menü",
+    "nav": {
+      "label": "Hauptnavigation",
+      "home": "Ovateo Startseite",
+      "menu": "Menü öffnen",
+      "forCreators": "Für Creator",
+      "membership": "Mitgliedschaft",
+      "forFans": "Für Fans",
+      "prices": "Preise",
+      "studio": "Studio",
+      "discover": "Entdecken",
+      "signIn": "Anmelden",
+      "account": "Mein Bereich",
+      "page": "Meine Seite",
+      "create": "Studio eröffnen"
+    },
+    "hero": {
+      "label": "Für unabhängige Creator",
+      "pricing": "Ohne monatliche Grundgebühr starten",
+      "title1": "Verdiene mit",
+      "title2": "deiner Arbeit.",
+      "title3": "Unter deinem Namen.",
+      "lede": "Verkaufe Mitgliedschaften, Beiträge und Produkte zum Download oder Versand direkt an deine Fans. Auf deiner eigenen Seite, zu deinen Preisen.",
+      "start": "Studio eröffnen",
+      "fans": "Ovateo für Fans",
+      "films": "Vier Beispielprofile",
+      "filmsHint": "Film wählen, Profil öffnen",
+      "open": "{0}, {1}, {2}. Profil öffnen"
+    },
+    "films": {
+      "pause": "Filme anhalten",
+      "play": "Filme abspielen"
+    },
+    "manifest": {
+      "title": "Was Ovateo ist",
+      "text": "Ovateo ist eine Plattform für unabhängige Creator. Auf deiner Seite können Fans dir kostenlos folgen, einzelne Werke kaufen oder Mitglied werden."
+    },
+    "ways": {
+      "title": "Fünf Wege,",
+      "titleSecond": "bezahlt zu werden.",
+      "lede": "Nicht jeder Fan will ein Abo. Auf Ovateo entscheidest du bei jedem Beitrag neu, was er kostet und wer ihn sieht.",
+      "items": {
+        "membership": {
+          "name": "Mitgliedschaft",
+          "text": "Stufen mit eigenen Vorteilen, monatlich oder jährlich. Mitglieder können pausieren, wechseln oder kündigen."
+        },
+        "post": {
+          "name": "Einzelner Beitrag",
+          "text": "Ein Beitrag, ein Preis. Fans schalten ihn ohne Abo frei, eine E-Mail-Adresse genügt."
+        },
+        "tip": {
+          "name": "Trinkgeld",
+          "text": "Ein Dankeschön mit Nachricht. Wenn du streamst, erscheint es als Alert im Bild."
+        },
+        "message": {
+          "name": "Bezahlte Nachricht",
+          "text": "Fans schreiben dir direkt. Antwortest du nicht innert deiner Frist, geht das Geld zurück."
+        },
+        "product": {
+          "name": "Digitales Produkt",
+          "text": "Samples, Presets, Vorlagen oder ein Druck als Datei. Einmal bezahlt, dann zum Herunterladen bereit."
+        }
+      },
+      "note": "Die Preise sind Beispiele. Du legst sie selbst fest. Eigene Livestreams folgen später."
+    },
+    "glass": {
+      "title": "Zeig, dass es",
+      "titleSecond": "mehr gibt.",
+      "lede": "Gesperrte Beiträge liegen hinter Milchglas. Fans sehen, dass dort etwas wartet. Das Original bleibt auf dem Server, bis jemand Zugang hat.",
+      "before": "Ohne Zugang",
+      "beforeText": "Titel, Vorschau und Preis sind sichtbar. Der Inhalt selbst nicht.",
+      "after": "Mit Zugang",
+      "afterText": "Nach dem Kauf oder mit der passenden Mitgliedschaft löst sich das Milchglas auf, ohne dass die Seite neu lädt.",
+      "figure": "Beispielbeitrag von {0}: ohne Zugang hinter Milchglas, mit Zugang sichtbar.",
+      "locked": "Für Mitglieder, einzeln {0}",
+      "unlock": "Freischalten",
+      "open": "Freigeschaltet"
+    },
+    "fans": {
+      "title": "Zu Gast in",
+      "titleSecond": "ihren Studios.",
+      "lede": "Schon beim ersten Take dabei sein. Fragen stellen, bevor die Folge erscheint. Auf Ovateo teilen Kreative ihre Arbeit mit den Menschen, die sie möglich machen.",
+      "create": "Konto erstellen",
+      "account": "Mein Bereich",
+      "discover": "Creator entdecken",
+      "facts": [
+        {
+          "name": "Kaufen ohne Konto",
+          "text": "Für einen einzelnen Beitrag genügt deine E-Mail-Adresse."
+        },
+        {
+          "name": "Bezahlen, wie es dir passt",
+          "text": "Mit Karte, Apple Pay, Google Pay, TWINT oder Lastschrift."
+        },
+        {
+          "name": "Pausieren oder kündigen",
+          "text": "Jederzeit unter «Mitgliedschaften» in deinem Konto."
+        }
+      ]
+    },
+    "calc": {
+      "title": "Was bei dir",
+      "titleSecond": "ankommt.",
+      "lede": "Ovateo behält {0} deiner Einnahmen, im Pro-Tarif für {2} im Monat noch {1}. Verschiebe die Regler und sieh, was das übers Jahr ausmacht.",
+      "plan": "Tarif",
+      "monthly": "Pro Monat",
+      "platform": "Plattformgebühr",
+      "tips": "Auf Trinkgeld verlangt Ovateo keine Plattformgebühr.",
+      "members": "Zahlende Mitglieder",
+      "price": "Preis im Monat",
+      "more": "mehr im Jahr als bei {0} Plattformgebühr",
+      "atOvateo": "Bei Ovateo, {0}",
+      "atOther": "Bei {0} Gebühr",
+      "perMonth": "{0} im Monat",
+      "note": "Beispielrechnung im Standard-Tarif mit {0}, vor Zahlungsgebühren und Steuern."
+    },
+    "studio": {
+      "title": "Dein Studio",
+      "titleSecond": "im Überblick.",
+      "lede": "Veröffentliche deine Arbeit, bleib mit deinen Fans in Kontakt und sieh bei jeder Zahlung, was du verdienst.",
+      "rows": [
+        {
+          "name": "Deine Seite",
+          "text": "Zeige dein Logo, wähle deine Farben und verbinde deine eigene Domain."
+        },
+        {
+          "name": "Patreon-Umzug",
+          "text": "Importiere deine Mitglieder per CSV, ordne ihre Stufen zu und lade sie persönlich ein. Sie schliessen auf Ovateo neu ab."
+        },
+        {
+          "name": "Highlights",
+          "text": "Erstelle ab Pro aus langen Videos kurze Hochformat-Clips und passe den Ausschnitt an."
+        },
+        {
+          "name": "Team",
+          "text": "Teile ab Pro die Arbeit auf und vergib Rollen für Redaktion, Postfach oder Finanzen."
+        },
+        {
+          "name": "Einnahmen",
+          "text": "Jede Zahlung mit Brutto, Zahlungsgebühr, Plattformgebühr und Netto."
+        },
+        {
+          "name": "Auszahlung",
+          "text": "Täglich, wöchentlich oder monatlich auf dein Konto."
+        },
+        {
+          "name": "Zahlungsrettung",
+          "text": "Schlägt eine Abbuchung fehl, versuchen wir es erneut und bitten das Mitglied um eine neue Zahlungsart."
+        },
+        {
+          "name": "Postfach",
+          "text": "Nachrichten und bezahlte Fragen an einem Ort, mit Frist."
+        },
+        {
+          "name": "Stream-Alerts",
+          "text": "Neue Mitglieder, Käufe und Trinkgeld als Einblendung in OBS oder Streamlabs."
+        },
+        {
+          "name": "Export",
+          "text": "Mitglieder und Zahlungen als CSV, deine Inhalte als Datei."
+        }
+      ]
+    },
+    "start": {
+      "title": "Dein Studio steht",
+      "titleSecond": "in fünf Schritten.",
+      "steps": [
+        "Wie deine Seite heisst und wo man sie findet.",
+        "Musik, Kunst, Text, Stream oder etwas anderes.",
+        "Beiträge, Mitgliedschaft, Trinkgeld, Postfach, Shop.",
+        "Profilbild, Titelbild und deine Farbe.",
+        "Eine erste Stufe oder ein Trinkgeld."
+      ],
+      "action": "Studio eröffnen",
+      "note": "Deine Seite bleibt ein Entwurf, bis du sie veröffentlichst."
+    },
+    "profile": {
+      "publicPost": "Öffentlicher Beitrag: {0}",
+      "members": "Für Mitglieder"
+    },
+    "footer": {
+      "studio": "Dein Studio",
+      "fans": "Für dich als Fan",
+      "about": "Über Ovateo",
+      "imprint": "Impressum",
+      "privacy": "Datenschutz",
+      "terms": "Nutzungsbedingungen",
+      "content": "Inhaltsrichtlinie",
+      "language": "Sprache",
+      "examples": "Mit «Beispiel» markierte Profile sind erfunden. Sie zeigen, was auf Ovateo möglich ist."
+    },
+    "steps": ["Adresse", "Tätigkeit", "Funktionen", "Aussehen", "Angebot"],
+    "examples": {
+      "profiles": {
+        "mira": {
+          "id": "mira",
+          "name": "Mira Vale",
+          "category": "Musik",
+          "city": "Zürich",
+          "photo": "/beispiele/mira-vale.jpg",
+          "alt": "Mira sitzt mit Kopfhörern und geschlossenen Augen am Synthesizer, über ihr leuchtet eine Wandlampe.",
+          "film": {
+            "poster": "/beispiele/mira-vale-hoch.jpg",
+            "video": "/beispiele/mira-vale.mp4",
+            "videoSmall": "/beispiele/mira-vale-klein.mp4",
+            "position": "42% 50%"
+          },
+          "intro": "Ich sammle Geräusche auf dem Heimweg und baue daraus Tracks. Hier kannst du hören, woher eine Idee kommt, bevor sie auf einer Platte landet.",
+          "post": "Wie ein Tram zum Bass wurde",
+          "excerpt": "Am Bellevue quietscht die letzte Kurve der Linie 11 in einem erstaunlich sauberen Ton. Ich habe die Aufnahme zwei Oktaven tiefer gelegt. Das Rumpeln darunter blieb drin. Erst als ich die Kick wieder stummgeschaltet habe, klang das Stück nach der Nacht, in der es entstanden ist.",
+          "member": "Studio-Notizen, frühe Demos und die Geschichten hinter meinen Samples."
+        },
+        "yuna": {
+          "id": "yuna",
+          "name": "Yuna Park",
+          "category": "Fotografie",
+          "city": "Basel",
+          "photo": "/beispiele/yuna-park.jpg",
+          "alt": "Yuna hält eine analoge Kamera vors Auge, hinter ihr ein Hof zwischen Betonfassaden.",
+          "film": {
+            "poster": "/beispiele/yuna-park-hoch.jpg",
+            "video": "/beispiele/yuna-park.mp4",
+            "videoSmall": "/beispiele/yuna-park-klein.mp4",
+            "position": "50% 50%"
+          },
+          "intro": "Mich interessieren die Minuten, in denen eine Stadt kurz innehält. Ich fotografiere auf Film und zeige hier auch die Bilder, die es nie in eine Serie schaffen.",
+          "post": "Drei Minuten an der Ecke",
+          "excerpt": "Das erste Bild zeigt nur Beton. Beim zweiten läuft eine Hand durch den unteren Bildrand. Auf dem dritten trifft der Schatten eines Fahrrads genau die Fuge der Fassade. Ich hätte nach dem ersten weitergehen können. Die beiden anderen sind der Grund, weshalb ich geblieben bin.",
+          "member": "Kontaktbögen, Bildbesprechungen und Einblicke in die Dunkelkammer."
+        },
+        "kobalt": {
+          "id": "kobalt",
+          "name": "Atelier Kobalt",
+          "category": "Kunst",
+          "city": "Bern",
+          "photo": "/beispiele/atelier-kobalt.jpg",
+          "alt": "Zwei Hände ziehen kobaltblaue Farbe mit einer Rakel über ein Sieb.",
+          "film": {
+            "poster": "/beispiele/atelier-kobalt-hoch.jpg",
+            "video": "/beispiele/atelier-kobalt.mp4",
+            "videoSmall": "/beispiele/atelier-kobalt-klein.mp4",
+            "position": "58% 62%"
+          },
+          "intro": "In unserer Berner Werkstatt drucken wir kleine Editionen von Hand. Hier zeigen wir, was zwischen dem ersten Farbmuster und dem fertigen Blatt passiert.",
+          "post": "Warum wir den Fehldruck behalten",
+          "excerpt": "Beim zweiten Durchgang ist das Papier drei Millimeter verrutscht. Neben dem Blau stand plötzlich ein heller Streifen. Wir haben ihn in die nächste Zeichnung übernommen. Die ganze neue Auflage hat jetzt diese kleine Pause zwischen den Farben.",
+          "member": "Werkstattbriefe, Farbrezepte und ein erster Blick auf neue Editionen."
+        },
+        "zimmer": {
+          "id": "zimmer",
+          "name": "Zimmerlautstärke",
+          "category": "Podcasts",
+          "city": "Hamburg",
+          "photo": "/beispiele/zimmerlautstaerke.jpg",
+          "alt": "Zwei Podcaster lachen an einem Holztisch vor ihren Mikrofonen.",
+          "film": {
+            "poster": "/beispiele/zimmerlautstaerke-hoch.jpg",
+            "video": "/beispiele/zimmerlautstaerke.mp4",
+            "videoSmall": "/beispiele/zimmerlautstaerke-klein.mp4",
+            "position": "62% 42%"
+          },
+          "intro": "Wir sind Joris und Finn. Nach der letzten Frage läuft unser Mikrofon oft noch weiter. Hier landen die Nachgespräche und die Notizen zu unseren Folgen.",
+          "post": "Die Frage nach dem letzten Song",
+          "excerpt": "Unser Gast hat eine ganze Minute überlegt, welcher Song nach einem Konzert im leeren Saal laufen sollte. Normalerweise kürzen wir solche Pausen. Diesmal haben wir sie stehen lassen. Die Antwort war ein Lied, das seine Schwester ihm als Kind auf Kassette aufgenommen hatte.",
+          "member": "Nachgespräche, Hörerfragen und die Musikauswahl zu jeder Folge."
+        }
+      },
+      "bars": ["kobalt", "mira", "yuna", "zimmer"],
+      "ways": {
+        "membership": {
+          "profile": "mira",
+          "image": "/beispiele/weg-mitgliedschaft.jpg",
+          "alt": "Mira lächelt in ihrem Studio, die Kopfhörer um den Hals, eine Hand auf dem Keyboard.",
+          "offer": "Studio-Pass, CHF 6 im Monat"
+        },
+        "post": {
+          "profile": "yuna",
+          "image": "/beispiele/weg-beitrag.jpg",
+          "alt": "Der Schatten eines Fahrrads fällt auf eine Betonwand, genau auf die Fuge.",
+          "offer": "«Drei Minuten an der Ecke», CHF 2"
+        },
+        "tip": {
+          "profile": "zimmer",
+          "image": "/beispiele/weg-trinkgeld.jpg",
+          "alt": "Zwei Mikrofone, Kaffeetassen und Kopfhörer auf einem Holztisch.",
+          "offer": "CHF 5 und ein Danke nach der Folge"
+        },
+        "message": {
+          "profile": "kobalt",
+          "image": "/beispiele/weg-nachricht.jpg",
+          "alt": "Farbgläser in Blau, Lachs und Grün neben frisch bedruckten Blättern auf dem Werkstatttisch.",
+          "offer": "Eine Frage zum Farbrezept, CHF 5"
+        },
+        "product": {
+          "profile": "mira",
+          "image": "/beispiele/weg-produkt.jpg",
+          "alt": "Ein Aufnahmegerät mit Kopfhörern liegt nachts auf einem Tramsitz.",
+          "offer": "Sample-Paket «Nachtbus», CHF 12"
+        }
+      },
+      "locked": {
+        "profile": "yuna",
+        "title": "Kontaktbogen: Drei Minuten an der Ecke",
+        "excerpt": "Alle Bilder der Rolle, mit meinen Markierungen und den zwei, die ich verworfen habe.",
+        "priceMinor": 200,
+        "image": "/beispiele/kontaktbogen.jpg",
+        "frosted": "/beispiele/kontaktbogen-milchglas.jpg",
+        "film": {
+          "video": "/beispiele/kontaktbogen.mp4",
+          "videoSmall": "/beispiele/kontaktbogen-klein.mp4"
+        }
+      },
+      "fan": {
+        "image": "/beispiele/fan-tram.jpg",
+        "alt": "Eine Frau sitzt abends im Tram, hört über Kopfhörer zu und lächelt auf ihr Handy."
+      }
+    },
+    "help": "Hilfecenter"
+  },
+  "en": {
+    "metaTitle": "Ovateo – Memberships and online shops for creators",
+    "metaDescription": "Sell memberships, posts, downloads and physical products on your own creator page. Fans can follow you for free and send tips.",
+    "example": "Example",
+    "close": "Close",
+    "menuTitle": "Menu",
+    "nav": {
+      "label": "Main navigation",
+      "home": "Ovateo home",
+      "menu": "Open menu",
+      "forCreators": "For creators",
+      "membership": "Membership",
+      "forFans": "For fans",
+      "prices": "Pricing",
+      "studio": "Studio",
+      "discover": "Discover",
+      "signIn": "Sign in",
+      "account": "My area",
+      "page": "My page",
+      "create": "Open a studio"
+    },
+    "hero": {
+      "label": "For independent creators",
+      "pricing": "Start with no monthly fee",
+      "title1": "Earn from",
+      "title2": "your work.",
+      "title3": "Under your own name.",
+      "lede": "Sell memberships, posts, downloads and physical products directly to your fans. On your own page, at your own prices.",
+      "start": "Open a studio",
+      "fans": "Ovateo for fans",
+      "films": "Four example profiles",
+      "filmsHint": "Pick a film to view a profile",
+      "open": "{0}, {1}, {2}. Open profile"
+    },
+    "films": {
+      "pause": "Pause films",
+      "play": "Play films"
+    },
+    "manifest": {
+      "title": "What Ovateo is",
+      "text": "Ovateo is a platform for independent creators. On your page, fans can follow you for free, buy individual works or become members."
+    },
+    "ways": {
+      "title": "Five ways",
+      "titleSecond": "to get paid.",
+      "lede": "Not every fan wants a subscription. On Ovateo you decide for every post what it costs and who sees it.",
+      "items": {
+        "membership": {
+          "name": "Membership",
+          "text": "Tiers with their own benefits, monthly or yearly. Members can pause, switch or cancel."
+        },
+        "post": {
+          "name": "Single post",
+          "text": "One post, one price. Fans unlock it without a subscription; an email address is enough."
+        },
+        "tip": {
+          "name": "Tip",
+          "text": "A thank-you with a message. When you stream, it shows up as an alert on screen."
+        },
+        "message": {
+          "name": "Paid message",
+          "text": "Fans write to you directly. If you do not answer within your deadline, the money goes back."
+        },
+        "product": {
+          "name": "Digital product",
+          "text": "Samples, presets, templates or a print as a file. Paid once, then ready to download."
+        }
+      },
+      "note": "The prices are examples. You set them yourself. Your own live streams follow later."
+    },
+    "glass": {
+      "title": "Show that there",
+      "titleSecond": "is more.",
+      "lede": "Locked posts lie behind frosted glass. Fans see that something is waiting there. The original stays on the server until someone has access.",
+      "before": "Without access",
+      "beforeText": "Title, preview and price are visible. The content itself is not.",
+      "after": "With access",
+      "afterText": "After the purchase, or with the right membership, the frosted glass dissolves without the page reloading.",
+      "figure": "Example post by {0}: behind frosted glass without access, visible with access.",
+      "locked": "For members, {0} on its own",
+      "unlock": "Unlock",
+      "open": "Unlocked"
+    },
+    "fans": {
+      "title": "A guest in",
+      "titleSecond": "their studios.",
+      "lede": "Be there for the very first take. Ask questions before the episode comes out. On Ovateo, creative people share their work with the people who make it possible.",
+      "create": "Create an account",
+      "account": "My area",
+      "discover": "Discover creators",
+      "facts": [
+        {
+          "name": "Buy without an account",
+          "text": "For a single post your email address is enough."
+        },
+        {
+          "name": "Pay the way that suits you",
+          "text": "By card, Apple Pay, Google Pay, TWINT or direct debit."
+        },
+        {
+          "name": "Pause or cancel",
+          "text": "At any time under “Memberships” in your account."
+        }
+      ]
+    },
+    "calc": {
+      "title": "What reaches",
+      "titleSecond": "you.",
+      "lede": "Ovateo keeps {0} of your income, or {1} on the Pro plan for {2} a month. Move the sliders and see what that means over a year.",
+      "plan": "Plan",
+      "monthly": "Monthly",
+      "platform": "Platform fee",
+      "tips": "Ovateo charges no platform fee on tips.",
+      "members": "Paying members",
+      "price": "Price per month",
+      "more": "more a year than with a {0} platform fee",
+      "atOvateo": "With Ovateo, {0}",
+      "atOther": "With a {0} fee",
+      "perMonth": "{0} a month",
+      "note": "Example on the Standard plan at {0}, before payment fees and taxes."
+    },
+    "studio": {
+      "title": "Inside",
+      "titleSecond": "your studio.",
+      "lede": "Publish your work, keep in touch with fans and see how much you earn from each payment.",
+      "rows": [
+        {
+          "name": "Your page",
+          "text": "Add your logo, choose your colours and connect your own domain."
+        },
+        {
+          "name": "Patreon import",
+          "text": "Import members from a CSV, match their tiers and invite them to join again on Ovateo."
+        },
+        {
+          "name": "Highlights",
+          "text": "Turn long videos into short vertical clips and adjust the framing on Pro and higher plans."
+        },
+        {
+          "name": "Team",
+          "text": "On Pro and higher plans, assign roles for editorial work, the inbox and finances."
+        },
+        {
+          "name": "Income",
+          "text": "Every payment with gross, payment fee, platform fee and net."
+        },
+        {
+          "name": "Payout",
+          "text": "Daily, weekly or monthly to your account."
+        },
+        {
+          "name": "Payment recovery",
+          "text": "If a charge fails, we try again and ask the member for a new payment method."
+        },
+        {
+          "name": "Inbox",
+          "text": "Messages and paid questions in one place, with a deadline."
+        },
+        {
+          "name": "Stream alerts",
+          "text": "New members, purchases and tips as an overlay in OBS or Streamlabs."
+        },
+        {
+          "name": "Export",
+          "text": "Members and payments as CSV, your content as a file."
+        }
+      ]
+    },
+    "start": {
+      "title": "Your studio is set up",
+      "titleSecond": "in five steps.",
+      "steps": [
+        "What your page is called and where to find it.",
+        "Music, art, text, stream or something else.",
+        "Posts, membership, tips, inbox, shop.",
+        "Profile picture, cover picture and your colour.",
+        "A first tier or a tip."
+      ],
+      "action": "Open a studio",
+      "note": "Your page stays a draft until you publish it."
+    },
+    "profile": {
+      "publicPost": "Public post: {0}",
+      "members": "For members"
+    },
+    "footer": {
+      "studio": "Your studio",
+      "fans": "For you as a fan",
+      "about": "About Ovateo",
+      "imprint": "Legal notice",
+      "privacy": "Privacy",
+      "terms": "Terms of use",
+      "content": "Content policy",
+      "language": "Language",
+      "examples": "Profiles marked “Example” are made up. They show what is possible on Ovateo."
+    },
+    "steps": ["Address", "Activity", "Features", "Look", "Offer"],
+    "examples": {
+      "profiles": {
+        "mira": {
+          "id": "mira",
+          "name": "Mira Vale",
+          "category": "Music",
+          "city": "Zurich",
+          "photo": "/beispiele/mira-vale.jpg",
+          "alt": "Mira sits at her synthesizer with headphones on and her eyes closed, a wall lamp glowing above her.",
+          "film": {
+            "poster": "/beispiele/mira-vale-hoch.jpg",
+            "video": "/beispiele/mira-vale.mp4",
+            "videoSmall": "/beispiele/mira-vale-klein.mp4",
+            "position": "42% 50%"
+          },
+          "intro": "I collect sounds on my way home and build tracks from them. Here you can hear where an idea comes from before it ends up on a record.",
+          "post": "How a tram became a bass line",
+          "excerpt": "At Bellevue, the last curve of line 11 squeals in a surprisingly clean tone. I dropped the recording two octaves. The rumble underneath stayed in. Only when I muted the kick again did the piece sound like the night it was made in.",
+          "member": "Studio notes, early demos and the stories behind my samples."
+        },
+        "yuna": {
+          "id": "yuna",
+          "name": "Yuna Park",
+          "category": "Photography",
+          "city": "Basel",
+          "photo": "/beispiele/yuna-park.jpg",
+          "alt": "Yuna raises an analogue camera to her eye, a courtyard between concrete facades behind her.",
+          "film": {
+            "poster": "/beispiele/yuna-park-hoch.jpg",
+            "video": "/beispiele/yuna-park.mp4",
+            "videoSmall": "/beispiele/yuna-park-klein.mp4",
+            "position": "50% 50%"
+          },
+          "intro": "I am interested in the minutes when a city pauses for a moment. I shoot on film and also show the pictures here that never make it into a series.",
+          "post": "Three minutes on the corner",
+          "excerpt": "The first picture shows only concrete. In the second, a hand passes through the bottom edge. In the third, the shadow of a bicycle hits the joint of the facade exactly. I could have walked on after the first. The other two are the reason I stayed.",
+          "member": "Contact sheets, picture reviews and glimpses into the darkroom."
+        },
+        "kobalt": {
+          "id": "kobalt",
+          "name": "Atelier Kobalt",
+          "category": "Art",
+          "city": "Bern",
+          "photo": "/beispiele/atelier-kobalt.jpg",
+          "alt": "Two hands pull cobalt blue ink across a screen with a squeegee.",
+          "film": {
+            "poster": "/beispiele/atelier-kobalt-hoch.jpg",
+            "video": "/beispiele/atelier-kobalt.mp4",
+            "videoSmall": "/beispiele/atelier-kobalt-klein.mp4",
+            "position": "58% 62%"
+          },
+          "intro": "In our Bern workshop we print small editions by hand. Here we show what happens between the first colour sample and the finished sheet.",
+          "post": "Why we keep the misprint",
+          "excerpt": "On the second pass the paper slipped by three millimetres. Suddenly there was a light stripe next to the blue. We carried it into the next drawing. The whole new edition now has this small pause between the colours.",
+          "member": "Workshop letters, colour recipes and a first look at new editions."
+        },
+        "zimmer": {
+          "id": "zimmer",
+          "name": "Zimmerlautstärke",
+          "category": "Podcasts",
+          "city": "Hamburg",
+          "photo": "/beispiele/zimmerlautstaerke.jpg",
+          "alt": "Two podcasters laugh at a wooden table in front of their microphones.",
+          "film": {
+            "poster": "/beispiele/zimmerlautstaerke-hoch.jpg",
+            "video": "/beispiele/zimmerlautstaerke.mp4",
+            "videoSmall": "/beispiele/zimmerlautstaerke-klein.mp4",
+            "position": "62% 42%"
+          },
+          "intro": "We are Joris and Finn. After the last question our microphone often keeps running. This is where the after-talks and the notes on our episodes end up.",
+          "post": "The question about the last song",
+          "excerpt": "Our guest thought for a whole minute about which song should play after a concert in an empty hall. Usually we cut pauses like that. This time we left it in. The answer was a song his sister had taped for him as a child.",
+          "member": "After-talks, listener questions and the music for every episode."
+        }
+      },
+      "bars": ["kobalt", "mira", "yuna", "zimmer"],
+      "ways": {
+        "membership": {
+          "profile": "mira",
+          "image": "/beispiele/weg-mitgliedschaft.jpg",
+          "alt": "Mira smiles in her studio, headphones around her neck, one hand on the keyboard.",
+          "offer": "Studio pass, CHF 6 a month"
+        },
+        "post": {
+          "profile": "yuna",
+          "image": "/beispiele/weg-beitrag.jpg",
+          "alt": "The shadow of a bicycle falls on a concrete wall, right on the joint.",
+          "offer": "“Three minutes on the corner”, CHF 2"
+        },
+        "tip": {
+          "profile": "zimmer",
+          "image": "/beispiele/weg-trinkgeld.jpg",
+          "alt": "Two microphones, coffee mugs and headphones on a wooden table.",
+          "offer": "CHF 5 and a thank-you after the episode"
+        },
+        "message": {
+          "profile": "kobalt",
+          "image": "/beispiele/weg-nachricht.jpg",
+          "alt": "Jars of blue, salmon and green ink next to freshly printed sheets on the workshop table.",
+          "offer": "A question about the ink recipe, CHF 5"
+        },
+        "product": {
+          "profile": "mira",
+          "image": "/beispiele/weg-produkt.jpg",
+          "alt": "A field recorder with headphones lies on a tram seat at night.",
+          "offer": "Sample pack “Night Bus”, CHF 12"
+        }
+      },
+      "locked": {
+        "profile": "yuna",
+        "title": "Contact sheet: Three minutes on the corner",
+        "excerpt": "Every frame of the roll, with my marks and the two I threw out.",
+        "priceMinor": 200,
+        "image": "/beispiele/kontaktbogen.jpg",
+        "frosted": "/beispiele/kontaktbogen-milchglas.jpg",
+        "film": {
+          "video": "/beispiele/kontaktbogen.mp4",
+          "videoSmall": "/beispiele/kontaktbogen-klein.mp4"
+        }
+      },
+      "fan": {
+        "image": "/beispiele/fan-tram.jpg",
+        "alt": "A woman sits on a tram in the evening, listening on earphones and smiling at her phone."
+      }
+    },
+    "help": "Help centre"
+  },
+  "fr": {
+    "metaTitle": "Ovateo – Abonnements et boutique pour créateurs",
+    "metaDescription": "Vendez des abonnements, des publications, des fichiers et des produits physiques sur votre page. Vos fans peuvent vous suivre gratuitement et laisser un pourboire.",
+    "example": "Exemple",
+    "close": "Fermer",
+    "menuTitle": "Menu",
+    "nav": {
+      "label": "Navigation principale",
+      "home": "Accueil Ovateo",
+      "menu": "Ouvrir le menu",
+      "forCreators": "Pour les créateurs",
+      "membership": "Abonnement",
+      "forFans": "Pour les fans",
+      "prices": "Tarifs",
+      "studio": "Studio",
+      "discover": "Découvrir",
+      "signIn": "Se connecter",
+      "account": "Mon espace",
+      "page": "Ma page",
+      "create": "Ouvrir un studio"
+    },
+    "hero": {
+      "label": "Pour les créateurs indépendants",
+      "pricing": "Démarrez sans frais mensuels",
+      "title1": "Vivez de",
+      "title2": "votre travail.",
+      "title3": "Sous votre propre nom.",
+      "lede": "Vendez des abonnements, des publications, des téléchargements et des produits physiques directement à vos fans. Sur votre page, à vos prix.",
+      "start": "Ouvrir un studio",
+      "fans": "Ovateo pour les fans",
+      "films": "Quatre exemples de profils",
+      "filmsHint": "Choisir un film pour voir un profil",
+      "open": "{0}, {1}, {2}. Voir le profil"
+    },
+    "films": {
+      "pause": "Mettre les vidéos en pause",
+      "play": "Lire les vidéos"
+    },
+    "manifest": {
+      "title": "Qu’est-ce qu’Ovateo ?",
+      "text": "Ovateo est une plateforme pour les créateurs indépendants. Sur votre page, vos fans peuvent vous suivre gratuitement, acheter vos œuvres ou s’abonner."
+    },
+    "ways": {
+      "title": "Cinq façons",
+      "titleSecond": "de gagner de l’argent.",
+      "lede": "Tous vos fans ne souhaitent pas s’abonner. Pour chaque publication, vous choisissez le prix et les personnes qui peuvent la voir.",
+      "items": {
+        "membership": {
+          "name": "Abonnement",
+          "text": "Proposez plusieurs niveaux avec leurs propres avantages, au mois ou à l’année. Les membres peuvent changer de formule, la suspendre ou la résilier."
+        },
+        "post": {
+          "name": "Publication à l’unité",
+          "text": "Une publication, un prix. Vos fans peuvent l’acheter sans abonnement avec leur seule adresse e-mail."
+        },
+        "tip": {
+          "name": "Pourboire",
+          "text": "Un merci accompagné d’un mot qui s’affiche à l’écran pendant vos directs."
+        },
+        "message": {
+          "name": "Message payant",
+          "text": "Vos fans vous écrivent directement. Si vous ne répondez pas dans le délai prévu, ils sont remboursés."
+        },
+        "product": {
+          "name": "Produit numérique",
+          "text": "Samples, préréglages, modèles ou fichiers à imprimer. Payez une fois et téléchargez le fichier."
+        }
+      },
+      "note": "Ces prix sont des exemples. Vous fixez les vôtres. La diffusion en direct sur Ovateo sera disponible plus tard."
+    },
+    "glass": {
+      "title": "Montrez qu’il y a",
+      "titleSecond": "plus à découvrir.",
+      "lede": "Les publications verrouillées apparaissent floutées. Vos fans en voient un aperçu. L’original reste sur le serveur tant qu’ils n’y ont pas accès.",
+      "before": "Sans accès",
+      "beforeText": "Seuls le titre, l’aperçu et le prix sont visibles. Le contenu reste masqué.",
+      "after": "Avec accès",
+      "afterText": "Après l’achat ou avec le bon abonnement, le contenu apparaît sans recharger la page.",
+      "figure": "Publication de {0}, floutée avant l’accès et visible ensuite.",
+      "locked": "Pour les membres ou {0} à l’unité",
+      "unlock": "Déverrouiller",
+      "open": "Débloqué"
+    },
+    "fans": {
+      "title": "Entrez dans",
+      "titleSecond": "leurs studios.",
+      "lede": "Assistez à la première prise. Posez vos questions avant la sortie de l’épisode. Sur Ovateo, les créateurs partagent leur travail avec les personnes qui le rendent possible.",
+      "create": "Créer un compte",
+      "account": "Mon espace",
+      "discover": "Découvrir des créateurs",
+      "facts": [
+        {
+          "name": "Acheter sans compte",
+          "text": "Pour acheter une publication, votre adresse e-mail suffit."
+        },
+        {
+          "name": "Payez comme vous voulez",
+          "text": "Par carte, Apple Pay, Google Pay, TWINT ou prélèvement automatique."
+        },
+        {
+          "name": "Pause ou annulation",
+          "text": "À tout moment dans la rubrique « Abonnements » de votre compte."
+        }
+      ]
+    },
+    "calc": {
+      "title": "Ce que vous",
+      "titleSecond": "gagnez.",
+      "lede": "Ovateo prélève {0} de vos revenus, ou {1} avec la formule Pro à {2} par mois. Déplacez les curseurs pour voir le résultat sur un an.",
+      "plan": "Plan",
+      "monthly": "Mensuel",
+      "platform": "Frais de plateforme",
+      "tips": "Ovateo ne facture pas de frais de plateforme sur les pourboires.",
+      "members": "Membres payeurs",
+      "price": "Prix par mois",
+      "more": "de plus par an qu’avec une commission de {0}",
+      "atOvateo": "Avec Ovateo, {0}",
+      "atOther": "Avec un tarif de {0}",
+      "perMonth": "{0} par mois",
+      "note": "Exemple avec la formule Standard à {0}, avant frais de paiement et taxes."
+    },
+    "studio": {
+      "title": "Dans",
+      "titleSecond": "votre studio.",
+      "lede": "Publiez vos créations, échangez avec vos fans et voyez ce que vous rapporte chaque paiement.",
+      "rows": [
+        {
+          "name": "Votre page",
+          "text": "Ajoutez votre logo, choisissez vos couleurs et connectez votre propre domaine."
+        },
+        {
+          "name": "Import depuis Patreon",
+          "text": "Importez vos membres depuis un fichier CSV, associez les niveaux et invitez-les à vous rejoindre sur Ovateo."
+        },
+        {
+          "name": "Faits marquants",
+          "text": "Transformez de longues vidéos en courts clips verticaux et ajustez le cadrage sur Pro et des plans plus élevés."
+        },
+        {
+          "name": "Équipe",
+          "text": "Sur Pro et les plans supérieurs, assignez des rôles pour le travail éditorial, la boîte de réception et les finances."
+        },
+        {
+          "name": "Revenus",
+          "text": "Chaque paiement avec un montant brut, des frais de paiement, des frais de plateforme et net."
+        },
+        {
+          "name": "Versement",
+          "text": "Quotidien, hebdomadaire ou mensuel sur votre compte."
+        },
+        {
+          "name": "Recouvrement des paiements",
+          "text": "Si une charge échoue, nous essayons à nouveau et demandons au membre un nouveau mode de paiement."
+        },
+        {
+          "name": "Messagerie",
+          "text": "Messages et questions payées en un seul endroit, avec une date limite."
+        },
+        {
+          "name": "Alertes en direct",
+          "text": "Nouveaux membres, achats et pourboires en OBS ou Streamlabs."
+        },
+        {
+          "name": "Exportations",
+          "text": "Exportez vos membres et vos paiements au format CSV, et vos contenus sous forme de fichier."
+        }
+      ]
+    },
+    "start": {
+      "title": "Créez votre studio",
+      "titleSecond": "en cinq étapes.",
+      "steps": [
+        "Le nom et l’adresse de votre page.",
+        "Musique, art, écriture, direct ou autre chose.",
+        "Publications, abonnements, pourboires, messagerie, boutique.",
+        "Image de profil, photo de couverture et votre couleur.",
+        "Un premier niveau ou un pourboire."
+      ],
+      "action": "Ouvrir un studio",
+      "note": "Votre page reste un brouillon jusqu'à ce que vous la publiiez."
+    },
+    "profile": {
+      "publicPost": "Publication publique « {0} »",
+      "members": "Pour les membres"
+    },
+    "footer": {
+      "studio": "Votre studio",
+      "fans": "Espace fans",
+      "about": "À propos d’Ovateo",
+      "imprint": "Mentions légales",
+      "privacy": "Confidentialité",
+      "terms": "Conditions d’utilisation",
+      "content": "Règles de contenu",
+      "language": "Langue",
+      "examples": "Les profils portant la mention « Exemple » sont fictifs. Ils illustrent les possibilités d’Ovateo."
+    },
+    "steps": ["Adresse", "Activité", "Fonctionnalités", "Apparence", "Offre"],
+    "examples": {
+      "profiles": {
+        "mira": {
+          "id": "mira",
+          "name": "Mira Vale",
+          "category": "Musique",
+          "city": "Zurich",
+          "photo": "/beispiele/mira-vale.jpg",
+          "alt": "Mira s'assied à son synthétiseur avec un casque et les yeux fermés, une lampe de mur qui brille au-dessus d'elle.",
+          "film": {
+            "poster": "/beispiele/mira-vale-hoch.jpg",
+            "video": "/beispiele/mira-vale.mp4",
+            "videoSmall": "/beispiele/mira-vale-klein.mp4",
+            "position": "42% 50%"
+          },
+          "intro": "Je collectionne des sons sur mon chemin et construis des pistes d'eux. Ici, vous pouvez entendre d'où vient une idée avant qu'elle ne finisse sur un disque.",
+          "post": "Comment un tram est devenu une ligne de basse",
+          "excerpt": "À Bellevue, la dernière courbe de la ligne 11 de tonalité étonnamment propre. J'ai laissé tomber l'enregistrement de deux octaves. Le grondement en dessous est resté dedans. Seulement quand j'ai bousculé le coup de pied à nouveau a fait le bruit de la pièce comme la nuit où elle a été faite.",
+          "member": "Des notes de studio, des démos et les histoires derrière mes échantillons."
+        },
+        "yuna": {
+          "id": "yuna",
+          "name": "Yuna Park",
+          "category": "Photographie",
+          "city": "Basel",
+          "photo": "/beispiele/yuna-park.jpg",
+          "alt": "Yuna soulève une caméra analogique à l'œil, une cour entre façades en béton derrière elle.",
+          "film": {
+            "poster": "/beispiele/yuna-park-hoch.jpg",
+            "video": "/beispiele/yuna-park.mp4",
+            "videoSmall": "/beispiele/yuna-park-klein.mp4",
+            "position": "50% 50%"
+          },
+          "intro": "Je suis intéressé par les minutes où une ville s'arrête un moment. Je tourne sur le film et aussi montrer les photos ici qui ne font jamais en une série.",
+          "post": "Trois minutes au coin",
+          "excerpt": "La première image ne montre que du béton. Dans la seconde, une main passe par le bord inférieur. Dans la troisième, l'ombre d'un vélo frappe exactement le joint de la façade. J'aurais pu marcher après le premier. Les deux autres sont la raison pour laquelle je suis resté.",
+          "member": "Feuilles de contact, critiques d'images et aperçus dans la chambre noire."
+        },
+        "kobalt": {
+          "id": "kobalt",
+          "name": "Atelier Kobalt",
+          "category": "Art.",
+          "city": "Bern",
+          "photo": "/beispiele/atelier-kobalt.jpg",
+          "alt": "Deux mains tirent l'encre bleu cobalt sur un écran avec une raclée.",
+          "film": {
+            "poster": "/beispiele/atelier-kobalt-hoch.jpg",
+            "video": "/beispiele/atelier-kobalt.mp4",
+            "videoSmall": "/beispiele/atelier-kobalt-klein.mp4",
+            "position": "58% 62%"
+          },
+          "intro": "Dans notre atelier de Berne, nous imprimons des petites éditions à la main. Ici, nous montrons ce qui se passe entre le premier échantillon de couleur et la feuille finie.",
+          "post": "Pourquoi nous gardons la mauvaise impression",
+          "excerpt": "Au deuxième passage, le papier a glissé de trois millimètres. Soudain il y avait une bande légère à côté du bleu. Nous l'avons porté dans le dessin suivant. Toute la nouvelle édition a maintenant cette petite pause entre les couleurs.",
+          "member": "Des lettres d'atelier, des recettes en couleurs et un premier regard sur de nouvelles éditions."
+        },
+        "zimmer": {
+          "id": "zimmer",
+          "name": "Zimmerlautstärke",
+          "category": "Podcasts",
+          "city": "Hamburg",
+          "photo": "/beispiele/zimmerlautstaerke.jpg",
+          "alt": "Deux podcasters se moquent d'une table en bois devant leurs microphones.",
+          "film": {
+            "poster": "/beispiele/zimmerlautstaerke-hoch.jpg",
+            "video": "/beispiele/zimmerlautstaerke.mp4",
+            "videoSmall": "/beispiele/zimmerlautstaerke-klein.mp4",
+            "position": "62% 42%"
+          },
+          "intro": "Nous sommes Joris et Finn. Après la dernière question, notre microphone continue souvent de fonctionner. C'est là que les post-parleurs et les notes sur nos épisodes finissent.",
+          "post": "La question sur la dernière chanson",
+          "excerpt": "Notre invité a pensé pendant une minute à quelle chanson devrait jouer après un concert dans une salle vide. Habituellement, nous coupons des pauses comme ça. Cette fois nous l'avons laissé dedans. La réponse était une chanson que sa soeur avait enregistrée pour lui comme un enfant.",
+          "member": "After-talks, questions de l'auditeur et la musique pour chaque épisode."
+        }
+      },
+      "bars": ["kobalt", "mira", "yuna", "zimmer"],
+      "ways": {
+        "membership": {
+          "profile": "mira",
+          "image": "/beispiele/weg-mitgliedschaft.jpg",
+          "alt": "Mira sourit dans son studio, casque autour de son cou, une main sur le clavier.",
+          "offer": "Pass studio, CHF 6 par mois"
+        },
+        "post": {
+          "profile": "yuna",
+          "image": "/beispiele/weg-beitrag.jpg",
+          "alt": "L'ombre d'un vélo tombe sur un mur en béton, à droite sur le joint.",
+          "offer": "Trois minutes au coin, CHF 2"
+        },
+        "tip": {
+          "profile": "zimmer",
+          "image": "/beispiele/weg-trinkgeld.jpg",
+          "alt": "Deux microphones, tasses à café et écouteurs sur une table en bois.",
+          "offer": "CHF 5 et un merci après l'épisode"
+        },
+        "message": {
+          "profile": "kobalt",
+          "image": "/beispiele/weg-nachricht.jpg",
+          "alt": "Jarres d'encre bleue, de saumon et verte à côté de feuilles fraîchement imprimées sur la table de l'atelier.",
+          "offer": "Une question sur la recette d'encre, CHF 5"
+        },
+        "product": {
+          "profile": "mira",
+          "image": "/beispiele/weg-produkt.jpg",
+          "alt": "Un enregistreur de terrain avec casque se trouve sur un siège de tramway la nuit.",
+          "offer": "Boîte d'échantillons -Nuit Bus, CHF 12"
+        }
+      },
+      "locked": {
+        "profile": "yuna",
+        "title": "Fiche de contact: Trois minutes au coin",
+        "excerpt": "Chaque cadre du rouleau, avec mes marques et les deux que j'ai jetés.",
+        "priceMinor": 200,
+        "image": "/beispiele/kontaktbogen.jpg",
+        "frosted": "/beispiele/kontaktbogen-milchglas.jpg",
+        "film": {
+          "video": "/beispiele/kontaktbogen.mp4",
+          "videoSmall": "/beispiele/kontaktbogen-klein.mp4"
+        }
+      },
+      "fan": {
+        "image": "/beispiele/fan-tram.jpg",
+        "alt": "Une femme s'assoit sur un tram le soir, écoutant les écouteurs et souriant à son téléphone."
+      }
+    },
+    "help": "Centre d’aide"
+  },
+  "it": {
+    "metaTitle": "Ovateo – Abbonamenti e negozio per creator",
+    "metaDescription": "Vendi abbonamenti, post, download e prodotti fisici sulla tua pagina. I fan possono seguirti gratis e lasciarti una mancia.",
+    "example": "Esempio",
+    "close": "Chiudi",
+    "menuTitle": "Menu",
+    "nav": {
+      "label": "Navigazione principale",
+      "home": "Pagina iniziale di Ovateo",
+      "menu": "Apri menu",
+      "forCreators": "Per i creator",
+      "membership": "Abbonamento",
+      "forFans": "Per i fan",
+      "prices": "Prezzi",
+      "studio": "Studio",
+      "discover": "Scopri",
+      "signIn": "Accedi",
+      "account": "La mia area",
+      "page": "La mia pagina",
+      "create": "Apri uno studio"
+    },
+    "hero": {
+      "label": "Per i creator indipendenti",
+      "pricing": "Inizia senza canone mensile",
+      "title1": "Guadagna con",
+      "title2": "il tuo lavoro.",
+      "title3": "Con il tuo nome.",
+      "lede": "Vendi abbonamenti, post, download e prodotti fisici direttamente ai tuoi fan. Sulla tua pagina, ai tuoi prezzi.",
+      "start": "Apri uno studio",
+      "fans": "Ovateo per i fan",
+      "films": "Quattro profili di esempio",
+      "filmsHint": "Scegli un film per visualizzare un profilo",
+      "open": "{0}, {1}, {2}. Apri il profilo"
+    },
+    "films": {
+      "pause": "Metti in pausa i video",
+      "play": "Riproduci i video"
+    },
+    "manifest": {
+      "title": "Cos’è Ovateo?",
+      "text": "Ovateo è una piattaforma per creator indipendenti. Sulla tua pagina i fan possono seguirti gratis, acquistare singole opere o abbonarsi."
+    },
+    "ways": {
+      "title": "Cinque modi",
+      "titleSecond": "per guadagnare.",
+      "lede": "Non tutti i fan vogliono abbonarsi. Per ogni post decidi tu il prezzo e chi può vederlo.",
+      "items": {
+        "membership": {
+          "name": "Abbonamento",
+          "text": "Offri livelli con vantaggi diversi e pagamenti mensili o annuali. Gli iscritti possono sospendere, cambiare o annullare il piano."
+        },
+        "post": {
+          "name": "Post singolo",
+          "text": "Un post, un prezzo. Per acquistarlo senza abbonamento basta un indirizzo email."
+        },
+        "tip": {
+          "name": "Mancia",
+          "text": "Un grazie con un messaggio che appare sullo schermo durante le tue dirette."
+        },
+        "message": {
+          "name": "Messaggio a pagamento",
+          "text": "I fan ti scrivono direttamente. Se non rispondi entro il termine previsto, ricevono un rimborso."
+        },
+        "product": {
+          "name": "Prodotto digitale",
+          "text": "Campioni audio, preset, modelli o file da stampare. Basta un pagamento per scaricarli."
+        }
+      },
+      "note": "I prezzi sono esempi. Decidi tu quanto chiedere. Le dirette su Ovateo arriveranno più avanti."
+    },
+    "glass": {
+      "title": "Mostra che",
+      "titleSecond": "c’è di più.",
+      "lede": "I post bloccati appaiono sfocati. I fan vedono un’anteprima. L’originale resta sul server finché non ottengono l’accesso.",
+      "before": "Senza accesso",
+      "beforeText": "Sono visibili solo il titolo, l’anteprima e il prezzo. Il contenuto resta nascosto.",
+      "after": "Con accesso",
+      "afterText": "Dopo l’acquisto o con l’abbonamento giusto, il contenuto appare senza ricaricare la pagina.",
+      "figure": "Post di {0}, sfocato prima dell’accesso e visibile dopo.",
+      "locked": "Per gli iscritti o a {0} per il singolo post",
+      "unlock": "Sblocca",
+      "open": "Sbloccato"
+    },
+    "fans": {
+      "title": "Entra nei",
+      "titleSecond": "loro studi.",
+      "lede": "Assisti alla prima ripresa. Fai domande prima che esca la puntata. Su Ovateo i creator condividono il loro lavoro con chi lo rende possibile.",
+      "create": "Crea un account",
+      "account": "La mia area",
+      "discover": "Scopri i creator",
+      "facts": [
+        {
+          "name": "Acquista senza un account",
+          "text": "Per acquistare un singolo post basta la tua email."
+        },
+        {
+          "name": "Paga come preferisci",
+          "text": "Con carta, Apple Pay, Google Pay, TWINT o addebito diretto."
+        },
+        {
+          "name": "Pausa o cancellazione",
+          "text": "In qualsiasi momento nella sezione «Abbonamenti» del tuo account."
+        }
+      ]
+    },
+    "calc": {
+      "title": "Quanto",
+      "titleSecond": "guadagni.",
+      "lede": "Ovateo trattiene il {0} dei tuoi ricavi, o il {1} con il piano Pro a {2} al mese. Sposta i cursori per vedere quanto guadagni in un anno.",
+      "plan": "Piano d'azione",
+      "monthly": "Mensile",
+      "platform": "Commissione della piattaforma",
+      "tips": "Ovateo spese nessuna tassa di piattaforma su consigli.",
+      "members": "Membri che pagano",
+      "price": "Prezzo al mese",
+      "more": "in più all’anno rispetto a una commissione del {0}",
+      "atOvateo": "Con Ovateo, {0}",
+      "atOther": "Con una tassa di {0}",
+      "perMonth": "{0} al mese",
+      "note": "Esempio con il piano Standard al {0}, prima delle commissioni di pagamento e delle imposte."
+    },
+    "studio": {
+      "title": "Dentro",
+      "titleSecond": "il tuo studio.",
+      "lede": "Pubblica il tuo lavoro, resta in contatto con i fan e scopri quanto guadagni da ogni pagamento.",
+      "rows": [
+        {
+          "name": "La tua pagina",
+          "text": "Aggiungi il tuo logo, scegli i tuoi colori e collega il tuo dominio."
+        },
+        {
+          "name": "Importa da Patreon",
+          "text": "Importa gli iscritti da un CSV, abbina i livelli e invitali a iscriversi di nuovo su Ovateo."
+        },
+        {
+          "name": "Punti salienti",
+          "text": "Trasformare i video lunghi in brevi clip verticali e regolare l'inquadratura su Pro e piani superiori."
+        },
+        {
+          "name": "Team",
+          "text": "Su piani Pro e superiori, assegnare ruoli per il lavoro editoriale, la casella di posta e le finanze."
+        },
+        {
+          "name": "Entrate",
+          "text": "Ogni pagamento con lordo, tassa di pagamento, tassa di piattaforma e rete."
+        },
+        {
+          "name": "Accredito",
+          "text": "Quotidiano, settimanale o mensile al tuo account."
+        },
+        {
+          "name": "Recupero dei pagamenti",
+          "text": "Se l'accusa fallisce, riproviamo e chiediamo al membro un nuovo metodo di pagamento."
+        },
+        {
+          "name": "Posta in arrivo",
+          "text": "Messaggi e domande pagate in un unico luogo, con una scadenza."
+        },
+        {
+          "name": "Avvisi in diretta",
+          "text": "Nuovi membri, acquisti e consigli come overlay in OBS o Streamlabs."
+        },
+        {
+          "name": "Esportazione",
+          "text": "Esporta iscritti e pagamenti in CSV e i contenuti in un file."
+        }
+      ]
+    },
+    "start": {
+      "title": "Crea il tuo studio",
+      "titleSecond": "in cinque passi.",
+      "steps": [
+        "Il nome e l’indirizzo della tua pagina.",
+        "Musica, arte, scrittura, dirette o altro.",
+        "Post, abbonamenti, mance, messaggi e negozio.",
+        "Immagine profilo, immagine di copertina e il colore.",
+        "Un primo livello o una mancia."
+      ],
+      "action": "Apri uno studio",
+      "note": "La tua pagina rimane una bozza fino a quando non la pubblichi."
+    },
+    "profile": {
+      "publicPost": "Post pubblico “{0}”",
+      "members": "Per gli iscritti"
+    },
+    "footer": {
+      "studio": "Il tuo studio",
+      "fans": "Per te come fan",
+      "about": "Info su Ovateo",
+      "imprint": "Note legali",
+      "privacy": "Privacy",
+      "terms": "Termini di utilizzo",
+      "content": "Regole sui contenuti",
+      "language": "Lingua",
+      "examples": "I profili contrassegnati come «Esempio» sono inventati. Mostrano cosa puoi fare su Ovateo."
+    },
+    "steps": ["Indirizzo", "Attività", "Funzioni", "Aspetto", "Offerta"],
+    "examples": {
+      "profiles": {
+        "mira": {
+          "id": "mira",
+          "name": "Mira Vale",
+          "category": "Musica",
+          "city": "Zurigo",
+          "photo": "/beispiele/mira-vale.jpg",
+          "alt": "Mira siede al suo sintetizzatore con le cuffie e i suoi occhi chiusi, una lampada da parete che brilla sopra di lei.",
+          "film": {
+            "poster": "/beispiele/mira-vale-hoch.jpg",
+            "video": "/beispiele/mira-vale.mp4",
+            "videoSmall": "/beispiele/mira-vale-klein.mp4",
+            "position": "42% 50%"
+          },
+          "intro": "Raccolgo suoni mentre torno a casa e costruisco tracce da loro. Qui puoi sentire da dove viene un'idea prima che finisca su un record.",
+          "post": "Come un tram è diventato una linea di basso",
+          "excerpt": "A Bellevue, l'ultima curva della linea 11 squeals in un tono sorprendentemente pulito. Ho lasciato cadere la registrazione due ottave. Il rumble sotto è rimasto dentro. Solo quando ho morso il calcio ha suonato di nuovo il pezzo come la notte in cui è stato fatto.",
+          "member": "Note di studio, demo presto e le storie dietro i miei campioni."
+        },
+        "yuna": {
+          "id": "yuna",
+          "name": "Yuna Park",
+          "category": "Fotografia",
+          "city": "Basel",
+          "photo": "/beispiele/yuna-park.jpg",
+          "alt": "Yuna solleva una telecamera analogica al suo occhio, un cortile tra facciate concrete dietro di lei.",
+          "film": {
+            "poster": "/beispiele/yuna-park-hoch.jpg",
+            "video": "/beispiele/yuna-park.mp4",
+            "videoSmall": "/beispiele/yuna-park-klein.mp4",
+            "position": "50% 50%"
+          },
+          "intro": "Sono interessato ai minuti in cui una città si ferma per un momento. Sparo sul film e mostrerò anche le immagini qui che non lo fanno mai in una serie.",
+          "post": "Tre minuti all'angolo",
+          "excerpt": "Nella seconda, una mano passa attraverso il bordo inferiore. Nel terzo, l'ombra di una bicicletta colpisce esattamente l'articolazione della facciata. Avrei potuto camminare dopo il primo. Le altre due sono la ragione per cui sono rimasto.",
+          "member": "Le schede di contatto, le recensioni di immagini e gli scorci nella camera oscura."
+        },
+        "kobalt": {
+          "id": "kobalt",
+          "name": "Atelier Kobalt",
+          "category": "Arte",
+          "city": "Bern",
+          "photo": "/beispiele/atelier-kobalt.jpg",
+          "alt": "Due mani tirano l'inchiostro blu cobalto su uno schermo con uno squeegee.",
+          "film": {
+            "poster": "/beispiele/atelier-kobalt-hoch.jpg",
+            "video": "/beispiele/atelier-kobalt.mp4",
+            "videoSmall": "/beispiele/atelier-kobalt-klein.mp4",
+            "position": "58% 62%"
+          },
+          "intro": "Nel nostro laboratorio di Berna stampiamo piccole edizioni a mano, qui mostriamo cosa succede tra il primo campione di colore e il foglio finito.",
+          "post": "Perché teniamo la cattiva impronta",
+          "excerpt": "Sul secondo passo la carta scivolava di tre millimetri, improvvisamente c'era una striscia leggera accanto al blu. L'abbiamo portata nel prossimo disegno. L'intera nuova edizione ha ora questa piccola pausa tra i colori.",
+          "member": "Lettere di laboratorio, ricette a colori e un primo sguardo alle nuove edizioni."
+        },
+        "zimmer": {
+          "id": "zimmer",
+          "name": "Zimmerlautstärke",
+          "category": "Podcasts",
+          "city": "Hamburg",
+          "photo": "/beispiele/zimmerlautstaerke.jpg",
+          "alt": "Due podcasters ridono su un tavolo di legno davanti ai loro microfoni.",
+          "film": {
+            "poster": "/beispiele/zimmerlautstaerke-hoch.jpg",
+            "video": "/beispiele/zimmerlautstaerke.mp4",
+            "videoSmall": "/beispiele/zimmerlautstaerke-klein.mp4",
+            "position": "62% 42%"
+          },
+          "intro": "Siamo Joris e Finn. Dopo l'ultima domanda il nostro microfono spesso continua a correre, ecco dove finiscono i post-parto e le note sui nostri episodi.",
+          "post": "La domanda sull'ultima canzone",
+          "excerpt": "Il nostro ospite ha pensato per un minuto intero su quale canzone dovrebbe suonare dopo un concerto in una sala vuota. Di solito abbiamo tagliato le pause in quel modo. Questa volta l'abbiamo lasciato dentro. La risposta era una canzone che sua sorella aveva registrato per lui come un bambino.",
+          "member": "After-talks, domande ascoltatori e la musica per ogni episodio."
+        }
+      },
+      "bars": ["kobalt", "mira", "yuna", "zimmer"],
+      "ways": {
+        "membership": {
+          "profile": "mira",
+          "image": "/beispiele/weg-mitgliedschaft.jpg",
+          "alt": "Mira sorride nel suo studio, le cuffie intorno al collo, una mano sulla tastiera.",
+          "offer": "Studio pass, CHF 6 al mese"
+        },
+        "post": {
+          "profile": "yuna",
+          "image": "/beispiele/weg-beitrag.jpg",
+          "alt": "L'ombra di una bicicletta cade su un muro di cemento, proprio sul giunto.",
+          "offer": "“Tre minuti all’angolo”, CHF 2"
+        },
+        "tip": {
+          "profile": "zimmer",
+          "image": "/beispiele/weg-trinkgeld.jpg",
+          "alt": "Due microfoni, tazze di caffè e cuffie su un tavolo in legno.",
+          "offer": "CHF 5 e un ringraziamento dopo l'episodio"
+        },
+        "message": {
+          "profile": "kobalt",
+          "image": "/beispiele/weg-nachricht.jpg",
+          "alt": "Vasi di inchiostro blu, salmone e verde accanto a fogli appena stampati sul tavolo da officina.",
+          "offer": "Una domanda sulla ricetta dell'inchiostro, CHF 5"
+        },
+        "product": {
+          "profile": "mira",
+          "image": "/beispiele/weg-produkt.jpg",
+          "alt": "Un registratore di campo con cuffie si trova su un sedile del tram di notte.",
+          "offer": "Sample pack “Night Bus”, CHF 12"
+        }
+      },
+      "locked": {
+        "profile": "yuna",
+        "title": "Scheda di contatto: Tre minuti all'angolo",
+        "excerpt": "Ogni fotogramma del rotolo, con i miei segni e i due che ho buttato fuori.",
+        "priceMinor": 200,
+        "image": "/beispiele/kontaktbogen.jpg",
+        "frosted": "/beispiele/kontaktbogen-milchglas.jpg",
+        "film": {
+          "video": "/beispiele/kontaktbogen.mp4",
+          "videoSmall": "/beispiele/kontaktbogen-klein.mp4"
+        }
+      },
+      "fan": {
+        "image": "/beispiele/fan-tram.jpg",
+        "alt": "Una donna siede su un tram la sera, ascoltando su auricolari e sorridendo al suo telefono."
+      }
+    },
+    "help": "Centro assistenza"
+  },
+  "es": {
+    "metaTitle": "Ovateo – Membresías y tienda para creadores",
+    "metaDescription": "Vende membresías, publicaciones, descargas y productos físicos en tu página de creador. Tus fans pueden seguirte gratis y enviarte propinas.",
+    "example": "Ejemplo",
+    "close": "Cerrar",
+    "menuTitle": "Menú",
+    "nav": {
+      "label": "Navegación principal",
+      "home": "Inicio de Ovateo",
+      "menu": "Abrir menú",
+      "forCreators": "Para creadores",
+      "membership": "Membresía",
+      "forFans": "Para fans",
+      "prices": "Precios",
+      "studio": "Studio",
+      "discover": "Descubrir",
+      "signIn": "Iniciar sesión",
+      "account": "Mi espacio",
+      "page": "Mi página",
+      "create": "Abrir un estudio"
+    },
+    "hero": {
+      "label": "Para creadores independientes",
+      "pricing": "Empieza sin cuotas mensuales",
+      "title1": "Vive de",
+      "title2": "tu trabajo.",
+      "title3": "Con tu propio nombre.",
+      "lede": "Vende membresías, publicaciones, descargas y productos físicos directamente a tus fans. En tu página, a tus precios.",
+      "start": "Abrir un estudio",
+      "fans": "Ovateo para fans",
+      "films": "Cuatro perfiles de ejemplo",
+      "filmsHint": "Escoja una película para ver un perfil",
+      "open": "{0}, {1}, {2}. Ver perfil"
+    },
+    "films": {
+      "pause": "Pausar vídeos",
+      "play": "Reproducir vídeos"
+    },
+    "manifest": {
+      "title": "¿Qué es Ovateo?",
+      "text": "Ovateo es una plataforma para creadores independientes. En tu página, tus fans pueden seguirte gratis, comprar obras sueltas o hacerse miembros."
+    },
+    "ways": {
+      "title": "Cinco formas",
+      "titleSecond": "de ganar dinero.",
+      "lede": "No todos tus fans quieren suscribirse. Tú eliges cuánto cuesta cada publicación y quién puede verla.",
+      "items": {
+        "membership": {
+          "name": "Membresía",
+          "text": "Ofrece niveles con ventajas propias y pagos mensuales o anuales. Los miembros pueden pausar, cambiar o cancelar su plan."
+        },
+        "post": {
+          "name": "Publicación individual",
+          "text": "Una publicación, un precio. Para comprarla sin suscribirse, basta con un correo electrónico."
+        },
+        "tip": {
+          "name": "Propina",
+          "text": "Un agradecimiento con un mensaje que aparece en pantalla durante tus directos."
+        },
+        "message": {
+          "name": "Mensaje de pago",
+          "text": "Tus fans te escriben directamente. Si no respondes a tiempo, se les devuelve el dinero."
+        },
+        "product": {
+          "name": "Producto digital",
+          "text": "Samples, ajustes preestablecidos, plantillas o láminas para imprimir. Un solo pago y el archivo está listo para descargar."
+        }
+      },
+      "note": "Los precios son ejemplos. Tú fijas los tuyos. Más adelante podrás emitir en directo en Ovateo."
+    },
+    "glass": {
+      "title": "Muestra que",
+      "titleSecond": "hay más.",
+      "lede": "Las publicaciones bloqueadas se ven borrosas. Tus fans ven un adelanto. El original se queda en el servidor hasta que tengan acceso.",
+      "before": "Sin acceso",
+      "beforeText": "Solo se ven el título, la vista previa y el precio. El contenido sigue oculto.",
+      "after": "Con acceso",
+      "afterText": "Después de comprar o con la membresía adecuada, el contenido aparece sin recargar la página.",
+      "figure": "Publicación de {0}, borrosa antes de obtener acceso y visible después.",
+      "locked": "Para miembros o por {0} por separado",
+      "unlock": "Desbloquear",
+      "open": "Desbloqueado"
+    },
+    "fans": {
+      "title": "Visita",
+      "titleSecond": "sus estudios.",
+      "lede": "Asiste a la primera toma. Haz preguntas antes de que salga el episodio. En Ovateo, los creadores comparten su trabajo con quienes lo hacen posible.",
+      "create": "Crear una cuenta",
+      "account": "Mi espacio",
+      "discover": "Descubrir creadores",
+      "facts": [
+        {
+          "name": "Comprar sin una cuenta",
+          "text": "Para comprar una publicación solo necesitas tu correo electrónico."
+        },
+        {
+          "name": "Paga como prefieras",
+          "text": "Con tarjeta, Apple Pay, Google Pay, TWINT o domiciliación bancaria."
+        },
+        {
+          "name": "Pausa o cancelación",
+          "text": "En cualquier momento desde «Membresías» en tu cuenta."
+        }
+      ]
+    },
+    "calc": {
+      "title": "Lo que",
+      "titleSecond": "recibes.",
+      "lede": "Ovateo retiene el {0} de tus ingresos, o el {1} con el plan Pro de {2} al mes. Mueve los controles para ver el resultado anual.",
+      "plan": "Plan",
+      "monthly": "mensual",
+      "platform": "Comisión de la plataforma",
+      "tips": "Ovateo no cobra cuota de plataforma en consejos.",
+      "members": "Miembros que pagan",
+      "price": "Precio por mes",
+      "more": "más al año que con una comisión del {0}",
+      "atOvateo": "Con Ovateo, {0}",
+      "atOther": "Con un cargo de {0}",
+      "perMonth": "{0} al mes",
+      "note": "Ejemplo con el plan Estándar al {0}, antes de comisiones de pago e impuestos."
+    },
+    "studio": {
+      "title": "Dentro de",
+      "titleSecond": "tu estudio.",
+      "lede": "Publica tu trabajo, mantente en contacto con tus fans y consulta cuánto ganas con cada pago.",
+      "rows": [
+        {
+          "name": "Tu página",
+          "text": "Añade tu logotipo, elige tus colores y conecta tu propio dominio."
+        },
+        {
+          "name": "Importar desde Patreon",
+          "text": "Importa miembros desde un CSV, asigna sus niveles e invítalos a unirse de nuevo en Ovateo."
+        },
+        {
+          "name": "Aspectos destacados",
+          "text": "Convierta videos largos en cortos clips verticales y ajuste el encuadre en Pro y planos superiores."
+        },
+        {
+          "name": "Equipo",
+          "text": "En Pro y planes superiores, asignar funciones para el trabajo editorial, la bandeja de entrada y las finanzas."
+        },
+        {
+          "name": "Ingresos",
+          "text": "Cada pago con pago bruto, cuota de pago, cuota de plataforma y red."
+        },
+        {
+          "name": "Retiro",
+          "text": "Diario, semanal o mensual a su cuenta."
+        },
+        {
+          "name": "Recuperación de pagos",
+          "text": "Si un cargo falla, lo intentamos de nuevo y le pedimos al miembro un nuevo método de pago."
+        },
+        {
+          "name": "Bandeja de entrada",
+          "text": "Mensajes y preguntas pagadas en un solo lugar, con un plazo."
+        },
+        {
+          "name": "Alertas en directo",
+          "text": "Nuevos miembros, compras y consejos como superposición en OBS o Streamlabs."
+        },
+        {
+          "name": "Exportación",
+          "text": "Exporta miembros y pagos en CSV y tu contenido en un archivo."
+        }
+      ]
+    },
+    "start": {
+      "title": "Configura tu estudio",
+      "titleSecond": "en cinco pasos.",
+      "steps": [
+        "El nombre y la dirección de tu página.",
+        "Música, arte, escritura, directos u otra actividad.",
+        "Publicaciones, membresías, propinas, mensajes y tienda.",
+        "Imagen de perfil, imagen de tapa y color.",
+        "Un primer nivel o una propina."
+      ],
+      "action": "Abrir un estudio",
+      "note": "Tu página se mantiene un borrador hasta que lo publiques."
+    },
+    "profile": {
+      "publicPost": "Publicación pública «{0}»",
+      "members": "Para miembros"
+    },
+    "footer": {
+      "studio": "Tu estudio",
+      "fans": "Para ti como fan",
+      "about": "Sobre Ovateo",
+      "imprint": "Aviso legal",
+      "privacy": "Privacidad",
+      "terms": "Términos de uso",
+      "content": "Política de contenido",
+      "language": "Idioma",
+      "examples": "Los perfiles marcados como «Ejemplo» son ficticios. Muestran lo que puedes hacer en Ovateo."
+    },
+    "steps": ["Dirección", "Actividad", "Funciones", "Apariencia", "Oferta"],
+    "examples": {
+      "profiles": {
+        "mira": {
+          "id": "mira",
+          "name": "Mira Vale",
+          "category": "Música",
+          "city": "Zúrich",
+          "photo": "/beispiele/mira-vale.jpg",
+          "alt": "Mira se sienta en su sintetizador con audífonos y sus ojos cerrados, una lámpara de pared que brilla sobre ella.",
+          "film": {
+            "poster": "/beispiele/mira-vale-hoch.jpg",
+            "video": "/beispiele/mira-vale.mp4",
+            "videoSmall": "/beispiele/mira-vale-klein.mp4",
+            "position": "42% 50%"
+          },
+          "intro": "Recojo sonidos en mi camino a casa y construyo pistas de ellos. Aquí puedes escuchar de dónde viene una idea antes de que termine en un registro.",
+          "post": "Cómo un tranvía se convirtió en una línea de bajo",
+          "excerpt": "En Bellevue, la última curva de la línea 11 squeals en un tono sorprendentemente limpio. Se me cayó la grabación dos octavas. El ruido debajo se quedó adentro. Sólo cuando me moleté la patada de nuevo hizo el sonido de la pieza como la noche en que se hizo.",
+          "member": "Notas de estudio, demos temprano y las historias detrás de mis muestras."
+        },
+        "yuna": {
+          "id": "yuna",
+          "name": "Yuna Park",
+          "category": "Fotografía",
+          "city": "Basel",
+          "photo": "/beispiele/yuna-park.jpg",
+          "alt": "Yuna levanta una cámara analógica a su ojo, un patio entre fachadas de hormigón detrás de ella.",
+          "film": {
+            "poster": "/beispiele/yuna-park-hoch.jpg",
+            "video": "/beispiele/yuna-park.mp4",
+            "videoSmall": "/beispiele/yuna-park-klein.mp4",
+            "position": "50% 50%"
+          },
+          "intro": "Estoy interesado en los minutos en que una ciudad pausa por un momento. Disparo en la película y también mostrar las fotos aquí que nunca lo hacen en una serie.",
+          "post": "Tres minutos en la esquina",
+          "excerpt": "La primera imagen muestra sólo hormigón. En la segunda, una mano pasa por el borde inferior. En la tercera, la sombra de una bicicleta golpea la articulación de la fachada exactamente. Pude haber caminado después de la primera. Las otras dos son la razón por la que me quedé.",
+          "member": "Sábanas de contacto, revisiones de imágenes y vislumbramientos en el cuarto oscuro."
+        },
+        "kobalt": {
+          "id": "kobalt",
+          "name": "Atelier Kobalt",
+          "category": "Arte",
+          "city": "Bern",
+          "photo": "/beispiele/atelier-kobalt.jpg",
+          "alt": "Dos manos tiran tinta azul cobalto a través de una pantalla con un squeegee.",
+          "film": {
+            "poster": "/beispiele/atelier-kobalt-hoch.jpg",
+            "video": "/beispiele/atelier-kobalt.mp4",
+            "videoSmall": "/beispiele/atelier-kobalt-klein.mp4",
+            "position": "58% 62%"
+          },
+          "intro": "En nuestro taller de Berna imprimimos pequeñas ediciones a mano. Aquí mostramos lo que sucede entre la primera muestra de color y la hoja terminada.",
+          "post": "¿Por qué guardamos la huella equivocada?",
+          "excerpt": "En el segundo paso el papel se deslizaba por tres milímetros. De repente había una raya de luz al lado del azul. Lo llevamos en el siguiente dibujo. Toda la nueva edición ahora tiene esta pequeña pausa entre los colores.",
+          "member": "Cartas de taller, recetas de color y una primera mirada a nuevas ediciones."
+        },
+        "zimmer": {
+          "id": "zimmer",
+          "name": "Zimmerlautstärke",
+          "category": "Podcasts",
+          "city": "Hamburg",
+          "photo": "/beispiele/zimmerlautstaerke.jpg",
+          "alt": "Dos podcasters se ríen de una mesa de madera frente a sus micrófonos.",
+          "film": {
+            "poster": "/beispiele/zimmerlautstaerke-hoch.jpg",
+            "video": "/beispiele/zimmerlautstaerke.mp4",
+            "videoSmall": "/beispiele/zimmerlautstaerke-klein.mp4",
+            "position": "62% 42%"
+          },
+          "intro": "Somos Joris y Finn. Después de la última pregunta nuestro micrófono a menudo sigue funcionando. Aquí es donde terminan las notas y las notas de nuestros episodios.",
+          "post": "La pregunta sobre la última canción",
+          "excerpt": "Nuestro invitado pensó durante todo un minuto sobre qué canción debe tocar después de un concierto en un pasillo vacío. Por lo general cortamos pausas así. Esta vez lo dejamos adentro. La respuesta fue una canción que su hermana había grabado para él como un niño.",
+          "member": "Después de hablar, preguntas del oyente y la música para cada episodio."
+        }
+      },
+      "bars": ["kobalt", "mira", "yuna", "zimmer"],
+      "ways": {
+        "membership": {
+          "profile": "mira",
+          "image": "/beispiele/weg-mitgliedschaft.jpg",
+          "alt": "Mira sonríe en su estudio, auriculares alrededor de su cuello, una mano en el teclado.",
+          "offer": "Paso de estudio, CHF 6 al mes"
+        },
+        "post": {
+          "profile": "yuna",
+          "image": "/beispiele/weg-beitrag.jpg",
+          "alt": "La sombra de una bicicleta cae sobre una pared de hormigón, justo en la articulación.",
+          "offer": "“Tres minutos en la esquina”, CHF 2"
+        },
+        "tip": {
+          "profile": "zimmer",
+          "image": "/beispiele/weg-trinkgeld.jpg",
+          "alt": "Dos micrófonos, tazas de café y auriculares en una mesa de madera.",
+          "offer": "CHF 5 y un agradecimiento después del episodio"
+        },
+        "message": {
+          "profile": "kobalt",
+          "image": "/beispiele/weg-nachricht.jpg",
+          "alt": "Jarras de tinta azul, salmón y verde junto a hojas recién impresas en la mesa del taller.",
+          "offer": "Una pregunta sobre la receta de tinta, CHF 5"
+        },
+        "product": {
+          "profile": "mira",
+          "image": "/beispiele/weg-produkt.jpg",
+          "alt": "Una grabadora de campo con auriculares se encuentra en un asiento de tranvía por la noche.",
+          "offer": "Paquete de muestras «Bus nocturno», CHF 12"
+        }
+      },
+      "locked": {
+        "profile": "yuna",
+        "title": "Hoja de contacto: Tres minutos en la esquina",
+        "excerpt": "Cada marco del rollo, con mis marcas y los dos que arrojé.",
+        "priceMinor": 200,
+        "image": "/beispiele/kontaktbogen.jpg",
+        "frosted": "/beispiele/kontaktbogen-milchglas.jpg",
+        "film": {
+          "video": "/beispiele/kontaktbogen.mp4",
+          "videoSmall": "/beispiele/kontaktbogen-klein.mp4"
+        }
+      },
+      "fan": {
+        "image": "/beispiele/fan-tram.jpg",
+        "alt": "Una mujer se sienta en un tranvía por la noche, escuchando los auriculares y sonriendo a su teléfono."
+      }
+    },
+    "help": "Centro de ayuda"
+  },
+  "pt": {
+    "metaTitle": "Ovateo – Assinaturas e loja para criadores",
+    "metaDescription": "Venda assinaturas, publicações, downloads e produtos físicos na sua própria página. Os fãs podem seguir você de graça e enviar gorjetas.",
+    "example": "Exemplo",
+    "close": "Fechar",
+    "menuTitle": "Menu",
+    "nav": {
+      "label": "Navegação principal",
+      "home": "Página inicial da Ovateo",
+      "menu": "Abrir menu",
+      "forCreators": "Para criadores",
+      "membership": "Assinatura",
+      "forFans": "Para fãs",
+      "prices": "Preços",
+      "studio": "Studio",
+      "discover": "Descobrir",
+      "signIn": "Entrar",
+      "account": "A minha área",
+      "page": "A minha página",
+      "create": "Abrir um estúdio"
+    },
+    "hero": {
+      "label": "Para criadores independentes",
+      "pricing": "Comece sem mensalidade",
+      "title1": "Viva do",
+      "title2": "seu trabalho.",
+      "title3": "Em seu próprio nome.",
+      "lede": "Venda assinaturas, publicações, downloads e produtos físicos diretamente aos seus fãs. Na sua página, com os seus preços.",
+      "start": "Abrir um estúdio",
+      "fans": "Ovateo para fãs",
+      "films": "Quatro perfis de exemplo",
+      "filmsHint": "Escolha um filme para ver um perfil",
+      "open": "{0}, {1}, {2}. Ver perfil"
+    },
+    "films": {
+      "pause": "Pausar vídeos",
+      "play": "Reproduzir vídeos"
+    },
+    "manifest": {
+      "title": "O que é a Ovateo?",
+      "text": "Ovateo é uma plataforma para criadores independentes. Na sua página, os fãs podem seguir você de graça, comprar obras avulsas ou fazer uma assinatura."
+    },
+    "ways": {
+      "title": "Cinco formas",
+      "titleSecond": "de ganhar dinheiro.",
+      "lede": "Nem todo fã quer fazer uma assinatura. Você decide quanto custa cada publicação e quem pode vê-la.",
+      "items": {
+        "membership": {
+          "name": "Assinatura",
+          "text": "Ofereça níveis com benefícios próprios e pagamentos mensais ou anuais. Os membros podem pausar, mudar ou cancelar o plano."
+        },
+        "post": {
+          "name": "Publicação avulsa",
+          "text": "Uma publicação, um preço. Para comprar sem assinar, basta um endereço de e-mail."
+        },
+        "tip": {
+          "name": "Gorjeta",
+          "text": "Um agradecimento com uma mensagem que aparece na tela durante suas transmissões ao vivo."
+        },
+        "message": {
+          "name": "Mensagem paga",
+          "text": "Seus fãs escrevem diretamente para você. Se você não responder no prazo, eles recebem um reembolso."
+        },
+        "product": {
+          "name": "Produto digital",
+          "text": "Samples, predefinições, modelos ou arquivos para imprimir. Pague uma vez e baixe o arquivo."
+        }
+      },
+      "note": "Os preços são exemplos. Você define os seus. Em breve será possível transmitir ao vivo na Ovateo."
+    },
+    "glass": {
+      "title": "Mostre que",
+      "titleSecond": "há mais.",
+      "lede": "As publicações bloqueadas aparecem desfocadas. Os fãs veem uma prévia. O original fica no servidor até que tenham acesso.",
+      "before": "Sem acesso",
+      "beforeText": "Só aparecem o título, a prévia e o preço. O conteúdo continua oculto.",
+      "after": "Com acesso",
+      "afterText": "Após a compra ou com a assinatura adequada, o conteúdo aparece sem recarregar a página.",
+      "figure": "Publicação de {0}, desfocada antes do acesso e visível depois.",
+      "locked": "Para membros ou por {0} na compra avulsa",
+      "unlock": "Desbloquear",
+      "open": "Desbloqueado"
+    },
+    "fans": {
+      "title": "Visite",
+      "titleSecond": "os estúdios.",
+      "lede": "Acompanhe a primeira gravação. Faça perguntas antes do lançamento do episódio. Na Ovateo, os criadores compartilham seu trabalho com quem torna tudo isso possível.",
+      "create": "Criar uma conta",
+      "account": "A minha área",
+      "discover": "Descobrir criadores",
+      "facts": [
+        {
+          "name": "Comprar sem uma conta",
+          "text": "Para comprar uma publicação avulsa, basta seu e-mail."
+        },
+        {
+          "name": "Pague como preferir",
+          "text": "Por cartão, Apple Pay, Google Pay, TWINT ou débito automático."
+        },
+        {
+          "name": "Pausar ou cancelar",
+          "text": "A qualquer momento em “Assinaturas” na sua conta."
+        }
+      ]
+    },
+    "calc": {
+      "title": "Quanto",
+      "titleSecond": "recebe.",
+      "lede": "A Ovateo retém {0} da sua receita, ou {1} no plano Pro de {2} por mês. Ajuste os valores para ver o resultado anual.",
+      "plan": "Plano",
+      "monthly": "Mensal",
+      "platform": "Taxa da plataforma",
+      "tips": "Ovateo não cobra nenhuma taxa de plataforma em gorjetas.",
+      "members": "Membros pagadores",
+      "price": "Preço por mês",
+      "more": "a mais por ano em comparação com uma taxa de {0}",
+      "atOvateo": "Com Ovateo, {0}",
+      "atOther": "Com uma taxa de {0}",
+      "perMonth": "{0} por mês",
+      "note": "Exemplo do plano Standard com taxa de {0}, antes das taxas de pagamento e dos impostos."
+    },
+    "studio": {
+      "title": "Por dentro",
+      "titleSecond": "do seu estúdio.",
+      "lede": "Publique seu trabalho, converse com seus fãs e veja quanto ganha com cada pagamento.",
+      "rows": [
+        {
+          "name": "A sua página",
+          "text": "Adicione seu logotipo, escolha suas cores e conecte seu próprio domínio."
+        },
+        {
+          "name": "Importar do Patreon",
+          "text": "Importe membros de um CSV, associe os níveis e convide os membros a assinar novamente na Ovateo."
+        },
+        {
+          "name": "Destaques",
+          "text": "Transforme vídeos longos em clipes verticais curtos e ajuste o enquadramento em planos Pro e superiores."
+        },
+        {
+          "name": "Equipa",
+          "text": "Em Pro e planos superiores, atribuir papéis para o trabalho editorial, a caixa de entrada e finanças."
+        },
+        {
+          "name": "Receitas",
+          "text": "Cada pagamento com taxa bruta, de pagamento, taxa de plataforma e líquido."
+        },
+        {
+          "name": "Repasse",
+          "text": "Diariamente, semanalmente ou mensalmente para a sua conta."
+        },
+        {
+          "name": "Recuperação de pagamentos",
+          "text": "Se uma cobrança falhar, tentamos novamente e pedimos ao membro um novo método de pagamento."
+        },
+        {
+          "name": "Caixa de entrada",
+          "text": "Mensagens e perguntas pagas em um lugar, com um prazo."
+        },
+        {
+          "name": "Alertas de transmissão",
+          "text": "Novos membros, compras e gorjetas como uma sobreposição em OBS ou Streamlabs."
+        },
+        {
+          "name": "Exportar",
+          "text": "Exporte membros e pagamentos em CSV e seu conteúdo em um arquivo."
+        }
+      ]
+    },
+    "start": {
+      "title": "Configure o seu estúdio",
+      "titleSecond": "em cinco passos.",
+      "steps": [
+        "O nome e o endereço da sua página.",
+        "Música, arte, escrita, transmissões ao vivo ou outra atividade.",
+        "Publicações, assinaturas, gorjetas, mensagens e loja.",
+        "Imagem do perfil, foto da capa e sua cor.",
+        "Um primeiro nível ou uma gorjeta."
+      ],
+      "action": "Abrir um estúdio",
+      "note": "Sua página permanece um rascunho até que você publique."
+    },
+    "profile": {
+      "publicPost": "Publicação pública «{0}»",
+      "members": "Para membros"
+    },
+    "footer": {
+      "studio": "O seu estúdio",
+      "fans": "Para você como fã",
+      "about": "Sobre a Ovateo",
+      "imprint": "Aviso legal",
+      "privacy": "Privacidade",
+      "terms": "Termos de utilização",
+      "content": "Política de conteúdo",
+      "language": "Idioma",
+      "examples": "Os perfis com a indicação “Exemplo” são fictícios. Eles mostram o que você pode fazer na Ovateo."
+    },
+    "steps": ["Endereço", "Atividade", "Funcionalidades", "Aparência", "Oferta"],
+    "examples": {
+      "profiles": {
+        "mira": {
+          "id": "mira",
+          "name": "Mira Vale",
+          "category": "Música",
+          "city": "Zurique",
+          "photo": "/beispiele/mira-vale.jpg",
+          "alt": "Mira senta-se em seu sintetizador com fones de ouvido e seus olhos fechados, uma lâmpada de parede brilhando sobre ela.",
+          "film": {
+            "poster": "/beispiele/mira-vale-hoch.jpg",
+            "video": "/beispiele/mira-vale.mp4",
+            "videoSmall": "/beispiele/mira-vale-klein.mp4",
+            "position": "42% 50%"
+          },
+          "intro": "Eu coleciono sons no caminho para casa e construo faixas deles. Aqui você pode ouvir de onde uma idéia vem antes que ela acabe em um registro.",
+          "post": "Como um bonde se tornou uma linha de baixo",
+          "excerpt": "Em Bellevue, a última curva da linha 11 guincha em um tom surpreendentemente limpo. Eu deixei cair a gravação de duas oitavas. O barulho embaixo ficou dentro. Só quando eu silenciado o chute novamente fez o som da peça como a noite em que foi feita.",
+          "member": "Notas de estúdio, demos iniciais e as histórias por trás das minhas amostras."
+        },
+        "yuna": {
+          "id": "yuna",
+          "name": "Yuna Park",
+          "category": "Fotografia",
+          "city": "Basel",
+          "photo": "/beispiele/yuna-park.jpg",
+          "alt": "Yuna levanta uma câmera analógica para seus olhos, um pátio entre fachadas de concreto atrás dela.",
+          "film": {
+            "poster": "/beispiele/yuna-park-hoch.jpg",
+            "video": "/beispiele/yuna-park.mp4",
+            "videoSmall": "/beispiele/yuna-park-klein.mp4",
+            "position": "50% 50%"
+          },
+          "intro": "Estou interessado nos minutos em que uma cidade pausa por um momento. Eu tiro em filme e também mostrar as fotos aqui que nunca fazem parte de uma série.",
+          "post": "Três minutos na esquina",
+          "excerpt": "A primeira imagem mostra apenas concreto. Na segunda, uma mão passa pela borda inferior. Na terceira, a sombra de uma bicicleta atinge o conjunto da fachada exatamente. Eu poderia ter caminhado depois do primeiro. Os outros dois são a razão pela qual eu fiquei.",
+          "member": "Folhas de contato, resenhas de imagens e vislumbres na sala escura."
+        },
+        "kobalt": {
+          "id": "kobalt",
+          "name": "Atelier Kobalt",
+          "category": "Arte",
+          "city": "Bern",
+          "photo": "/beispiele/atelier-kobalt.jpg",
+          "alt": "Duas mãos puxam tinta azul de cobalto através de uma tela com um guincho.",
+          "film": {
+            "poster": "/beispiele/atelier-kobalt-hoch.jpg",
+            "video": "/beispiele/atelier-kobalt.mp4",
+            "videoSmall": "/beispiele/atelier-kobalt-klein.mp4",
+            "position": "58% 62%"
+          },
+          "intro": "Na nossa oficina de Berna imprimimos pequenas edições à mão. Aqui mostramos o que acontece entre a primeira amostra colorida e a folha finalizada.",
+          "post": "Por que mantemos a impressão errada?",
+          "excerpt": "Na segunda passagem, o papel escorregou por três milímetros. Subitamente, havia uma faixa de luz ao lado do azul. Levamo-lo para o próximo desenho. Toda a nova edição tem agora esta pequena pausa entre as cores.",
+          "member": "Cartas de oficina, receitas coloridas e um primeiro olhar para novas edições."
+        },
+        "zimmer": {
+          "id": "zimmer",
+          "name": "Zimmerlautstärke",
+          "category": "Podcasts",
+          "city": "Hamburg",
+          "photo": "/beispiele/zimmerlautstaerke.jpg",
+          "alt": "Dois podcasters riem de uma mesa de madeira na frente de seus microfones.",
+          "film": {
+            "poster": "/beispiele/zimmerlautstaerke-hoch.jpg",
+            "video": "/beispiele/zimmerlautstaerke.mp4",
+            "videoSmall": "/beispiele/zimmerlautstaerke-klein.mp4",
+            "position": "62% 42%"
+          },
+          "intro": "Nós somos Joris e Finn. Depois da última pergunta, nosso microfone muitas vezes continua rodando. É aqui que as conversas e as anotações sobre nossos episódios acabam.",
+          "post": "A pergunta sobre a última canção",
+          "excerpt": "Nosso convidado pensou por um minuto inteiro sobre qual música deveria tocar depois de um concerto em um corredor vazio. Normalmente cortamos pausas como essa. Desta vez nós deixamos dentro. A resposta era uma canção que sua irmã tinha gravado para ele quando criança.",
+          "member": "Depois de falar, ouvir perguntas e a música para cada episódio."
+        }
+      },
+      "bars": ["kobalt", "mira", "yuna", "zimmer"],
+      "ways": {
+        "membership": {
+          "profile": "mira",
+          "image": "/beispiele/weg-mitgliedschaft.jpg",
+          "alt": "Mira sorri em seu estúdio, fones de ouvido ao redor do pescoço, uma mão no teclado.",
+          "offer": "Studio pass, CHF 6 por mês"
+        },
+        "post": {
+          "profile": "yuna",
+          "image": "/beispiele/weg-beitrag.jpg",
+          "alt": "A sombra de uma bicicleta cai sobre uma parede de concreto, mesmo na junta.",
+          "offer": "“Três minutos na esquina”, CHF 2"
+        },
+        "tip": {
+          "profile": "zimmer",
+          "image": "/beispiele/weg-trinkgeld.jpg",
+          "alt": "Dois microfones, canecas de café e fones de ouvido numa mesa de madeira.",
+          "offer": "CHF 5 e um obrigado depois do episódio"
+        },
+        "message": {
+          "profile": "kobalt",
+          "image": "/beispiele/weg-nachricht.jpg",
+          "alt": "Jarros de azul, salmão e tinta verde ao lado de folhas recém impressas na mesa da oficina.",
+          "offer": "Uma pergunta sobre a receita de tinta, CHF 5"
+        },
+        "product": {
+          "profile": "mira",
+          "image": "/beispiele/weg-produkt.jpg",
+          "alt": "Um gravador de campo com fones de ouvido está em um assento de bonde à noite.",
+          "offer": "Embalagem de amostras “Night Bus”, CHF 12"
+        }
+      },
+      "locked": {
+        "profile": "yuna",
+        "title": "Folha de contato: Três minutos na esquina",
+        "excerpt": "Cada quadro do rolo, com as minhas marcas e as duas que deitei fora.",
+        "priceMinor": 200,
+        "image": "/beispiele/kontaktbogen.jpg",
+        "frosted": "/beispiele/kontaktbogen-milchglas.jpg",
+        "film": {
+          "video": "/beispiele/kontaktbogen.mp4",
+          "videoSmall": "/beispiele/kontaktbogen-klein.mp4"
+        }
+      },
+      "fan": {
+        "image": "/beispiele/fan-tram.jpg",
+        "alt": "Uma mulher senta - se num bonde à noite, ouvindo fones de ouvido e sorrindo para o telefone."
+      }
+    },
+    "help": "Centro de ajuda"
+  },
+  "nl": {
+    "metaTitle": "Ovateo – Lidmaatschappen en een webshop voor makers",
+    "metaDescription": "Verkoop lidmaatschappen, berichten, downloads en fysieke producten op je eigen pagina. Fans kunnen je gratis volgen en een fooi geven.",
+    "example": "Voorbeeld",
+    "close": "Sluiten",
+    "menuTitle": "Menu",
+    "nav": {
+      "label": "Hoofdnavigatie",
+      "home": "Startpagina van Ovateo",
+      "menu": "Menu openen",
+      "forCreators": "Voor makers",
+      "membership": "Lidmaatschap",
+      "forFans": "Voor fans",
+      "prices": "Prijzen",
+      "studio": "Studio",
+      "discover": "Ontdekken",
+      "signIn": "Inloggen",
+      "account": "Mijn omgeving",
+      "page": "Mijn pagina",
+      "create": "Studio openen"
+    },
+    "hero": {
+      "label": "Voor onafhankelijke makers",
+      "pricing": "Start zonder maandelijkse kosten",
+      "title1": "Verdien met",
+      "title2": "je werk.",
+      "title3": "Onder je eigen naam.",
+      "lede": "Verkoop lidmaatschappen, berichten, downloads en fysieke producten rechtstreeks aan je fans. Op je eigen pagina, tegen je eigen prijzen.",
+      "start": "Studio openen",
+      "fans": "Ovateo voor fans",
+      "films": "Vier voorbeeldprofielen",
+      "filmsHint": "Kies een film om een profiel te bekijken",
+      "open": "{0}, {1}, {2}. Profiel bekijken"
+    },
+    "films": {
+      "pause": "Video’s pauzeren",
+      "play": "Video’s afspelen"
+    },
+    "manifest": {
+      "title": "Wat is Ovateo?",
+      "text": "Ovateo is een platform voor onafhankelijke makers. Op je pagina kunnen fans je gratis volgen, losse werken kopen of lid worden."
+    },
+    "ways": {
+      "title": "Vijf manieren",
+      "titleSecond": "om geld te verdienen.",
+      "lede": "Niet elke fan wil een abonnement. Je bepaalt per bericht wat het kost en wie het kan zien.",
+      "items": {
+        "membership": {
+          "name": "Lidmaatschap",
+          "text": "Bied verschillende niveaus aan met eigen voordelen, per maand of per jaar. Leden kunnen hun abonnement pauzeren, wijzigen of opzeggen."
+        },
+        "post": {
+          "name": "Los bericht",
+          "text": "Eén bericht, één prijs. Fans kopen het zonder abonnement met alleen een e-mailadres."
+        },
+        "tip": {
+          "name": "Fooi",
+          "text": "Een bedankje met een bericht dat tijdens je livestream op het scherm verschijnt."
+        },
+        "message": {
+          "name": "Betaald bericht",
+          "text": "Fans schrijven je rechtstreeks. Als je niet op tijd reageert, krijgen ze hun geld terug."
+        },
+        "product": {
+          "name": "Digitale producten",
+          "text": "Samples, presets, sjablonen of een bestand om af te drukken. Eén keer betalen en meteen downloaden."
+        }
+      },
+      "note": "Dit zijn voorbeeldprijzen. Je bepaalt je eigen prijzen. Later kun je ook op Ovateo livestreamen."
+    },
+    "glass": {
+      "title": "Laat zien dat er",
+      "titleSecond": "meer is.",
+      "lede": "Vergrendelde berichten zijn vervaagd. Fans zien een voorproefje. Het origineel blijft op de server tot ze toegang hebben.",
+      "before": "Zonder toegang",
+      "beforeText": "Alleen de titel, het voorbeeld en de prijs zijn zichtbaar. De inhoud blijft verborgen.",
+      "after": "Met toegang",
+      "afterText": "Na aankoop of met het juiste lidmaatschap verschijnt de inhoud zonder de pagina te vernieuwen.",
+      "figure": "Bericht van {0}, eerst vervaagd en na ontgrendeling zichtbaar.",
+      "locked": "Voor leden of los voor {0}",
+      "unlock": "Ontgrendelen",
+      "open": "Ontgrendeld"
+    },
+    "fans": {
+      "title": "Te gast in",
+      "titleSecond": "hun studio’s.",
+      "lede": "Wees erbij vanaf de eerste opname. Stel vragen voordat de aflevering verschijnt. Op Ovateo delen makers hun werk met de mensen die het mogelijk maken.",
+      "create": "Account maken",
+      "account": "Mijn omgeving",
+      "discover": "Ontdek makers",
+      "facts": [
+        {
+          "name": "Kopen zonder rekening",
+          "text": "Voor een los bericht heb je alleen een e-mailadres nodig."
+        },
+        {
+          "name": "Betaal zoals jij wilt",
+          "text": "Met je kaart, Apple Pay, Google Pay, TWINT of automatische incasso."
+        },
+        {
+          "name": "Pauzeren of annuleren",
+          "text": "Op elk moment via ‘Lidmaatschappen’ in je account."
+        }
+      ]
+    },
+    "calc": {
+      "title": "Wat je",
+      "titleSecond": "overhoudt.",
+      "lede": "Ovateo houdt {0} van je inkomsten in, of {1} met Pro voor {2} per maand. Verschuif de regelaars en bekijk het resultaat voor een jaar.",
+      "plan": "Plan",
+      "monthly": "Maandelijks",
+      "platform": "Platformkosten",
+      "tips": "Ovateo kosten geen platform vergoeding op tips.",
+      "members": "Betalende leden",
+      "price": "Prijs per maand",
+      "more": "meer per jaar dan bij {0} platformkosten",
+      "atOvateo": "Met Ovateo, {0}",
+      "atOther": "Met een {0} vergoeding",
+      "perMonth": "{0} per maand",
+      "note": "Voorbeeld met het Standard-abonnement tegen {0}, vóór betaalkosten en belastingen."
+    },
+    "studio": {
+      "title": "Binnen in",
+      "titleSecond": "je studio.",
+      "lede": "Publiceer je werk, houd contact met fans en zie wat je aan elke betaling verdient.",
+      "rows": [
+        {
+          "name": "Je pagina",
+          "text": "Voeg uw logo toe, kies uw kleuren en sluit uw eigen domein aan."
+        },
+        {
+          "name": "Importeren uit Patreon",
+          "text": "Importeer leden uit een CSV-bestand, koppel hun niveaus en nodig ze uit om opnieuw lid te worden op Ovateo."
+        },
+        {
+          "name": "Hoogtepunten",
+          "text": "Verander lange video's in korte verticale clips en pas de framing op Pro en hogere plannen."
+        },
+        {
+          "name": "Team",
+          "text": "Op Pro en hogere plannen, het toewijzen van rollen voor redactioneel werk, de inbox en financiën."
+        },
+        {
+          "name": "Inkomsten",
+          "text": "Elke betaling met bruto, betalingskosten, platformkosten en netto."
+        },
+        {
+          "name": "Uitbetaling",
+          "text": "Dagelijks, wekelijks of maandelijks op uw rekening."
+        },
+        {
+          "name": "Terugvordering van betalingen",
+          "text": "Als een betaling mislukt, proberen we het opnieuw en vragen het lid om een nieuwe betaalmethode."
+        },
+        {
+          "name": "Inbox",
+          "text": "Berichten en betaalde vragen op één plaats, met een deadline."
+        },
+        {
+          "name": "Livestreammeldingen",
+          "text": "Nieuwe leden, aankopen en tips als een overlay in OBS of Streamlabs."
+        },
+        {
+          "name": "Uitvoer",
+          "text": "Exporteer leden en betalingen als CSV en je inhoud als bestand."
+        }
+      ]
+    },
+    "start": {
+      "title": "Je studio is klaar",
+      "titleSecond": "in vijf stappen.",
+      "steps": [
+        "De naam en het adres van je pagina.",
+        "Muziek, kunst, tekst, livestreams of iets anders.",
+        "Berichten, lidmaatschappen, fooien, inbox en winkel.",
+        "Profielfoto, afdekafbeelding en kleur.",
+        "Een eerste niveau of een fooi."
+      ],
+      "action": "Studio openen",
+      "note": "Uw pagina blijft een ontwerp tot u het publiceert."
+    },
+    "profile": {
+      "publicPost": "Openbaar bericht ‘{0}’",
+      "members": "Voor leden"
+    },
+    "footer": {
+      "studio": "Je studio",
+      "fans": "Voor jou als fan",
+      "about": "Over Ovateo",
+      "imprint": "Colofon",
+      "privacy": "Privacy",
+      "terms": "Gebruiksvoorwaarden",
+      "content": "Inhoudsbeleid",
+      "language": "Taal",
+      "examples": "Profielen met het label ‘Voorbeeld’ zijn fictief. Ze laten zien wat er mogelijk is op Ovateo."
+    },
+    "steps": ["Adres", "Activiteit", "Functies", "Uiterlijk", "Aanbod"],
+    "examples": {
+      "profiles": {
+        "mira": {
+          "id": "mira",
+          "name": "Mira Vale",
+          "category": "Muziek",
+          "city": "Zürich",
+          "photo": "/beispiele/mira-vale.jpg",
+          "alt": "Mira zit aan haar synthesizer met koptelefoon aan en haar ogen dicht, een wandlamp die boven haar gloeit.",
+          "film": {
+            "poster": "/beispiele/mira-vale-hoch.jpg",
+            "video": "/beispiele/mira-vale.mp4",
+            "videoSmall": "/beispiele/mira-vale-klein.mp4",
+            "position": "42% 50%"
+          },
+          "intro": "Ik verzamel geluiden op mijn weg naar huis en maak nummers van hen. Hier kun je horen waar een idee vandaan komt voordat het op een plaat eindigt.",
+          "post": "Hoe een tram een baslijn werd",
+          "excerpt": "Bij Bellevue piept de laatste bocht van lijn 11 in een verrassend schone toon. Ik liet de opname twee octaven vallen. De rommel eronder bleef erin. Pas toen ik de trap weer dempte, klonk het stuk als de nacht waarin het werd gemaakt.",
+          "member": "Studio notities, vroege demo's en de verhalen achter mijn samples."
+        },
+        "yuna": {
+          "id": "yuna",
+          "name": "Yuna Park",
+          "category": "Fotografie",
+          "city": "Basel",
+          "photo": "/beispiele/yuna-park.jpg",
+          "alt": "Yuna heft een analoge camera op haar oog, een binnenplaats tussen betonnen gevels achter haar.",
+          "film": {
+            "poster": "/beispiele/yuna-park-hoch.jpg",
+            "video": "/beispiele/yuna-park.mp4",
+            "videoSmall": "/beispiele/yuna-park-klein.mp4",
+            "position": "50% 50%"
+          },
+          "intro": "Ik ben geïnteresseerd in de minuten waarin een stad even pauzeert. Ik maak op film en laat hier ook de foto's zien die er nooit een serie van maken.",
+          "post": "Drie minuten op de hoek",
+          "excerpt": "De eerste foto toont alleen beton. In de tweede, een hand gaat door de onderste rand. In de derde, de schaduw van een fiets raakt de joint van de gevel precies. Ik had kunnen lopen na de eerste. De andere twee zijn de reden dat ik bleef.",
+          "member": "Contactbladen, foto's en blikken in de donkere kamer."
+        },
+        "kobalt": {
+          "id": "kobalt",
+          "name": "Atelier Kobalt",
+          "category": "Kunst",
+          "city": "Bern",
+          "photo": "/beispiele/atelier-kobalt.jpg",
+          "alt": "Twee handen trekken kobaltblauwe inkt over een scherm met een piepje.",
+          "film": {
+            "poster": "/beispiele/atelier-kobalt-hoch.jpg",
+            "video": "/beispiele/atelier-kobalt.mp4",
+            "videoSmall": "/beispiele/atelier-kobalt-klein.mp4",
+            "position": "58% 62%"
+          },
+          "intro": "In onze Bern workshop printen we kleine edities met de hand. Hier laten we zien wat er gebeurt tussen het eerste kleurmonster en het afgewerkte blad.",
+          "post": "Waarom houden we de misprint?",
+          "excerpt": "Op de tweede pas gleed het papier drie millimeter uit. Plotseling was er een lichte streep naast het blauw. We droegen het in de volgende tekening. De hele nieuwe editie heeft nu deze kleine pauze tussen de kleuren.",
+          "member": "Workshopbrieven, kleurrecepten en een eerste blik op nieuwe edities."
+        },
+        "zimmer": {
+          "id": "zimmer",
+          "name": "Zimmerlautstärke",
+          "category": "Podcasts",
+          "city": "Hamburg",
+          "photo": "/beispiele/zimmerlautstaerke.jpg",
+          "alt": "Twee podcasters lachen om een houten tafel voor hun microfoons.",
+          "film": {
+            "poster": "/beispiele/zimmerlautstaerke-hoch.jpg",
+            "video": "/beispiele/zimmerlautstaerke.mp4",
+            "videoSmall": "/beispiele/zimmerlautstaerke-klein.mp4",
+            "position": "62% 42%"
+          },
+          "intro": "Wij zijn Joris en Finn. Na de laatste vraag blijft onze microfoon vaak draaien. Hier komen de na-praatjes en de aantekeningen op onze afleveringen terecht.",
+          "post": "De vraag over het laatste nummer",
+          "excerpt": "Onze gast dacht een hele minuut aan welk liedje zou moeten spelen na een concert in een lege zaal. Meestal knippen we pauzes zoals dat. Deze keer hebben we het erin gelaten. Het antwoord was een liedje dat zijn zus als kind voor hem had opgenomen.",
+          "member": "After-talks, luisteraarsvragen en de muziek voor elke aflevering."
+        }
+      },
+      "bars": ["kobalt", "mira", "yuna", "zimmer"],
+      "ways": {
+        "membership": {
+          "profile": "mira",
+          "image": "/beispiele/weg-mitgliedschaft.jpg",
+          "alt": "Mira glimlacht in haar studio, hoofdtelefoon om haar nek, een hand op het toetsenbord.",
+          "offer": "Studiopas, CHF 6 per maand"
+        },
+        "post": {
+          "profile": "yuna",
+          "image": "/beispiele/weg-beitrag.jpg",
+          "alt": "De schaduw van een fiets valt op een betonnen muur, recht op de gewricht.",
+          "offer": "Drie minuten op de hoek, CHF 2"
+        },
+        "tip": {
+          "profile": "zimmer",
+          "image": "/beispiele/weg-trinkgeld.jpg",
+          "alt": "Twee microfoons, koffie mokken en koptelefoons op een houten tafel.",
+          "offer": "CHF 5 en een bedankje na de aflevering"
+        },
+        "message": {
+          "profile": "kobalt",
+          "image": "/beispiele/weg-nachricht.jpg",
+          "alt": "Potten blauw, zalm en groene inkt naast vers bedrukte vellen op de werkplaatstafel.",
+          "offer": "Een vraag over het inktrecept, CHF 5"
+        },
+        "product": {
+          "profile": "mira",
+          "image": "/beispiele/weg-produkt.jpg",
+          "alt": "Een veldrecorder met koptelefoon ligt 's nachts op een tramstoel.",
+          "offer": "Sample pack \"Nachtbus,\" CHF 12"
+        }
+      },
+      "locked": {
+        "profile": "yuna",
+        "title": "Contactformulier: Drie minuten op de hoek",
+        "excerpt": "Elk frame van de rol, met mijn markeringen en de twee die ik eruit gooide.",
+        "priceMinor": 200,
+        "image": "/beispiele/kontaktbogen.jpg",
+        "frosted": "/beispiele/kontaktbogen-milchglas.jpg",
+        "film": {
+          "video": "/beispiele/kontaktbogen.mp4",
+          "videoSmall": "/beispiele/kontaktbogen-klein.mp4"
+        }
+      },
+      "fan": {
+        "image": "/beispiele/fan-tram.jpg",
+        "alt": "Een vrouw zit 's avonds op een tram, luistert op een oortelefoon en lacht naar haar telefoon."
+      }
+    },
+    "help": "Helpcentrum"
+  }
+}

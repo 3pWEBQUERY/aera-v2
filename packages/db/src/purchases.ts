@@ -644,6 +644,7 @@ export async function recordPayment(
     /** Woraus `tax` entstand; steht so auf dem Beleg. */
     vat?: Vat | null;
     chargeId: string;
+    liveMode?: boolean;
     invoiceId?: string;
     riskLevel?: 'normal' | 'elevated' | 'highest';
     /** Die Abbuchung war zuvor gescheitert. */
@@ -673,6 +674,7 @@ export async function recordPayment(
       is_recovered: payment.recovered,
       receipt_number: `${payment.paidAt.getUTCFullYear()}-${String(receipt!.n).padStart(6, '0')}`,
       paid_at: payment.paidAt,
+      live_mode: payment.liveMode,
       ...(payment.vat &&
         payment.tax > 0 && {
           tax_records: {

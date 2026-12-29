@@ -84,6 +84,20 @@ const buy = (client: Client, body: object, key: string = randomUUID()) =>
   client.request('POST', '/v1/checkout', body, { 'idempotency-key': key });
 const status = async (client: Client, token: string) =>
   (await client.request('GET', `/v1/checkout/${token}`)).json();
+const begin = (id: string, stripeId: string) =>
+  h.db.$transaction((tx) =>
+    syncSubscription(tx, id, {
+      stripeId,
+      status: 'active',
+      priceId: null,
+      periodStart: new Date(),
+      periodEnd: new Date(Date.now() + 30 * 24 * 3600 * 1000),
+      cancelAtPeriodEnd: false,
+      canceledAt: null,
+      endedAt: null,
+    }),
+  );
+
 const newEmail = () => `fan${++count}@example.com`;
 
 describe('Angebot', () => {
@@ -232,6 +246,54 @@ describe('Gastkauf', () => {
     });
   });
 
+  it('unterscheidet eine abgebrochene Bankbestätigung im Web vom noch ausstehenden Webhook', async () => {
+    const c = await creator();
+    const fan = await h.signIn(newEmail());
+    const { checkout_token, order_id } = (await buy(fan, unlock(c))).json();
+    const returned = () => status(fan, checkout_token + '?returned=true');
+    expect(await returned()).toMatchObject({ status: 'failed', failure_code: 'canceled', has_access: false });
+    const order = await h.db.orders.findUniqueOrThrow({ where: { id: order_id } });
+    stripe.checkouts.get(order.stripe_checkout_session_id!)!.status = 'complete';
+    expect(await returned()).toMatchObject({ status: 'processing', failure_code: null, has_access: false });
+    await h.db.$transaction((tx) => completeOrder(tx, order_id, new Date()));
+    expect(await returned()).toMatchObject({ status: 'paid', failure_code: null, has_access: true });
+  });
+
+  it('verlangt den aktuellen Zugang des Kaufs und bestätigt weder Erstattung noch Rückbuchung als bezahlt', async () => {
+    const c = await creator();
+    const fan = await h.signIn(newEmail());
+    const { checkout_token, order_id } = (await buy(fan, unlock(c))).json();
+    await h.db.$transaction((tx) => completeOrder(tx, order_id, new Date()));
+    const where = { id: order_id };
+    await h.db.orders.update({ where, data: { status: 'partially_refunded' } });
+    expect(await status(fan, checkout_token)).toMatchObject({ status: 'paid', has_access: true });
+    for (const state of ['refunded', 'disputed']) {
+      await h.db.orders.update({ where, data: { status: state } });
+      expect(await status(fan, checkout_token)).toMatchObject({
+        status: 'expired',
+        has_access: false,
+        gift_code: null,
+      });
+    }
+    await h.db.orders.update({ where, data: { status: 'paid' } });
+    const grant = { source_type: 'order', source_id: order_id };
+    await h.db.entitlements.updateMany({
+      where: grant,
+      data: { revoked_at: new Date(), revoke_reason: 'manual' },
+    });
+    expect(await status(fan, checkout_token)).toMatchObject({ status: 'paid', has_access: false });
+    await h.db.entitlements.updateMany({
+      where: grant,
+      data: {
+        revoked_at: null,
+        revoke_reason: null,
+        starts_at: new Date(Date.now() - 60_000),
+        ends_at: new Date(Date.now() - 1_000),
+      },
+    });
+    expect((await status(fan, checkout_token)).has_access).toBe(false);
+  });
+
   it('gilt ausserhalb des Gekauften als nicht angemeldet', async () => {
     const c = await creator();
     const fan = h.browser();
@@ -369,12 +431,6 @@ describe('Trinkgeld und freie Preiswahl', () => {
 });
 
 describe('Mitgliedschaft', () => {
-  const activate = (id: string) =>
-    h.db.subscriptions.update({
-      where: { id },
-      data: { status: 'active', stripe_subscription_id: `sub_${id}` },
-    });
-
   it('legt den Preis bei Stripe einmal an und verkauft jede Mitgliedschaft nur einmal', async () => {
     const c = await creator();
     const before = stripe.prices;
@@ -382,9 +438,48 @@ describe('Mitgliedschaft', () => {
     const first = (await buy(fan, join(c, { email: newEmail() }))).json();
     await buy(h.browser(), join(c, { email: newEmail() }));
     expect(stripe.prices).toBe(before + 1);
-    await activate(first.subscription_id);
+    await begin(first.subscription_id, 'sub_' + first.subscription_id);
     expect(await status(fan, first.checkout_token)).toMatchObject({ status: 'paid', has_access: true });
     expect(code(await buy(fan, join(c)))).toEqual([409, 'already_member']);
+  });
+
+  it('prüft Zahlung, Stufe und Pause auch bei noch nicht entzogenem Zugang', async () => {
+    const c = await creator();
+    const fan = await h.signIn(newEmail());
+    const { subscription_id, checkout_token } = (await buy(fan, join(c))).json();
+    const where = { id: subscription_id };
+    await h.db.subscriptions.update({
+      where,
+      data: { status: 'active', stripe_subscription_id: 'sub_' + subscription_id },
+    });
+    expect((await status(fan, checkout_token)).has_access).toBe(false);
+    await begin(subscription_id, 'sub_' + subscription_id);
+    expect(await status(fan, checkout_token)).toMatchObject({ status: 'paid', has_access: true });
+    const payment = await h.db.payments.create({
+      data: {
+        subscription_id,
+        creator_id: c.id,
+        user_id: fan.user.id,
+        status: 'refunded',
+        method: 'card',
+        currency: 'CHF',
+        gross_minor: 800,
+        paid_at: new Date(),
+      },
+    });
+    expect(await status(fan, checkout_token)).toMatchObject({ status: 'expired', has_access: false });
+    await h.db.payments.update({ where: { id: payment.id }, data: { status: 'disputed' } });
+    expect(await status(fan, checkout_token)).toMatchObject({ status: 'expired', has_access: false });
+    await h.db.payments.update({ where: { id: payment.id }, data: { status: 'succeeded' } });
+    await h.db.subscriptions.update({
+      where,
+      data: {
+        status: 'paused',
+        paused_at: new Date(),
+        resumes_at: new Date(Date.now() + 86_400_000),
+      },
+    });
+    expect(await status(fan, checkout_token)).toMatchObject({ status: 'expired', has_access: false });
   });
 
   it('hält das Platzlimit ein, auch bei gleichzeitigen Käufen', async () => {
@@ -637,20 +732,6 @@ describe('Rabattcode (E-10)', () => {
     const { errors, code } = (await response).json();
     return errors ? [errors[0].field, errors[0].code] : code;
   };
-  const begin = (id: string, stripeId: string) =>
-    h.db.$transaction((tx) =>
-      syncSubscription(tx, id, {
-        stripeId,
-        status: 'active',
-        priceId: null,
-        periodStart: new Date(),
-        periodEnd: new Date(Date.now() + 30 * 24 * 3600 * 1000),
-        cancelAtPeriodEnd: false,
-        canceledAt: null,
-        endedAt: null,
-      }),
-    );
-
   it('verschenkt genau einen Beitrag ohne Zahlung, auch bei paralleler Einlösung', async () => {
     const c = await creator();
     const gift = await promo(c, {
@@ -1053,4 +1134,149 @@ describe('Wiederholung', () => {
     });
     expect(orders.map((o) => o.status)).toEqual(['failed', 'pending']);
   });
+});
+
+describe('Mac-Kasse', () => {
+  it('gibt Gastkäufe nur mit eigener E-Mail und der Web-Prüfung frei', async () => {
+    const c = await creator();
+    const mail = newEmail();
+    const visitor = h.browser();
+    const quote = (await visitor.request('POST', '/v1/checkout/quote', unlock(c, { email: mail }))).json();
+    expect(quote.desktop_guest_checkout).toBe(true);
+    expect(quote.desktop_checkout).toBeUndefined();
+    const desktop = { ...quote.total, guest: true };
+    const body = unlock(c, { email: mail, desktop });
+    const key = randomUUID();
+    const missing = { 'idempotency-key': key, [PROOF_HEADER]: undefined };
+    expect(code(await visitor.request('POST', '/v1/checkout', body, missing))).toEqual([
+      403,
+      'proof_missing',
+    ]);
+    expect((await buy(h.browser(), unlock(c, { desktop }))).statusCode).toBe(401);
+    expect(
+      (await buy(h.browser(), unlock(c, { email: mail, desktop, age_confirmed: false }))).statusCode,
+    ).toBe(422);
+    const made = await buy(visitor, body, key);
+    expect(made.statusCode).toBe(201);
+    const paid = made.json();
+    expect(paid.checkout_url).toMatch(/^https:\/\/checkout\.stripe\.com\//);
+    expect(paid.client_secret).toBeNull();
+    expect(code(await h.browser().request('POST', '/v1/checkout', body, missing))).toEqual([
+      403,
+      'proof_missing',
+    ]);
+    expect((await buy(h.browser(), body, key)).json()).toEqual(paid);
+    await h.db.$transaction((tx) => completeOrder(tx, paid.order_id, new Date()));
+    expect((await status(visitor, paid.checkout_token)).has_access).toBe(true);
+    expect((await status(h.browser(), paid.checkout_token)).has_access).toBe(false);
+    expect((await buy(visitor, body)).statusCode).toBe(401);
+  });
+
+  it('trennt den Stripe-Link vom Web-Secret und bestätigt erst nach dem Ereignis', async () => {
+    const c = await creator();
+    const fan = await h.signIn(newEmail());
+    const body = unlock(c, { desktop: { amount_minor: 450, currency: 'CHF' } });
+    const key = randomUUID();
+    const first = await buy(fan, body, key);
+    expect(first.statusCode).toBe(201);
+    const payment = first.json();
+    expect(payment.client_secret).toBeNull();
+    expect(payment.requires_payment).toBe(true);
+    expect(payment.checkout_url).toMatch(/^https:\/\/checkout\.stripe\.com\//);
+    expect((await buy(fan, body, key)).json()).toEqual(payment);
+    expect((await status(fan, payment.checkout_token)).status).toBe('processing');
+    const redirect = await fan.request('GET', '/v1/desktop/payment-return');
+    expect(redirect.headers.location).toBe('com.ovateo.mac://payment/return');
+    expect((await status(fan, payment.checkout_token)).has_access).toBe(false);
+    await h.db.$transaction((tx) => completeOrder(tx, payment.order_id, new Date()));
+    expect(await status(fan, payment.checkout_token)).toMatchObject({ status: 'paid', has_access: true });
+    expect((await status(h.browser(), payment.checkout_token)).has_access).toBe(false);
+  });
+
+  it.each(['ios', 'windows'] as const)(
+    'bindet den gehosteten Kauf an %s und prüft die Zahlung unabhängig vom Rücksprung',
+    async (platform) => {
+      const c = await creator();
+      const fan = await h.signIn(newEmail());
+      const key = randomUUID();
+      const body = unlock(c, { desktop: { amount_minor: 450, currency: 'CHF', platform } });
+      const first = await buy(fan, body, key);
+      expect(first.statusCode).toBe(201);
+      const purchase = first.json();
+      expect(purchase.client_secret).toBeNull();
+      expect(purchase.checkout_url).toContain('https://checkout.stripe.com/');
+      expect([...stripe.checkouts.values()].at(-1)?.hosted).toBe(platform);
+      expect((await buy(fan, body, key)).json()).toEqual(purchase);
+      const back = await fan.request('GET', '/v1/desktop/payment-return?platform=' + platform);
+      expect(back.headers['cache-control']).toBe('no-store');
+      if (platform === 'ios') {
+        expect(back.statusCode).toBe(302);
+        expect(back.headers.location).toBe('com.ovateo.members.payment://checkout/return');
+      } else {
+        expect(back.statusCode).toBe(200);
+        expect(back.headers.location).toBeUndefined();
+        expect(back.body).toContain('Status');
+      }
+      expect(await status(fan, purchase.checkout_token)).toMatchObject({
+        status: 'processing',
+        has_access: false,
+      });
+      await h.db.$transaction((tx) => completeOrder(tx, purchase.order_id, new Date()));
+      expect(await status(fan, purchase.checkout_token)).toMatchObject({ status: 'paid', has_access: true });
+    },
+  );
+
+  it('weist beliebige Rücksprungadressen zurück', async () => {
+    const back = await h
+      .browser()
+      .request('GET', '/v1/desktop/payment-return?platform=https%3A%2F%2Fexample.com');
+    expect(back.statusCode).toBe(400);
+    expect(back.headers.location).toBeUndefined();
+  });
+
+  it('eröffnet eine Mac-Mitgliedschaft nur für den bestätigten Preis und den angemeldeten Käufer', async () => {
+    const c = await creator();
+    const buyer = await h.signIn(newEmail());
+    const other = await h.signIn(newEmail());
+    const key = randomUUID();
+    const quote = (await buyer.request('POST', '/v1/checkout/quote', join(c))).json();
+    expect(quote.desktop_checkout).toBe(true);
+    const body = join(c, { desktop: quote.total });
+    const first = (await buy(buyer, body, key)).json();
+    const second = (await buy(other, body, key)).json();
+    expect(first.checkout_url).toMatch(/^https:\/\/checkout\.stripe\.com\//);
+    expect(first.uses_saved_method).toBe(false);
+    expect(second.checkout_token).not.toBe(first.checkout_token);
+    expect(second.checkout_url).not.toBe(first.checkout_url);
+    expect((await status(buyer, first.checkout_token)).has_access).toBe(false);
+  });
+
+  it('weist Preisänderungen und nicht angemeldete Desktop-Anfragen zurück', async () => {
+    const c = await creator();
+    const fan = await h.signIn(newEmail());
+    const wrong = { desktop: { amount_minor: 5, currency: 'CHF' } };
+    expect((await buy(fan, unlock(c, wrong))).statusCode).toBe(409);
+    expect((await buy(fan, join(c, wrong))).statusCode).toBe(409);
+    expect((await buy(h.browser(), unlock(c, wrong))).statusCode).toBe(401);
+    expect(await h.db.orders.count({ where: { creator_id: c.id } })).toBe(0);
+  });
+
+  it.each([true, 'windows'] as const)(
+    'liefert für die Einrichtung einer Karte über desktop=%s ausschliesslich den Stripe-Link',
+    async (desktop) => {
+      const fan = await h.signIn(newEmail());
+      const setupCalls = vi.spyOn(billing, 'hostedSetup');
+      const setup = await fan.request(
+        'POST',
+        '/v1/me/payment-methods',
+        { currency: 'CHF', type: 'card', desktop },
+        { 'idempotency-key': randomUUID() },
+      );
+      expect(setup.statusCode).toBe(201);
+      expect(setup.json().checkout_url).toContain('https://checkout.stripe.com/');
+      expect(setup.json().client_secret).toBeUndefined();
+      expect(setupCalls).toHaveBeenCalledWith(expect.objectContaining({ client: desktop }));
+      setupCalls.mockRestore();
+    },
+  );
 });

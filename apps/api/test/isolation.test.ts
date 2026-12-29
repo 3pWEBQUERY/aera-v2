@@ -807,6 +807,11 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     updateCourseLesson: { title: 'Neu', blocks },
     orderCourse: { modules: [{ id: ids.module_id, lesson_ids: [ids.lesson_id] }] },
     answerQuiz: { answers: [[0]] },
+    createOfferTest: {
+      name: 'Zwei Varianten',
+      a: { price_id: ids.price_id, title: 'Monatlich', text: 'A' },
+      b: { price_id: ids.price_id, title: 'Jeden Monat', text: 'B' },
+    },
     createAutomation: automation,
     updateAutomation: automation,
     sendLinkRequest: { ...guest, message: 'Hallo' },

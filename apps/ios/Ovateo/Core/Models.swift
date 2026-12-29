@@ -6,10 +6,16 @@ struct Member: Decodable, Identifiable {
     let displayName: String?
     let avatar: Photo?
     let creatorId: String?
+    var roles: [String]? = nil
+    var teamCount: Int? = nil
+    var team: Team? = nil
+    struct Team: Decodable { let name: String; let roles: [String]; let creatorId: String }
+    var mfaVerified: Bool? = nil
     let mfaRequired: Bool
     let mfaMethods: [String]?
     let colorMode: String?
     let locale: String?
+    var timeZone: String? = nil
     var name: String { displayName ?? email }
 }
 
@@ -123,6 +129,16 @@ struct Post: Decodable, Identifiable {
         let kind: String
         let altText: String?
         let coverMediaId: String?
+        #if os(macOS)
+        struct Chapter: Decodable { let startsAtMs: Int; let title: String }
+        struct Caption: Decodable { let id, language, label: String }
+        var fileName: String? = nil
+        var status: String? = nil
+        var title: String? = nil
+        var progressMs: Int? = nil
+        var chapters: [Chapter]? = nil
+        var captions: [Caption]? = nil
+        #endif
     }
     struct Block: Decodable {
         struct Content: Decodable {

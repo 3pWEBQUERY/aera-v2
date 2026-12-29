@@ -1,3 +1,4 @@
+import { formatPrice } from '@aera/core/money';
 import { creatorUrl } from '@aera/core/page';
 import type { reportData } from './episode-partners';
 import { BOLD, FONT, createSheet } from './pdf';
@@ -10,7 +11,7 @@ export function episodeReport(data: Awaited<ReturnType<typeof reportData>>, orig
     accent = '#384bbb';
   const link = creatorUrl(origin, data.handle) + '/serie/' + data.id;
   const stamp = (date: Date) => date.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-  const { votes, completed, saved, goal } = data.totals;
+  const { votes, completed, saved, goal, impressions, clicks, active } = data.totals;
   const numbers = new Intl.NumberFormat(de ? 'de-CH' : 'en');
   const left = 44,
     width = pdf.page.width - 2 * left;
@@ -76,16 +77,25 @@ export function episodeReport(data: Awaited<ReturnType<typeof reportData>>, orig
     pdf.roundedRect(left, 595, width, 7, 3).fill('#e3e6f4');
     if (completed) pdf.rect(left, 595, width * Math.min(completed / goal, 1), 7).fill(accent);
   }
+  const summary = [
+    (de ? 'Einblendungen ' : 'Impressions ') + numbers.format(impressions),
+    ...(clicks === null ? [] : [(de ? 'Klicks ' : 'Clicks ') + numbers.format(clicks)]),
+    ...(clicks
+      ? [(de ? 'Je Klick ' : 'Per click ') + formatPrice(Math.round(data.amount / clicks), data.currency)]
+      : []),
+    (de ? 'Aktive Konten ' : 'Active accounts ') + numbers.format(active),
+  ];
+  pdf.font(BOLD).fontSize(10).fillColor(ink).text(summary.join('   ·   '), left, 614, { width });
   pdf
     .font(FONT)
-    .fontSize(10)
+    .fontSize(9)
     .fillColor(muted)
     .text(
       de
-        ? 'Momentaufnahme der gesamten Folge inklusive der Zeit vor der Freigabe. Speicherungen und Abschlüsse beziehen sich auf die aktuelle Anleitung. Ein Strich steht für eine nicht verfügbare Kennzahl. Diese Werte messen keine Werbewirkung.'
-        : 'Snapshot of the entire episode, including activity before approval. Saves and completions refer to the current guide. A dash indicates an unavailable metric. These figures do not measure advertising impact.',
+        ? 'Einblendungen und Klicks ab Freigabe inkl. Mehrfachaufrufen. Kosten pro Klick auf Basis des ersten Paketpreises. Aktive Konten mit Stimme oder Speicherung zählen einmal. Alle Interaktionen der Folge inkl. der Zeit vor Freigabe, Speicherungen und Abschlüsse nur für die aktuelle Anleitung. Ein Strich steht für fehlende Werte.'
+        : 'Impressions and clicks since approval may include repeat visits. Cost per click uses the first package price. Accounts voting or saving count once. Episode activity includes the time before approval. Saves and completions refer to the current guide. A dash means unavailable.',
       left,
-      629,
+      647,
       { width, lineGap: 3 },
     );
   pdf

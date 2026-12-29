@@ -26,10 +26,12 @@ const STEPS = 5;
 const GUARDIAN_FORM = 'guardian-form';
 
 export function Onboarding({
+  userId,
   initial,
   host,
   referral,
 }: {
+  userId: string;
   initial: Data;
   host: string;
   /** Code aus einem Werbelink (W-2). */
@@ -50,8 +52,6 @@ export function Onboarding({
   const [uploads, setUploads] = useState<string[]>([]);
   const [paused, setPaused] = useState(false);
   const [preview, setPreview] = useState(false);
-  // Die Tätigkeit bestimmt die Vorbelegung der Funktionen und des Angebots.
-  const saver = useSaver((saved, next) => saved === 2 && adopt(next));
   const { run, pending, error, setError } = useAction();
   const heading = useRef<HTMLHeadingElement>(null);
   const phone = useRef<HTMLDivElement>(null);
@@ -61,6 +61,11 @@ export function Onboarding({
   const reached = Math.min(data.step, STEPS);
   const view = currentView(asked, reached, data);
   const step = view === 'einwilligung' ? 1 : view;
+  const saver = useSaver(userId, step, data, (saved, next) => {
+    setData(next);
+    // Die Tätigkeit bestimmt die Vorbelegung der Funktionen und des Angebots.
+    if (saved === 2) adopt(next);
+  });
   // Ohne Anfrage an die gesetzliche Vertretung geht es nicht über Schritt 1 hinaus.
   const open = data.guardian_consent_status === 'required' ? 1 : reached;
 
@@ -102,7 +107,7 @@ export function Onboarding({
     const picture = change.cover ?? change.avatar;
     if (picture?.url.startsWith('blob:') && !picture.id) return;
     if (view === STEPS && Object.keys(checkOffer(next)).length) return;
-    saver.later(view, stepBody(view, next));
+    saver.later(stepBody(view, next));
   }
 
   function adopt({ features }: Data) {
@@ -149,7 +154,7 @@ export function Onboarding({
 
   /** Speichert den Schritt ganz und geht weiter, bei Bedarf über die Einwilligung. */
   async function complete(target: View, body = stepBody(step, latest.current)) {
-    await saver.discard();
+    await saver.settle();
     let next: Data;
     try {
       next = await api<Data>('PUT', `/onboarding/steps/${step}`, {
@@ -243,6 +248,7 @@ export function Onboarding({
       <div className="ob-form">
         <header className="ob-head">
           <Brand />
+          {saver.recovery}
           <span className="save-state" role="status">
             {data.step > 1 &&
               (saver.status === 'error' ? (
@@ -352,6 +358,8 @@ export function Onboarding({
                 avatar_media_id: avatarDraft.media_id,
                 avatar_crop,
               });
+              saver.adopt(saved);
+              setData(saved);
               latest.current = { ...latest.current, avatar: picture(saved.avatar) };
               setForm(latest.current);
             }}

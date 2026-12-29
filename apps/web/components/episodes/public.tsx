@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   destination,
   atTime,
@@ -478,6 +478,56 @@ function Guide({
   );
 }
 
+function SponsorCredit({ item, de }: { item: Reading['episode']; de: boolean }) {
+  const ref = useRef<HTMLElement>(null);
+  const { credit, id } = item;
+  const since = credit?.since;
+  function count(event: 'view' | 'click') {
+    if (
+      !since ||
+      navigator.doNotTrack === '1' ||
+      ('globalPrivacyControl' in navigator && navigator.globalPrivacyControl)
+    )
+      return;
+    void api('POST', '/episodes/credit', { episode: id, since, event }, {}, true).catch(() => {});
+  }
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || !since || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting && e.intersectionRatio >= 0.5)) {
+          observer.disconnect();
+          count('view');
+        }
+      },
+      { threshold: 0.5 },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [id, since]);
+  return (
+    <strong ref={ref}>
+      {de ? 'Bezahlte Partnerschaft mit ' : 'Paid partnership with '}
+      <bdi>{item.sponsor}</bdi>
+      {credit?.destination && (
+        <>
+          {' '}
+          ·{' '}
+          <a
+            href={credit.destination}
+            target="_blank"
+            rel="sponsored noopener noreferrer"
+            onClick={() => count('click')}
+          >
+            {new URL(credit.destination).host} ↗
+          </a>
+        </>
+      )}
+    </strong>
+  );
+}
+
 export function EpisodePage({
   initial,
   pass,
@@ -564,12 +614,7 @@ export function EpisodePage({
           {item.live ? '● LIVE · ' : ''}
           {formats(de)[c.field].name} / {formats(de)[c.field].series}
         </small>
-        {item.sponsor && (
-          <strong>
-            {de ? 'Bezahlte Partnerschaft mit ' : 'Paid partnership with '}
-            <bdi>{item.sponsor}</bdi>
-          </strong>
-        )}
+        {item.sponsor && <SponsorCredit item={item} de={de} />}
         <h1>{c.title}</h1>
         {c.cover && <img className={styles.cover} src={mediaPath(c.cover)} alt="" />}
         {c.intro && <p>{c.intro}</p>}

@@ -4,7 +4,7 @@ export const searchEn: typeof searchDe = {
   find: {
     open: 'Search',
     title: 'Search',
-    label: 'Search posts, members or settings',
+    label: 'Search posts, members, offers and settings',
     close: 'Close',
     hint: 'Enter at least two characters.',
     placeholder: 'Search the studio',
@@ -15,7 +15,7 @@ export const searchEn: typeof searchDe = {
     searching: 'Searching …',
     none: (query) => `Nothing found for “${query}”.`,
     found: (n, more) => (more ? `At least ${n} results` : n === 1 ? 'One result' : `${n} results`),
-    failed: 'Posts and members can’t be searched right now.',
+    failed: 'Some sections can’t be searched right now.',
     memberFactor: 'You’ll find members here once you’ve signed in with your second factor.',
     latest: 'Latest posts',
     places: 'Areas',

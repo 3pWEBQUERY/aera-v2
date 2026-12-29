@@ -18,6 +18,8 @@ import {
   TEAM_INVITE,
   LINK_REQUEST,
   jobOptions,
+  loginDeliveryKey,
+  signInEmailJob,
   MESSAGE_PUSH_DELAY,
   PUSH_QUEUE,
   pushOptions,
@@ -105,7 +107,7 @@ import {
 import { processImage } from './image';
 import { giveUpMark, markDownload } from './watermark';
 import { giveUpInvite, sendImportInvite } from './import-invite';
-import { createMailer } from './mailer';
+import { createLoginMailer, createMailer } from './mailer';
 import { sendLiveEmail } from './live-email';
 import { sendLinkBookingEmail } from './link-booking-email';
 import { sendBundleEmail } from './bundle-email';
@@ -144,6 +146,7 @@ import {
 } from './settlement';
 import { sendSignInEmail } from './sign-in-email';
 import { createTranscribe } from './speech';
+import { deliverNotifications } from './payment-notifications';
 import { processStripeEvent, stuckEvents } from './stripe-event';
 import { sendVideoFailedEmail, sendVideoLimitEmail } from './video-email';
 import { makeClip, processVideo, type ConvertTools } from './video';
@@ -168,41 +171,69 @@ async function isNewFollow(person: string, eventId: string) {
   const known = await redis.set(key, eventId, 'EX', 24 * 3600, 'NX', 'GET');
   return known === null || known === eventId;
 }
-const addPushes = (jobs: PushJob[]) =>
-  pushes.addBulk(jobs.map((job) => ({ name: 'push', data: job, opts: pushOptions(job) })));
+const addPushes = (jobs: PushJob[], delivery?: string) =>
+  pushes.addBulk(
+    jobs.map((job) => ({
+      name: 'push',
+      data: job,
+      opts: { ...pushOptions(job), ...keepDelivery(delivery) },
+    })),
+  );
 import { dueBoxes } from '@aera/db/boxes';
 import { sendShopMail } from './shop-mail';
+// Auch ein Absturz nach der Übergabe an Redis, vor dem Löschen des DB-Auftrags,
+// darf beim nächsten Anlauf keine zweite Bestätigung auslösen.
+const keepDelivery = (id?: string) => (id ? { removeOnComplete: { age: 7 * 24 * 3600 } } : {});
+const deliveryOptions = (id?: string) => (id ? { jobId: 'payment-' + id, ...keepDelivery(id) } : {});
 const deps = {
   db,
   payments,
-  // Der Auftrag entsteht kurz vor dem Ende der Transaktion, darum die kleine Pause.
-  sendReceipt: (job: RowJob) => emails.add('receipt', job, { jobId: `receipt-${job.id}`, delay: 1000 }),
-  sendPlanEmail: (job: PlanEmailJob) => emails.add('plan', job),
-  sendRequestEmail: (job: RequestEmailJob) =>
-    // Verspätet, weil der Auftrag kurz vor dem Ende der Transaktion entstehen kann.
-    emails.add('request', job, { jobId: `request-${job.id}-${job.event}`, delay: 1000 }),
-  sendCallEmail: (job: CallEmailJob) => emails.add('call', job),
-  sendSessionEmail: (job: SessionEmailJob) => emails.add('group_session', job),
+  reportNotification: (err: unknown, id: string) =>
+    log.error({ err, id }, 'Zahlungsmitteilung wartet auf erneute Übergabe'),
+  sendReceipt: (job: RowJob, delivery: string) => emails.add('receipt', job, deliveryOptions(delivery)),
+  sendPlanEmail: (job: PlanEmailJob, delivery?: string) => emails.add('plan', job, deliveryOptions(delivery)),
+  sendRequestEmail: (job: RequestEmailJob, delivery?: string) =>
+    emails.add('request', job, {
+      jobId: `request-${job.id}-${job.event}`,
+      delay: 1000,
+      ...deliveryOptions(delivery),
+    }),
+  sendCallEmail: (job: CallEmailJob, delivery?: string) => emails.add('call', job, deliveryOptions(delivery)),
+  sendSessionEmail: (job: SessionEmailJob, delivery?: string) =>
+    emails.add('group_session', job, deliveryOptions(delivery)),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
   channels: createChannels(env),
   isNewFollow,
   push,
   /** Hinweis auf eine Nachricht: gleich auf die Geräte, später per E-Mail, falls sie ungelesen bleibt. */
-  tellMessage: async ({ id }: RowJob) => {
+  tellMessage: async ({ id }: RowJob, delivery?: string) => {
     const job: PushJob = { kind: 'message', id };
-    if (push) await pushes.add('push', job, pushOptions(job, MESSAGE_PUSH_DELAY));
-    await postEmails.add('message', { id }, { ...messageEmailOptions, jobId: `nachricht-${id}` });
+    if (push)
+      await pushes.add('push', job, { ...pushOptions(job, MESSAGE_PUSH_DELAY), ...keepDelivery(delivery) });
+    await postEmails.add(
+      'message',
+      { id },
+      { ...messageEmailOptions, ...keepDelivery(delivery), jobId: `nachricht-${id}` },
+    );
   },
-  tellCommunity: async (notices: NoticeRow[]) => {
+  tellCommunity: async (notices: NoticeRow[], delivery?: string) => {
     await notifyUsers(
       redis,
       notices.map((n) => n.user_id),
       { type: 'community' },
     );
     for (const { id } of notices)
-      await postEmails.add(COMMUNITY_NOTICE, { id }, { ...replyEmailOptions, jobId: `community-${id}` });
-    if (push) await addPushes(notices.map(({ id }) => ({ kind: 'community', id })));
+      await postEmails.add(
+        COMMUNITY_NOTICE,
+        { id },
+        { ...replyEmailOptions, ...keepDelivery(delivery), jobId: `community-${id}` },
+      );
+    if (push)
+      await addPushes(
+        notices.map(({ id }) => ({ kind: 'community', id })),
+        delivery,
+      );
   },
   notifyAlert: (creatorId: string, id: string) => notifyAlert(redis, creatorId, id),
   vatFor: (country: string | null) => vatFor(env, country),
@@ -339,37 +370,55 @@ async function refreshPrepared(job: RowJob) {
   for (const notice of await preparedNotices(db, job.id)) await deps.notifyMessage(notice);
 }
 const domains = createDomainProbe(env.WEB_ORIGIN);
+const loginMail = { ...deps, sendMail: createLoginMailer(env, deps.sendMail) };
+async function reportDelivery(receipt: string, id: string) {
+  // A failure to store the receipt must never cause a second email.
+  try {
+    await redis.set(loginDeliveryKey(receipt), id, 'EX', 180);
+  } catch {
+    log.warn('Versandstatus konnte nicht gespeichert werden');
+  }
+}
 const workers = [
-  start(EMAIL_QUEUE, 10, {
-    sign_in: (data) => sendSignInEmail(deps, data),
-    guardian_consent: (data) => sendGuardianEmail(deps, data),
-    moderation: (data) => sendModerationEmail(deps, data),
-    scan_alarm: (data) => sendScanAlarm(deps, data),
-    review: (data) => sendReviewEmail(deps, data),
-    guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
-    receipt: (data) => sendReceiptEmail(deps, data),
-    payment_failed: (data) => sendDunningEmail(deps, data),
-    trial: (data) => sendTrialEmail(deps, data),
-    gift: (data) => sendGiftEmail(deps, data),
-    video_limit: (data) => sendVideoLimitEmail(deps, data),
-    video_failed: (data) => sendVideoFailedEmail(deps, data),
-    message_refunded: (data) => sendMessageRefundedEmail(deps, data),
-    question_refunded: (data) => sendQuestionRefundedEmail(deps, data),
-    request: (data) => sendRequestEmail(deps, data),
-    call: (data) => sendCallEmail(deps, data),
-    group_session: (data) => sendSessionEmail(deps, data),
-    plan: (data) => sendPlanEmail(deps, data),
-    [LINK_BOOKING]: (data) => sendLinkBookingEmail(deps, data),
-    [TEAM_INVITE]: (data) => sendTeamInviteEmail(deps, data),
-    split: (data) => sendSplitEmail(deps, data),
-    bundle: (data) => sendBundleEmail(deps, data),
-    guest_post: (data) => sendGuestPostEmail(deps, data),
-    referral_reward: (data) => sendRewardEmail(deps, data),
-    recommendation: (data) => sendRecommendationEmail(deps, data),
-    waitlist: (data) => sendWaitlistEmail(deps, data),
-    account: (data) => sendAccountEmail(deps, data),
-    account_deletion: (data) => sendDeletionEmail(deps, data),
-  }),
+  start(
+    EMAIL_QUEUE,
+    10,
+    {
+      sign_in: (data) => sendSignInEmail(loginMail, data, reportDelivery),
+      guardian_consent: (data) => sendGuardianEmail(deps, data),
+      moderation: (data) => sendModerationEmail(deps, data),
+      scan_alarm: (data) => sendScanAlarm(deps, data),
+      review: (data) => sendReviewEmail(deps, data),
+      guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
+      receipt: (data) => sendReceiptEmail(deps, data),
+      payment_failed: (data) => sendDunningEmail(deps, data),
+      trial: (data) => sendTrialEmail(deps, data),
+      gift: (data) => sendGiftEmail(deps, data),
+      video_limit: (data) => sendVideoLimitEmail(deps, data),
+      video_failed: (data) => sendVideoFailedEmail(deps, data),
+      message_refunded: (data) => sendMessageRefundedEmail(deps, data),
+      question_refunded: (data) => sendQuestionRefundedEmail(deps, data),
+      request: (data) => sendRequestEmail(deps, data),
+      call: (data) => sendCallEmail(deps, data),
+      group_session: (data) => sendSessionEmail(deps, data),
+      plan: (data) => sendPlanEmail(deps, data),
+      [LINK_BOOKING]: (data) => sendLinkBookingEmail(deps, data),
+      [TEAM_INVITE]: (data) => sendTeamInviteEmail(deps, data),
+      split: (data) => sendSplitEmail(deps, data),
+      bundle: (data) => sendBundleEmail(deps, data),
+      guest_post: (data) => sendGuestPostEmail(deps, data),
+      referral_reward: (data) => sendRewardEmail(deps, data),
+      recommendation: (data) => sendRecommendationEmail(deps, data),
+      waitlist: (data) => sendWaitlistEmail(deps, data),
+      account: (data) => sendAccountEmail(deps, data),
+      account_deletion: (data) => sendDeletionEmail(deps, data),
+    },
+    async (job) => {
+      if (job.name !== 'sign_in') return;
+      const { receipt } = signInEmailJob.parse(job.data);
+      if (receipt) await reportDelivery(receipt, 'failed');
+    },
+  ),
   start(
     POST_EMAIL_QUEUE,
     5,
@@ -545,7 +594,7 @@ const workers = [
       });
       for (const { id } of await requestsDueSoon(db)) await deps.sendRequestEmail({ id, event: 'due' });
       for (const { id, event, users } of await bookingsDueSoon(db)) {
-        await Promise.all(callEmails(id, event).map(deps.sendCallEmail));
+        await Promise.all(callEmails(id, event).map((job) => deps.sendCallEmail(job)));
         if (!push || event !== 'soon') continue;
         const jobs = users.map((user_id): PushJob => ({ kind: 'call', id, user_id }));
         await pushes.addBulk(jobs.map((job) => ({ name: 'push', data: job, opts: pushOptions(job) })));
@@ -585,6 +634,7 @@ const workers = [
     settle_payments: async () => {
       if (!payments) return;
       const report = (task: string) => (err: unknown, id: string) => log.error({ err, task, id }, 'Stripe');
+      await deliverNotifications(deps).catch((err) => report('notification')(err, 'queue'));
       for (const event of await stuckEvents(db)) {
         await processStripeEvent(deps, event).catch((err) => report('event')(err, event.id));
       }
@@ -597,7 +647,7 @@ const workers = [
       await queueGifts(db, (job) => emails.add('gift', job, { jobId: `gift-${job.id}` })).catch((err) =>
         report('gift')(err, 'queue'),
       );
-      await endUnpaid(db, payments.endMembership, report('dunning'));
+      await endUnpaid(db, payments.endOverdue, report('dunning'));
       await closeMemberships(db, payments, report('closing'));
       await bookOpenPayments(db, payments, report('booking'));
       await endUnpaidPlans({ ...deps, payments }, report('plan'));
@@ -611,7 +661,7 @@ const workers = [
       for (const id of await refundQuestions(db, report('question')))
         await emails.add('question_refunded', { id }, { jobId: `question-refunded-${id}` });
       for (const { id, event } of await settleBookings(db, report('booking')))
-        await Promise.all(callEmails(id, event).map(deps.sendCallEmail));
+        await Promise.all(callEmails(id, event).map((job) => deps.sendCallEmail(job)));
       for (const { event, ...notice } of await settleSessions(db, report('group_session')))
         await deps.sendSessionEmail({ ...notice, event, to: notice.seat_id ? 'fan' : 'creator' });
       // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.

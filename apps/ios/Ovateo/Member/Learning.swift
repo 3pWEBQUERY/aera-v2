@@ -2,14 +2,30 @@ import SwiftUI
 
 struct DeliveryView: View {
     let id: String
+    #if os(macOS)
+    @Environment(Session.self) private var session
+    #endif
     var body: some View {
-        MemberList("/products/" + id.segment + "/delivery") { data, _, _ in
+        MemberList("/products/" + id.segment + "/delivery") { data, _, reload in
+            #if os(macOS)
+            if let handle = data["creator"]["handle"].string.nonempty {
+                Button("Profil öffnen") { session.open("/c/" + handle.segment, data["creator"].name) }
+            }
+            if data["kind"].string == "license_key", data["license_keys"].array.isEmpty {
+                Label("Lizenzschlüssel noch nicht verfügbar", systemImage: "clock")
+                Button("Aktualisieren") { Task { await reload() } }
+            }
+            #endif
             MemberRow(title: data.name, subtitle: data["creator"].name)
             if let text = data["description"].string.nonempty { Text(text) }
             Section("Dateien") { Records(data["files"].array) { NativeMedia(item: $0) } }
             if !data["license_keys"].array.isEmpty {
                 Section("Lizenzschlüssel") {
+                    #if os(macOS)
+                    Records(data["license_keys"].array) { MacLicenseKey(value: $0.string) }
+                    #else
                     Records(data["license_keys"].array) { Text($0.string).textSelection(.enabled).font(.body.monospaced()).privacySensitive() }
+                    #endif
                 }
             }
         }
@@ -24,8 +40,17 @@ struct PodcastsView: View {
                 let route = "/library/podcasts/" + item["creator"].id.segment
                 Section(item["creator"].name) {
                     Label("\(item["episodes"].number) Episoden", systemImage: "headphones")
+                    #if os(macOS)
+                    if let last = item["last_opened_at"].date.nonempty {
+                        LabeledContent("Zuletzt geöffnet", value: last)
+                    }
+                    #endif
                     if let url = item.mediaURL {
+                        #if os(macOS)
+                        MacPodcastLink(url: url).id(url)
+                        #else
                         ShareLink(item: url) { Label("Persönlichen Feed teilen", systemImage: "square.and.arrow.up") }
+                        #endif
                         Text("Dieser Link gibt Zugriff auf deinen privaten Podcast. Verwende ihn nur in deiner eigenen Podcast-App.").font(.caption)
                         ActionButton("Link erneuern", confirm: "Der bisherige Feed-Link wird ungültig. Fortfahren?") {
                             _ = try await session.api.record(route + "/reset", .post); await reload()
@@ -41,6 +66,7 @@ struct PodcastsView: View {
     }
 }
 
+#if !os(macOS)
 struct CourseReader: View {
     let id: String
     @Environment(Session.self) private var session
@@ -125,3 +151,4 @@ private struct LessonView: View {
         }
     }
 }
+#endif

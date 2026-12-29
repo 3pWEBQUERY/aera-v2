@@ -2,6 +2,30 @@ import type { areaDe } from '../area-de';
 
 export const areaNl: typeof areaDe = {
   area: {
+    pilot: {
+      title: 'Persoonlijke startbegeleiding',
+      invitation: 'We begeleiden tien makers van hun eerste publicatie tot hun eerste uitbetaling.',
+      manage: 'Deelname bekijken',
+      practice: 'Oefening met een testaccount. Er wordt geen persoonlijk contact opgenomen.',
+      unavailable: 'Aanmelden is voor dit account nu gesloten.',
+      full: 'Alle tien plaatsen zijn bezet.',
+      open: 'We bespreken je aanbod, bekijken samen je pagina en beantwoorden je vragen. Meedoen is vrijwillig. Een aanmelding reserveert geen plaats.',
+      applied: 'We hebben je aanmelding ontvangen en beoordelen die voor je toelating.',
+      enrolled: 'Je zit in de groep. Spreek met je contactpersoon af hoe je verdergaat.',
+      stopped: 'De begeleiding is afgerond. De laatste stand blijft bewaard tot verwijdering.',
+      measure:
+        'Na toelating meten we de tijd vanaf registratie tot publicatie, het eerste geregistreerde bezoek, de eerste verkoop, toegang en de bevestigde ontvangst van je uitbetaling. We noteren gesprekken, obstakels en afspraken. Je kunt hier altijd je toestemming intrekken.',
+      consent:
+        'Ik wil meedoen en ga akkoord met deze analyse en persoonlijk contact via het e-mailadres van mijn account.',
+      apply: 'Vrijwillig aanmelden',
+      withdraw: 'Toestemming intrekken',
+      confirm:
+        'Je aanmelding, gespreksnotities en meetgegevens van de pilot worden verwijderd. Je account, pagina en betalingen blijven ongewijzigd.',
+      remove: 'Intrekken en verwijderen',
+      removed: 'Je pilotgegevens zijn verwijderd.',
+      changed: 'De status is gewijzigd. Controleer de actuele informatie.',
+    },
+    overviewUnavailable: 'Een deel van het overzicht kon niet worden geladen.',
     title: 'Mijn ruimte',
     tabs: 'Secties',
     tabStart: 'Start',
@@ -52,6 +76,18 @@ export const areaNl: typeof areaDe = {
     saved: 'Opgeslagen',
     saving: 'Opslaan…',
     unsaved: 'Niet opgeslagen',
+    recovery: {
+      retry: 'Opnieuw proberen',
+      local: 'Lokale wijzigingen',
+      conflictTitle: 'De versie op de server is gewijzigd',
+      conflictText: 'Je kunt je wijzigingen downloaden. De versie op de server blijft behouden.',
+      restoreTitle: 'Lokale wijzigingen herstellen?',
+      restoreText:
+        'Een eerdere wijziging is alleen in deze browser opgeslagen. Je kunt die nu op de server opslaan.',
+      download: 'Downloaden',
+      restore: 'Herstellen',
+      filename: 'ovateo-concept.json',
+    },
     undo: 'Ongedaan maken',
     undone: 'Ongedaan gemaakt.',
     close: 'Sluiten',
@@ -115,6 +151,21 @@ export const areaNl: typeof areaDe = {
       publishText: 'Daarna kan iedereen het zien.',
       publishReady: (address) => `Fans vinden je dan op ${address}.`,
       publishAction: 'Publiceren',
+    },
+    firstSale: {
+      title: 'Je eerste verkoop',
+      show: 'Verkooptips tonen',
+      hide: 'Verkooptips verbergen',
+      offer: 'Bied een lidmaatschap of product aan, of zet fooien aan.',
+      create: 'Aanbod maken',
+      payout: 'Vul je uitbetalingsgegevens in zodat je fans kunnen betalen.',
+      previewText: 'Bekijk hoe fans je aanbod en prijs zien. Je doet geen aankoop in het voorbeeld.',
+      preview: 'Als fan bekijken',
+      shareText: 'Deel de link naar je pagina met je fans.',
+      share: 'Paginalink delen',
+      wait: 'Je eerste bevestigde betaling verschijnt hier en bij je inkomsten.',
+      confirmed: 'Je eerste verkoop is bevestigd. Je vindt de details bij je inkomsten.',
+      income: 'Inkomsten bekijken',
     },
     overview: {
       title: 'Overzicht',

@@ -4,11 +4,12 @@ import { BUNDLE_MAX, BUNDLE_MIN } from '@aera/core/passes';
 import { useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
-import type { Bundle } from '@/lib/types';
+import type { Bundle, StudioChoice } from '@/lib/types';
 import { useMessages } from '../i18n';
 import { useAction } from '../use-action';
 import { useUpload } from '../use-upload';
 import { useArea } from './area';
+import { CatalogSearch, CatalogMore, useCatalog } from './catalog';
 import { BundlePartners, useInviteError, type Invite } from './bundle-partners';
 import { NameField, PriceField } from './offer-editors';
 import { OtherPrices, otherPriceForm, readOtherPrices } from './other-prices';
@@ -26,21 +27,21 @@ const FIELDS: [keyof Errors, string][] = [
 ];
 
 /** Mehrere Produkte und Kurse zu einem gemeinsamen Preis (E-9). */
-export function BundleEditor({ id }: { id?: string }) {
+export function BundleEditor({ id, first }: { id?: string; first?: Bundle }) {
   const messages = useMessages();
   const t = messages.packs;
   const a = messages.area;
   const e = a.editor;
   const { data, close, say, refresh } = useArea();
   const currency = data.creator.default_currency;
-  const bundle = data.bundles.find((x) => x.id === id);
+  const bundle = data.bundles.find((x) => x.id === id) ?? first;
   const live = bundle?.status === 'published';
   const amount = bundle?.prices.find((p) => p.currency === currency)?.amount_minor;
 
   const [name, setName] = useState(bundle?.name ?? '');
   const [description, setDescription] = useState(bundle?.description ?? '');
   const [cover, setCover] = useState(bundle?.cover?.media_id ?? null);
-  const [chosen, setChosen] = useState(() => [...(bundle?.product_ids ?? []), ...(bundle?.course_ids ?? [])]);
+  const [chosen, setChosen] = useState<StudioChoice[]>(bundle?.contents ?? []);
   const [price, setPrice] = useState(amount ? priceText(amount) : '');
   const [others, setOthers] = useState(() => otherPriceForm(bundle?.prices ?? [], currency));
   const [wrong, setWrong] = useState<string[]>([]);
@@ -62,19 +63,13 @@ export function BundleEditor({ id }: { id?: string }) {
       setErrors({});
       setWrong([]);
     };
-  // Was schon im Bundle steckt, bleibt wählbar, auch wenn es gerade nicht im Shop steht.
-  const offered = <T extends { id: string; status: string }>(items: T[], inside: string[] = []) =>
-    items.filter((item) => item.status === 'published' || inside.includes(item.id));
-  const products = offered(
-    data.products.filter((p) => !p.goods),
-    bundle?.product_ids,
+  const list = useCatalog<StudioChoice>('/studio/choices?scope=bundle');
+  // Gewählte Teile bleiben unabhängig von Suche und Cursor sichtbar und werden auch so gespeichert.
+  const contents = [...chosen.filter((item) => !list.items.some(({ id }) => id === item.id)), ...list.items];
+  const ready = chosen.filter((item) => item.published !== false);
+  const singles = chosen.map(
+    (item) => item.prices?.find((p) => p.currency === currency && p.model === 'fixed')?.amount_minor,
   );
-  const courses = offered(data.courses, bundle?.course_ids);
-  const contents = [...products, ...courses];
-  const ready = contents.filter((item) => chosen.includes(item.id) && item.status === 'published');
-  const singles = contents
-    .filter((item) => chosen.includes(item.id))
-    .map((item) => item.prices.find((p) => p.currency === currency && p.model === 'fixed')?.amount_minor);
   const sum = singles.reduce<number | null>((all, one) => (all === null || !one ? null : all + one), 0);
 
   const partners = (bundle?.partners ?? []).filter(({ id }) => !removed.includes(id));
@@ -110,8 +105,8 @@ export function BundleEditor({ id }: { id?: string }) {
         name: name.trim(),
         description: description.trim() || null,
         cover_media_id: cover,
-        product_ids: chosen.filter((id) => !courses.some((course) => course.id === id)),
-        course_ids: chosen.filter((id) => courses.some((course) => course.id === id)),
+        product_ids: chosen.filter((item) => item.kind === 'product').map((item) => item.id),
+        course_ids: chosen.filter((item) => item.kind === 'course').map((item) => item.id),
         prices: inRange(main)
           ? [{ currency, amount_minor: main }, ...other.prices].map(({ currency, amount_minor }) => ({
               currency,
@@ -247,23 +242,25 @@ export function BundleEditor({ id }: { id?: string }) {
           {cut ? t.contentsHintJoint : t.contentsHint}
           {live && ` ${t.contentsNote}`}
         </p>
+        <CatalogSearch list={list} label={t.contents} />
         {contents.map((item, i) => (
           <label className="check" key={item.id}>
             <input
               id={i ? undefined : 'bundle-products'}
               type="checkbox"
-              checked={chosen.includes(item.id)}
+              checked={chosen.some((choice) => choice.id === item.id)}
               onChange={({ target }) =>
-                change(setChosen)(target.checked ? [...chosen, item.id] : chosen.filter((x) => x !== item.id))
+                change(setChosen)(target.checked ? [...chosen, item] : chosen.filter((x) => x.id !== item.id))
               }
             />
             <span>
-              {item.name}
-              {i >= products.length && <span className="sub"> · {messages.payments.kind.course}</span>}
-              {item.status !== 'published' && <small>{a.isDraft}</small>}
+              {item.title}
+              {item.kind === 'course' && <span className="sub"> · {messages.payments.kind.course}</span>}
+              {item.published === false && <small>{a.isDraft}</small>}
             </span>
           </label>
         ))}
+        <CatalogMore list={list} />
         <p className="err" id="bundle-products-error">
           {errors.contents}
         </p>

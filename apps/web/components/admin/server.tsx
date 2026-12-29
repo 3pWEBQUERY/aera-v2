@@ -21,7 +21,7 @@ export function ServerPage({ user, status }: { user: User; status: ServerStatus 
   const router = useRouter();
   const { number, percent } = useNumbers();
   const [metric, setMetric] = useState<(typeof METRICS)[number]>('cpu');
-  const { report, warnings, queues, failed_jobs } = status;
+  const { report, warnings, queues, failed_jobs, payment_issues = [] } = status;
 
   useEffect(() => {
     const timer = setInterval(() => document.visibilityState === 'visible' && router.refresh(), RELOAD_MS);
@@ -187,6 +187,24 @@ export function ServerPage({ user, status }: { user: User; status: ServerStatus 
             </tbody>
           </table>
         </div>
+        {payment_issues.length > 0 && (
+          <>
+            <h3 className="inner">{t.paymentIssues}</h3>
+            <ul className="rows server-rows">
+              {payment_issues.map((issue) => (
+                <li key={issue.reference}>
+                  <span>
+                    <strong>{issue.kind === 'notification' ? t.paymentDelivery : issue.kind}</strong>
+                    <small>
+                      <code>{issue.reference}</code>
+                    </small>
+                  </span>
+                  <time dateTime={issue.since}>{time(issue.since)}</time>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         {failed_jobs.length > 0 && (
           <>
             <h3 className="inner">{t.failedJobs}</h3>

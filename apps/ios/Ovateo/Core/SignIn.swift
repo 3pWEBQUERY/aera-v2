@@ -13,6 +13,9 @@ enum AuthAction {
     case apple(code: String, nonce: String)
     case google(code: String, verifier: String)
     case requestEmail(String)
+    #if os(macOS)
+    case emailDelivery(UUID)
+    #endif
     case email(token: String)
     case passkeyChallenge
     case passkey(Data)
@@ -40,7 +43,12 @@ enum AuthAction {
         case .requestEmail(let address):
             route = "email-link"
             values = ["email": address, "redirect_path": "/uebersicht"]
-            proof = try await Self.emailProof()
+            proof = try await Self.requestProof(for: .login)
+        #if os(macOS)
+        case .emailDelivery(let receipt):
+            route = "email-link/status"
+            values = ["receipt": receipt.uuidString.lowercased()]
+        #endif
         case .email(let token):
             route = "email-link/verify"
             values = ["token": token]
@@ -55,13 +63,36 @@ enum AuthAction {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(Routes.origin, forHTTPHeaderField: "Origin")
         request.setValue(proof, forHTTPHeaderField: "X-Aera-Proof")
+        #if os(macOS)
+        if case .requestEmail = self {
+            request.setValue("1", forHTTPHeaderField: "X-Ovateo-Delivery")
+            if let language = MacLanguage.supported(UserDefaults.standard.string(forKey: MacLanguage.preference)) {
+                request.setValue(language, forHTTPHeaderField: "Accept-Language")
+            }
+        }
+        #endif
         request.httpBody = try body ?? JSONEncoder().encode(values)
         return request
     }
 
     // Gemeinsames Anmeldeprotokoll aus packages/core/src/proof.ts.
     // Die Berechnung erhält weder die E-Mail-Adresse noch Anmeldedaten.
-    private static func emailProof() async throws -> String {
+    enum ProofPurpose {
+        case login, checkout
+        #if os(macOS)
+        case waitlist(handle: String, slug: String)
+        #endif
+        var rawValue: String {
+            switch self {
+            case .login: "/auth/email-link"
+            case .checkout: "/checkout"
+            #if os(macOS)
+            case .waitlist(let handle, let slug): "/creators/" + handle + "/campaigns/" + slug + "/waitlist"
+            #endif
+            }
+        }
+    }
+    static func requestProof(for purpose: ProofPurpose) async throws -> String {
         try Task.checkCancellation()
         let task = Task.detached(priority: .userInitiated) {
             let timestamp = Int64(Date().timeIntervalSince1970 * 1000)
@@ -71,7 +102,7 @@ enum AuthAction {
             while true {
                 try Task.checkCancellation()
                 let proof = prefix + String(count)
-                let digest = SHA256.hash(data: Data(("/auth/email-link." + proof).utf8))
+                let digest = SHA256.hash(data: Data((purpose.rawValue + "." + proof).utf8))
                 if digest.withUnsafeBytes({ $0[0] == 0 && $0[1] < 2 }) { return proof }
                 count += 1
             }

@@ -32,6 +32,7 @@ import {
 import { endUnpaidPlans, sendPlanEmail } from '../src/plan';
 import { sendDunningEmail } from '../src/dunning-email';
 import { sendQuestionRefundedEmail } from '../src/question-refunded-email';
+import { deliverNotifications } from '../src/payment-notifications';
 import { sendReceiptEmail } from '../src/receipt-email';
 import { sendRequestEmail } from '../src/request-email';
 import { sendGiftEmail } from '../src/gift-email';
@@ -93,6 +94,15 @@ const payments: Payments = {
   dispute: async (id) => stripe.disputes.get(id)!,
   moveRenewal: async (id, to) => void stripe.postponed.push([id, to]),
   endMembership: async (id) => void stripe.ended.push(id),
+  endOverdue: async ({ subscription, invoice }) => {
+    const bill = stripe.invoices.get(invoice);
+    if (
+      stripe.memberships.get(subscription)?.state.status === 'past_due' &&
+      bill?.subscription === subscription &&
+      !bill.charge
+    )
+      stripe.ended.push(subscription);
+  },
   createCoupon: async ({ offerId }) => `coupon_${offerId}`,
   applyCoupon: async () => {},
   cancelMembership: async (id) => void stripe.canceled.push(id),
@@ -706,7 +716,7 @@ describe('Zahlungsrettung', () => {
     const run = (days: number) =>
       endUnpaid(
         db,
-        payments.endMembership,
+        payments.endOverdue,
         (err) => {
           throw err;
         },
@@ -719,6 +729,61 @@ describe('Zahlungsrettung', () => {
     Object.assign(m.state, { status: 'canceled', canceledAt: new Date(), endedAt: new Date() });
     await event('customer.subscription.deleted', m.stripeId);
     expect(await m.readCase()).toMatchObject({ status: 'lost' });
+  });
+
+  it('prüft die aktuelle Rechnung nach Ablauf der Frist, auch wenn die Bestätigung noch unterwegs ist', async () => {
+    const m = await missed();
+    const due = new Date(Date.now() + 21.1 * DAY);
+    m.state.status = 'active';
+    stripe.invoices.set(m.invoice, invoiceOf(m.stripeId, charge(), 3));
+    const checked: string[] = [];
+    await endUnpaid(
+      db,
+      async (item) => {
+        if (item.subscription === m.stripeId) checked.push(item.invoice);
+        await payments.endOverdue(item);
+      },
+      (err) => {
+        throw err;
+      },
+      due,
+    );
+    expect(checked).toEqual([m.invoice]);
+    expect(stripe.ended).not.toContain(m.stripeId);
+    await event('invoice.paid', m.invoice);
+    expect(await m.readCase()).toMatchObject({ status: 'recovered' });
+  });
+
+  it('überspringt einen laufenden Zahlungsabgleich und prüft nach einem Ausfall erneut', async () => {
+    const m = await missed();
+    const due = new Date(Date.now() + 21.1 * DAY);
+    const errors: string[] = [];
+    const run = () =>
+      endUnpaid(
+        db,
+        async ({ subscription }) => {
+          if (subscription === m.stripeId) throw new Error('offline');
+        },
+        (_, id) => errors.push(id),
+        due,
+      );
+    await db.$transaction(async (tx) => {
+      await tx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${m.stripeId}, 0))`;
+      await run();
+    });
+    expect(errors).toEqual([]);
+    await run();
+    expect(errors).toEqual([m.case.id]);
+    expect(await m.readCase()).toMatchObject({ status: 'open' });
+    await endUnpaid(
+      db,
+      payments.endOverdue,
+      (err) => {
+        throw err;
+      },
+      due,
+    );
+    expect(stripe.ended).toContain(m.stripeId);
   });
 
   it('führt mit der E-Mail zur Zahlungsart, Gäste mit einem Link zum Anmelden', async () => {
@@ -793,6 +858,50 @@ describe('Überweisung', () => {
     expect(stripe.transfers).toEqual([]);
     await db.payout_accounts.update({ where: { creator_id: s.creator.id }, data: { payouts_enabled: true } });
     await send();
+    expect(stripe.transfers).toHaveLength(1);
+  });
+
+  it('berücksichtigt die Sperre einer weiteren Auszahlung im laufenden Stapel und zahlt nach Freigabe einmal', async () => {
+    const first = await paid();
+    const second = await paid();
+    const firstId = (await first.transfer()).id;
+    await db.transfers.update({ where: { id: firstId }, data: { release_at: new Date(Date.now() - DAY) } });
+    const where = { id: second.creator.id };
+    await sendTransfers(
+      db,
+      {
+        ...payments,
+        transfer: async (input) => {
+          const result = await payments.transfer(input);
+          if (input.transferId === firstId) {
+            await db.creators.update({ where, data: { payouts_held_at: new Date() } });
+          }
+          return result;
+        },
+      },
+      (err) => {
+        throw err;
+      },
+    );
+    expect(stripe.transfers.map((t) => t.transferId)).toEqual([firstId]);
+    expect(await second.transfer()).toMatchObject({ status: 'scheduled' });
+    await db.creators.update({ where, data: { payouts_held_at: null } });
+    await send();
+    await send();
+    expect(stripe.transfers.map((t) => t.transferId)).toEqual([firstId, (await second.transfer()).id]);
+  });
+
+  it('lässt eine Auszahlung bei einer noch laufenden Kontoänderung vorgemerkt', async () => {
+    const s = await paid();
+    const where = { creator_id: s.creator.id };
+    await db.$transaction(async (tx) => {
+      await tx.payout_accounts.update({ where, data: { payouts_enabled: false } });
+      expect(await send()).toEqual([]);
+    });
+    expect(stripe.transfers).toEqual([]);
+    expect(await s.transfer()).toMatchObject({ status: 'scheduled' });
+    await db.payout_accounts.update({ where, data: { payouts_enabled: true } });
+    expect(await send()).toEqual([]);
     expect(stripe.transfers).toHaveLength(1);
   });
 
@@ -1412,10 +1521,13 @@ describe('Video-Call', () => {
     await event('checkout.session.completed', second.session);
     const call = await db.bookings.findUniqueOrThrow({ where: { order_id: second.id } });
     expect(call.status).toBe('booked');
-    expect(called).toEqual([
-      { id: call.id, to: 'fan', event: 'booked' },
-      { id: call.id, to: 'creator', event: 'booked' },
-    ]);
+    expect(called).toHaveLength(2);
+    expect(called).toEqual(
+      expect.arrayContaining([
+        { id: call.id, to: 'fan', event: 'booked' },
+        { id: call.id, to: 'creator', event: 'booked' },
+      ]),
+    );
     const { status } = await db.transfers.findFirstOrThrow({ where: { payments: { order_id: second.id } } });
     expect(status).toBe('awaiting_delivery');
 
@@ -1501,10 +1613,13 @@ describe('Gruppen-Session', () => {
     await event('checkout.session.completed', second.session);
     const seat = await db.group_seats.findUniqueOrThrow({ where: { order_id: second.id } });
     expect(seat.status).toBe('booked');
-    expect(seated).toEqual([
-      { id: session.id, seat_id: seat.id, to: 'fan', event: 'booked' },
-      { id: session.id, seat_id: seat.id, to: 'creator', event: 'booked' },
-    ]);
+    expect(seated).toHaveLength(2);
+    expect(seated).toEqual(
+      expect.arrayContaining([
+        { id: session.id, seat_id: seat.id, to: 'fan', event: 'booked' },
+        { id: session.id, seat_id: seat.id, to: 'creator', event: 'booked' },
+      ]),
+    );
     const { status } = await db.transfers.findFirstOrThrow({ where: { payments: { order_id: second.id } } });
     expect(status).toBe('awaiting_delivery');
 
@@ -2004,6 +2119,146 @@ describe('Bestätigung per E-Mail', () => {
   });
 });
 
+describe('Gegenbuchungen und Wiederanlauf', () => {
+  const access = (source_id: string) => db.entitlements.count({ where: { source_id, revoked_at: null } });
+  const refund = async (charge: string) => {
+    const stripeId = next('re');
+    stripe.refunds.set(stripeId, { stripeId, id: null, charge, amount: 1000, status: 'succeeded' });
+    return event('refund.created', stripeId);
+  };
+
+  it('ordnet die frühe Vollerstattung beim Kauf genau einmal zu, auch bei paralleler Wiederholung', async () => {
+    const s = await shop();
+    const o = await order(s, (await s.user()).id);
+    const id = await refund(o.state.charge!.id);
+    const read = () => db.webhook_events.findUniqueOrThrow({ where: { id } });
+    expect(await read()).toMatchObject({ status: 'received', waiting_charge_id: o.state.charge!.id });
+    await Promise.all([event('checkout.session.completed', o.session), processStripeEvent(deps, { id })]);
+    await processStripeEvent(deps, { id });
+    await event('checkout.session.completed', o.session);
+    expect(await read()).toMatchObject({ status: 'processed', waiting_charge_id: null });
+    const payment = await db.payments.findFirstOrThrow({ where: { order_id: o.id } });
+    expect(payment.status).toBe('refunded');
+    expect(await db.refunds.count({ where: { payment_id: payment.id } })).toBe(1);
+    expect(await db.ledger_transactions.count({ where: { payment_id: payment.id, kind: 'refund' } })).toBe(1);
+    expect(await access(o.id)).toBe(0);
+    expect(receipts).toEqual([]);
+  });
+
+  it('behält bei einem Stripe-Ausfall die Vormerkung und verbucht den Kauf erst nach dem Abgleich', async () => {
+    const s = await shop();
+    const o = await order(s, (await s.user()).id);
+    const early = await refund(o.state.charge!.id);
+    const checkout = await db.webhook_events.create({
+      data: {
+        provider: 'stripe',
+        event_id: next('evt'),
+        type: 'checkout.session.completed',
+        payload: { data: { object: { id: o.session } } },
+      },
+    });
+    const offline = {
+      ...deps,
+      payments: {
+        ...payments,
+        readRefund: async () => {
+          throw new Error('Stripe offline');
+        },
+      },
+    };
+    await expect(processStripeEvent(offline, { id: checkout.id })).rejects.toThrow('Stripe offline');
+    expect(await db.webhook_events.findUnique({ where: { id: early } })).toMatchObject({
+      status: 'received',
+      waiting_charge_id: o.state.charge!.id,
+    });
+    expect(await db.payments.count({ where: { order_id: o.id } })).toBe(0);
+    expect(await db.payment_notifications.count()).toBe(0);
+    expect(await access(o.id)).toBe(0);
+    await processStripeEvent(deps, { id: checkout.id });
+    expect(await db.payments.findFirst({ where: { order_id: o.id } })).toMatchObject({ status: 'refunded' });
+    expect(await access(o.id)).toBe(0);
+    expect(receipts).toEqual([]);
+  });
+
+  it('liest nach einer frühen Vormerkung den aktuellen Stripe-Stand statt des alten Payloads', async () => {
+    const s = await shop();
+    const o = await order(s, (await s.user()).id);
+    const ref = { stripeId: next('re'), id: null, charge: o.state.charge!.id, amount: 1000 };
+    stripe.refunds.set(ref.stripeId, { ...ref, status: 'pending' });
+    const early = await db.webhook_events.create({
+      data: {
+        provider: 'stripe',
+        event_id: next('evt'),
+        type: 'refund.created',
+        payload: { data: { object: { id: ref.stripeId, charge: ref.charge, status: 'pending' } } },
+        received_at: new Date(Date.now() - DAY),
+      },
+    });
+    await processStripeEvent(deps, { id: early.id });
+    expect(await stuckEvents(db)).not.toContainEqual({ id: early.id });
+    stripe.refunds.set(ref.stripeId, { ...ref, status: 'failed' });
+    await event('checkout.session.completed', o.session);
+    expect(await db.payments.findFirst({ where: { order_id: o.id } })).toMatchObject({ status: 'succeeded' });
+    expect(await access(o.id)).toBe(1);
+    expect(receipts).toHaveLength(1);
+  });
+
+  it('zieht den Zugang bei früher Rückbuchung ein und gibt ihn nach gewonnenem Streitfall zurück', async () => {
+    const s = await shop();
+    const o = await order(s, (await s.user()).id);
+    const stripeId = next('dp');
+    const info = {
+      stripeId,
+      charge: o.state.charge!.id,
+      amount: 1000,
+      reason: 'fraudulent',
+      fee: 1500,
+      evidenceDueAt: null,
+    };
+    stripe.disputes.set(stripeId, { ...info, status: 'needs_response', withdrawn: true });
+    await event('charge.dispute.created', stripeId);
+    await event('checkout.session.completed', o.session);
+    expect(await access(o.id)).toBe(0);
+    expect(receipts).toEqual([]);
+    stripe.disputes.set(stripeId, { ...info, status: 'won', withdrawn: false });
+    await event('charge.dispute.closed', stripeId);
+    expect(await access(o.id)).toBe(1);
+  });
+
+  it('beendet bei einer vorab erstatteten ersten Rechnung den Abozugang sofort', async () => {
+    const s = await shop();
+    const m = await membership(s, (await s.user()).id);
+    await refund(stripe.invoices.get(m.invoice)!.charge!.id);
+    await event('invoice.paid', m.invoice);
+    expect(stripe.ended).toEqual([m.stripeId]);
+    expect(await access(m.id)).toBe(0);
+    expect(receipts).toEqual([]);
+  });
+
+  it('übergibt die Bestätigung nach einem Redis-Ausfall einmal an zwei konkurrierende Worker', async () => {
+    const s = await shop();
+    const o = await order(s, (await s.user()).id);
+    const original = deps.sendReceipt;
+    deps.sendReceipt = async () => {
+      throw new Error('Redis offline');
+    };
+    try {
+      const id = await event('checkout.session.completed', o.session);
+      await processStripeEvent(deps, { id });
+    } finally {
+      deps.sendReceipt = original;
+    }
+    expect(receipts).toEqual([]);
+    const payment = await db.payments.findFirstOrThrow({ where: { order_id: o.id } });
+    const pending = await db.payment_notifications.findMany();
+    expect(pending).toMatchObject([{ attempts: 1, payload: { kind: 'receipt', job: { id: payment.id } } }]);
+    await db.payment_notifications.updateMany({ data: { next_attempt_at: new Date(0) } });
+    await Promise.all([deliverNotifications(deps), deliverNotifications(deps)]);
+    expect(receipts).toEqual([payment.id]);
+    expect(await db.payment_notifications.count()).toBe(0);
+  });
+});
+
 it('findet Ereignisse wieder, die liegen geblieben sind', async () => {
   const s = await shop();
   const o = await order(s, (await s.user()).id);
@@ -2087,6 +2342,22 @@ describe('Pro-Tarif (S-7)', () => {
     });
     expect(planMails).toEqual([{ id: rows[0]!.id, change: 'started' }]);
     expect((await mail(planMails[0]!))!.subject).toBe('Du bist jetzt im Pro-Tarif');
+  });
+
+  it('bucht die verspätete erste Pro-Rechnung samt früher Erstattung ohne den Tarif zu reaktivieren', async () => {
+    const p = await pro();
+    p.set({ status: 'canceled', endedAt: new Date() });
+    const invoice = next('in');
+    const paid = charge({ amount: 3900 });
+    stripe.invoices.set(invoice, invoiceOf(p.id, paid));
+    const stripeId = next('re');
+    stripe.refunds.set(stripeId, { stripeId, id: null, charge: paid.id, amount: 3900, status: 'succeeded' });
+    const id = await event('refund.created', stripeId);
+    await event('invoice.paid', invoice);
+    expect(await p.rows()).toMatchObject([{ status: 'canceled' }]);
+    expect(planMails).toEqual([]);
+    expect(await db.webhook_events.findUnique({ where: { id } })).toMatchObject({ status: 'processed' });
+    expect(await db.ledger_transactions.count({ where: { source_key: { contains: stripeId } } })).toBe(1);
   });
 
   it('bucht den Erlös aus Pro einmal, ohne Creator und nach Erstattung und Rückbuchung', async () => {

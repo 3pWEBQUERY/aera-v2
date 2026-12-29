@@ -1,7 +1,7 @@
 'use client';
 import type { LinkSettings } from '@aera/core/link-page';
 import { useRef, useState } from 'react';
-import { api } from '@/lib/api';
+import { autosaveApi } from '@/lib/autosave';
 import { hostOf } from '@/lib/images';
 import { LINK_PARTS, toDraft, toView, type DraftBlock, type LinkPart } from '@/lib/link-blocks';
 import { validLook } from '@/lib/link-look';
@@ -20,7 +20,7 @@ import { Icon } from '../icons';
 import { useArea } from '../area/area';
 import { useLocale, useMessages } from '../i18n';
 import { LinkSite } from '../link-site';
-import { useAutosave } from '../use-autosave';
+import { useAreaAutosave } from '../use-autosave';
 import { LinkBlocks } from './links-blocks';
 import { LinkBookings } from './links-bookings';
 import { LinkPages } from './links-pages';
@@ -78,14 +78,29 @@ export function Links({
   const [look, setLook] = useState<LinkLook>(page.page.settings);
   /** Letztes vollständiges Aussehen. Es bleibt auf der Seite, bis zum Beispiel ein Bild gewählt ist. */
   const [shown, setShown] = useState<LinkLook>(page.page.settings);
-  const { status, later, settle } = useAutosave<{ blocks: DraftBlock[]; settings: LinkSettings }>((next) =>
-    api('PATCH', `/pages/links?slug=${slug}`, {
-      sections: next.blocks.flatMap(({ id, kind, is_visible, content }) =>
-        content ? [{ id, kind, is_visible, content }] : [],
-      ),
-      settings: next.settings,
-    }),
-  );
+  const { status, later, settle, recovery } = useAreaAutosave<{
+    blocks: DraftBlock[];
+    settings: LinkSettings;
+  }>(data, 'links:' + page.page.id, {
+    // Auch Zugangscodes können Teil eines Bausteins sein. Sie bleiben im aktuellen Tab.
+    temporary: true,
+    version: page.page.updated_at,
+    send: async (next, updated_at) =>
+      (
+        await autosaveApi<LinkPage>(
+          'PATCH',
+          `/pages/links?slug=${encodeURIComponent(slug)}`,
+          {
+            updated_at,
+            sections: next.blocks.flatMap(({ id, kind, is_visible, content }) =>
+              content ? [{ id, kind, is_visible, content }] : [],
+            ),
+            settings: next.settings,
+          },
+          { 'x-workspace': data.creator.id },
+        )
+      ).updated_at,
+  });
 
   const apply = (next: DraftBlock[]) => {
     latest.current = next;
@@ -198,7 +213,15 @@ export function Links({
     <Preview>{site}</Preview>
   );
   return (
-    <Shell view="links" actions={<Saving status={status} />}>
+    <Shell
+      view="links"
+      actions={
+        <>
+          <Saving status={status} />
+          {recovery}
+        </>
+      }
+    >
       <LinkPages pages={pages} current={slug} address={address} settle={settle} />
       <div className="segments fit link-tabs" role="group" aria-label={messages.studio.links}>
         {parts.map((key) => (

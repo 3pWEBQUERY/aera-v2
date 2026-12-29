@@ -14,6 +14,7 @@ export const DATABASE_URL = process.env.DATABASE_URL ?? 'postgresql://aera:aera@
 export const REPORT_FILE = join(tmpdir(), 'aera-e2e-server.json');
 export const env = {
   NODE_ENV: 'production',
+  CREATOR_PILOT_MODE: 'practice',
   DATABASE_URL,
   REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
   WEB_ORIGIN: `http://localhost:${WEB}`,
@@ -63,6 +64,7 @@ export const env = {
   // Highlights: Spracherkennung und OpenAI sind Nachbildungen, der Ordner muss nur gesetzt sein.
   SPEECH_MODEL_DIR: tmpdir(),
   SPEECH_PROGRAM: join(import.meta.dirname, 'e2e/fake-speech.mjs'),
+  CREATOR_AI_MODEL: 'creator-draft-e2e',
   OPENAI_API_KEY: 'geheim',
   OPENAI_BASE_URL: 'http://localhost:4202/v1',
   LINK_ORIGIN: `http://kurz.test:${WEB}`,
@@ -102,6 +104,10 @@ export default defineConfig({
       env: { ...env, PORT: String(API) },
     },
     { command: 'node dist/index.js', cwd: '../worker', wait: { stdout: /Worker läuft/ }, env },
-    { command: `pnpm exec next start -p ${WEB}`, url: `http://localhost:${WEB}/anmelden`, env },
+    {
+      command: `pnpm exec next start -p ${WEB}`,
+      url: `http://localhost:${WEB}/anmelden`,
+      env: process.env.STUDIO_BENCHMARK ? { ...env, NODE_OPTIONS: '--import=./e2e/count-studio.mjs' } : env,
+    },
   ],
 });

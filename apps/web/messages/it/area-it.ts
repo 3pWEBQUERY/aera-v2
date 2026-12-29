@@ -2,6 +2,30 @@ import type { areaDe } from '../area-de';
 
 export const areaIt: typeof areaDe = {
   area: {
+    pilot: {
+      title: 'Assistenza personale al lancio',
+      invitation: 'Seguiamo dieci creator dalla prima pubblicazione al primo accredito.',
+      manage: 'Vedi partecipazione',
+      practice: 'Simulazione con un account di prova. Nessun contatto personale.',
+      unavailable: 'Al momento le iscrizioni sono chiuse per questo account.',
+      full: 'Tutti e dieci i posti sono occupati.',
+      open: 'Parliamo della tua offerta, esaminiamo insieme la tua pagina e rispondiamo alle domande. Partecipare è facoltativo. La candidatura non riserva un posto.',
+      applied: 'Abbiamo ricevuto la tua candidatura. La verificheremo prima di ammetterti.',
+      enrolled: 'Fai parte del gruppo. Concorda i prossimi passi con il tuo referente.',
+      stopped: 'Il percorso è terminato. L’ultimo resoconto resta disponibile fino alla cancellazione.',
+      measure:
+        'Dall’ammissione misuriamo il tempo dalla registrazione alla pubblicazione, alla prima visita registrata, alla vendita, all’accesso e alla ricezione confermata dell’accredito. Annotiamo colloqui, ostacoli e appuntamenti. Puoi revocare qui il consenso in qualsiasi momento.',
+      consent:
+        'Desidero partecipare e acconsento a questa analisi e al contatto personale tramite l’indirizzo e-mail del mio account.',
+      apply: 'Invia candidatura',
+      withdraw: 'Revoca il consenso',
+      confirm:
+        'Elimineremo la candidatura, gli appunti e le misurazioni del programma. Account, pagina e pagamenti resteranno invariati.',
+      remove: 'Revoca ed elimina',
+      removed: 'I dati del programma sono stati eliminati.',
+      changed: 'Lo stato è cambiato. Verifica le informazioni aggiornate.',
+    },
+    overviewUnavailable: 'Non è stato possibile caricare parte della panoramica.',
     title: 'Il mio spazio',
     tabs: 'Sezioni',
     tabStart: 'Home',
@@ -56,6 +80,18 @@ export const areaIt: typeof areaDe = {
     saved: 'Salvato',
     saving: 'Salvataggio…',
     unsaved: 'Non salvato',
+    recovery: {
+      retry: 'Riprova',
+      local: 'Modifiche locali',
+      conflictTitle: 'La versione sul server è cambiata',
+      conflictText: 'Puoi scaricare le tue modifiche. La versione sul server verrà mantenuta.',
+      restoreTitle: 'Ripristinare le modifiche locali?',
+      restoreText:
+        'Una modifica precedente è stata salvata solo in questo browser. Ora puoi salvarla sul server.',
+      download: 'Scarica',
+      restore: 'Ripristina',
+      filename: 'ovateo-bozza.json',
+    },
     undo: 'Annulla modifica',
     undone: 'Modifica annullata.',
     close: 'Chiudi',
@@ -119,6 +155,22 @@ export const areaIt: typeof areaDe = {
       publishText: 'Dopo di che, tutti possono vederlo.',
       publishReady: (address) => `I fan vi troveranno al ${address}.`,
       publishAction: 'Pubblica',
+    },
+    firstSale: {
+      title: 'La tua prima vendita',
+      show: 'Mostra i consigli di vendita',
+      hide: 'Nascondi i consigli di vendita',
+      offer: 'Offri un abbonamento o un prodotto, oppure attiva le mance.',
+      create: 'Crea un’offerta',
+      payout: 'Completa i dati per gli accrediti per permettere ai fan di pagare.',
+      previewText:
+        'Controlla come i fan vedono la tua offerta e il prezzo. In anteprima non si effettuano acquisti.',
+      preview: 'Visualizza come fan',
+      shareText: 'Condividi il link alla tua pagina con i fan.',
+      share: 'Condividi il link',
+      wait: 'Il primo pagamento confermato apparirà qui e nelle entrate.',
+      confirmed: 'La tua prima vendita è confermata. Trovi i dettagli nelle entrate.',
+      income: 'Vedi le entrate',
     },
     overview: {
       title: 'Panoramica',

@@ -150,12 +150,25 @@ export async function planRoutes(app: App) {
   }
 
   /** Beginnt die Zahlung oder setzt eine begonnene fort. Den Tarif schaltet erst das Ereignis von Stripe frei. */
-  async function start(tx: DbLike, creator: creators, code: PlanCode, key: string) {
+  async function start(
+    tx: DbLike,
+    creator: creators,
+    code: PlanCode,
+    key: string,
+    desktop?: true | 'windows',
+  ) {
     const owner = await requireBuyer(tx, creator);
     const open = creator.plan_checkout_session_id;
     if (open) {
-      const secret = creator.plan_checkout_code === code && (await stripe().clientSecret(open));
-      if (secret) return secret;
+      if (creator.plan_checkout_code === code) {
+        if (desktop) {
+          const url = await stripe().hostedURL(open, desktop);
+          if (url) return { checkout_url: url, client_secret: null };
+        } else {
+          const secret = await stripe().clientSecret(open);
+          if (secret) return { client_secret: secret };
+        }
+      }
       // Bezahlt, aber das Ereignis ist noch unterwegs: Ein zweiter Anlauf würde nochmals belasten.
       if (!(await stripe().closeCheckout(open)))
         throw conflict('checkout_in_progress', 'Für den Tarif läuft schon eine Zahlung');
@@ -171,12 +184,13 @@ export async function planRoutes(app: App) {
       methods: methodsFor(currency, amount, true),
       returnUrl: `${env.WEB_ORIGIN}/studio/tarif?zahlung=zurueck`,
       stripePrice: price,
+      ...(desktop && { hosted: desktop }),
     });
     await tx.creators.update({
       where: { id: creator.id },
       data: { plan_checkout_session_id: session.id, plan_checkout_code: code },
     });
-    return session.clientSecret;
+    return { client_secret: session.clientSecret, ...(session.url && { checkout_url: session.url }) };
   }
 
   const isUpgrade = (from: PlanCode, to: PlanCode) => PLANS.indexOf(to) > PLANS.indexOf(from);
@@ -249,7 +263,10 @@ export async function planRoutes(app: App) {
       config: { access: 'second_factor', perMinute: 20 },
       schema: {
         headers: z.object({ 'idempotency-key': z.string().min(16).max(128) }),
-        body: z.strictObject({ plan: z.enum(PLANS) }),
+        body: z.strictObject({
+          plan: z.enum(PLANS),
+          desktop: z.union([z.literal(true), z.literal('windows')]).optional(),
+        }),
       },
     },
     (request) =>
@@ -265,8 +282,14 @@ export async function planRoutes(app: App) {
             if (await isClosing(tx, creator.id))
               throw conflict('account_closing', 'Die Löschung des Kontos ist beantragt');
             if (!id) {
-              const client_secret = await start(tx, creator, plan, request.headers['idempotency-key']);
-              return { plan: 'standard', client_secret, effective_at: now };
+              const checkout = await start(
+                tx,
+                creator,
+                plan,
+                request.headers['idempotency-key'],
+                request.body.desktop,
+              );
+              return { plan: 'standard', ...checkout, effective_at: now };
             }
             return { plan, client_secret: null, effective_at: await move(tx, creator, row, plan) };
           }

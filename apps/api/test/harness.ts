@@ -86,9 +86,16 @@ export function createFakeBilling() {
     async startCheckout(input) {
       const id = `cs_${checkouts.size + 1}`;
       checkouts.set(id, { ...input, status: 'open' });
+      if (input.hosted) return { id, clientSecret: null, url: `https://checkout.stripe.com/c/pay/${id}` };
       return { id, clientSecret: `${id}_secret` };
     },
-    clientSecret: async (id) => (checkouts.get(id)?.status === 'open' ? `${id}_secret` : null),
+    hostedURL: async (id, client = true) =>
+      checkouts.get(id)?.hosted === client && checkouts.get(id)?.status === 'open'
+        ? `https://checkout.stripe.com/c/pay/${id}`
+        : null,
+    hostedSetup: async ({ type }) => `https://checkout.stripe.com/c/pay/cs_test_${type}`,
+    clientSecret: async (id) =>
+      !checkouts.get(id)?.hosted && checkouts.get(id)?.status === 'open' ? `${id}_secret` : null,
     async closeCheckout(id) {
       const session = checkouts.get(id)!;
       if (session.status === 'open') session.status = 'expired';
@@ -144,6 +151,7 @@ export async function createHarness(
     discord?: Context['discord'];
     queues?: Context['queues'];
     reportFile?: string;
+    draftAI?: boolean;
     billing?: Context['billing'];
     payouts?: (env: Context['env']) => Context['payouts'];
   } = {},
@@ -159,6 +167,11 @@ export async function createHarness(
     LINK_ORIGIN: 'https://kurz.example',
     DOMAINS_TOKEN,
     SERVER_REPORT_FILE: options.reportFile,
+    ...(options.draftAI && {
+      OPENAI_API_KEY: 'dummy',
+      OPENAI_BASE_URL: 'http://127.0.0.1:1/v1',
+      CREATOR_AI_MODEL: 'test',
+    }),
     APP_SECRET: Buffer.alloc(32, 7).toString('base64'),
     GOOGLE_CLIENT_ID: 'google-client',
     GOOGLE_CLIENT_SECRET: 'google-secret',

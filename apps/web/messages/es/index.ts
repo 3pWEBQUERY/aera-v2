@@ -23,6 +23,7 @@ import { chatEs } from './chat-es';
 import { forumEs } from './forum-es';
 import { linksEs } from './links-es';
 import { membersEs } from './members-es';
+import { assistantEs } from './assistant-es';
 import { automationsEs } from './automations-es';
 import { keepEs } from './keep-es';
 import { inboxEs } from './inbox-es';
@@ -70,6 +71,7 @@ export const es: Messages = {
   ...linksEs,
   ...membersEs,
   ...statsEs,
+  ...assistantEs,
   ...automationsEs,
   ...teamEs,
   ...postDisplayEs,

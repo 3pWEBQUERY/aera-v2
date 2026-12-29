@@ -1,13 +1,41 @@
 import { z } from 'zod';
 import { reportData } from '../lib/episode-partners';
 import { episodeReport } from '../lib/episode-report';
-import { boardQuery, deskQuery, marketAction } from '@aera/core/market';
+import { changeMilestone, savedPlan, savePlan } from '../lib/sponsor-center';
+import { boardQuery, deskQuery, marketAction, planChange, milestoneChange } from '@aera/core/market';
 import { requireAuth, requireCreator, teamRoleRequired } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 import { change, detail, publicBoard, workspace } from '../lib/market';
 
 export async function marketRoutes(app: App) {
   const { db } = app.ctx;
+  const personal = { access: 'user', perMinute: 30 } as const;
+  app.get('/me/partnerships/plan', { config: personal }, async (req, reply) => {
+    reply.header('cache-control', 'private, no-store');
+    const auth = requireAuth(req);
+    if (auth.team) throw teamRoleRequired();
+    return savedPlan(db, auth.userId);
+  });
+  app.post(
+    '/me/partnerships/plan',
+    { config: personal, schema: { body: planChange } },
+    async (req, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      const auth = requireAuth(req);
+      if (auth.team) throw teamRoleRequired();
+      return savePlan(db, auth.userId, req.body);
+    },
+  );
+  app.post(
+    '/me/partnerships/milestones',
+    { config: personal, schema: { body: milestoneChange } },
+    async (req, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      const auth = requireAuth(req);
+      if (auth.team) throw teamRoleRequired();
+      return db.$transaction((tx) => changeMilestone(tx, auth, req.body));
+    },
+  );
   app.get(
     '/me/partnerships/report.pdf',
     {

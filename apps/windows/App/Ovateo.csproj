@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ApplicationIcon>Ovateo.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Company>Ovateo</Company>
+    <Product>Ovateo</Product>
+    <Version>2.1.0</Version>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" GeneratePathProperty="true"/>
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" GeneratePathProperty="true"/>
+    <PackageDownload Include="PhotoSauce.NativeCodecs.Libwebp" Version="[1.6.0-preview1]" />
+    <EmbeddedResource Include="$(NuGetPackageRoot)/photosauce.nativecodecs.libwebp/1.6.0-preview1/runtimes/win-x64/native/webp.dll" LogicalName="webp-x64.dll" />
+    <EmbeddedResource Include="$(NuGetPackageRoot)/photosauce.nativecodecs.libwebp/1.6.0-preview1/runtimes/win-arm64/native/webp.dll" LogicalName="webp-arm64.dll" />
+    <EmbeddedResource Include="$(NuGetPackageRoot)/photosauce.nativecodecs.libwebp/1.6.0-preview1/runtimes/win-x86/native/webp.dll" LogicalName="webp-x86.dll" />
+    <EmbeddedResource Include="../Notices.txt" LogicalName="Notices.txt"/>
+    <EmbeddedResource Include="obj/CallEngine.exe" LogicalName="CallEngine.exe" />
+    <EmbeddedResource Include="../Calls/Notices.txt" LogicalName="CallNotices.txt" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="System.Printing" />
+    <Reference Include="ReachFramework" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Security" />
+    <EmbeddedResource Include="$(PkgNewtonsoft_Json)/lib/net45/Newtonsoft.Json.dll" LogicalName="Newtonsoft.Json.dll"/>
+    <EmbeddedResource Include="$(PkgBouncyCastle_Cryptography)/lib/net461/BouncyCastle.Cryptography.dll" LogicalName="BouncyCastle.Cryptography.dll"/>
+    <EmbeddedResource Include="Styles.xaml;Labels.tsv;Studio.tsv;../../macos/Config/Help.json;../../macos/Config/StudioForms.json">
+      <LogicalName>%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="../../ios/Ovateo/Assets.xcassets/AppIcon.appiconset/AppIcon.png" LogicalName="Ovateo.png" />
+    <EmbeddedResource Include="../../ios/Ovateo/Assets.xcassets/Google.imageset/Google.svg" LogicalName="Google.svg" />
+    <EmbeddedResource Include="../../ios/Ovateo/Assets.xcassets/mira-vale.imageset/portrait.jpg" LogicalName="mira-vale.jpg" />
+    <EmbeddedResource Include="../../ios/Ovateo/Assets.xcassets/yuna-park.imageset/portrait.jpg" LogicalName="yuna-park.jpg" />
+    <EmbeddedResource Include="../../ios/Ovateo/Assets.xcassets/atelier-kobalt.imageset/portrait.jpg" LogicalName="atelier-kobalt.jpg" />
+  </ItemGroup>
+</Project>

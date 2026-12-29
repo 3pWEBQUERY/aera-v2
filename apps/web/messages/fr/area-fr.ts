@@ -2,6 +2,30 @@ import type { areaDe } from '../area-de';
 
 export const areaFr: typeof areaDe = {
   area: {
+    pilot: {
+      title: 'Accompagnement personnalisé',
+      invitation: 'Nous accompagnons dix créateurs de leur première publication à leur premier versement.',
+      manage: 'Voir ma participation',
+      practice: 'Simulation avec un compte de test. Aucun contact personnel.',
+      unavailable: 'Les inscriptions sont actuellement fermées pour ce compte.',
+      full: 'Les dix places sont prises.',
+      open: 'Nous discutons de ton offre, examinons ta page ensemble et répondons à tes questions. La participation est volontaire. Une demande ne réserve pas de place.',
+      applied: 'Nous avons reçu ta demande. Nous la vérifierons avant ton admission.',
+      enrolled: 'Tu fais partie du groupe. Conviens de la suite avec la personne qui t’accompagne.',
+      stopped: 'Ton accompagnement est terminé. Le dernier bilan est conservé jusqu’à sa suppression.',
+      measure:
+        'Dès ton admission, nous mesurons le délai entre ton inscription et ta publication, la première visite enregistrée, la première vente, l’accès et la réception confirmée du versement. Nous notons les échanges, les obstacles et les rendez-vous. Tu peux retirer ton accord ici à tout moment.',
+      consent:
+        'Je souhaite participer et j’accepte cette analyse et le contact personnel à l’adresse e-mail de mon compte.',
+      apply: 'Demander à participer',
+      withdraw: 'Retirer mon accord',
+      confirm:
+        'Ta demande, les notes des échanges et les mesures du programme seront supprimées. Ton compte, ta page et tes paiements restent inchangés.',
+      remove: 'Retirer et supprimer',
+      removed: 'Tes données du programme ont été supprimées.',
+      changed: 'Le statut a changé. Vérifie les informations actuelles.',
+    },
+    overviewUnavailable: 'Une partie de la vue d’ensemble n’a pas pu être chargée.',
     title: 'Mon espace',
     tabs: 'Sections',
     tabStart: 'Accueil',
@@ -56,6 +80,18 @@ export const areaFr: typeof areaDe = {
     saved: 'Enregistré',
     saving: 'Enregistrement…',
     unsaved: 'Non enregistré',
+    recovery: {
+      retry: 'Réessayer',
+      local: 'Modifications locales',
+      conflictTitle: 'La version sur le serveur a changé',
+      conflictText: 'Tu peux télécharger tes modifications. La version sur le serveur sera conservée.',
+      restoreTitle: 'Restaurer les modifications locales ?',
+      restoreText:
+        'Une modification précédente est enregistrée uniquement dans ce navigateur. Tu peux maintenant l’enregistrer sur le serveur.',
+      download: 'Télécharger',
+      restore: 'Restaurer',
+      filename: 'ovateo-brouillon.json',
+    },
     undo: 'Annuler la modification',
     undone: 'Modification annulée.',
     close: 'Fermer',
@@ -122,6 +158,21 @@ export const areaFr: typeof areaDe = {
       publishText: 'Après ça, tout le monde peut le voir.',
       publishReady: (address) => `Les fans vous trouveront alors au ${address}.`,
       publishAction: 'Publier',
+    },
+    firstSale: {
+      title: 'Ta première vente',
+      show: 'Afficher les conseils de vente',
+      hide: 'Masquer les conseils de vente',
+      offer: 'Propose un abonnement ou un produit, ou active les pourboires.',
+      create: 'Créer une offre',
+      payout: 'Complète tes informations de versement pour que tes fans puissent payer.',
+      previewText: 'Vérifie comment les fans voient ton offre et son prix. Aucun achat ne sera effectué.',
+      preview: 'Voir comme un fan',
+      shareText: 'Partage le lien de ta page avec tes fans.',
+      share: 'Partager le lien',
+      wait: 'Ton premier paiement confirmé apparaîtra ici et dans les revenus.',
+      confirmed: 'Ta première vente est confirmée. Tu trouveras les détails dans les revenus.',
+      income: 'Voir les revenus',
     },
     overview: {
       title: 'Aperçu',

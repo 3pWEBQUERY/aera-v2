@@ -132,6 +132,7 @@ export interface GuardianConsent {
 }
 
 export interface Creator {
+  pilot_available?: boolean;
   id: string;
   handle: string;
   name: string;
@@ -354,6 +355,16 @@ export interface ProductView extends Pick<
   sold_out: boolean;
   owned: boolean;
 }
+export interface StudioChoice {
+  id: string;
+  title: string;
+  kind: 'tier' | 'post' | 'product' | 'course';
+  slug?: string;
+  /** Nur für den Preisvergleich in Bundles. */
+  prices?: Price[];
+  /** Bereits im Bundle enthaltene Entwürfe bleiben abwählbar. */
+  published?: boolean;
+}
 /** Mehrere Produkte zu einem Preis (E-9). */
 export interface Bundle {
   id: string;
@@ -366,6 +377,7 @@ export interface Bundle {
   /** Nur eigene Produkte; die der Partner stehen bei ihnen. */
   product_ids: string[];
   course_ids: string[];
+  contents: StudioChoice[];
   partners: BundlePartner[];
   /** Alles darin ist auch einzeln veröffentlicht, und alle Partner haben zugesagt. */
   complete: boolean;
@@ -867,6 +879,8 @@ export interface Money {
   currency: string;
 }
 export interface StudioHome {
+  /** Nur für die Inhaber einer veröffentlichten Seite. */
+  first_sale: 'offer' | 'payout' | 'preview' | 'confirmed' | null;
   revenue_today: Money[];
   revenue_month: Money[];
   new_members_month: number;
@@ -1156,6 +1170,7 @@ export interface AdminCreator {
   created_at: string;
 }
 export interface AdminCreatorDetail {
+  sent_transfers?: Money[];
   creator: AdminCreator;
   owner_user_id: string;
   own: boolean;
@@ -1326,6 +1341,7 @@ export interface TrackingLink {
   code: string;
   url: string;
   label: string;
+  target_title?: string;
   target_path: string;
   utm_source: string | null;
   utm_medium: string | null;
@@ -2196,6 +2212,7 @@ export interface ServerStatus {
   report: ServerReport | null;
   workers: number;
   queues: { name: QueueName; waiting: number; active: number; failed: number }[];
+  payment_issues?: { reference: string; kind: string; since: string }[];
   failed_jobs: { queue: QueueName; name: string; failed_at: string }[];
 }
 

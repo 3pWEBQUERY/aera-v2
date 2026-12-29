@@ -1,5 +1,6 @@
 import SwiftUI
 
+#if os(iOS)
 struct HomeView: View {
     @Environment(Session.self) private var session
     @Environment(Community.self) private var community
@@ -42,7 +43,10 @@ struct HomeView: View {
             }
             .padding(.vertical, 10).frame(maxWidth: .infinity)
         }
-        .canvas().toolbar(.hidden, for: .navigationBar)
+        .canvas()
+        #if os(iOS)
+        .toolbar(.hidden, for: .navigationBar)
+        #endif
         .task(id: "\(session.revision)-\(community.feedRevision)") { await load() }
         .refreshable { await community.reload(); await load(); await community.refreshBadges() }
     }
@@ -53,6 +57,8 @@ struct HomeView: View {
         _ = await (posts, tips)
     }
 }
+
+#endif
 
 struct PostCard: View {
     let creator: Creator
@@ -124,6 +130,11 @@ struct PostCard: View {
                     }.padding(.horizontal, 16)
                 }
             }
+            #if os(macOS)
+            ForEach(post.inlineMedia, id: \.id) { media in
+                NativeMedia(item: media.nativeItem).padding(.horizontal, 16).padding(.top, 12)
+            }
+            #endif
             if post.hasAccess, let poll = community.polls[post.id] ?? post.poll {
                 PollCard(post: post, poll: poll).padding(.horizontal, 16).padding(.top, 14)
             }

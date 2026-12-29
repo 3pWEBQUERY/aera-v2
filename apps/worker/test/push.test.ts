@@ -384,3 +384,20 @@ it('liefert an iOS nur die Mitgliederseite aus und berücksichtigt Abmeldungen',
   await db.sessions.updateMany({ where: { user_id: member }, data: { revoked_at: new Date() } });
   expect(await send({ kind: 'new_post', id: item.id, user_id: member })).toBe('obsolete');
 });
+
+it('stellt dem Mac Creator-Nachrichten zu und sperrt widerrufene Sitzungen', async () => {
+  const { id: sender } = await db.users.create({ data: { email: 'mac-guest@example.com' } });
+  await db.follows.create({ data: { user_id: sender, creator_id } });
+  const talk = await db.conversations.create({ data: { creator_id, user_id: sender } });
+  const info = await device(mira);
+  const endpoint = 'apns://api.push.apple.com/mac/' + 'bd'.repeat(32);
+  await db.push_subscriptions.update({ where: { endpoint: info.endpoint }, data: { endpoint } });
+  const { id } = await db.messages.create({
+    data: { creator_id, conversation_id: talk.id, sender_user_id: sender, from_creator: false, body: 'Test' },
+  });
+  expect(await send({ kind: 'message', id })).toBe('sent');
+  expect(sent[0]?.[0]).toBe(endpoint);
+  expect(sent[0]?.[1].path).toBe('/studio/postfach/' + talk.id);
+  await db.sessions.updateMany({ where: { user_id: mira }, data: { revoked_at: new Date() } });
+  expect(await send({ kind: 'message', id })).toBe('obsolete');
+});

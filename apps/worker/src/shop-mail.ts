@@ -64,18 +64,26 @@ export async function sendShopMail({ db, sendMail, webOrigin }: EmailDeps) {
     where: { order_id: { not: null }, next_at: { lte: new Date() }, attempts: { lt: 12 } },
     orderBy: { next_at: 'asc' },
     take: 40,
-    include: { shipments: { include: { orders: { include: { users: true, creators: true } } } } },
+    select: { id: true, attempts: true },
   });
-  for (const { id, event, shipments: s, attempts } of queue) {
-    if (!s) continue;
-    const claim = await db.shop_mail.updateMany({
+  for (const { id, attempts } of queue) {
+    // Eine Bestellung kann während des Stapels erstattet werden. Erst beim Versand den Stand lesen.
+    const [claim] = await db.shop_mail.updateManyAndReturn({
       where: { id, attempts },
       data: {
         attempts: { increment: 1 },
         next_at: new Date(Date.now() + Math.min(720, 2 ** attempts) * 60000),
       },
+      include: { shipments: { include: { orders: { include: { users: true, creators: true } } } } },
     });
-    if (!claim.count) continue;
+    if (!claim?.shipments) continue;
+    const { event, shipments: s } = claim;
+    // Die Rücksendung kann auch nach der Erstattung noch ausstehen.
+    const returning = ['return_requested', 'return_approved', 'returned'].includes(event);
+    if (!returning && !['paid', 'partially_refunded'].includes(s.orders.status)) {
+      await db.shop_mail.deleteMany({ where: { id } });
+      continue;
+    }
     const seller = event === 'seller' || event === 'return_requested';
     const user = seller
       ? await db.users.findUniqueOrThrow({ where: { id: s.orders.creators.owner_user_id } })

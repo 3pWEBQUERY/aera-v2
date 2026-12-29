@@ -2,9 +2,26 @@ import Foundation
 import Security
 
 enum SecureStorage {
+    #if os(macOS)
+    // An ad-hoc XCTest host must never access a Developer ID session or a member's saved keys.
+    #if DEBUG
+    static let isTesting = NSClassFromString("XCTestCase") != nil ||
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil ||
+        ProcessInfo.processInfo.environment["OVATEO_TEST_HOST"] == "1"
+    static let service = isTesting ? "com.ovateo.mac.tests." + UUID().uuidString : "com.ovateo.mac.debug"
+    #else
+    static let service = "com.ovateo.mac"
+    #endif
+    #endif
     static func query(_ account: String, synchronized: Bool = false) -> [String: Any] {
+        #if os(macOS)
+        // The locally signed app uses the login keychain, without an iCloud access group.
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+         kSecAttrAccount as String: (synchronized ? "identity." : "") + account]
+        #else
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.ovateo.members",
          kSecAttrAccount as String: account, kSecAttrSynchronizable as String: synchronized]
+        #endif
     }
     static func read(_ account: String, synchronized: Bool = false) throws -> Data? {
         var query = query(account, synchronized: synchronized)

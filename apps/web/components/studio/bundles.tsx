@@ -1,4 +1,5 @@
 'use client';
+import { CatalogMore, CatalogSearch, useCatalog } from '../area/catalog';
 import { useArea } from '../area/area';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -9,10 +10,12 @@ export function Bundles() {
   const t = useMessages().packs;
   const locale = useLocale();
   const { data, open } = useArea();
+  const list = useCatalog('/bundles', { items: data.bundles, next_cursor: data.bundlesCursor });
   // Eines genügt, denn die anderen Teile können von einem Partner kommen (P-2).
-  const enough = [...data.products.filter((p) => !p.goods), ...data.courses].some(
-    (item) => item.status === 'published',
-  );
+  const enough =
+    data.productsCursor ||
+    data.coursesCursor ||
+    [...data.products.filter((p) => !p.goods), ...data.courses].some((item) => item.status === 'published');
   return (
     <section className="group" aria-labelledby="bundles">
       <div className="between">
@@ -24,16 +27,17 @@ export function Bundles() {
           </button>
         )}
       </div>
-      {data.bundles.length ? (
+      <CatalogSearch list={list} label={t.bundles} />
+      {list.items.length ? (
         <ul className="panel">
-          {data.bundles.map((bundle) => (
+          {list.items.map((bundle) => (
             <OfferRow
               key={bundle.id}
               item={bundle}
               icon="collections"
               action={t.editBundle}
               tag={bundle.status === 'draft' ? t.draft : null}
-              onClick={() => open({ kind: 'bundle', id: bundle.id })}
+              onClick={() => open({ kind: 'bundle', id: bundle.id, bundle })}
             >
               <small>
                 {[
@@ -62,8 +66,9 @@ export function Bundles() {
           ))}
         </ul>
       ) : (
-        <p className="panel nothing">{enough ? t.bundlesText : t.needsProducts}</p>
+        !data.bundles.length && <p className="panel nothing">{enough ? t.bundlesText : t.needsProducts}</p>
       )}
+      <CatalogMore list={list} />
     </section>
   );
 }

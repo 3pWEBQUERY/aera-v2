@@ -8,6 +8,7 @@ import { realtime } from './plugins/realtime';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
 import { adminRoutes } from './routes/admin';
+import { pilotRoutes } from './routes/admin-pilot';
 import { adminCreatorRoutes } from './routes/admin-creators';
 import { adminPaymentRoutes } from './routes/admin-payments';
 import { adminPlatformRoutes } from './routes/admin-platform';
@@ -42,6 +43,8 @@ import { avatarPackRoutes } from './routes/avatar-packs';
 import { wishlistRoutes } from './routes/wishlist';
 import { goalRoutes } from './routes/goals';
 import { highlightRoutes } from './routes/highlights';
+import { fanHubRoutes } from './routes/fan-hub';
+import { offerTestRoutes } from './routes/offer-tests';
 import { growthRoutes, shortLinkRoutes } from './routes/growth';
 import { fanLinkRoutes, fanReferralRoutes } from './routes/fan-referrals';
 import { exportRoutes } from './routes/exports';
@@ -100,6 +103,7 @@ import { groupRoomRoutes } from './routes/group-room';
 import { requestRoutes } from './routes/requests';
 import { emailWebhook } from './routes/email-webhook';
 import { stripeWebhook } from './routes/stripe-webhook';
+import { assistantRoutes } from './routes/assistant';
 import { studioRoutes } from './routes/studio';
 import { supportRoutes } from './routes/support';
 import { splitRoutes } from './routes/splits';
@@ -212,7 +216,10 @@ export async function buildApp(ctx: Context) {
       analyticsRoutes,
       exportRoutes,
       studioRoutes,
+      assistantRoutes,
       growthRoutes,
+      offerTestRoutes,
+      fanHubRoutes,
       domainRoutes,
       translationRoutes,
       referralRoutes,
@@ -246,6 +253,7 @@ export async function buildApp(ctx: Context) {
       reportRoutes,
       adminRoutes,
       adminCreatorRoutes,
+      pilotRoutes,
       adminPaymentRoutes,
       adminPlatformRoutes,
       adminScanRoutes,

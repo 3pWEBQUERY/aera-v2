@@ -13,6 +13,7 @@ export interface SavedMethod {
   expYear: number | null;
 }
 export interface Charge {
+  liveMode?: boolean;
   id: string;
   method: PaymentMethod;
   currency: Currency;
@@ -83,6 +84,8 @@ export interface Payments {
   moveRenewal(id: string, to: Date): Promise<void>;
   /** Beendet eine Mitgliedschaft sofort. */
   endMembership(id: string): Promise<void>;
+  /** Nur für den Mahnlauf. Überprüft bei Stripe, ob genau diese Rechnung weiter offen ist. */
+  endOverdue(due: { subscription: string; invoice: string }): Promise<void>;
   /** Kündigt auf das Ende der bezahlten Zeit. */
   cancelMembership(id: string): Promise<void>;
   /** Gutschein für einige Monate einer Mitgliedschaft (B-5). */
@@ -110,6 +113,7 @@ function readCharge(charge: Stripe.Charge): Charge {
   const rate = booked && typeof booked === 'object' ? (booked.exchange_rate ?? 1) : 1;
   return {
     id: charge.id,
+    liveMode: charge.livemode,
     method,
     currency: charge.currency.toUpperCase() as Currency,
     amount: charge.amount,
@@ -331,6 +335,16 @@ export function createPayments(env: {
     async endMembership(id) {
       const subscription = await stripe.subscriptions.retrieve(id);
       if (subscription.status !== 'canceled') await stripe.subscriptions.cancel(id);
+    },
+    async endOverdue({ subscription, invoice }) {
+      // Beide Zustände aus einer Antwort lesen. Eine alte Mahnung darf kein neues Zahlungsproblem vorzeitig beenden.
+      const current = await stripe.subscriptions.retrieve(subscription, { expand: ['latest_invoice'] });
+      if (current.status !== 'past_due' && current.status !== 'unpaid') return;
+      const bill = current.latest_invoice;
+      if (!bill || typeof bill === 'string') throw new Error('Aktuelle Rechnung der Mitgliedschaft fehlt');
+      if (bill.id !== invoice || bill.status !== 'open' || !(bill.amount_remaining > 0)) return;
+      // Nach einem Verbindungsabbruch beim nächsten Lauf zuerst den Stand erneut prüfen.
+      await stripe.subscriptions.cancel(subscription, {}, { maxNetworkRetries: 0 });
     },
     async cancelMembership(id) {
       await stripe.subscriptions.update(id, { cancel_at_period_end: true });

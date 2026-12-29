@@ -23,6 +23,7 @@ import { chatNl } from './chat-nl';
 import { forumNl } from './forum-nl';
 import { linksNl } from './links-nl';
 import { membersNl } from './members-nl';
+import { assistantNl } from './assistant-nl';
 import { automationsNl } from './automations-nl';
 import { keepNl } from './keep-nl';
 import { inboxNl } from './inbox-nl';
@@ -70,6 +71,7 @@ export const nl: Messages = {
   ...linksNl,
   ...membersNl,
   ...statsNl,
+  ...assistantNl,
   ...automationsNl,
   ...teamNl,
   ...postDisplayNl,

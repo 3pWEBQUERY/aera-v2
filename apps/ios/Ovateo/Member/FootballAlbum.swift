@@ -1,5 +1,9 @@
 import SwiftUI
+#if os(iOS)
 import UIKit
+#else
+import AppKit
+#endif
 
 /// The edition supplies only the players, photos and attributes released to this reader.
 struct FootballRoster {

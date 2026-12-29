@@ -35,6 +35,7 @@ export async function api<T = void>(
   headers?: Record<string, string>,
   /** Läuft weiter, wenn die Seite dabei verlassen wird. */
   keepalive = false,
+  signal?: AbortSignal,
 ): Promise<T> {
   const csrf = cookie('csrf');
   let response: Response;
@@ -42,6 +43,7 @@ export async function api<T = void>(
     response = await fetch(`/v1${path}`, {
       method,
       keepalive,
+      signal,
       headers: {
         ...(workspace && { 'x-workspace': workspace }),
         ...headers,

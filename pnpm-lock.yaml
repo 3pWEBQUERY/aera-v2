@@ -86,6 +86,9 @@ importers:
       jose:
         specifier: ^6.3.1
         version: 6.3.1
+      openai:
+        specifier: ^7.82.1
+        version: 7.82.1(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7)
       otpauth:
         specifier: ^9.6.0
         version: 9.6.0

@@ -24,28 +24,30 @@ import {
 } from '@aera/db/purchases';
 import { applyDispute, applyRefund } from '@aera/db/refunds';
 import { z } from 'zod';
+import { deliverNotifications, saveNotifications, type PaymentNotification } from './payment-notifications';
 import type { Charge, MembershipState, Payments, SavedMethod } from './payments';
 
 export interface EventDeps {
   db: Db;
+  reportNotification?(error: unknown, id: string): void;
   /** Fehlt, solange Stripe nicht eingerichtet ist. */
   payments: Payments | null;
   /** Bestätigung einer Zahlung per E-Mail. */
-  sendReceipt(job: RowJob): Promise<unknown>;
+  sendReceipt(job: RowJob, deliveryId: string): Promise<unknown>;
   /** Nachricht an den Creator zu seinem Tarif. */
-  sendPlanEmail(job: PlanEmailJob): Promise<unknown>;
+  sendPlanEmail(job: PlanEmailJob, deliveryId: string): Promise<unknown>;
   /** Meldet eine bezahlte Nachricht oder einen freigeschalteten Anhang an die offenen Fenster beider Seiten. */
   notifyMessage(notice: MessageNotice): Promise<unknown>;
   /** Meldet dem Creator eine neue Wunsch-Anfrage. */
-  sendRequestEmail(job: RequestEmailJob): Promise<unknown>;
+  sendRequestEmail(job: RequestEmailJob, deliveryId: string): Promise<unknown>;
   /** Bestätigt beiden Seiten einen gebuchten Video-Call. */
-  sendCallEmail(job: CallEmailJob): Promise<unknown>;
+  sendCallEmail(job: CallEmailJob, deliveryId: string): Promise<unknown>;
   /** Bestätigt beiden Seiten einen Platz in einer Gruppen-Session. */
-  sendSessionEmail(job: SessionEmailJob): Promise<unknown>;
+  sendSessionEmail(job: SessionEmailJob, deliveryId: string): Promise<unknown>;
   /** Meldet eine bezahlte Frage im Forum, im Konto und per E-Mail. */
-  tellCommunity(notices: NoticeRow[]): Promise<unknown>;
+  tellCommunity(notices: NoticeRow[], deliveryId: string): Promise<unknown>;
   /** Meldet eine bezahlte Nachricht auch per E-Mail. */
-  tellMessage(job: { id: string }): Promise<unknown>;
+  tellMessage(job: { id: string }, deliveryId: string): Promise<unknown>;
   /** Meldet einen Stream-Alert an die offenen Quellen des Creators. */
   notifyAlert(creatorId: string, alertId: string): Promise<unknown>;
   /** MWST auf Zahlungen von Fans aus diesem Land. */
@@ -78,9 +80,20 @@ type Live = EventDeps & {
   payments: Payments;
   /** Läuft, sobald alles gespeichert ist; vorher läse der Browser noch den alten Stand. */
   after(task: () => Promise<unknown>): void;
+  queue(item: PaymentNotification): void;
 };
 /** Holt den aktuellen Stand bei Stripe und übernimmt ihn. */
-type Handler = (deps: Live, tx: DbLike, id: string) => Promise<void>;
+type Handler = (
+  deps: Live,
+  tx: DbLike,
+  id: string,
+  lockedCharge?: string,
+) => Promise<void | { waitingFor: string }>;
+
+/** Buchung und Vormerkung zur selben Belastung dürfen einander nicht verpassen. */
+async function lockCharge(tx: DbLike, charge: string) {
+  await tx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${charge}, 1))`;
+}
 
 /** Was ein Stream zu dieser Zahlung zeigt. Nichts bei Verlängerungen und bei allem aus dem Postfach, denn das ist privat. */
 async function alertFor(
@@ -104,6 +117,7 @@ async function saveCharge(
   charge: Charge,
   invoiceId?: string,
 ) {
+  await lockCharge(tx, charge.id);
   const isNew = !(await tx.payments.count({ where: { stripe_charge_id: charge.id } }));
   const fan = await tx.users.findUniqueOrThrow({ where: { id: owner.user_id } });
   const shipment =
@@ -125,8 +139,13 @@ async function saveCharge(
     riskLevel: charge.riskLevel,
     recovered: invoiceId !== undefined && (await wasMissed(tx, invoiceId)),
     paidAt: charge.paidAt,
+    liveMode: charge.liveMode,
   });
   if (charge.costs) await bookPayment(tx, payment.id, charge.costs);
+  if (await reconcileCharge(deps, tx, charge.id)) {
+    const current = await tx.payments.findUniqueOrThrow({ where: { id: payment.id } });
+    if (current.status === 'refunded' || current.status === 'disputed') return false;
+  }
   const wish =
     isNew && 'orderId' in target
       ? await tx.wish_contributions.findUnique({
@@ -152,8 +171,8 @@ async function saveCharge(
     });
     if (id) deps.after(() => deps.notifyAlert(creator_id, id));
   }
-  // Zuletzt, denn ein Auftrag lässt sich nicht zurückrollen. Findet er die Zahlung noch nicht, versucht er es nochmals.
-  if (isNew) await deps.sendReceipt({ id: payment.id });
+  if (isNew) deps.queue({ kind: 'receipt', job: { id: payment.id } });
+  return true;
 }
 
 /** Merkt sich eine Zahlungsart als Standard ihrer Währung. Von TWINT gilt je Fan nur die neueste Ermächtigung. */
@@ -230,30 +249,36 @@ async function moveTwint(tx: DbLike, user_id: string, known: payment_methods) {
 }
 
 /** Pro-Tarif eines Creators (S-7). Seine Zahlungen gehören der Plattform; davon steht nur der Erlös im Kontobuch. */
-async function updatePlan(deps: Live, tx: DbLike, creatorId: string, { state, method }: MembershipState) {
+async function updatePlan(
+  deps: Live,
+  tx: DbLike,
+  creatorId: string,
+  { state, method }: MembershipState,
+  paid: boolean,
+) {
   const { owner_user_id: user_id } = await tx.creators.findUniqueOrThrow({ where: { id: creatorId } });
   const known =
     method && state.status !== 'canceled' && state.status !== 'incomplete'
       ? await rememberMethod(tx, { user_id, currency: 'CHF' }, method)
       : null;
-  const result = await syncPlan(tx, creatorId, state, known?.id);
+  const result = await syncPlan(tx, creatorId, state, known?.id, paid);
   if (known) {
     for (const other of await moveTwint(tx, user_id, known))
       await deps.payments.useMethod(other, known.stripe_payment_method_id);
   }
   const change: PlanChange | null | undefined = result?.change;
-  if (result && change) deps.after(() => deps.sendPlanEmail({ id: result.id, change }));
+  if (result && change) deps.queue({ kind: 'plan', job: { id: result.id, change } });
 }
 
 /** Übernimmt den Stand einer Mitgliedschaft. Ergibt null, wenn sie nicht aus der Kasse stammt. */
-async function updateMembership(deps: Live, tx: DbLike, stripeId: string) {
+async function updateMembership(deps: Live, tx: DbLike, stripeId: string, paid = false) {
   // Zwei Ereignisse zur selben Mitgliedschaft lesen nacheinander; sonst überschriebe ein älterer Stand den neueren.
   await tx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${stripeId}, 0))`;
   const { payments } = deps;
   const membership = await payments.membership(stripeId);
   const { id, state, method, planCreatorId } = membership;
   if (planCreatorId) {
-    await updatePlan(deps, tx, planCreatorId, membership);
+    await updatePlan(deps, tx, planCreatorId, membership, paid);
     return null;
   }
   const row = id ? await tx.subscriptions.findUnique({ where: { id } }) : null;
@@ -288,30 +313,29 @@ const finishCheckout: Handler = async (deps, tx, id) => {
   if (status === 'expired') return abandonCheckout(tx, reference, 'expired');
   if (!('order_id' in reference) || !charge) return;
   const order = await tx.orders.findUniqueOrThrow({ where: { id: reference.order_id } });
-  if (await completeOrder(tx, order.id, charge.paidAt)) {
+  const completed = await completeOrder(tx, order.id, charge.paidAt);
+  const retained = await saveCharge(deps, tx, order, { orderId: order.id }, charge);
+  if (completed && retained) {
     const notice = await messageNotice(tx, order.id);
     if (notice) {
       deps.after(() => deps.notifyMessage(notice));
       // Wer nur einen Anhang gekauft hat, hat die Nachricht schon vor sich.
       if (await tx.paid_messages.count({ where: { order_id: order.id } }))
-        deps.after(() => deps.tellMessage({ id: notice.message_id }));
+        deps.queue({ kind: 'message', job: { id: notice.message_id } });
     }
     const request = await tx.requests.findUnique({ where: { order_id: order.id } });
-    if (request) deps.after(() => deps.sendRequestEmail({ id: request.id, event: 'new' }));
+    if (request) deps.queue({ kind: 'request', job: { id: request.id, event: 'new' } });
     const call = await tx.bookings.findUnique({ where: { order_id: order.id } });
     if (call?.status === 'booked')
-      deps.after(() => Promise.all(callEmails(call.id, 'booked').map(deps.sendCallEmail)));
+      for (const job of callEmails(call.id, 'booked')) deps.queue({ kind: 'call', job });
     const seat = await tx.group_seats.findUnique({ where: { order_id: order.id } });
     if (seat?.status === 'booked') {
       const job = { id: seat.session_id, seat_id: seat.id, event: 'booked' } as const;
-      deps.after(() =>
-        Promise.all((['fan', 'creator'] as const).map((to) => deps.sendSessionEmail({ ...job, to }))),
-      );
+      for (const to of ['fan', 'creator'] as const) deps.queue({ kind: 'session', job: { ...job, to } });
     }
     const asked = await questionNotices(tx, order.id);
-    if (asked.length) deps.after(() => deps.tellCommunity(asked));
+    if (asked.length) deps.queue({ kind: 'community', job: asked });
   }
-  await saveCharge(deps, tx, order, { orderId: order.id }, charge);
 };
 
 const failCheckout: Handler = async ({ payments }, tx, id) => {
@@ -321,10 +345,14 @@ const failCheckout: Handler = async ({ payments }, tx, id) => {
 
 const payInvoice: Handler = async (deps, tx, id) => {
   const { subscription, charge } = await deps.payments.invoice(id);
-  const row = subscription ? await updateMembership(deps, tx, subscription) : null;
+  const row = subscription ? await updateMembership(deps, tx, subscription, !!charge?.amount) : null;
   // Eine Rechnung über null, etwa mit einem vollen Rabatt, hat keine Belastung.
   if (row && charge) await saveCharge(deps, tx, row, { subscriptionId: row.id }, charge, id);
-  else if (subscription && charge) await bookPlanPayment(tx, subscription, charge);
+  else if (subscription && charge) {
+    await lockCharge(tx, charge.id);
+    await bookPlanPayment(tx, subscription, charge);
+    await reconcileCharge(deps, tx, charge.id);
+  }
 };
 
 const missInvoice: Handler = async (deps, tx, id) => {
@@ -342,8 +370,9 @@ const settleCharge: Handler = async ({ payments }, tx, id) => {
 };
 
 /** Zahlung zu einer Belastung, abgerechnet; ohne Abrechnung lässt sich nichts zurückbuchen. Fremde ergeben null. */
-async function bookedPayment(payments: Payments, tx: DbLike, chargeId: string | null) {
-  const payment = chargeId && (await tx.payments.findUnique({ where: { stripe_charge_id: chargeId } }));
+async function bookedPayment(payments: Payments, tx: DbLike, chargeId: string | null, lockedCharge?: string) {
+  if (!chargeId || chargeId !== lockedCharge) throw new Error('Unerwartete Belastung zur Gegenbuchung');
+  const payment = await tx.payments.findUnique({ where: { stripe_charge_id: chargeId } });
   if (!payment) return null;
   if (payment.creator_net_minor === null) {
     const { costs } = await payments.charge(payment.stripe_charge_id!);
@@ -352,10 +381,13 @@ async function bookedPayment(payments: Payments, tx: DbLike, chargeId: string | 
   return payment;
 }
 
-const syncRefund: Handler = async ({ payments }, tx, id) => {
+const syncRefund: Handler = async ({ payments }, tx, id, lockedCharge) => {
   const refund = await payments.readRefund(id);
-  const payment = await bookedPayment(payments, tx, refund.charge);
-  if (!payment) return bookPlanRefund(tx, refund);
+  const payment = await bookedPayment(payments, tx, refund.charge, lockedCharge);
+  if (!payment) {
+    if (!(await bookPlanRefund(tx, refund))) return { waitingFor: refund.charge! };
+    return;
+  }
   await tx.$queryRaw`select id from payments where id = ${payment.id}::uuid for update`;
   let row = await tx.refunds.findFirst({
     where: refund.id ? { id: refund.id } : { stripe_refund_id: refund.stripeId },
@@ -374,10 +406,13 @@ const syncRefund: Handler = async ({ payments }, tx, id) => {
   if (ended) await payments.endMembership(ended);
 };
 
-const syncDispute: Handler = async ({ payments }, tx, id) => {
+const syncDispute: Handler = async ({ payments }, tx, id, lockedCharge) => {
   const dispute = await payments.dispute(id);
-  const payment = await bookedPayment(payments, tx, dispute.charge);
-  if (!payment) return bookPlanDispute(tx, dispute);
+  const payment = await bookedPayment(payments, tx, dispute.charge, lockedCharge);
+  if (!payment) {
+    if (!(await bookPlanDispute(tx, dispute))) return { waitingFor: dispute.charge! };
+    return;
+  }
   const ended = await applyDispute(tx, payment.id, dispute);
   if (ended) await payments.endMembership(ended);
 };
@@ -407,14 +442,74 @@ const handlers: Record<string, Handler> = {
 
 const envelope = z.object({ data: z.object({ object: z.looseObject({ id: z.string() }) }) });
 
-async function handle(deps: EventDeps & Pick<Live, 'after'>, tx: DbLike, type: string, payload: unknown) {
+const processed = () => ({
+  status: 'processed',
+  processed_at: new Date(),
+  waiting_charge_id: null,
+  attempts: { increment: 1 },
+  last_error: null,
+});
+
+/** Innerhalb der Kauftransaktion nachholen, bevor der Zugang sichtbar oder eine Auszahlung fällig wird.
+ * Für jede Gegenbuchung gilt dieselbe Sperrreihenfolge wie hier. Zuerst die Belastung, dann das Ereignis. */
+async function reconcileCharge(deps: Live, tx: DbLike, charge: string) {
+  const rows = await tx.$queryRaw<{ id: string; type: string; payload: unknown }[]>`
+    select id, type, payload from webhook_events
+    where provider = 'stripe' and waiting_charge_id = ${charge} and status <> 'processed'
+    order by received_at, id for update`;
+  for (const row of rows) {
+    const handler = handlers[row.type];
+    if (handler !== syncRefund && handler !== syncDispute) throw new Error('Unbekannte Gegenbuchung');
+    const waiting = await handler(deps, tx, envelope.parse(row.payload).data.object.id, charge);
+    if (!waiting) await tx.webhook_events.update({ where: { id: row.id }, data: processed() });
+  }
+  return rows.length > 0;
+}
+
+/** Erst unter der Sperre den aktuellen Stand lesen. Ohne Charge im Webhook dient
+ * ein erster Abruf nur der Zuordnung, niemals der Entscheidung über eine Buchung. */
+async function lockReversal(deps: EventDeps, tx: DbLike, id: string) {
+  const event = await tx.webhook_events.findUnique({
+    where: { id },
+    select: { type: true, status: true, payload: true, waiting_charge_id: true },
+  });
+  if (!event || event.status === 'processed') return;
+  const handler = handlers[event.type];
+  if (handler !== syncRefund && handler !== syncDispute) return;
+  if (!deps.payments) throw new Error('STRIPE_SECRET_KEY fehlt, das Ereignis bleibt liegen');
+  const object = envelope.parse(event.payload).data.object;
+  const charge =
+    event.waiting_charge_id ??
+    (typeof object.charge === 'string'
+      ? object.charge
+      : (handler === syncRefund
+          ? await deps.payments.readRefund(object.id)
+          : await deps.payments.dispute(object.id)
+        ).charge);
+  if (!charge) throw new Error('Stripe hat die Belastung noch nicht zugeordnet');
+  await lockCharge(tx, charge);
+  return charge;
+}
+
+async function handle(
+  deps: EventDeps & Pick<Live, 'after' | 'queue'>,
+  tx: DbLike,
+  type: string,
+  payload: unknown,
+  lockedCharge?: string,
+) {
   if (type === 'identity.verification_session.verified') {
     return confirmGuardian(tx, envelope.parse(payload).data.object);
   }
   const handler = handlers[type];
   if (!handler) return;
   if (!deps.payments) throw new Error('STRIPE_SECRET_KEY fehlt, das Ereignis bleibt liegen');
-  await handler({ ...deps, payments: deps.payments }, tx, envelope.parse(payload).data.object.id);
+  return handler(
+    { ...deps, payments: deps.payments },
+    tx,
+    envelope.parse(payload).data.object.id,
+    lockedCharge,
+  );
 }
 
 /** Verarbeitet ein gespeichertes Ereignis genau einmal. */
@@ -422,46 +517,61 @@ export async function processStripeEvent(deps: EventDeps, data: unknown) {
   const { db } = deps;
   const { id } = rowJob.parse(data);
   const later: (() => Promise<unknown>)[] = [];
+  const items: PaymentNotification[] = [];
+  let deliveries: string[] = [];
   try {
     await db.$transaction(
       async (tx) => {
+        const lockedCharge = await lockReversal(deps, tx, id);
         const [event] = await tx.$queryRaw<{ type: string; payload: unknown; status: string }[]>`
           select type, payload, status from webhook_events where id = ${id}::uuid for update`;
         if (!event || event.status === 'processed') return;
-        await handle({ ...deps, after: (task) => later.push(task) }, tx, event.type, event.payload);
+        const waiting = await handle(
+          { ...deps, after: (task) => later.push(task), queue: (item) => items.push(item) },
+          tx,
+          event.type,
+          event.payload,
+          lockedCharge,
+        );
         await tx.webhook_events.update({
           where: { id },
-          data: {
-            status: 'processed',
-            processed_at: new Date(),
-            attempts: { increment: 1 },
-            last_error: null,
-          },
+          data: waiting
+            ? {
+                status: 'received',
+                waiting_charge_id: waiting.waitingFor,
+                attempts: { increment: 1 },
+                last_error: 'Zahlung noch nicht zugeordnet',
+              }
+            : processed(),
         });
+        deliveries = await saveNotifications(tx, items);
       },
       // Die Zeit reicht für mehrere Anfragen an Stripe.
       { timeout: 60_000 },
     );
   } catch (err) {
-    await db.webhook_events.update({
-      where: { id },
+    await db.webhook_events.updateMany({
+      where: { id, status: { not: 'processed' } },
       data: { status: 'failed', attempts: { increment: 1 }, last_error: String(err).slice(0, 500) },
     });
     throw err;
   }
-  // Geht eine Meldung verloren, sieht man die Änderung beim nächsten Laden.
+  await deliverNotifications(deps, deliveries);
+  // Flüchtige WebSocket-Hinweise. Der nächste Seitenaufruf liest den gespeicherten Stand.
   await Promise.allSettled(later.map((task) => task()));
 }
 
 /** Ereignisse, deren Versuche aufgebraucht sind, etwa weil Stripe eine Weile nicht erreichbar war. */
 export const stuckEvents = (db: Db) =>
-  db.webhook_events.findMany({
-    where: {
-      provider: 'stripe',
-      status: { not: 'processed' },
-      received_at: { lt: new Date(Date.now() - 10 * 60_000), gt: new Date(Date.now() - 3 * 24 * 3600_000) },
-    },
-    select: { id: true },
-    orderBy: { received_at: 'asc' },
-    take: 100,
-  });
+  db.$queryRaw<{ id: string }[]>`
+    select e.id from webhook_events e
+    where e.provider = 'stripe' and e.status <> 'processed'
+      and e.received_at < now() - interval '10 minutes'
+      and (
+        (e.waiting_charge_id is null and e.received_at > now() - interval '3 days')
+        or (e.waiting_charge_id is not null and (
+          exists (select 1 from payments where stripe_charge_id = e.waiting_charge_id)
+          or exists (select 1 from ledger_transactions where source_key = 'plan/' || e.waiting_charge_id)
+        ))
+      )
+    order by e.received_at, e.id limit 100`;

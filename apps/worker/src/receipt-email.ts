@@ -202,6 +202,9 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
     },
   });
   const { users: user, creators: creator, orders: order, subscriptions: membership } = payment;
+  // Eine Erstattung kann den Beleg in der Warteschlange überholen. Dann auch keinen Gastlink ausstellen.
+  if (!['succeeded', 'partially_refunded'].includes(payment.status)) return 'obsolete';
+  if (order && !['paid', 'partially_refunded'].includes(order.status)) return 'obsolete';
   if (!user.email || user.status !== 'active') return 'obsolete';
   if (await isSuppressed(db, user.email)) return 'suppressed';
 

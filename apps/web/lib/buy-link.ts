@@ -4,10 +4,11 @@ import type { TextBlock } from '@aera/core/rich-text';
 /** Was ein Knopf verkauft. Den Preis bestimmt die API, die Währung und bei Stufen der Preis sind nur der Startwert. */
 export type BuyItem =
   | { kind: 'cart'; cart: import('@aera/core/shop').CartInput; currency: string; currencies: string[] }
-  | { kind: 'tier'; id: string; price_id: string; currency: string; seat?: string }
+  | { kind: 'tier'; id: string; price_id: string; currency: string; seat?: string; offer_test_id?: string }
   | {
       kind: 'post' | 'product' | 'bundle' | 'pass' | 'course' | 'message_unlock';
       seat?: string;
+      offer_test_id?: string;
       id: string;
       currency: string;
     }
@@ -18,6 +19,7 @@ export type BuyItem =
   | { kind: 'paid_message'; seal: string; days: number; currency: string; currencies: string[] }
   | {
       kind: 'request';
+      partnership?: import('@aera/core/market').SponsorBooking;
       id: string;
       answers: Record<string, string>;
       days: number;

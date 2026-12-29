@@ -12,7 +12,34 @@ export const eligible: Prisma.brand_proposalsWhereInput = {
   },
 };
 
-// Only the brand name may leave the private workspace. Recheck eligibility on every read.
+// A public detail page gets only the approved credit. No proposal or order identifiers.
+export async function publicCredit(db: DbLike, episode_id: string) {
+  const link = await db.episode_partners.findFirst({
+    where: {
+      episode_id,
+      approved_at: { not: null },
+      creator_episodes: { published_at: { not: null } },
+      brand_proposals: eligible,
+    },
+    select: {
+      approved_at: true,
+      creator_episodes: { select: { creator_id: true } },
+      brand_proposals: {
+        select: {
+          creator_id: true,
+          brand_campaigns: { select: { brand: true, destination: true } },
+        },
+      },
+    },
+  });
+  if (!link?.approved_at || link.creator_episodes.creator_id !== link.brand_proposals.creator_id) return;
+  return {
+    creatorId: link.creator_episodes.creator_id,
+    credit: { ...link.brand_proposals.brand_campaigns, since: link.approved_at.toISOString() },
+  };
+}
+
+// Lists, OBS and Fan Pass display the brand name alone.
 export async function episodeSponsors(db: DbLike, ids: string[]) {
   const names = new Map<string, string>();
   if (!ids.length) return names;

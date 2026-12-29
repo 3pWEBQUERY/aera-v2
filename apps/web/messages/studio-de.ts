@@ -45,6 +45,7 @@ export const studioDe = {
     switchTeam: 'Seite wechseln',
     teamDraft: 'Diese Seite ist noch nicht veröffentlicht.',
     keep: 'Mitglieder halten',
+    assistant: 'Creator-Assistent',
     automations: 'Automationen',
     income: 'Einnahmen',
     stats: 'Auswertungen',

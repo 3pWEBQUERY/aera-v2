@@ -24,9 +24,10 @@ struct LoginAttempt {
             .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
     }
 
-    var startURL: URL? {
+    var startURL: URL? { startURL(apple: false) }
+    func startURL(apple: Bool) -> URL? {
         let challenge = Self.encode(Data(SHA256.hash(data: Data(verifier.utf8))))
-        return Routes.url(Routes.query("/v1/auth/oauth/google/start",
+        return Routes.url(Routes.query(apple ? "/v1/auth/oauth/apple/start" : "/v1/auth/oauth/google/start",
                                        [("ios_challenge", challenge), ("ios_state", state)]))
     }
 
@@ -66,9 +67,18 @@ private struct PasskeyChallenge: Decodable {
     let public_key: Key
 }
 
+@MainActor var authenticationWindow: ASPresentationAnchor? {
+    #if os(macOS)
+    NSApp.keyWindow ?? NSApp.mainWindow
+    #else
+    UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+        .first(where: { $0.activationState == .foregroundActive })?.keyWindow
+    #endif
+}
+
 @MainActor private final class LoginAnchor: NSObject, ASWebAuthenticationPresentationContextProviding, ASAuthorizationControllerPresentationContextProviding {
-    let window: UIWindow
-    init(_ window: UIWindow) { self.window = window }
+    let window: ASPresentationAnchor
+    init(_ window: ASPresentationAnchor) { self.window = window }
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { window }
     func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor { window }
 }
@@ -85,8 +95,7 @@ private struct PasskeyChallenge: Decodable {
 
     func start(_ method: Method, session: Session) {
         guard !busy, session.member == nil else { return }
-        guard let key = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
-            .first(where: { $0.activationState == .foregroundActive })?.keyWindow else { return }
+        guard let key = authenticationWindow else { return }
         self.session = session
         anchor = LoginAnchor(key)
         busy = true
@@ -94,6 +103,9 @@ private struct PasskeyChallenge: Decodable {
             do {
                 switch method {
                 case .apple:
+                    #if os(macOS)
+                    try startOAuth(apple: true)
+                    #else
                     struct Challenge: Decodable { let nonce: String }
                     let data = try await session.api.transport.authenticate(.appleChallenge)
                     let nonce = try JSONDecoder().decode(Challenge.self, from: data).nonce
@@ -101,6 +113,7 @@ private struct PasskeyChallenge: Decodable {
                     request.requestedScopes = [.email]
                     request.nonce = nonce
                     authorize(request, for: .apple(nonce))
+                    #endif
                 case .passkey:
                     let data = try await session.api.transport.authenticate(.passkeyChallenge)
                     let challenge = try JSONDecoder().decode(PasskeyChallenge.self, from: data)
@@ -110,7 +123,7 @@ private struct PasskeyChallenge: Decodable {
                         .createCredentialAssertionRequest(challenge: bytes)
                     request.userVerificationPreference = .required
                     authorize(request, for: .passkey(challenge.challenge_id))
-                case .google: try startGoogle()
+                case .google: try startOAuth()
                 }
             } catch {
                 session.issue = error.localizedDescription
@@ -158,9 +171,9 @@ private struct PasskeyChallenge: Decodable {
         if (error as? ASAuthorizationError)?.code == .canceled { reset() } else { fail() }
     }
 
-    private func startGoogle() throws {
+    private func startOAuth(apple: Bool = false) throws {
         let attempt = try LoginAttempt()
-        guard let start = attempt.startURL else { throw APIError.unexpected }
+        guard let start = attempt.startURL(apple: apple) else { throw APIError.unexpected }
         let flow = ASWebAuthenticationSession(url: start, callbackURLScheme: LoginAttempt.scheme) { [weak self] url, error in
             Task { @MainActor in
                 guard let self else { return }

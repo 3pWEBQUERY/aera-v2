@@ -1,5 +1,6 @@
 import SwiftUI
 
+#if os(iOS)
 struct LibraryView: View {
     private enum Filter: String, CaseIterable {
         case all = "Alle", resumed = "Fortsetzen", posts = "Beiträge", courses = "Kurse", products = "Produkte"
@@ -79,6 +80,8 @@ struct LibraryView: View {
     }
 }
 
+#endif
+
 struct LibraryRow: View {
     let item: LibraryItem
     @Environment(Session.self) private var session
@@ -111,6 +114,7 @@ struct LibraryRow: View {
     }
 }
 
+#if os(iOS)
 struct ReadingListView: View {
     @Environment(Session.self) private var session
     @Environment(Community.self) private var community
@@ -144,3 +148,4 @@ struct ReadingListView: View {
             .refreshable { await community.reload() }
     }
 }
+#endif

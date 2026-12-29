@@ -47,6 +47,16 @@ it('hält fest, was zugestellt ist und was zurückkommt', async () => {
   expect(await suppressed('lea@example.com')).toBe('bounce');
 });
 
+it('ordnet einen verspäteten Rückläufer nicht der neuen Anmeldemail zu', async () => {
+  const to = ['login@example.com'];
+  const id = randomUUID();
+  const newer = await mail(to[0]!, { kind: 'sign_in', provider_message_id: id });
+  await send('email.bounced', { to, email_id: randomUUID(), bounce: { type: 'Transient' } });
+  expect(await statusOf(newer.id)).toBe('sent');
+  await send('email.delivered', { to, email_id: id });
+  expect(await statusOf(newer.id)).toBe('delivered');
+});
+
 it('schreibt nach einer Beschwerde nicht mehr und zählt jede Meldung einmal', async () => {
   const sent = await mail('noa@example.com', { provider_message_id: 'n1' });
   const id = randomUUID();

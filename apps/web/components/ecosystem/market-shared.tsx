@@ -65,6 +65,34 @@ export function Facts({ row, de }: { row: CampaignRow; de: boolean }) {
 export function BriefDetails({ row, de }: { row: CampaignRow; de: boolean }) {
   return (
     <div className={m.copy}>
+      <h3>{de ? 'Buchungsbedingungen' : 'Booking terms'}</h3>
+      <p>
+        {row.months === 1
+          ? de
+            ? 'Einmalige Buchung'
+            : 'Single booking'
+          : row.months +
+            (de
+              ? ' Monate ab Auswahl · jeden Monat separat buchen und bezahlen.'
+              : ' months from selection · book and pay separately each month.')}
+        {row.exclusive && (
+          <>
+            {' '}
+            {de
+              ? 'Exklusiv ab Auswahl für diese Branche im Ovateo-Marktplatz. Laufzeit in Monaten'
+              : 'Exclusive from selection for this category on the Ovateo marketplace. Term in months'}{' '}
+            · {row.months}
+          </>
+        )}
+      </p>
+      {row.destination && (
+        <p>
+          {de ? 'Markenlink für die Folge' : 'Brand link for the episode'} ·{' '}
+          <a href={row.destination} target="_blank" rel="sponsored noopener noreferrer">
+            {new URL(row.destination).host} ↗
+          </a>
+        </p>
+      )}
       <h3>{de ? 'Ziel und Zielgruppe' : 'Goal and audience'}</h3>
       <p className={s.copy}>{row.brief}</p>
       <h3>{de ? 'Inhalte und Termine' : 'Deliverables and dates'}</h3>

@@ -100,6 +100,18 @@ struct IdentityControls: View {
 struct ComposeView: View {
     let handle: String
     var initialRecipient: Creator?
+    #if os(macOS)
+    var returnedCheckout: String? = nil
+    @State private var premium = false
+    @State private var ownPage = false
+    private var joins: Bool { MacMessageOptions(contact: contact).follow }
+    private var showDetails: Bool { creator.exists && !ownPage }
+    private var free: Bool { joins || (contact["can_write_free"].bool && !premium) }
+    #else
+    private var joins: Bool { false }
+    private var showDetails: Bool { creator.exists }
+    private var free: Bool { contact["can_write_free"].bool }
+    #endif
     @Environment(Session.self) private var session
     @State private var chat = PrivateChat()
     @State private var creator = Record()
@@ -110,8 +122,13 @@ struct ComposeView: View {
     var body: some View {
         @Bindable var chat = chat
         Group {
-            if let existing { ConversationView(id: existing, group: false) }
-            else {
+            if let existing {
+                #if os(macOS)
+                ConversationView(id: existing, group: false, returnedCheckout: returnedCheckout)
+                #else
+                ConversationView(id: existing, group: false)
+                #endif
+            } else {
                 List {
                     if let recipient = (try? creator.decode(Creator.self)) ?? initialRecipient {
                         HStack(spacing: 12) {
@@ -121,7 +138,16 @@ struct ComposeView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("message-recipient")
                     } else { ProgressView() }
-                    if creator.exists {
+                    #if os(macOS)
+                    if ownPage {
+                        if session.member?.team == nil {
+                            NavigationLink("Creator-Postfach") { CreatorMail() }
+                        } else {
+                            NavigationLink("Team wechseln") { TeamSwitcher() }
+                        }
+                    }
+                    #endif
+                    if showDetails {
                         IdentityControls(chat: chat, refresh: load)
                         if let needs = contact["needs"].string.nonempty {
                             Text(needs == "follow" ? "Folge dem Creator, um kostenlos zu schreiben." : "Eine Mitgliedschaft ist für kostenlose Nachrichten erforderlich.")
@@ -129,13 +155,24 @@ struct ComposeView: View {
                                 NavigationLink("Creator ansehen") { StoreView(handle: handle, section: "", slug: "", source: source) }
                             }
                         }
-                        if chat.ready && (contact["can_write_free"].bool || contact["paid_messages_enabled"].bool) {
+                        if chat.ready && (free || contact["paid_messages_enabled"].bool) {
+                            #if os(macOS)
+                            if MacMessageOptions(contact: contact).paid {
+                                MacMessagePayment(contact: contact, creator: creator, seal: nil, chosen: $premium)
+                            }
+                            #endif
                             TextField("Nachricht", text: $bodyText, axis: .vertical).lineLimit(3...10)
                                 .onChange(of: bodyText) { _, _ in paid = nil }
-                            if contact["can_write_free"].bool {
-                                ActionButton("Senden", system: "paperplane.fill") {
+                            if free {
+                                ActionButton(joins ? "Folgen und senden" : "Senden", system: "paperplane.fill") {
                                     guard let identity = chat.identity else { throw ChatError.identity }
                                     let seal = try identity.seal(body: bodyText, room: chat.room, group: nil)
+                                    #if os(macOS)
+                                    if joins {
+                                        _ = try await session.api.record("/creators/" + handle.segment + "/follow", .post,
+                                                                         ["email_opt_in": false])
+                                    }
+                                    #endif
                                     let response = try await session.api.record("/conversations", .post, ["creator_id": creator.id, "seal": seal])
                                     existing = response.id
                                 }.disabled(bodyText.isEmpty || bodyText.count > 2000)
@@ -161,9 +198,24 @@ struct ComposeView: View {
     private func load() async {
         do {
             let path = "/creators/" + handle.segment
+            #if os(macOS)
+            if session.member?.creatorId != nil {
+                let page = try await session.api.record(path)["creator"]
+                if page.id == session.member?.creatorId {
+                    ownPage = true
+                    creator = page
+                    return
+                }
+                creator = page
+            }
+            #endif
             contact = try await session.api.record(path + "/contact")
             if let id = contact["conversation_id"].string.nonempty { existing = id; return }
+            #if os(macOS)
+            if !creator.exists { creator = try await session.api.record(path)["creator"] }
+            #else
             creator = try await session.api.record(path)["creator"]
+            #endif
             await session.inboxSync.prepare(session)
             try Task.checkCancellation()
             let room = try await session.api.record("/inbox/directory?creator_id=" + creator.id.segment)
@@ -175,6 +227,15 @@ struct ComposeView: View {
 struct ConversationView: View {
     let id: String
     let group: Bool
+    #if os(macOS)
+    var returnedCheckout: String? = nil
+    @State private var options = Record()
+    @State private var premium = false
+    @State private var paymentSeal: String?
+    private var fan: Bool { !group && !chat.room["admin"].bool }
+    private var rules: MacMessageOptions { MacMessageOptions(contact: options) }
+    private var paidReply: Bool { fan && rules.paid && (premium || !rules.free) }
+    #endif
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
@@ -187,6 +248,11 @@ struct ConversationView: View {
     @State private var sending = false
     @State private var picker = false
     @State private var attachment: [String: Any]?
+    #if os(macOS)
+    @State private var priced = false
+    @State private var filePrice = ""
+    @State private var fileCurrency = "CHF"
+    #endif
     @State private var reply: Record?
     @State private var editing: Record?
     @State private var editText = ""
@@ -195,8 +261,12 @@ struct ConversationView: View {
     @State private var jump = UUID()
     private var path: String { (group ? "/inbox/groups/" : "/conversations/") + id.segment }
     private var scope: String { group ? id : "dm:" + id }
+    static func directScope(_ room: Record) -> String {
+        let page = "dm." + room["creator"].string
+        return room["admin"].bool ? page + "." + room["fan"].string : page
+    }
     private var writable: Bool {
-        chat.ready && !info["blocked"].bool && !info["invited"].bool && (!group || (info["enabled"].bool && !info["only_admins"].bool))
+        chat.ready && !info["blocked"].bool && !info["invited"].bool && (!group || (info["enabled"].bool && (!info["only_admins"].bool || info["admin"].bool)))
     }
     var body: some View {
         @Bindable var chat = chat
@@ -209,9 +279,9 @@ struct ConversationView: View {
                     IdentityControls(chat: chat, refresh: { await load() })
                     if before != nil { Button("Ältere Nachrichten") { Task { await load(older: true) } }.disabled(busy) }
                     ForEach(messages, id: \.id) { message in
-                        MessageBubble(message: message, path: path, scope: scope, mine: group ? message["mine"].bool : !message["from_creator"].bool,
+                        MessageBubble(message: message, path: path, scope: scope, mine: group ? message["mine"].bool : (message["from_creator"].bool == chat.room["admin"].bool),
                                       creatorID: chat.room["creator"].string, writable: writable, group: group,
-                                      onReply: { reply = message },
+                                      moderator: info["admin"].bool, onReply: { reply = message },
                                       onReaction: { emoji in Task { await react(message, emoji) } },
                                       onEdit: { editText = message["body"].string; editing = message },
                                       onDelete: { try await remove(message) })
@@ -223,7 +293,33 @@ struct ConversationView: View {
             .refreshable { await load() }
             .onChange(of: jump) { _, _ in if let last = messages.last { proxy.scrollTo(last.id, anchor: .bottom) } }
         }
-        .safeAreaInset(edge: .bottom) { if writable { composer } }
+        .safeAreaInset(edge: .bottom) {
+            #if os(macOS)
+            VStack(spacing: 4) {
+                if !group { MacMessageReturn(token: returnedCheckout) { await load() } }
+                if writable {
+                    if fan && rules.paid {
+                        MacMessagePayment(contact: options, creator: info["creator"], seal: paymentSeal, chosen: $premium)
+                            .padding(.horizontal)
+                    }
+                    if fan && options.exists && !rules.free && !rules.paid {
+                        if let handle = info["creator"]["handle"].string.nonempty,
+                           let source = Routes.url("/c/" + handle.segment) {
+                            NavigationLink("Creator ansehen") { StoreView(handle: handle, section: "", slug: "", source: source) }
+                                .padding(10)
+                        }
+                    } else {
+                        composer
+                    }
+                }
+            }
+            .onChange(of: draft) { _, _ in paymentSeal = nil }
+            .onChange(of: reply?.id) { _, _ in paymentSeal = nil }
+            .onChange(of: premium) { _, _ in paymentSeal = nil }
+            #else
+            if writable { composer }
+            #endif
+        }
         .toolbar {
             if ready {
                 ToolbarItem(placement: .primaryAction) {
@@ -231,11 +327,16 @@ struct ConversationView: View {
                         if group {
                             if !info["invited"].bool {
                                 Button("Gruppenmitglieder", systemImage: "person.2") { showMembers = true }
-                                Button(info["muted"].bool ? "Ton aktivieren" : "Stummschalten") {
-                                    Task { do { try await modify(["action":"mute","muted":!info["muted"].bool]) } catch { chat.problem = error.localizedDescription } }
+                                if !info["admin"].bool {
+                                    Button(info["muted"].bool ? "Ton aktivieren" : "Stummschalten") {
+                                        Task {
+                                            do { try await modify(["action":"mute","muted":!info["muted"].bool]) }
+                                            catch { chat.problem = error.localizedDescription }
+                                        }
+                                    }
                                 }
                             }
-                            Button("Gruppe verlassen", role: .destructive) { leave = true }
+                            if !info["admin"].bool { Button("Gruppe verlassen", role: .destructive) { leave = true } }
                         } else { Button(info["blocked"].bool ? "Blockierung aufheben" : "Blockieren") { leave = true } }
                     } label: { Image(systemName: "ellipsis.circle") }
                 }
@@ -245,14 +346,30 @@ struct ConversationView: View {
             NavigationStack {
                 List {
                     if let text = info["description"].string.nonempty { Text(text) }
+                    #if os(macOS)
+                    if info["admin"].bool {
+                        NavigationLink("Gruppeneinstellungen") { GroupEditor(group: info, update: modify) }
+                        NavigationLink("Personen einladen") { InviteContacts(groupID: id, update: modify) }
+                    }
+                    #endif
                     Records(info["members"].array) { row in
                         MemberRow(title: row["me"].bool ? "Du" : row.name.nonempty ?? "Mitglied",
                                   subtitle: row["pending"].bool ? "Eingeladen" : "", icon: "person.crop.circle")
+                        #if os(macOS)
+                        if info["admin"].bool && !row.id.isEmpty {
+                            ActionButton("Entfernen", confirm: "\(row.name) aus der Gruppe entfernen?", destructive: true) {
+                                try await modify(["action":"remove", "user_id":row.id])
+                            }
+                        }
+                        #endif
                     }
                 }
                 .navigationTitle(info.name)
                 .toolbar { Button("Fertig") { showMembers = false } }
             }
+            #if os(macOS)
+            .frame(minWidth: 480, minHeight: 460)
+            #endif
         }
         .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
             NavigationStack {
@@ -279,6 +396,12 @@ struct ConversationView: View {
         }
         .problem($chat.problem)
         .syncInbox()
+        #if os(macOS)
+        .onChange(of: session.push.revision) { _, _ in
+            guard phase == .active, !sending, session.push.conversation == nil || session.push.conversation == id.lowercased() else { return }
+            Task { await load() }
+        }
+        #endif
         .onChange(of: session.inboxSync.revision) { _, _ in
             if chat.identity == nil { Task { await load() } }
         }
@@ -298,13 +421,45 @@ struct ConversationView: View {
             if let reply {
                 Button("Antwort abbrechen · " + reply["body"].string.prefix(42)) { self.reply = nil }.font(.caption)
             }
-            if let attachment { Button("Entfernen · " + (attachment["name"] as? String ?? "Datei")) { self.attachment = nil } }
+            if let attachment {
+                Button("Entfernen · " + (attachment["name"] as? String ?? "Datei")) {
+                    self.attachment = nil
+                    #if os(macOS)
+                    paymentSeal = nil
+                    priced = false
+                    #endif
+                }
+                #if os(macOS)
+                if !group && chat.room["admin"].bool {
+                    HStack {
+                        Toggle("Kostenpflichtiger Anhang", isOn: $priced)
+                        if priced {
+                            TextField("Betrag", text: $filePrice).frame(width: 90)
+                            Picker("Währung", selection: $fileCurrency) {
+                                ForEach(["CHF","EUR","USD"], id: \.self) { Text($0).tag($0) }
+                            }.labelsHidden().frame(width: 90)
+                            Text("Der Nachrichtentext bleibt sichtbar.").font(.caption)
+                        }
+                    }
+                }
+                #endif
+            }
             HStack {
                 Button("Anhang", systemImage: "paperclip") { picker = true }.labelStyle(.iconOnly)
+                    #if os(macOS)
+                    .disabled(fan && !rules.attach)
+                    #endif
                 TextField("Nachricht", text: $draft, axis: .vertical).lineLimit(1...5).textFieldStyle(.roundedBorder)
-                Button { Task { await send() } } label: { Image(systemName: "arrow.up.circle.fill").font(.title) }
-                    .disabled((draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attachment == nil) || draft.count > 2000)
-                    .accessibilityLabel("Senden")
+                #if os(macOS)
+                if paidReply {
+                    Button("Kostenpflichtige Nachricht vorbereiten") { Task { await send() } }
+                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.count > 2000)
+                } else {
+                    sendButton
+                }
+                #else
+                sendButton
+                #endif
             }
         }.padding().background(.bar).disabled(sending)
         .fileImporter(isPresented: $picker, allowedContentTypes: [.data]) { result in
@@ -313,6 +468,9 @@ struct ConversationView: View {
                 defer { sending = false }
                 do {
                     let url = try result.get()
+                    #if os(macOS)
+                    paymentSeal = nil
+                    #endif
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
                     let values = try url.resourceValues(forKeys: [.fileSizeKey, .contentTypeKey])
@@ -354,7 +512,7 @@ struct ConversationView: View {
         await load()
     }
     private func remove(_ message: Record) async throws {
-        guard group, message["mine"].bool else { throw APIError.rejected }
+        guard group, message["mine"].bool || info["admin"].bool else { throw APIError.rejected }
         _ = try await session.api.record(path, .patch, ["action":"delete", "seq":message["seq"].number])
         editRow(message, values: ["deleted":true, "body":NSNull(), "private_files":[], "visible_reactions":[]])
         await load()
@@ -384,18 +542,44 @@ struct ConversationView: View {
         } catch { chat.problem = error.localizedDescription }
     }
 
+    private var sendButton: some View {
+        Button { Task { await send() } } label: { Image(systemName: "arrow.up.circle.fill").font(.title) }
+            .disabled((draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attachment == nil) || draft.count > 2000)
+            .accessibilityLabel("Senden")
+    }
+
     private func send() async {
         guard let key = chat.identity, writable, !sending else { return }
         sending = true
         defer { sending = false }
         do {
             let reference = group ? reply?["seq"] : reply?["id"]
-            let seal = try key.seal(body: draft, files: attachment.map { [$0] } ?? [], room: chat.room,
-                                    group: group ? id : nil, reply: reference ?? Record())
-            var fields = ["seal": seal]
+            var fields: [String:Any] = [:]
+            #if os(macOS)
+            if paidReply {
+                paymentSeal = try key.seal(body: draft, files: attachment.map { [$0] } ?? [], room: chat.room,
+                                           group: nil, reply: reference ?? Record(), kind: "paid")
+                return
+            }
+            if priced {
+                guard !group, let attachment, let minor = CreatorOptions.price(filePrice),
+                      !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw EditFailure("Schreibe eine Nachricht und gib einen Preis zwischen 1 und 1’000 ein.")
+                }
+                fields = try key.paidAttachment(body: draft, file: attachment, room: chat.room,
+                    reply: reference ?? Record(), currency: fileCurrency, minor: minor)
+            }
+            #endif
+            if fields.isEmpty {
+                fields["seal"] = try key.seal(body: draft, files: attachment.map { [$0] } ?? [], room: chat.room,
+                                              group: group ? id : nil, reply: reference ?? Record())
+            }
             if !group, let reply { fields["reply_to_id"] = reply.id }
             _ = try await session.api.record(path + "/messages", .post, fields)
             draft = ""; attachment = nil; reply = nil
+            #if os(macOS)
+            priced = false; filePrice = ""
+            #endif
             await load()
         } catch { chat.problem = error.localizedDescription }
     }
@@ -414,9 +598,14 @@ struct ConversationView: View {
             } else {
                 info = try await session.api.record(path)
                 directory = try await session.api.record("/inbox/directory?conversation_id=" + id.segment)
+                #if os(macOS)
+                if !directory["admin"].bool, let handle = info["creator"]["handle"].string.nonempty, !older {
+                    options = (try? await session.api.record("/creators/" + handle.segment + "/contact")) ?? Record()
+                }
+                #endif
                 page = try await session.api.record(Routes.query(path + "/messages", [("cursor", older ? before : nil)]))
             }
-            if !info["invited"].bool { try await chat.load(api: session.api, directory: directory, scope: group ? id : "dm." + directory["creator"].string) }
+            if !info["invited"].bool { try await chat.load(api: session.api, directory: directory, scope: group ? id : ConversationView.directScope(directory)) }
             var updates = [Record]()
             for row in page.items.reversed() {
                 var fields = row.object
@@ -425,7 +614,7 @@ struct ConversationView: View {
                     if !chat.change, let key = chat.identity, let plain = try? key.open(row, room: directory, group: group ? id : nil) {
                         fields["body"] = plain["body"].string
                         fields["private_files"] = plain["files"].raw
-                        if row["unlock"]["unlocked"].bool, let unlocked = try? key.open(row, room: directory, group: nil, fileSeal: true) {
+                        if row["file_seal"].exists && (directory["admin"].bool || row["unlock"]["unlocked"].bool), let unlocked = try? key.open(row, room: directory, group: nil, fileSeal: true) {
                             fields["private_files"] = unlocked["files"].raw
                         }
                     }
@@ -439,7 +628,7 @@ struct ConversationView: View {
                     } else { emoji = row["seal"].exists ? nil : r["emoji"].string }
                     guard let emoji, InboxIdentity.reactions.contains(emoji) else { continue }
                     reactions.append(emoji)
-                    if group ? r["mine"].bool : !r["from_creator"].bool { fields["my_reaction"] = emoji }
+                    if group ? r["mine"].bool : (r["from_creator"].bool == chat.room["admin"].bool) { fields["my_reaction"] = emoji }
                 }
                 fields["visible_reactions"] = reactions
                 updates.append(Record(fields))
@@ -469,6 +658,7 @@ private struct MessageBubble: View {
     let creatorID: String
     let writable: Bool
     let group: Bool
+    let moderator: Bool
     let onReply: () -> Void
     let onReaction: (String?) -> Void
     let onEdit: () -> Void
@@ -497,8 +687,13 @@ private struct MessageBubble: View {
                         }
                     }
                     Records(message["attachments"].array.filter { !$0["locked"].bool && $0["media"].exists }) { NativeMedia(item: $0["media"]) }
-                    if message["unlock"].exists && !message["unlock"]["unlocked"].bool {
-                        CheckoutLink(creatorID: creatorID, kind: "message_unlock", item: message, price: message["unlock"]["price"])
+                    if message["unlock"].exists {
+                        let unlock = message["unlock"]
+                        if mine {
+                            Label(unlock["price"].money, systemImage: unlock["unlocked"].bool ? "lock.open" : "lock")
+                        } else if !unlock["unlocked"].bool {
+                            CheckoutLink(creatorID: creatorID, kind: "message_unlock", item: unlock, price: unlock["price"])
+                        }
                     }
                 }
                 if !message["deleted"].bool, !message["visible_reactions"].array.isEmpty {
@@ -524,7 +719,7 @@ private struct MessageBubble: View {
                             Button("Bearbeiten", systemImage: "pencil", action: onEdit)
                         }
                     }
-                    if group && mine { Button("Löschen", systemImage: "trash", role: .destructive) { deleting = true } }
+                    if group && (mine || moderator) { Button("Löschen", systemImage: "trash", role: .destructive) { deleting = true } }
                     if !mine { Button("Melden", systemImage: "flag") { session.open("/melden/message/" + message.id, "Melden") } }
                 }
             }

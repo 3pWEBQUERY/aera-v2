@@ -238,3 +238,21 @@ it('bindet ein iOS-Gerät an genau eine Mitgliedersitzung und akzeptiert keine f
   expect((await tom.request('DELETE', '/v1/me/push-subscription')).statusCode).toBe(204);
   expect(await h.db.push_subscriptions.findUnique({ where: { endpoint } })).toBeNull();
 });
+
+it('trennt Mac und iOS und bindet die Mac-Zustellung an die aktive Sitzung', async () => {
+  const a = await fan(h, 'Mac');
+  const b = await fan(h, 'Phone');
+  const device = { token: 'bd'.repeat(32), environment: 'production' };
+  const api = '/v1/me/mac-push';
+  const endpoint = 'apns://api.push.apple.com/mac/' + device.token;
+  expect((await h.browser().request('PUT', api, device)).statusCode).toBe(401);
+  expect((await a.request('PUT', api, { ...device, topic: 'other' })).statusCode).toBe(422);
+  expect((await a.request('PUT', api, { ...device, token: '../abc' })).statusCode).toBe(422);
+  expect((await b.request('PUT', '/v1/me/ios-push', device)).statusCode).toBe(204);
+  expect((await a.request('PUT', api, device)).statusCode).toBe(204);
+  expect((await h.db.push_subscriptions.findUnique({ where: { endpoint } }))?.user_id).toBe(a.user.id);
+  expect((await a.request('DELETE', '/v1/me/push-subscription')).statusCode).toBe(204);
+  expect(await h.db.push_subscriptions.findUnique({ where: { endpoint } })).toBeNull();
+  const phone = 'apns://api.push.apple.com/' + device.token;
+  expect((await h.db.push_subscriptions.findUnique({ where: { endpoint: phone } }))?.user_id).toBe(b.user.id);
+});

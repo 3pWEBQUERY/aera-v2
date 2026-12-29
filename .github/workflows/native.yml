@@ -1,0 +1,108 @@
+name: Native Apps
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: iOS · Simulator
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: App bauen und XCTest im iPhone-Simulator ausführen
+        working-directory: apps/ios
+        shell: bash
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | jq -er '
+            [.devices | to_entries[] | select(.key | contains(".iOS-"))
+             | .value[] | select(.name | startswith("iPhone"))]
+             | (map(select(.name == "iPhone 17"))[0] // .[0]).udid')
+          xcodebuild -project Ovateo.xcodeproj -scheme Ovateo -configuration Debug \
+            -destination "platform=iOS Simulator,id=$device" \
+            -onlyUsePackageVersionsFromResolvedFile -derivedDataPath "$RUNNER_TEMP/ios" \
+            -only-testing:OvateoTests -parallel-testing-enabled NO test
+
+  macos:
+    name: macOS · XCTest und lokale API
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --filter aera --filter '@aera/api...'
+      - name: Lokale Testdienste installieren
+        run: |
+          brew install postgresql@16 valkey
+          echo "$(brew --prefix postgresql@16)/bin" >> "$GITHUB_PATH"
+          echo "OVATEO_DERIVED_DATA=$RUNNER_TEMP/macos" >> "$GITHUB_ENV"
+      - name: App bauen und XCTest ausführen
+        working-directory: apps/macos
+        env: { TEST_RUNNER_OVATEO_TEST_HOST: '1' }
+        run: |
+          xcodebuild -project Ovateo.xcodeproj -scheme Ovateo \
+            -destination 'platform=macOS,arch=arm64' \
+            -onlyUsePackageVersionsFromResolvedFile -derivedDataPath "$OVATEO_DERIVED_DATA" \
+            -skip-testing:OvateoTests/BackendContractTests SWIFT_EMIT_LOC_STRINGS=YES test
+      - name: BackendContractTests mit temporärer Datenbank und lokaler API
+        working-directory: apps/macos
+        run: |
+          bash Scripts/isolated-tests.sh --mac Scripts/MacContract.test.mts || {
+            if [ -f dist/contract-xcode.log ]; then tail -80 dist/contract-xcode.log; fi
+            exit 1
+          }
+
+  windows:
+    name: Windows · WPF, .NET und WebRTC
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --filter aera --filter '@aera/api...'
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: '10.0.x' }
+      - name: .NET-Tests bauen
+        run: dotnet build apps/windows/Tests -c Release --nologo
+      - name: .NET-Tests und TypeScript-Interop mit synthetischen Daten
+        working-directory: apps/windows
+        run: node --import tsx Tests/Interop.mts
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/windows/Calls/go.mod
+          cache-dependency-path: apps/windows/Calls/go.sum
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-opus
+            mingw-w64-ucrt-x86_64-libvpx
+      - name: Lokales WebRTC testen und Medienprozess bauen
+        working-directory: apps/windows
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          export CGO_ENABLED=1
+          (cd Calls && go test -mod=readonly -count=1 ./...)
+          node Calls/build.mjs
+      - name: WPF-App mit eingebettetem Medienprozess bauen
+        run: dotnet build apps/windows/App -c Release --nologo

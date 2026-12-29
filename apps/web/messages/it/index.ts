@@ -23,6 +23,7 @@ import { chatIt } from './chat-it';
 import { forumIt } from './forum-it';
 import { linksIt } from './links-it';
 import { membersIt } from './members-it';
+import { assistantIt } from './assistant-it';
 import { automationsIt } from './automations-it';
 import { keepIt } from './keep-it';
 import { inboxIt } from './inbox-it';
@@ -70,6 +71,7 @@ export const it: Messages = {
   ...linksIt,
   ...membersIt,
   ...statsIt,
+  ...assistantIt,
   ...automationsIt,
   ...teamIt,
   ...postDisplayIt,

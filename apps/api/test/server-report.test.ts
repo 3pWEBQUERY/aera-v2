@@ -251,6 +251,34 @@ describe('GET /v1/admin/server', () => {
   });
   afterAll(() => h?.close());
 
+  it('zeigt nach 15 Minuten nur die Referenzen offener Zahlungen und Versandaufträge', async () => {
+    const since = new Date(Date.now() - 16 * 60_000);
+    const data = { provider: 'stripe', type: 'refund.created', payload: { secret: 'privat' } };
+    await h.db.webhook_events.createMany({
+      data: [
+        {
+          ...data,
+          event_id: 'evt_early',
+          received_at: since,
+          waiting_charge_id: 'ch_42',
+          last_error: 'privat',
+        },
+        { ...data, event_id: 'evt_new' },
+        { ...data, event_id: 'evt_done', status: 'processed', received_at: since, processed_at: since },
+      ],
+    });
+    const job = await h.db.payment_notifications.create({
+      data: { created_at: since, payload: { secret: 'privat' } },
+    });
+    const admin = await signInStaff(h, 'admin');
+    const status = (await admin.request('GET', '/v1/admin/server')).json();
+    expect(status.payment_issues).toEqual([
+      { reference: 'evt_early', kind: 'refund.created', since: since.toISOString() },
+      { reference: job.id, kind: 'notification', since: since.toISOString() },
+    ]);
+    expect(JSON.stringify(status)).not.toContain('privat');
+  });
+
   it('zeigt Bericht und Warteschlangen nur Admins', async () => {
     const moderator = await signInStaff(h, 'moderator');
     expect(code(await moderator.request('GET', '/v1/admin/server'))).toEqual([403, 'role_required']);

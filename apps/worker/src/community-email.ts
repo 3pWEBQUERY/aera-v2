@@ -150,6 +150,15 @@ export async function loadCommunityNotice(db: Db, id: string) {
   const entry = notice.forum_comments ?? thread;
   const expected = kind === 'removed' ? 'removed' : 'visible';
   if (person.status !== 'active' || entry.deleted_at || entry.status !== expected) return null;
+  // Der Beitrag bleibt nach der Erstattung sichtbar, die Antwort ist dann aber nicht mehr geschuldet.
+  if (kind === 'question') {
+    const open =
+      comment_id &&
+      (await db.forum_paid_questions.count({
+        where: { comment_id, status: 'open', orders: { status: { in: ['paid', 'partially_refunded'] } } },
+      }));
+    if (!open) return null;
+  }
   const [[access], earlier] = await Promise.all([
     db.$queryRaw<{ ok: boolean }[]>`
       select can_access(${user_id}::uuid, 'forum_thread', ${thread.id}::uuid) as ok`,

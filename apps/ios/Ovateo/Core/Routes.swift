@@ -62,6 +62,9 @@ enum Routes {
         if area == "serie" {
             return path.count == 2 && UUID(uuidString: path.last ?? "") != nil
         }
+        #if os(macOS)
+        if path.count == 1 && WebsiteSchema.subpage(area) { return true }
+        #endif
         return creatorSections.contains(area)
     }
 

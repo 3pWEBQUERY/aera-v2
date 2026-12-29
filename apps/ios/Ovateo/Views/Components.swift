@@ -146,7 +146,11 @@ struct Retry: View {
     let action: () async -> Void
     var body: some View {
         VStack(spacing: 12) {
+            #if os(macOS)
+            MacMessage(error).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            #else
             Text(error).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            #endif
             Button("Erneut versuchen") { Task { await action() } }.buttonStyle(.bordered)
         }.padding().frame(maxWidth: .infinity)
     }
@@ -195,7 +199,16 @@ extension View {
             if debounce { try await Task.sleep(for: .milliseconds(260)) }
             var address = path
             if more, let cursor {
+                #if os(macOS)
+                // A linked page may already supply the first cursor.
+                var components = URLComponents(string: path)
+                var filters = components?.queryItems?.filter { $0.name != "cursor" } ?? []
+                filters.append(URLQueryItem(name: "cursor", value: cursor))
+                components?.queryItems = filters
+                address = components?.string?.replacingOccurrences(of: "+", with: "%2B") ?? path
+                #else
                 address += (path.contains("?") ? "&" : "?") + String(Routes.query("", [("cursor", cursor)]).dropFirst())
+                #endif
             }
             let page: Page<Item> = try await api.get(address)
             guard version == generation else { return }
@@ -227,12 +240,23 @@ struct PageEnd<Item: Decodable & Identifiable>: View {
 }
 
 struct BookmarkButton: View {
+    @Environment(Session.self) private var session
     let id: String
     @Environment(Community.self) private var community
     var body: some View {
         let saved = community.saved.contains { $0.id == id }
         Button {
-            Task { await community.toggleBookmark(id) }
+            #if os(macOS)
+            guard session.member != nil else { session.signInPage = .email; return }
+            #endif
+            Task {
+                await community.toggleBookmark(id)
+                #if os(macOS)
+                if !saved, let item = community.saved.first(where: { $0.id == id }) {
+                    await session.shelf.cacheReadingList([item], api: session.api)
+                }
+                #endif
+            }
         } label: {
             Image(systemName: saved ? "bookmark.fill" : "bookmark")
                 .frame(width: 40, height: 44).foregroundStyle(saved ? Color.ovateo : Color.secondary)
@@ -252,6 +276,9 @@ struct FollowButton: View {
         if session.member?.creatorId != creator.id {
             let follows = community.following(creator)
             Button {
+                #if os(macOS)
+                guard session.member != nil else { session.signInPage = .email; return }
+                #endif
                 if follows { confirm = true }
                 else { Task { await community.follow(creator, active: true) } }
             } label: {

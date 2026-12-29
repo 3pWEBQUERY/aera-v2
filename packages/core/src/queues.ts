@@ -55,12 +55,14 @@ export type Locale = z.infer<typeof localeSchema>;
 /** Der Worker erzeugt den Link selbst. So steht das Token nie in Redis. */
 export const signInEmailJob = z.object({
   email: z.email(),
+  receipt: z.uuidv4().optional(),
   redirect_path: z.string().nullable(),
   locale: z.enum(PAGE_LOCALES),
   /** Seite, auf der sich die Person registriert. Ihr folgt sie, sobald sie den Link einlöst. */
   follow: z.object({ creator_id: z.uuid(), email_opt_in: z.boolean() }).optional(),
 });
 export type SignInEmailJob = z.infer<typeof signInEmailJob>;
+export const loginDeliveryKey = (receipt: string) => 'login-delivery:' + receipt;
 
 /** Verweist auf eine Zeile: Einwilligung, Medium oder eingegangenes Ereignis. */
 export const rowJob = z.object({ id: z.uuid() });

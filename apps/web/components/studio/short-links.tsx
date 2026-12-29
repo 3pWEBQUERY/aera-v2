@@ -4,8 +4,9 @@ import { useId, useState } from 'react';
 import { api } from '@/lib/api';
 import { hostOf } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
-import type { Page, PostDraft, TrackingLink } from '@/lib/types';
+import type { Page, TrackingLink } from '@/lib/types';
 import { useArea } from '../area/area';
+import { TargetSelect } from '../area/catalog';
 import { Confirm, FormSheet } from '../area/sheet';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -15,18 +16,11 @@ import { Shell } from './shell';
 
 const UTM = ['utm_source', 'utm_medium', 'utm_campaign'] as const;
 
-function NewLink({
-  posts,
-  onDone,
-  onClose,
-}: {
-  posts: PostDraft[];
-  onDone: (link: TrackingLink) => void;
-  onClose: () => void;
-}) {
+function NewLink({ onDone, onClose }: { onDone: (link: TrackingLink) => void; onClose: () => void }) {
   const { studio } = useMessages();
   const t = studio.shortLinks;
   const id = useId();
+  const [target, setTarget] = useState<{ path: string; title?: string }>({ path: '/' });
   const [missing, setMissing] = useState(false);
   const { run, pending, error } = useAction();
   return (
@@ -41,13 +35,14 @@ function NewLink({
         setMissing(!text('label'));
         if (!text('label')) return document.getElementById(`${id}-label`)?.focus();
         void run('add', async () =>
-          onDone(
-            await api<TrackingLink>('POST', '/tracking-links', {
+          onDone({
+            ...(await api<TrackingLink>('POST', '/tracking-links', {
               label: text('label'),
               target_path: text('target_path'),
               ...Object.fromEntries(UTM.map((key) => [key, text(key)])),
-            }),
-          ),
+            })),
+            target_title: target.title,
+          }),
         );
       }}
     >
@@ -70,20 +65,13 @@ function NewLink({
         </p>
       </div>
       <div className="field">
-        <label htmlFor={`${id}-target`}>{t.target}</label>
-        <select id={`${id}-target`} name="target_path">
-          <option value="/">{t.home}</option>
-          <option value="/links">{studio.links}</option>
-          {posts.length > 0 && (
-            <optgroup label={studio.posts}>
-              {posts.map((post) => (
-                <option key={post.id} value={`/beitrag/${post.slug}`}>
-                  {post.title}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
+        <TargetSelect
+          scope="post"
+          id={`${id}-target`}
+          label={t.target}
+          value={target.path}
+          onChange={(path, item) => setTarget({ path, title: item?.title })}
+        />
       </div>
       <details className="utm">
         <summary>{t.utm}</summary>
@@ -107,7 +95,7 @@ function NewLink({
 }
 
 /** Kurzlinks mit Klicks, Käufen und Umsatz (W-3). */
-export function ShortLinks({ first, posts }: { first: Page<TrackingLink>; posts: PostDraft[] }) {
+export function ShortLinks({ first }: { first: Page<TrackingLink> }) {
   const { area, studio } = useMessages();
   const t = studio.shortLinks;
   const { say } = useArea();
@@ -122,12 +110,8 @@ export function ShortLinks({ first, posts }: { first: Page<TrackingLink>; posts:
       () => say(area.copied),
       () => say(area.copyFailed(url)),
     );
-  const place = (path: string) =>
-    path === '/'
-      ? t.home
-      : path === '/links'
-        ? studio.links
-        : (posts.find((post) => path === `/beitrag/${post.slug}`)?.title ?? path);
+  const place = ({ target_path: path, target_title }: TrackingLink) =>
+    path === '/' ? t.home : path === '/links' ? studio.links : target_title || path;
   const add = (
     <button type="button" className="btn primary" onClick={() => setAdding(true)}>
       <Icon name="plus" size={18} />
@@ -147,7 +131,7 @@ export function ShortLinks({ first, posts }: { first: Page<TrackingLink>; posts:
                 <span className="post-info">
                   <strong>{link.label}</strong>
                   <small>
-                    {hostOf(link.url)} · {t.leadsTo(place(link.target_path))}
+                    {hostOf(link.url)} · {t.leadsTo(place(link))}
                   </small>
                 </span>
                 <span className="short-result">
@@ -204,7 +188,6 @@ export function ShortLinks({ first, posts }: { first: Page<TrackingLink>; posts:
       {links.length > 0 && <p className="sub">{t.privacy}</p>}
       {adding && (
         <NewLink
-          posts={posts}
           onClose={() => setAdding(false)}
           onDone={(link) => {
             setAdding(false);

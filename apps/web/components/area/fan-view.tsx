@@ -1,7 +1,9 @@
 'use client';
+import { useEffect } from 'react';
 import { useMessages } from '../i18n';
 import { useArea } from './area';
 import { Head } from './head';
+import { sawOffer } from './sale-progress';
 
 /** Rahmen der Ansicht als Fan: Rolle und Breite wählen, Schaltflächen bleiben ohne Wirkung (MB-3). */
 export function FanView({
@@ -18,6 +20,15 @@ export function FanView({
 }) {
   const t = useMessages().area;
   const { data, open, say } = useArea();
+  useEffect(() => {
+    if (
+      data.creator.status === 'published' &&
+      data.state.paid_offers_visible &&
+      !data.user.team &&
+      new URLSearchParams(window.location.search).get('verkauf') === '1'
+    )
+      sawOffer(data.creator);
+  }, [data.creator, data.state.paid_offers_visible, data.user.team]);
   const roles = [
     ['visitor', t.fan.visitor],
     ['follower', t.fan.follower],

@@ -1,0 +1,96 @@
+Seite und Design	Als Fan ansehen	/seite/ansicht	owner
+Seite und Design	Beitragsansicht	/studio/beitragsansicht	owner
+Seite und Design	Kaufbuttons	/studio/knoepfe	owner
+Seite und Design	Suche und Teilen	/studio/suche	owner
+Seite und Design	Profil und Vorgaben	/creators/me	owner
+Seite und Design	Funktionen	/creators/me/features	owner
+Seite und Design	Erscheinungsbild	/creators/me/theme	owner
+Seite und Design	Startseite	/pages/home	owner
+Seite und Design	Link-Seite	/pages/links	owner
+Seite und Design	Weitere Link-Seiten	/link-pages	owner
+Seite und Design	Kontaktformulare	/link-page/requests	owner
+Seite und Design	Termine der Link-Seite	/link-page/bookings	owner
+Seite und Design	Übersetzung	/creators/me/translation	owner
+Seite und Design	Domains	/domains	owner
+Seite und Design	Avatar-Pakete	/creators/me/avatar-packs	owner
+Inhalte und Community	Beiträge und Medien	/posts	editorial
+Inhalte und Community	Wasserzeichen prüfen	/creators/me/download-marks	owner
+Inhalte und Community	Moderationszentrale	/studio/forum/meldungen	moderation
+Inhalte und Community	Sammlungen	/collections	editorial
+Inhalte und Community	Schlagwörter	/tags	editorial
+Inhalte und Community	Gastbeiträge	/guest-posts	owner
+Inhalte und Community	Highlights	/creators/me/highlights	editorial
+Inhalte und Community	Videospeicher	/creators/me/video-usage	editorial
+Inhalte und Community	Vereinsheft	/fm/studio	editorial
+Inhalte und Community	Folgen	/episodes/studio	owner
+Inhalte und Community	Sponsoring	/ecosystem/studio	owner
+Inhalte und Community	Kommentare	/comments	moderation
+Inhalte und Community	Foren	/forums	moderation
+Inhalte und Community	Chats	/forums?kind=chat	moderation
+Mitgliedschaften und Shop	Stufen	/tiers	owner
+Mitgliedschaften und Shop	Zeitpässe	/passes	owner
+Mitgliedschaften und Shop	Preisvorlagen	/pricing-templates	editorial
+Mitgliedschaften und Shop	Produkte	/products	owner
+Mitgliedschaften und Shop	Kurse	/courses	owner
+Mitgliedschaften und Shop	Pakete	/bundles	owner
+Mitgliedschaften und Shop	Versand und Rückgabe	/shop/settings	owner
+Mitgliedschaften und Shop	Bestellungen	/shop/orders	owner
+Mitgliedschaften und Shop	Wunschliste	/wishlist	owner
+Mitgliedschaften und Shop	Rabattcodes	/promo-codes	owner
+Mitgliedschaften und Shop	Finanzierungsziele	/funding-goals	owner
+Mitgliedschaften und Shop	Kampagnen	/campaigns	owner
+Mitglieder und Nachrichten	Mitglieder	/members	owner
+Mitglieder und Nachrichten	Segmente	/segments	owner
+Mitglieder und Nachrichten	Mitglieder importieren	/imports	owner
+Mitglieder und Nachrichten	Rundnachrichten	/broadcasts	inbox
+Mitglieder und Nachrichten	Creator-Postfach	/studio/postfach	inbox
+Mitglieder und Nachrichten	Postfach einstellen	/inbox/settings	inbox
+Mitglieder und Nachrichten	Textvorlagen	/inbox/templates	inbox
+Mitglieder und Nachrichten	Automationen	/automations	owner
+Mitglieder und Nachrichten	Willkommensfolge	/retention/welcome	owner
+Mitglieder und Nachrichten	Treueprämien	/retention/loyalty	owner
+Mitglieder und Nachrichten	Rückgewinnung	/retention/win-back	owner
+Mitglieder und Nachrichten	Jahresangebote	/retention/offers	owner
+Mitglieder und Nachrichten	Empfehlungen	/recommendations	owner
+Mitglieder und Nachrichten	Freunde werben	/fan-referral-program	owner
+Mitglieder und Nachrichten	Partnerprogramm	/referrals	owner
+Anfragen und Termine	Anfrageangebote	/request-types	owner
+Anfragen und Termine	Anfragen	/requests?as=creator	inbox
+Anfragen und Termine	Terminarten	/booking-types	owner
+Anfragen und Termine	Verfügbarkeit	/booking-settings	owner
+Anfragen und Termine	Einzeltermine	/bookings?as=creator	owner
+Anfragen und Termine	Gruppentermine	/group-sessions?as=creator	owner
+Streaming und Integrationen	Einblendungen	/overlay-widgets	owner
+Streaming und Integrationen	Alerts	/alert-widgets	owner
+Streaming und Integrationen	Ereignisse	/alert-events	owner
+Streaming und Integrationen	Stream-Nachrichten	/stream-messages	owner
+Streaming und Integrationen	Verknüpfte Kanäle	/integrations	owner
+Streaming und Integrationen	Discord	/discord	owner
+Auswertung	Aktivität	/studio/activity	any
+Auswertung	Umsatz und Wachstum	/analytics	finance
+Auswertung	Kohorten	/analytics/cohorts	finance
+Auswertung	Forum-Statistik	/analytics/forums	moderation
+Auswertung	Link-Statistik	/link-page/stats	owner
+Auswertung	Tracking-Links	/tracking-links	owner
+Finanzen und Verwaltung	Guthaben	/balance	finance
+Finanzen und Verwaltung	Zahlungen	/payments	finance
+Finanzen und Verwaltung	Auszahlungen	/payouts	finance
+Finanzen und Verwaltung	Auszahlungskonto	/payout-account	finance
+Finanzen und Verwaltung	Abrechnungen	/statements	finance
+Finanzen und Verwaltung	Umsatzteilung	/splits	owner
+Finanzen und Verwaltung	Geteilte Einnahmen	/me/split-income	owner
+Finanzen und Verwaltung	Exporte	/exports	finance
+Finanzen und Verwaltung	Tarif und Rechnungen	/creators/me/plan	owner
+Finanzen und Verwaltung	Team	/team	owner
+Moderation	Meldungen	/admin/reports	owner
+Moderation	Uploads	/admin/scans	owner
+Moderation	Massnahmen	/admin/moderation-actions	owner
+Moderation	Creator	/admin/creators	owner
+Administration	Kennzahlen	/admin/metrics	owner
+Administration	Serverstatus	/admin/server	owner
+Administration	Funktionsschalter	/admin/feature-flags	owner
+Administration	Gebührenregeln	/admin/fee-rules	owner
+Administration	Konten	/admin/users	owner
+Administration	Zahlungen	/admin/payments	owner
+Administration	Systemmeldungen	/admin/system-messages	owner
+Administration	Protokoll	/admin/audit-log	owner

@@ -15,23 +15,15 @@ struct ProposalView: View {
             if let detail = loader.value {
                 if let proposal = detail.proposals.first(where: { $0.id == thread }) {
                     summary(detail, proposal)
-                    if let order = proposal.order {
-                        Section("Auftrag") {
-                            NavigationLink {
-                                RequestDetail(id: order.id)
-                            } label: {
-                                MemberRow(title: proposal.status, subtitle: order.due.map { "Fällig am " + Record($0).date } ?? "", icon: "shippingbox")
-                            }
-                        }
-                    }
+                    if !proposal.orders.isEmpty { orders(detail.row, proposal) }
                     if let placement = proposal.placement {
                         EpisodeCredit(detail: detail, proposal: proposal, placement: placement, perform: perform)
                             .id(proposal.revision)
                     }
                     if detail.row.writable && proposal.active {
                         decisions(detail, proposal)
-                        if detail.owner && proposal.state == "selected" { booking(detail.row, proposal) }
                     }
+                    if detail.owner && proposal.canBook(detail.row) { booking(detail.row, proposal) }
                     if proposal.discussion || !proposal.notes.isEmpty { conversation(detail, proposal) }
                 } else {
                     ContentUnavailableView("Bewerbung nicht verfügbar", systemImage: "lock")
@@ -46,6 +38,25 @@ struct ProposalView: View {
         .refreshable { await load() }
     }
 
+    private func orders(_ row: BrandCampaign, _ proposal: BrandProposal) -> some View {
+        Section("Auftrag") {
+            ForEach(proposal.orders) { order in
+                NavigationLink {
+                    RequestDetail(id: order.id)
+                } label: {
+                    MemberRow(title: order.status,
+                              subtitle: order.active ? order.due.map { "Fällig am " + Record($0).date } ?? "" : "",
+                              detail: row.listing.duration > 1 ? "\(order.period ?? 1) / \(row.listing.duration)" : "",
+                              icon: "shippingbox")
+                }
+            }
+            if row.writable, let start = proposal.nextPeriod, proposal.nextMonth <= row.listing.duration {
+                LabeledContent("Nächste Einzelbuchung ab",
+                               value: "\(Record(start).date) · \(proposal.nextMonth) / \(row.listing.duration)")
+            }
+        }
+    }
+
     @ViewBuilder private func summary(_ detail: MarketDetail, _ p: BrandProposal) -> some View {
         let row = detail.row
         Section(row.listing.title) {
@@ -56,6 +67,9 @@ struct ProposalView: View {
                 }
             }
             MemberRow(title: p.packageTitle, subtitle: Market.delivery(p.days), detail: p.price(row))
+            if row.listing.exclusive == true {
+                Label("Exklusiv für diese Branche auf Ovateo ab Auswahl.", systemImage: "lock.shield")
+            }
             Text(p.pitch).textSelection(.enabled)
             if p.unread {
                 ActionButton("Als gelesen markieren", system: "checkmark.circle") {
@@ -79,7 +93,7 @@ struct ProposalView: View {
                 }
                 if p.pending {
                     LabeledContent("Verfügbar", value: row.remaining)
-                    if p.amount > row.available { Text("Das Paket übersteigt das verfügbare Budget.").font(.footnote) }
+                    if p.amount * row.listing.duration > row.available { Text("Das Paket übersteigt das verfügbare Budget.").font(.footnote) }
                     ActionButton("Auswählen · " + p.price(row), system: "checkmark.circle",
                                  confirm: "\(p.price(row)) für \(p.name) reservieren? Die Buchung erfolgt separat.") {
                         try await perform(.decide(.select, id, p))
@@ -106,7 +120,7 @@ struct ProposalView: View {
                     NavigationLink {
                         PackageBookingView(booking: MarketBooking(row: row, proposal: p))
                     } label: {
-                        Label("Buchung prüfen · " + p.price(row), systemImage: "bag")
+                        Label("Buchung prüfen · " + Market.money(p.amount, row.listing.currency), systemImage: "bag")
                     }
                 }
                 Text("Schon bezahlt? Ziehe zum Aktualisieren nach unten. Hier erscheinen passende bezahlte Aufträge ab dem Zeitpunkt der Auswahl.")
@@ -169,6 +183,16 @@ struct MarketBooking {
     let amount, days: Int
     var campaign: String?
     var thread: String?
+    var period: Int?
+
+    func matchesPeriod(_ detail: MarketDetail) -> Bool {
+        guard let campaign, let thread, let period, detail.owner, detail.row.id == campaign,
+              detail.row.listing.currency == currency,
+              let p = detail.proposals.first(where: { $0.id == thread }) else { return false }
+        return p.canBook(detail.row) && p.nextMonth == period && p.current && p.candidates.isEmpty
+            && p.packageId == package && p.amount == amount && p.days == days
+            && p.packageTitle == title && p.handle == handle
+    }
 
     func match(_ info: Record) throws -> (creator: String, item: Record, price: Record) {
         let creator = info["creator"]
@@ -190,10 +214,7 @@ struct MarketBooking {
         guard try match(page).creator == creator else { throw APIError.service(409, "offer_changed") }
         if let campaign, let thread {
             let detail: MarketDetail = try await api.get(Market.detail(campaign, thread: thread))
-            guard detail.owner, detail.row.writable, detail.row.listing.currency == currency,
-                  let p = detail.proposals.first(where: { $0.id == thread }),
-                  p.state == "selected", p.current, p.candidates.isEmpty, p.packageId == package,
-                  p.amount == amount, p.days == days, p.packageTitle == title, p.handle == handle else {
+            guard matchesPeriod(detail) else {
                 throw APIError.service(409, "revision_changed")
             }
         }
@@ -204,7 +225,7 @@ extension MarketBooking {
     init(row: BrandCampaign, proposal: BrandProposal) {
         self.init(handle: proposal.handle, package: proposal.packageId, title: proposal.packageTitle,
                   currency: row.listing.currency, amount: proposal.amount, days: proposal.days,
-                  campaign: row.id, thread: proposal.id)
+                  campaign: row.id, thread: proposal.id, period: proposal.nextMonth)
     }
 }
 
@@ -233,6 +254,7 @@ struct PackageBookingView: View {
 }
 
 private struct EpisodeCredit: View {
+    @Environment(\.locale) private var locale
     let detail: MarketDetail
     let proposal: BrandProposal
     let placement: EpisodePlacement
@@ -254,6 +276,16 @@ private struct EpisodeCredit: View {
                     if let approved = ep.approved {
                         LabeledContent("Freigabe", value: Record(approved).date)
                     }
+                    if let impressions = totals.impressions {
+                        LabeledContent("Einblendungen", value: impressions.formatted())
+                        if let clicks = totals.clicks { LabeledContent("Klicks", value: clicks.formatted()) }
+                        if let active = totals.active { LabeledContent("Aktive Konten", value: active.formatted()) }
+                        if let cost = totals.costPerClick(amount: proposal.amount) {
+                            LabeledContent("Erster Paketpreis pro Klick", value: Market.money(cost, detail.row.listing.currency))
+                        }
+                        Text("Einblendungen und Klicks zählen ab Freigabe, auch bei wiederholten Besuchen. Wer abstimmt oder die Anleitung speichert, zählt einmal pro Folge.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     if let votes = totals.votes { LabeledContent("Stimmen", value: votes.formatted()) }
                     if let saved = totals.saved { LabeledContent("Gespeichert", value: saved.formatted()) }
                     if let count = totals.completed {
@@ -267,7 +299,7 @@ private struct EpisodeCredit: View {
                     Text("Gesamtwerte der Folge, auch vor der Freigabe. Speicherungen und Abschlüsse gelten für die aktuelle Anleitung.")
                         .font(.footnote).foregroundStyle(.secondary)
                     FileButton(path: Routes.query("/me/partnerships/report.pdf",
-                        [("proposal", proposal.id), ("episode", ep.id), ("lang", "de")]), title: "Ovateo-Folgenbericht.pdf")
+                        [("proposal", proposal.id), ("episode", ep.id), ("lang", locale.language.languageCode?.identifier == "de" ? "de" : "en")]), title: "Ovateo-Folgenbericht.pdf")
                 } else {
                     Text(disclosure).font(.subheadline)
                     if detail.owner {
@@ -282,12 +314,22 @@ private struct EpisodeCredit: View {
             } else if detail.owner {
                 Text("Du kannst die Nennung prüfen, sobald der Creator eine Folge vorschlägt.")
             } else if placement.options.isEmpty {
+                #if os(macOS)
+                Text("Veröffentliche eine Folge ohne bestehende Partnerschaft.")
+                EpisodeStudioLink()
+                #else
                 Text("Veröffentliche im Web-Studio eine Folge ohne bestehende Partnerschaft.")
+                #endif
             } else {
                 Picker("Veröffentlichte Folge", selection: $selected) {
                     Text("Bitte wählen").tag("")
                     ForEach(placement.options) { ep in Text(ep.title).tag(ep.id) }
-                }.pickerStyle(.navigationLink)
+                }
+                #if os(iOS)
+                .pickerStyle(.navigationLink)
+                #else
+                .pickerStyle(.menu)
+                #endif
                 if let ep = placement.options.first(where: { $0.id == selected }) {
                     episodeLink(ep)
                     Text(disclosure).font(.subheadline)

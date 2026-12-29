@@ -1,5 +1,8 @@
 import SwiftUI
 
+#if os(macOS)
+typealias NotificationSettings = MacNotificationSettings
+#else
 struct NotificationSettings: View {
     @Environment(Session.self) private var session
     @Environment(Community.self) private var community
@@ -112,3 +115,4 @@ struct NotificationSettings: View {
         }
     }
 }
+#endif

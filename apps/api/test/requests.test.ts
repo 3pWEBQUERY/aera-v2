@@ -428,8 +428,8 @@ const listing = (title: string) => ({
   field: 'video',
   deadline: new Date(Date.now() + 86400000 * 7).toISOString().slice(0, 10),
 });
-async function launch(f: Client, title: string) {
-  const draft = await manage(f, { action: 'save', prior: null, data: listing(title) });
+async function launch(f: Client, title: string, extra: object = {}) {
+  const draft = await manage(f, { action: 'save', prior: null, data: { ...listing(title), ...extra } });
   expect(draft.statusCode, draft.body).toBe(200);
   const campaign = draft.json().id;
   expect((await board(f, '?id=' + campaign)).statusCode).toBe(404);
@@ -498,6 +498,57 @@ it('trennt Bewerbungen und Rückfragen, sperrt Fristen und reserviert bei zwei g
   expect((await manage(f, { campaign, action: 'archive', revision: 2 })).statusCode).toBe(200);
   expect((await desk(a, campaign)).json().proposals[0].state).toBe('declined');
 });
+it('reserviert ganze Laufzeiten, verhindert Überschneidungen und verknüpft jeden Monat separat', async () => {
+  const f = await fan(),
+    other = await fan(),
+    c = await creator();
+  const campaign = await launch(f, 'Saison', { months: 2, exclusive: true, budget: 9000 });
+  const input = await candidate(c, campaign);
+  expect((await manage(c, input)).json().code).toBe('terms_required');
+  expect((await manage(c, { ...input, accept_terms: true })).statusCode).toBe(200);
+  const proposal = (await desk(c, campaign)).json().proposals[0].id;
+  const pair = { campaign, proposal };
+  expect((await manage(f, { ...pair, action: 'select', revision: 1 })).statusCode).toBe(200);
+  expect((await board(f, '?id=' + campaign)).json().items[0].available).toBe(1000);
+  expect((await board(f, '?q=Saison&minimum=1100&currency=CHF')).json().items).toEqual([]);
+  const second = await launch(other, 'Neue Saison');
+  expect((await manage(c, { ...input, campaign: second })).statusCode).toBe(200);
+  const overlapping = (await desk(c, second)).json().proposals[0].id;
+  const select = () =>
+    manage(other, { action: 'select', campaign: second, proposal: overlapping, revision: 1 });
+  expect((await select()).json().code).toBe('category_reserved');
+  const book = async () => {
+    const order_id = (await buy(f, c, input.package_id)).json().order_id;
+    await pay(order_id);
+    return (await h.db.requests.findUniqueOrThrow({ where: { order_id } })).id;
+  };
+  const first = await book();
+  const link = (request: string, revision: number) =>
+    manage(f, { ...pair, action: 'link', request, revision });
+  expect((await link(first, 2)).statusCode).toBe(200);
+  expect((await link(first, 3)).statusCode).toBe(409);
+  expect((await desk(f, campaign, proposal)).json().proposals[0].bookable).toBe(false);
+  const offset = async (days: number) =>
+    h.db.brand_proposals.update({
+      where: { id: proposal },
+      data: { selected_at: new Date(Date.now() - days * 86400000) },
+    });
+  await offset(33);
+  expect((await link(first, 3)).statusCode).toBe(404);
+  const followup = await book();
+  expect((await link(followup, 3)).statusCode).toBe(200);
+  const view = (await desk(f, campaign, proposal)).json();
+  expect(view.paid).toBe(8000);
+  expect(view.proposals[0]).toMatchObject({
+    next_period: null,
+    bookable: false,
+    followups: [{ id: followup, period: 2 }],
+  });
+  expect((await link(followup, 4)).statusCode).toBe(409);
+  await offset(64);
+  expect((await select()).statusCode).toBe(200);
+});
+
 it('ordnet nur eine passende bezahlte Anfrage zu und folgt dem tatsächlichen Auftrag', async () => {
   const f = await fan(),
     c = await creator(),
@@ -577,8 +628,8 @@ it('gibt nur eigene angenommene Aufträge beidseitig frei, trennt Fan-Daten und 
     c = await creator(),
     other = await creator(),
     viewer = await fan();
-  const campaign = await launch(owner, 'Werkstattwochen');
-  const input = await candidate(c, campaign);
+  const campaign = await launch(owner, 'Werkstattwochen', { destination: 'https://lago.example/sommer' });
+  const input = { ...(await candidate(c, campaign)), accept_terms: true };
   expect((await manage(c, input)).statusCode).toBe(200);
   const proposal = (await desk(c, campaign)).json().proposals[0].id;
   const target = { campaign, proposal };
@@ -639,6 +690,22 @@ it('gibt nur eigene angenommene Aufträge beidseitig frei, trennt Fan-Daten und 
   const attempts = await Promise.all([manage(owner, approve), manage(owner, approve)]);
   expect(attempts.map((r) => r.statusCode).sort()).toEqual([200, 409]);
   expect((await read()).sponsor).toBe('Lago');
+  const { since, destination } = (await read()).credit;
+  expect(destination).toBe('https://lago.example/sommer');
+  const event = (event: string, stamp = since) =>
+    viewer.request('POST', '/v1/episodes/credit', { episode, since: stamp, event });
+  expect((await event('view', '2026-01-01T00:00:00.000Z')).statusCode).toBe(404);
+  expect((await c.request('POST', '/v1/episodes/credit', { episode, since, event: 'view' })).statusCode).toBe(
+    204,
+  );
+  expect(
+    (await viewer.request('POST', '/v1/episodes/credit', { episode, since, event: 'view' }, { dnt: '1' }))
+      .statusCode,
+  ).toBe(204);
+  expect((await event('view')).statusCode).toBe(204);
+  expect((await event('click')).statusCode).toBe(204);
+  expect((await desk(owner, campaign)).json().results).toEqual({ episodes: 1, impressions: 1, clicks: 1 });
+  expect((await desk(viewer, campaign)).json()).not.toHaveProperty('results');
   expect(
     (await viewer.request('POST', '/v1/episodes/vote', { id: episode, choice: 1, version: 1 })).statusCode,
   ).toBe(200);
@@ -656,6 +723,9 @@ it('gibt nur eigene angenommene Aufträge beidseitig frei, trennt Fan-Daten und 
     ).statusCode,
   ).toBe(200);
   expect((await detail(owner)).placement.linked.totals).toEqual({
+    impressions: 1,
+    clicks: 1,
+    active: 1,
     completed: 1,
     saved: 1,
     goal: null,
@@ -672,6 +742,7 @@ it('gibt nur eigene angenommene Aufträge beidseitig frei, trennt Fan-Daten und 
   expect((await report(viewer)).statusCode).toBe(404);
   expect((await manage(other, remove)).statusCode).toBe(404);
   expect((await manage(owner, remove)).statusCode).toBe(200);
+  expect((await event('click')).statusCode).toBe(404);
   expect((await report(owner)).statusCode).toBe(404);
   expect((await read()).sponsor).toBeUndefined();
   expect((await manage(c, { ...suggest, revision: 6 })).statusCode).toBe(200);
@@ -720,4 +791,201 @@ it('gibt nur eigene angenommene Aufträge beidseitig frei, trennt Fan-Daten und 
   expect((await report(owner)).statusCode).toBe(404);
   expect((await manage(c, { ...remove, revision: 11 })).statusCode).toBe(200);
   expect((await detail(c)).order.state).toBe('accepted');
+});
+
+it('synchronisiert private Sponsorpläne, sperrt parallele Überschreibungen und hält gelöschte Daten gelöscht', async () => {
+  const brand = await fan(),
+    outsider = await fan();
+  const path = '/v1/me/partnerships/plan';
+  const get = async (who: Client) => (await who.request('GET', path)).json();
+  const plan = {
+    currency: 'EUR',
+    parts: 2,
+    limits: { EUR: 25000, CHF: 1000 },
+    packages: [{ id: randomUUID(), currency: 'EUR' }],
+  };
+  expect(await get(brand)).toEqual({ plan: null, revision: 0 });
+  const save = (revision: number, data: object | null) =>
+    brand.request('POST', path, { revision, plan: data });
+  expect((await save(0, { ...plan, limits: { EUR: -1 } })).statusCode).toBe(422);
+  expect((await save(0, { ...plan, packages: [...plan.packages, ...plan.packages] })).statusCode).toBe(422);
+  const both = await Promise.all([save(0, plan), save(0, plan)]);
+  expect(both.map((x) => x.statusCode).sort()).toEqual([200, 409]);
+  expect(await get(brand)).toEqual({ plan, revision: 1 });
+  expect(await get(outsider)).toEqual({ plan: null, revision: 0 });
+  expect((await save(1, null)).json()).toEqual({ plan: null, revision: 2 });
+  expect((await save(1, plan)).statusCode).toBe(409);
+  expect(await get(brand)).toEqual({ plan: null, revision: 2 });
+});
+
+it('teilt nur mit beiden Partnern einen Kalender und bucht bezahlte Kampagnenaufträge genau einmal je Monat', async () => {
+  const brand = await fan(),
+    c = await creator(),
+    other = await fan();
+  const campaign = await launch(brand, 'Tour im Herbst', { months: 2, budget: 9000 });
+  const input = await candidate(c, campaign);
+  await manage(c, { ...input, accept_terms: true });
+  const proposal = (await desk(c, campaign)).json().proposals[0].id;
+  const detail = async (who: Client) => (await desk(who, campaign, proposal)).json().proposals[0];
+  const task = (who: Client, body: object) =>
+    who.request('POST', '/v1/me/partnerships/milestones', { proposal, ...body });
+  const add = { action: 'add', title: 'Interne Freigabe', day: '2028-02-29' };
+  expect((await task(c, add)).statusCode).toBe(404);
+  expect((await manage(brand, { action: 'select', campaign, proposal, revision: 1 })).statusCode).toBe(200);
+  expect((await task(other, add)).statusCode).toBe(404);
+  expect((await task(c, add)).statusCode).toBe(200);
+  const entry = (await detail(brand)).milestones[0];
+  expect(entry).toMatchObject({ creator_side: true, title: add.title, day: add.day, done: false });
+  expect((await desk(other, campaign, proposal)).body).not.toContain(add.title);
+  const change = { action: 'set', revision: 1, id: entry.id, done: true };
+  expect((await task(brand, change)).statusCode).toBe(200);
+  expect((await task(c, change)).statusCode).toBe(409);
+  expect((await detail(c)).milestones[0].done).toBe(true);
+  const remove = { action: 'remove', revision: 2, id: entry.id };
+  expect((await task(brand, remove)).statusCode).toBe(409);
+  expect((await task(c, remove)).statusCode).toBe(200);
+  const checkout = (buyer: Client, period: number) =>
+    buyer.request(
+      'POST',
+      '/v1/checkout',
+      {
+        creator_id: c.id,
+        currency: 'CHF',
+        age_confirmed: true,
+        withdrawal_waiver: true,
+        item: {
+          kind: 'request',
+          id: input.package_id,
+          answers: { wer: 'Lago' },
+          partnership: { proposal, period },
+        },
+      },
+      { 'idempotency-key': randomUUID() },
+    );
+  expect((await checkout(other, 1)).statusCode).toBe(409);
+  expect((await checkout(brand, 2)).statusCode).toBe(409);
+  const first = await checkout(brand, 1);
+  expect(first.statusCode, first.body).toBe(201);
+  expect((await detail(c)).state).toBe('selected');
+  const order = first.json().order_id;
+  await pay(order);
+  expect(await h.db.$transaction((tx) => completeOrder(tx, order, new Date()))).toBeNull();
+  const view = await detail(c);
+  expect(view.state).toBe('ordered');
+  expect(view.invoices).toMatchObject([
+    { period: 1, paid: 4000, status: 'paid' },
+    { period: 2, paid: 0, status: 'unpaid' },
+  ]);
+  expect((await checkout(brand, 1)).statusCode).toBe(409);
+  expect((await checkout(brand, 2)).statusCode).toBe(409);
+  await h.db.brand_proposals.update({
+    where: { id: proposal },
+    data: { selected_at: new Date(Date.now() - 33 * 86400000) },
+  });
+  const second = await checkout(brand, 2);
+  expect(second.statusCode, second.body).toBe(201);
+  await pay(second.json().order_id);
+  const complete = await detail(brand);
+  expect(complete.followups).toHaveLength(1);
+  expect(complete.invoices[1]).toMatchObject({ period: 2, paid: 4000, status: 'paid' });
+  expect((await checkout(brand, 2)).statusCode).toBe(409);
+  const request = complete.followups[0].id;
+  await c.request('POST', '/v1/requests/' + request + '/decline', { note: 'Termin abgesagt' });
+  const refund = await h.db.refunds.findFirstOrThrow({
+    where: { payments: { order_id: second.json().order_id } },
+  });
+  await h.db.$transaction((tx) =>
+    applyRefund(tx, refund.id, { stripeId: 're_' + refund.id, status: 'succeeded' }),
+  );
+  expect((await detail(c)).invoices[1]).toMatchObject({ paid: 0, refunded: 4000, status: 'refund' });
+  expect((await desk(brand, campaign)).json().paid).toBe(4000);
+});
+
+it('weist nur freigegebene, bezahlte Verkäufe der beworbenen Angebote ab Freigabe aus', async () => {
+  const brand = await fan(),
+    c = await creator(),
+    buyer = await fan();
+  const campaign = await launch(brand, 'Workshop-Serie');
+  const input = await candidate(c, campaign);
+  await manage(c, input);
+  const proposal = (await desk(c, campaign)).json().proposals[0].id;
+  const detail = async (who: Client) => (await desk(who, campaign, proposal)).json().proposals[0];
+  const target = { campaign, proposal };
+  await manage(brand, { ...target, action: 'select', revision: 1 });
+  const order = (await buy(brand, c, input.package_id)).json().order_id;
+  await pay(order);
+  const request = (await h.db.requests.findUniqueOrThrow({ where: { order_id: order } })).id;
+  await manage(brand, { ...target, action: 'link', request, revision: 2 });
+  await c.request('POST', '/v1/requests/' + request + '/accept', {});
+  const product = await h.db.products.create({
+    data: { creator_id: c.id, kind: 'file', slug: 'druck', name: 'Druckvorlage', status: 'published' },
+  });
+  const episode = await h.db.creator_episodes.create({
+    data: {
+      creator_id: c.id,
+      published_at: new Date(),
+      content: { ...blank('art'), title: 'Druckwerkstatt', offers: [product.id] },
+    },
+  });
+  const link = { ...target, episode: episode.id, version: 1 };
+  const suggest = async (revision: number, share_sales: boolean) => {
+    expect((await manage(c, { ...link, action: 'suggestEpisode', share_sales, revision })).statusCode).toBe(
+      200,
+    );
+    expect(
+      (await manage(brand, { ...link, action: 'approveEpisode', revision: revision + 1 })).statusCode,
+    ).toBe(200);
+  };
+  const sale = async (amount: number, currency = 'CHF', medium = product.id) => {
+    const o = await h.db.orders.create({
+      data: {
+        user_id: buyer.user.id,
+        creator_id: c.id,
+        status: 'paid',
+        paid_at: new Date(),
+        currency,
+        total_minor: amount,
+        utm: { utm_campaign: episode.id, utm_source: 'ovateo-live', utm_medium: medium },
+        order_items: { create: { kind: 'product', product_id: product.id, amount_minor: amount } },
+      },
+    });
+    return h.db.payments.create({
+      data: {
+        order_id: o.id,
+        user_id: o.user_id,
+        creator_id: c.id,
+        status: 'succeeded',
+        currency,
+        method: 'card',
+        gross_minor: amount,
+        tax_minor: 0,
+        paid_at: new Date(),
+      },
+    });
+  };
+  await suggest(3, false);
+  await sale(1400);
+  expect(await detail(brand)).not.toHaveProperty('sales');
+  expect((await detail(c)).sales).toEqual([{ currency: 'CHF', amount: 1400, count: 1 }]);
+  await manage(c, { ...target, episode: episode.id, revision: 5, action: 'removeEpisode' });
+  await suggest(6, true);
+  await sale(9999, 'CHF', randomUUID());
+  const payment = await sale(600);
+  await h.db.refunds.create({
+    data: {
+      payment_id: payment.id,
+      creator_id: c.id,
+      reason: 'requested',
+      status: 'succeeded',
+      amount_minor: 100,
+    },
+  });
+  await h.db.payments.update({ where: { id: payment.id }, data: { status: 'partially_refunded' } });
+  await sale(400, 'EUR');
+  expect((await detail(brand)).sales).toEqual([
+    { currency: 'CHF', amount: 500, count: 1 },
+    { currency: 'EUR', amount: 400, count: 1 },
+  ]);
+  expect((await desk(brand, campaign, proposal)).body).not.toContain(buyer.user.id);
+  expect(await detail(buyer)).toBeUndefined();
 });

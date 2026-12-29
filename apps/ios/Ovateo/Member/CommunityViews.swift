@@ -1,12 +1,15 @@
 import SwiftUI
 
+#if os(iOS)
 struct ForumView: View {
     let handle: String
     let path: [String]
+    var focusMessage: String? = nil
     @Environment(Session.self) private var session
     @State private var sections = MemberResource()
     var body: some View {
         let base = "/creators/" + handle.segment + "/forums"
+        let listing = base + (path.first == "chat" ? "?kind=chat" : "")
         let slug = path.dropFirst().first ?? ""
         let thread = path.dropFirst(2).first ?? ""
         if thread == "wiki" {
@@ -15,26 +18,34 @@ struct ForumView: View {
             }
         } else if !thread.isEmpty && thread != "neu" {
             MemberList(base + "/" + slug.segment + "/threads/" + thread.segment) { response, _, reload in
-                TopicSections(topic: response["thread"], changed: reload)
+                TopicSections(topic: response["thread"], base: base, viewer: response["viewer"], forum: response["forum"], changed: reload)
             }
         } else if !slug.isEmpty {
             Group {
-                if let problem = sections.problem { Retry(error: problem) { await sections.fetch(base, session.api) } }
+                if let problem = sections.problem { Retry(error: problem) { await sections.fetch(listing, session.api) } }
                 else if let forum = sections.rows.first(where: { $0["slug"].string == slug }) {
                     if !forum["can_read"].bool { ContentUnavailableView("Mitgliedschaft erforderlich", systemImage: "lock") }
-                    else if forum["kind"].string == "chat" { ChannelChat(forum: forum) }
-                    else { TopicList(forum: forum, base: base) }
+                    else if forum["kind"].string == "chat" {
+                        ChannelChat(forum: forum, handle: handle)
+                    }
+                    else {
+                        TopicList(forum:forum,base:base)
+                    }
                 } else if sections.value == nil { ProgressView() }
                 else { ContentUnavailableView("Bereich nicht verfügbar", systemImage: "bubble.left") }
-            }.task(id: base) { await sections.fetch(base, session.api) }
+            }.task(id: listing) { await sections.fetch(listing, session.api) }
         } else {
-            MemberList(base) { _, forums, _ in
+            MemberList(listing) { data, forums, _ in
                 let visible = forums.filter { path.first != "chat" || $0["kind"].string == "chat" }
                 Records(visible, empty: "Keine Community-Bereiche") { forum in
                     if forum["can_read"].bool {
                         NavigationLink {
-                            if forum["kind"].string == "chat" { ChannelChat(forum: forum) }
-                            else { TopicList(forum: forum, base: base) }
+                            if forum["kind"].string == "chat" {
+                                ChannelChat(forum: forum, handle: handle)
+                            }
+                            else {
+                                TopicList(forum:forum,base:base)
+                            }
                         } label: {
                             MemberRow(title: forum.name, subtitle: forum["description"].string,
                                       detail: forum["unread"].bool ? "Ungelesen" : "",
@@ -56,8 +67,10 @@ private struct TopicList: View {
     @State private var title = ""
     @State private var text = ""
     @State private var query = ""
+    private var route: String { "/forums/" + forum.id.segment + "/threads" }
     var body: some View {
-        MemberList("/forums/" + forum.id.segment + "/threads") { _, topics, reload in
+        MemberList(route) { _, rows, reload in
+            let topics = rows.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
             if let rules = forum["rules"].string.nonempty { DisclosureGroup("Regeln") { Text(rules) } }
             if forum["has_wiki"].bool {
                 NavigationLink("Wiki") {
@@ -77,10 +90,10 @@ private struct TopicList: View {
                     }.disabled(title.isEmpty || text.isEmpty)
                 }
             }
-            Records(topics.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }, empty: "Keine Themen") { topic in
+            Records(topics, empty: "Keine Themen") { topic in
                 NavigationLink {
                     MemberList(base + "/" + forum["slug"].string.segment + "/threads/" + topic["slug"].string.segment) { data, _, update in
-                        TopicSections(topic: data["thread"], changed: update)
+                        TopicSections(topic: data["thread"], base: base, viewer: data["viewer"], forum: data["forum"], changed: update)
                     }.navigationTitle(topic.name)
                 } label: {
                     MemberRow(title: topic.name, subtitle: topic["excerpt"].string,
@@ -93,6 +106,9 @@ private struct TopicList: View {
 
 private struct TopicSections: View {
     let topic: Record
+    let base: String
+    let viewer: Record
+    let forum: Record
     let changed: () async -> Void
     @Environment(Session.self) private var session
     @State private var comments = MemberResource()
@@ -151,6 +167,7 @@ private struct TopicSections: View {
 
 private struct ChannelChat: View {
     let forum: Record
+    let handle: String
     @Environment(Session.self) private var session
     @Environment(\.scenePhase) private var phase
     @State private var feed = MemberResource()
@@ -186,6 +203,8 @@ private struct ChannelChat: View {
     private func reload() async { await feed.fetch(path, session.api) }
 }
 
+#endif
+
 struct FootballView: View {
     let handle: String
     let slug: String
@@ -199,7 +218,21 @@ struct FootballView: View {
 
     var body: some View {
         if handle.isEmpty || slug.isEmpty {
+            #if os(macOS)
+            if source?.path == "/fm" {
+                FootballDiscovery()
+                    .toolbar {
+                        Button("Mein Heft", systemImage: "soccerball") {
+                            if session.member == nil { session.signInPage = .email }
+                            else { session.open("/mein-heft", "Mein Heft") }
+                        }
+                    }
+            } else {
+                FootballLibrary(before: FanLink(source)["before"]).id((session.member?.id ?? "") + (source?.absoluteString ?? ""))
+            }
+            #else
             FootballLibrary().id(session.member?.id)
+            #endif
         } else {
             let requested = link.first { $0.name == "stand" }?.value.flatMap { UUID(uuidString: $0) == nil ? nil : $0 }
             if link.contains(where: { $0.name == "stickers" && $0.value == "1" })
@@ -210,8 +243,13 @@ struct FootballView: View {
                     collectedOnly: link.contains { $0.name == "albumView" && $0.value == "owned" })
             } else {
                 let section = link.first { $0.name == "section" }?.value
+                #if os(macOS)
+                FootballReader(handle: handle, slug: slug, requested: requested, start: .init(section: section), source: source)
+                    .id([session.member?.id ?? "", handle, slug, source?.absoluteString ?? ""])
+                #else
                 FootballReader(handle: handle, slug: slug, requested: requested, start: .init(section: section))
                     .id([session.member?.id ?? "", handle, slug, requested ?? "", section ?? ""])
+                #endif
             }
         }
     }

@@ -134,6 +134,10 @@ export async function ecosystemRoutes(app: App) {
         where: {
           status: 'published',
           creator_ecosystems: { listed: true },
+          users_creators_owner_user_idTousers: {
+            status: 'active',
+            deletion_requests: { isNot: { status: 'scheduled' } },
+          },
           ...(field && { creator_types: { has: field } }),
           ...(q && {
             OR: [

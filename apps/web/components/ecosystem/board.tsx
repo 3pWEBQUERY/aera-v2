@@ -4,8 +4,10 @@ import type { MarketList } from '@aera/core/market';
 import type { Selection } from '@aera/core/ecosystem';
 import { serverApi } from '@/lib/server';
 import { webOrigin } from '@/lib/config';
-import { formatPrice, parsePrice } from '@/lib/money';
+import { formatPrice } from '@/lib/money';
+import { inLanguage, sponsorPrice } from '@/lib/sponsoring';
 import type { SearchParams } from '@/lib/paths';
+import { OpenSection } from './favourites';
 import { marketLink } from './campaign';
 import { BriefDetails, desk, Facts, openDesk, when } from './market-shared';
 import s from './ecosystem.module.css';
@@ -25,7 +27,7 @@ export async function MarketBoard({
   compared: string[];
 }) {
   const base = marketLink('kampagnen', plan, compared);
-  const home = webOrigin();
+  const home = (path: string) => inLanguage(webOrigin() + path, de);
   const term = (key: string) =>
     typeof params[key] === 'string' ? params[key].replaceAll('\0', '').trim() : '';
   const details = term('id');
@@ -34,12 +36,12 @@ export async function MarketBoard({
       notFound();
     const item = (await serverApi<MarketList>('/sponsoring/campaigns?id=' + details))?.items[0];
     if (!item) notFound();
-    const url = home + openDesk(item.id);
+    const url = home(openDesk(item.id));
     return (
       <>
         <div className={s.row}>
           <a href={base.href}>← {de ? 'Alle Kampagnen' : 'All campaigns'}</a>
-          <a href={home + desk}>{de ? 'Meine Kooperationen' : 'My partnerships'} ↗</a>
+          <a href={home(desk)}>{de ? 'Meine Kooperationen' : 'My partnerships'} ↗</a>
         </div>
         <div className={m.detail}>
           <article className={s.box}>
@@ -64,7 +66,7 @@ export async function MarketBoard({
             ) : (
               <strong>{de ? 'Budget vergeben' : 'Budget allocated'}</strong>
             )}
-            <a href={home + '/studio/erweiterungen?bereich=sponsoring'}>
+            <a href={home('/studio/erweiterungen?bereich=sponsoring')}>
               {de ? 'Media-Kit einrichten' : 'Set up media kit'} ↗
             </a>
             <small>
@@ -84,7 +86,7 @@ export async function MarketBoard({
   const field = CREATOR_TYPES.find((x) => x === params.branche);
   const currency = CURRENCIES.find((x) => x === params.waehrung);
   const raw = term('minimum'),
-    minimum = parsePrice(raw);
+    minimum = sponsorPrice(raw);
   const page = /^(?:[1-9]\d{0,3}|10000)$/.test(term('seite')) ? Number(params.seite) : 1;
   const sort = params.sortierung === 'budget' || params.sortierung === 'new' ? params.sortierung : 'deadline';
   const filtered = !!(field || currency || q || raw || page > 1);
@@ -136,10 +138,10 @@ export async function MarketBoard({
             : 'Find a brief that fits your audience or post a campaign for your brand.'}
         </p>
         <div className={s.actions}>
-          <a className="btn" href={home + desk + '?neu=1'}>
+          <a className="btn" href={home(desk + '?neu=1')}>
             {de ? 'Kampagne erstellen' : 'Create campaign'} ↗
           </a>
-          <a href={home + desk}>{de ? 'Meine Kooperationen' : 'My partnerships'} →</a>
+          <a href={home(desk)}>{de ? 'Meine Kooperationen' : 'My partnerships'} →</a>
         </div>
       </div>
       <section className={s.stack}>
@@ -171,7 +173,7 @@ export async function MarketBoard({
           </label>
           <label className={s.field}>
             {de ? 'Währung' : 'Currency'}
-            <select name="waehrung" defaultValue={currency ?? ''}>
+            <select name="waehrung" aria-invalid={!!raw && !currency} defaultValue={currency ?? ''}>
               <option value="">{de ? 'Alle' : 'All'}</option>
               {CURRENCIES.map((x) => (
                 <option key={x}>{x}</option>
@@ -179,8 +181,15 @@ export async function MarketBoard({
             </select>
           </label>
           <label className={s.field}>
-            {de ? 'Verfügbar ab' : 'Available from'}
-            <input name="minimum" maxLength={9} inputMode="decimal" defaultValue={raw} placeholder="0.00" />
+            {de ? 'Mindestbudget' : 'Minimum budget'}
+            <input
+              name="minimum"
+              maxLength={16}
+              aria-invalid={!!raw && !minimum}
+              inputMode="decimal"
+              defaultValue={raw}
+              placeholder="0.00"
+            />
           </label>
           <label className={s.field}>
             {de ? 'Sortieren nach' : 'Sort by'}
@@ -200,8 +209,8 @@ export async function MarketBoard({
         {invalid ? (
           <p role="alert">
             {de
-              ? 'Wähle zum Mindestbudget eine Währung und gib einen positiven Betrag mit bis zu zwei Nachkommastellen ein.'
-              : 'Choose a currency and enter a positive minimum with up to two decimals.'}
+              ? 'Wähle zum Mindestbudget eine Währung und gib einen positiven Betrag ein, z. B. 1’500.50.'
+              : 'Choose a currency and enter a positive minimum, e.g. 1500.50.'}
           </p>
         ) : data?.items.length ? (
           <div className={m.cards}>
@@ -223,6 +232,13 @@ export async function MarketBoard({
                     </h3>
                   </div>
                   <p>{row.deliverables}</p>
+                  {(row.months > 1 || row.exclusive) && (
+                    <small>
+                      {row.months}{' '}
+                      {de ? (row.months === 1 ? 'Monat' : 'Monate') : row.months === 1 ? 'month' : 'months'}
+                      {row.exclusive && (de ? ' · Branchenexklusivität' : ' · Category exclusivity')}
+                    </small>
+                  )}
                   <div className={s.row}>
                     <div>
                       <small>{de ? 'Verfügbar' : 'Available'}</small>
@@ -251,7 +267,7 @@ export async function MarketBoard({
                   ? 'Bereite dein Media-Kit vor. Sobald eine Marke ausschreibt, kannst du dich mit einem passenden Paket bewerben.'
                   : 'Prepare your media kit now so you can apply with a matching package when a brief goes live.'}
               </p>
-              <a href={home + '/studio/erweiterungen?bereich=sponsoring'}>
+              <a href={home('/studio/erweiterungen?bereich=sponsoring')}>
                 {de ? 'Media-Kit einrichten' : 'Set up media kit'} →
               </a>
             </div>
@@ -263,7 +279,12 @@ export async function MarketBoard({
                   ? 'Beschreibe Zielgruppe, Formate, Termine und Nutzungsrechte. Dein Entwurf bleibt privat, bis du ihn veröffentlichst.'
                   : 'Include audience, formats, dates and usage rights. Your draft stays private until published.'}
               </p>
-              <a href={home + desk + '?neu=1'}>{de ? 'Briefing entwerfen' : 'Draft a brief'} →</a>
+              <OpenSection id="briefing">
+                {de ? 'Ohne Konto vorbereiten' : 'Prepare without an account'} →
+              </OpenSection>
+              <a href={home(desk + '?neu=1')}>
+                {de ? 'Entwurf im Konto erstellen' : 'Draft in your account'} →
+              </a>
             </div>
           </div>
         )}

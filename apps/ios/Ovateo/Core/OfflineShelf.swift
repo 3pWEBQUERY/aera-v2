@@ -41,6 +41,23 @@ import Observation
         try? files.removeItem(at: root)
     }
 
+    #if os(macOS)
+    /// Drafts share the protected session directory and its logout/expiry cleanup.
+    func linkDraftDirectory(create: Bool) throws -> URL {
+        guard marker != nil else { throw APIError.expired }
+        var folder = root.appending(path: "LinkDrafts", directoryHint: .isDirectory)
+        if create && (!files.fileExists(atPath: folder.path) || !files.fileExists(atPath: index.path)) {
+            try files.createDirectory(at: folder, withIntermediateDirectories: true,
+                                      attributes: [.posixPermissions: 0o700])
+            var flags = URLResourceValues()
+            flags.isExcludedFromBackup = true
+            try folder.setResourceValues(flags)
+            try persist()
+        }
+        return folder
+    }
+    #endif
+
     private func directory(_ item: LibraryItem) -> URL? {
         guard let uuid = UUID(uuidString: item.id) else { return nil }
         return root.appending(path: uuid.uuidString, directoryHint: .isDirectory)

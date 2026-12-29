@@ -381,7 +381,7 @@ export async function sendPushNotice({ db, push }: { db: Db; push: SendPush | nu
   const user = Prisma.sql`${user_id}::uuid`;
   const targets = await db.$queryRaw<(PushTarget & { id: string })[]>`
     select s.id, s.endpoint, s.p256dh, s.auth ${devices(user)}
-      and (${!['creator_tasks', 'post_comment'].includes(pref)} or s.endpoint not like 'apns://%')
+      and (${!['creator_tasks', 'post_comment'].includes(pref)} or s.endpoint not like 'apns://%' or s.endpoint like 'apns://%/mac/%')
       and ${wanted(user, Prisma.sql`${creator_id}::uuid`, pref)}`;
   if (!targets.length) return 'obsolete';
   const results = await Promise.allSettled(

@@ -1,12 +1,13 @@
 'use client';
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import type { Automation, AutomationInput, PostDraft } from '@/lib/types';
+import type { Automation, AutomationInput, StudioChoice } from '@/lib/types';
 import { useArea } from '../area/area';
 import { Confirm } from '../area/sheet';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
+import { Workflows } from './workflows';
 import { Shell } from './shell';
 
 /** Was die API zum Ändern erwartet. */
@@ -47,11 +48,13 @@ function Switch({ item }: { item: Automation }) {
 export function Automations({
   items,
   limit,
-  posts,
+  targets = [],
+  initial,
 }: {
   items: Automation[];
   limit: number;
-  posts: PostDraft[];
+  targets?: StudioChoice[];
+  initial?: string;
 }) {
   const { automations: t, area } = useMessages();
   const { data, open, say, refresh } = useArea();
@@ -62,8 +65,7 @@ export function Automations({
 
   const names = new Map([
     ...data.tiers.map((tier) => [tier.id, tier.name] as const),
-    ...data.products.map((product) => [product.id, product.name] as const),
-    ...posts.map((post) => [post.id, post.title || area.untitled] as const),
+    ...targets.map((target) => [target.id, target.title || area.untitled] as const),
   ]);
   const about = ({ trigger, tier_ids, item_ids, steps }: Automation) => {
     const only = [...tier_ids, ...item_ids].map((id) => names.get(id) ?? t.gone);
@@ -76,7 +78,7 @@ export function Automations({
     return `${t.when(t.triggers[trigger], only)} → ${then.join(', ')}`;
   };
   const add = items.length < limit && (
-    <button type="button" className="btn" onClick={() => open({ kind: 'automation', posts })}>
+    <button type="button" className="btn" onClick={() => open({ kind: 'automation' })}>
       <Icon name="plus" size={18} />
       {t.add}
     </button>
@@ -85,7 +87,7 @@ export function Automations({
     <Shell view="automations" actions={add}>
       <p className="sub">{t.lead}</p>
       {writes && !inbox && <p className="note">{t.inboxOff}</p>}
-      {items.length ? (
+      {items.length > 0 && (
         <section className="panel" aria-label={t.title}>
           <ul>
             {items.map((item) => (
@@ -102,7 +104,7 @@ export function Automations({
                   type="button"
                   className="icon-btn"
                   aria-label={t.change(item.name)}
-                  onClick={() => open({ kind: 'automation', id: item.id, first: inputOf(item), posts })}
+                  onClick={() => open({ kind: 'automation', id: item.id, first: inputOf(item), targets })}
                 >
                   <Icon name="edit" size={18} />
                 </button>
@@ -118,49 +120,8 @@ export function Automations({
             ))}
           </ul>
         </section>
-      ) : (
-        <section className="panel" aria-labelledby="automation-ideas">
-          <header>
-            <h2 id="automation-ideas">{t.ideas}</h2>
-            <p className="sub">{t.ideasText}</p>
-          </header>
-          <ul className="rows inner-rows">
-            {t.templates.map(({ name, trigger, delay_hours, text }) => (
-              <li className="between" key={trigger}>
-                <span>
-                  <strong>{name}</strong>
-                  <br />
-                  <small className="sub">
-                    {t.when(t.triggers[trigger], [])} → {t.then(delay_hours, t.messageStep)}
-                  </small>
-                </span>
-                <button
-                  type="button"
-                  className="btn small"
-                  aria-label={t.useIdea(name)}
-                  onClick={() =>
-                    open({
-                      kind: 'automation',
-                      first: {
-                        name,
-                        trigger,
-                        tier_ids: [],
-                        item_ids: [],
-                        once: true,
-                        enabled: true,
-                        steps: [{ type: 'message', delay_hours, text }],
-                      },
-                      posts,
-                    })
-                  }
-                >
-                  {t.use}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
       )}
+      <Workflows key={initial} items={items} limit={limit} initial={initial} />
       {items.length >= limit && <p className="sub">{t.full(limit)}</p>}
       <p className="err" role="alert">
         {error}

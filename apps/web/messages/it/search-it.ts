@@ -4,7 +4,7 @@ export const searchIt: typeof searchDe = {
   find: {
     open: 'Cerca',
     title: 'Cerca',
-    label: 'Messaggi di ricerca, membri o impostazioni',
+    label: 'Cerca post, membri, offerte e impostazioni',
     close: 'Chiudi',
     hint: 'Inserisci almeno due caratteri.',
     placeholder: 'Ricerca lo studio',
@@ -15,7 +15,7 @@ export const searchIt: typeof searchDe = {
     searching: 'Ricerca...',
     none: (query) => `Niente trovato per “${query}”.`,
     found: (n, more) => (more ? `Almeno ${n} risultati` : n === 1 ? 'Un risultato' : `${n} risultati`),
-    failed: 'I messaggi e i membri non possono essere ricercati in questo momento.',
+    failed: 'Al momento non è possibile cercare in alcune sezioni.',
     memberFactor: 'Troverete i membri qui una volta che avete firmato con il vostro secondo fattore.',
     latest: 'Ultimi messaggi',
     places: 'Aree',

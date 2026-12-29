@@ -217,3 +217,18 @@ describe('Tarife (S-7)', () => {
     expect(code(await c.change('pro'))).toEqual([409, 'account_closing']);
   });
 });
+
+it('setzt eine offene Tarifzahlung nur mit passendem Rücksprung fort', async () => {
+  const c = await fixtures(h).creator();
+  const start = (desktop: true | 'windows' = true) =>
+    c.request('POST', '/v1/creators/me/plan', { plan: 'pro', desktop }, { 'idempotency-key': randomUUID() });
+  const first = await start();
+  expect(first.statusCode).toBe(200);
+  expect(first.json().checkout_url).toMatch(/^https:\/\/checkout\.stripe\.com\//);
+  expect((await start()).json().checkout_url).toBe(first.json().checkout_url);
+  expect(first.json().client_secret).toBeNull();
+  const windows = await start('windows');
+  expect(windows.statusCode).toBe(200);
+  expect(windows.json().checkout_url).not.toBe(first.json().checkout_url);
+  expect((await start('windows')).json().checkout_url).toBe(windows.json().checkout_url);
+});

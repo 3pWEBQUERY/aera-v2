@@ -418,6 +418,18 @@ describe('Massnahmen', () => {
       await act(admin, { target_type: 'creator', target_id: creator.id, action: 'hold_payouts' })
     ).json();
     expect(await held()).toBe(true);
+    const data = { creator_id: creator.id, currency: 'CHF', kind: 'referral_share', amount_minor: 500 };
+    await h.db.transfers.createMany({
+      data: [
+        { ...data, status: 'sent', stripe_transfer_id: 'tr_held', reversed_minor: 100 },
+        { ...data, status: 'scheduled' },
+      ],
+    });
+    const path = '/v1/admin/creators/' + creator.id;
+    const detail = (await admin.request('GET', path)).json();
+    expect(detail.sent_transfers).toEqual([{ amount_minor: 400, currency: 'CHF' }]);
+    const moderator = await staff('moderator');
+    expect((await moderator.request('GET', path)).json()).not.toHaveProperty('sent_transfers');
     await lift(admin, id);
     expect(await held()).toBe(false);
   });

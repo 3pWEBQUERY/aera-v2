@@ -18,8 +18,18 @@ struct PartnershipDestination: View {
             SharedBudget(query: plan)
         } else if value("pakete") == "1" {
             PackageCatalog()
+        } else if value("neu") == "1" {
+            #if os(macOS)
+            if SponsorBriefTransfer.validTicket(value("entwurf")) {
+                ImportedSponsorBrief()
+            } else { NewSponsorCampaign() }
+            #else
+            PartnershipDesk(tab: "brand", create: true)
+            #endif
+        } else if value("tab") == nil, value("seite") != nil {
+            PartnershipDesk(tab: "brand", page: Int(value("seite") ?? "") ?? 1)
         } else if let tab = value("tab"), ["creator", "review", "brand"].contains(tab) {
-            PartnershipDesk(tab: tab)
+            PartnershipDesk(tab: tab, page: Int(value("seite") ?? "") ?? 1)
         } else {
             BrandMarketView()
         }
@@ -61,6 +71,14 @@ struct BrandMarketView: View {
                         }
                     }
                 }
+                #if os(macOS)
+                NavigationLink { SponsorDirectory() } label: {
+                    Label("Sponsoring", systemImage: "person.2")
+                }
+                NavigationLink { SponsorBriefEditor() } label: {
+                    Label("Briefing vorbereiten", systemImage: "doc.text")
+                }
+                #endif
                 NavigationLink { PackageCatalog() } label: {
                     Label("Pakete & Budgetplan", systemImage: "square.stack.3d.up")
                 }
@@ -115,12 +133,13 @@ struct MarketBrowser<Item: Identifiable & Decodable, Header: View, Results: View
     @State private var page = 1
     @State private var editing = false
 
-    init(_ type: Item.Type, packages: Bool, @ViewBuilder header: () -> Header,
+    init(_ type: Item.Type, packages: Bool, initialFilter: MarketFilter? = nil, initialPage: Int = 1, @ViewBuilder header: () -> Header,
          @ViewBuilder results: @escaping (MarketPage<Item>, Binding<Int>, Bool) -> Results) {
         self.packages = packages
         self.header = header()
         self.results = results
-        _filter = State(initialValue: packages ? .packages : MarketFilter())
+        _filter = State(initialValue: initialFilter ?? (packages ? .packages : MarketFilter()))
+        _page = State(initialValue: initialPage)
     }
     private var path: String { filter.path(packages: packages) + "&page=\(page)" }
     private var active: Bool {
@@ -136,7 +155,17 @@ struct MarketBrowser<Item: Identifiable & Decodable, Header: View, Results: View
                     Label("Kürze die Suche auf höchstens 80 Zeichen.", systemImage: "magnifyingglass")
                 } else {
                     if let issue = loader.errorText { Retry(error: issue) { await load() } }
-                    if let data = loader.value { results(data, $page, active || !filter.text.isEmpty || page > 1) }
+                    if let data = loader.value {
+                        results(data, $page, active || !filter.text.isEmpty || page > 1)
+                        #if os(macOS)
+                        if packages && data.items.isEmpty {
+                            MarketAlternatives(currency: filter.currency, filtered: active || !filter.text.isEmpty || page > 1) {
+                                filter = MarketFilter(currency: $0, sort: "price")
+                                page = 1
+                            }
+                        }
+                        #endif
+                    }
                     else if loader.loading { ProgressView("Wird geladen").listRowBackground(Color.clear) }
                 }
             } header: {
@@ -203,7 +232,7 @@ private struct MarketFilters: View {
                     }
                 } footer: {
                     if draft.currency.isEmpty { Text("Wähle eine Währung, um einen Mindestbetrag festzulegen.") }
-                    else if !draft.limit.isEmpty && Market.minor(draft.limit) == nil { Text("Gib einen Betrag von 0,01 bis 999999,99 ein.") }
+                    else if !draft.limit.isEmpty && Market.sponsorMinor(draft.limit) == nil { Text("Gib einen Betrag von 0,01 bis 999999,99 ein.") }
                 }
                 Button("Filter zurücksetzen") {
                     let text = draft.text
@@ -258,7 +287,11 @@ struct CampaignSummary: View {
                 HStack { facts }
                 VStack(alignment: .leading, spacing: 5) { facts }
             }.font(.footnote)
-            Text(Market.field(terms.field)).foregroundStyle(.secondary).font(.caption)
+            HStack {
+                Text(Market.field(terms.field))
+                if terms.duration > 1 || terms.exclusive == true { Text(terms.durationText) }
+                if terms.exclusive == true { Label("Branchenexklusivität", systemImage: "lock.shield") }
+            }.foregroundStyle(.secondary).font(.caption)
         }.padding(.vertical, 6).accessibilityElement(children: .combine)
     }
     @ViewBuilder private var facts: some View {

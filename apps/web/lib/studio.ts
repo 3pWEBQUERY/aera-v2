@@ -2,7 +2,7 @@ import 'server-only';
 import type { MemberFilter } from '@aera/core/members';
 import { addDays, fromLocal } from '@aera/core/time';
 import { redirect } from 'next/navigation';
-import { serverApi } from './server';
+import { optionalApi, serverApi } from './server';
 import type {
   AnalyticsSummary,
   ForumAnalytics,
@@ -70,7 +70,9 @@ export const loadDays = async (days: string[], zone: string) =>
   ).sort((a, b) => timeOf(a).localeCompare(timeOf(b)));
 
 export const loadOverview = async (days: number) =>
-  (await serverApi<StudioOverview>(`/studio/overview?days=${days}`)) ?? redirect('/anmelden');
+  optionalApi<StudioOverview>(`/studio/overview?days=${days}`);
+export const loadRecentActivity = (limit: number) =>
+  optionalApi<Page<StudioActivity>>(`/studio/activity?limit=${limit}`);
 export const loadActivity = async (limit: number, cursor?: string) =>
   (await serverApi<Page<StudioActivity>>(
     `/studio/activity?${new URLSearchParams({ limit: String(limit), ...(cursor && { cursor }) })}`,

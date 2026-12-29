@@ -46,6 +46,7 @@ export type StudioView =
   | 'buttons'
   | 'people'
   | 'keep'
+  | 'assistant'
   | 'automations'
   | 'income'
   | 'stats'
@@ -101,6 +102,7 @@ const ITEMS: Record<StudioView, Item> = {
   buttons: { key: 'buttons', href: '/studio/knoepfe', icon: 'card' },
   people: { key: 'people', href: '/studio/mitglieder', icon: 'community' },
   keep: { key: 'keep', href: '/studio/bindung', icon: 'memberships' },
+  assistant: { key: 'assistant', href: '/studio/assistent', icon: 'star' },
   automations: { key: 'automations', href: '/studio/automationen', icon: 'automation' },
   income: { key: 'income', href: '/studio/einnahmen', icon: 'tips' },
   stats: { key: 'stats', href: '/studio/auswertungen', icon: 'poll' },
@@ -182,6 +184,7 @@ function menu({ creator, features, user, football }: AreaData): { group?: GroupK
     {
       group: 'growth',
       items: [
+        ITEMS.assistant,
         ITEMS.stats,
         on('memberships') && ITEMS.keep,
         ITEMS.automations,
@@ -342,6 +345,7 @@ export function Shell({
       key={view}
       view={view}
       groups={categories}
+      docked={dock.map((entry) => entry.key)}
       quick={mobile ? quick.filter((item) => !docked(item.key)) : quick}
       mobile={mobile}
       search={
@@ -437,7 +441,13 @@ export function Shell({
       </nav>
       {search && (
         <Find
-          areas={every.map((item) => ({ ...item, name: nameOf(item.key) }))}
+          areas={groups.flatMap(({ group, items }) =>
+            items.map((entry) => ({
+              ...entry,
+              name: nameOf(entry.key),
+              group: group && t.groups[group],
+            })),
+          )}
           onClose={() => setSearch(false)}
         />
       )}

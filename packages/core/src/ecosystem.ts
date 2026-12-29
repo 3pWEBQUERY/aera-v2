@@ -16,6 +16,7 @@ export const setupSchema = z
     listed: z.boolean(),
     pitch: plain(700),
     show_stats: z.boolean(),
+    show_audience: z.boolean().optional(),
     show_channels: z.boolean(),
     package_ids: z.array(z.uuid()).max(20).refine(distinct),
     challenge_goal: z.int().min(0).max(1000000),
@@ -27,6 +28,7 @@ export const defaults: Setup = {
   listed: false,
   pitch: '',
   show_stats: false,
+  show_audience: false,
   show_channels: false,
   package_ids: [],
   challenge_goal: 0,
@@ -66,6 +68,7 @@ export type Kit = {
   pitch: string;
   fields: string[];
   channels: { platform: string; title: string }[];
+  audience?: { from: string; to: string; visits: number; members: number };
   stats: { followers: number; posts: number; episodes: number } | null;
   packages: KitOffer[];
 };

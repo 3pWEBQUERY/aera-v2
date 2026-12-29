@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { loginDeliveryKey } from '@aera/core/queues';
 import { safeRedirectPath } from '@aera/core/redirect';
 import { hashToken } from '@aera/core/tokens';
 import type { DbLike } from '@aera/db';
@@ -39,7 +41,13 @@ export async function emailLinkRoutes(app: App) {
     },
     async (request, reply) => {
       // Programme erfahren nicht, dass ihre Anfrage nirgends ankommt.
-      if (request.body.website) return reply.code(202).send();
+      const receipt = request.headers['x-ovateo-delivery'] === '1' ? randomUUID() : undefined;
+      const accepted = () =>
+        reply
+          .header('cache-control', 'no-store')
+          .code(202)
+          .send(receipt ? { receipt } : undefined);
+      if (request.body.website) return accepted();
       await requireProof(request, '/auth/email-link');
       const email = normalizeEmail(request.body.email);
       const { follow } = request.body;
@@ -49,11 +57,32 @@ export async function emailLinkRoutes(app: App) {
       await rateLimit(redis, `email-link:${email}`, 5, 15 * 60);
       await app.ctx.sendSignInEmail({
         email,
+        ...(receipt && { receipt }),
         redirect_path: safeRedirectPath(request.body.redirect_path),
         locale: requestPageLocale(request),
         ...(follow && creator && { follow: { creator_id: creator.id, email_opt_in: follow.email_opt_in } }),
       });
-      return reply.code(202).send();
+      return accepted();
+    },
+  );
+
+  // Nur die zufällige, kurzlebige Quittung dieser Anfrage zählt. Die Anmeldung
+  // selbst erfordert weiterhin den einmaligen Link aus dem Postfach.
+  app.post(
+    '/auth/email-link/status',
+    {
+      config: { perMinute: 40 },
+      schema: { body: z.strictObject({ receipt: z.uuidv4() }) },
+    },
+    async (request, reply) => {
+      const id = await redis.get(loginDeliveryKey(request.body.receipt));
+      const row =
+        id && id !== 'failed'
+          ? await db.email_messages.findFirst({ where: { id, kind: 'sign_in' }, select: { status: true } })
+          : null;
+      const failed = id === 'failed' || row?.status === 'bounced' || row?.status === 'failed';
+      const status = failed ? 'failed' : row?.status === 'delivered' ? 'delivered' : 'pending';
+      return reply.header('cache-control', 'no-store').send({ status });
     },
   );
 

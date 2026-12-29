@@ -16,7 +16,8 @@ import { editing, features, paidOffersVisible, requireOwnImage } from '../lib/cr
 import { catalog, tally, view, episodeRevenue } from '../lib/episodes';
 import { dataSchema } from '../lib/onboarding';
 import { notFound, Problem, invalidField } from '../lib/problem';
-import { episodeSponsors } from '../lib/sponsors';
+import { countable } from '../lib/daily';
+import { episodeSponsors, publicCredit, eligible } from '../lib/sponsors';
 import { partnerContent, releasePlacement } from '../lib/episode-partners';
 import { participation } from '../lib/fan-pass';
 import { episodePanelRoutes, studioPanel } from './episode-panel';
@@ -405,7 +406,7 @@ export async function episodeRoutes(app: App) {
     });
     if (!row) throw notFound();
     const { content } = view(row);
-    const [counts, choice, offers, extra, engagement, sponsors] = await Promise.all([
+    const [counts, choice, offers, extra, engagement, credit] = await Promise.all([
       tally(db, [id]),
       userId
         ? db.episode_votes.findUnique({
@@ -420,11 +421,11 @@ export async function episodeRoutes(app: App) {
           })
         : null,
       participation(db, row.creator_id, id, content, userId),
-      episodeSponsors(db, [id]),
+      publicCredit(db, id).then((link) => link?.credit),
     ]);
     return {
       ...engagement,
-      episode: { ...view(row, counts.get(id)), sponsor: sponsors.get(id) },
+      episode: { ...view(row, counts.get(id)), sponsor: credit?.brand, credit },
       offers,
       choice: choice?.choice ?? null,
       extra: extra?.slug ?? null,
@@ -432,6 +433,43 @@ export async function episodeRoutes(app: App) {
       creator: row.creators.name,
     };
   });
+  app.post(
+    '/episodes/credit',
+    {
+      config: { perMinute: 30, fromPages: true },
+      schema: {
+        body: z.strictObject({
+          episode: z.uuid(),
+          since: z.iso.datetime(),
+          event: z.enum(['view', 'click']),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const { episode, since, event } = req.body;
+      const link = await publicCredit(db, episode);
+      if (!link || link.credit.since !== since || (event === 'click' && !link.credit.destination))
+        throw notFound();
+      if (
+        !countable(link.creatorId, req.auth, req.headers['user-agent']) ||
+        req.headers.dnt === '1' ||
+        req.headers['sec-gpc'] === '1'
+      )
+        return reply.code(204).send();
+      // Bind delayed browser events to this approval only. Keep aggregate counts, no visitor ids.
+      const result = await db.episode_partners.updateMany({
+        where: {
+          episode_id: episode,
+          approved_at: new Date(since),
+          creator_episodes: { published_at: { not: null } },
+          brand_proposals: eligible,
+        },
+        data: event === 'click' ? { clicks: { increment: 1 } } : { impressions: { increment: 1 } },
+      });
+      if (!result.count) throw notFound();
+      return reply.code(204).send();
+    },
+  );
   app.post(
     '/episodes/vote',
     {

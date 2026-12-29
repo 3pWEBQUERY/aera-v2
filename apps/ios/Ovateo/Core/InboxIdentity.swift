@@ -99,17 +99,22 @@ struct InboxIdentity {
     }
 
     func seal(body: String, files: [[String: Any]] = [], room: Record, group: String?, post: String = UUID().uuidString.lowercased(),
-              reply: Record = Record(), kind: String = "message", revision: Int = 0, before: Int? = nil) throws -> String {
+              reply: Record = Record(), kind: String = "message", revision: Int = 0, before: Int? = nil, price: String? = nil) throws -> String {
         let peers = room["peers"].array.filter { peer in before.map { peer["start"].number <= $0 } ?? true }
-        guard room["waiting"].number == 0, peers.count <= 256, peers.contains(where: { $0["me"].bool && $0["kid"].string == kid && !$0["admin"].bool }),
+        guard room["waiting"].number == 0, peers.count <= 256,
+              let sender = peers.first(where: { $0["me"].bool && $0["kid"].string == kid }),
+              group != nil || sender["admin"].bool == room["admin"].bool,
+              price == nil || (group == nil && sender["admin"].bool && ["offer", "files"].contains(kind)),
               !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !files.isEmpty else { throw ChatError.unavailable }
-        let headers: [String: Any] = ["group": group ?? room["creator"].string, "post": post, "creator": false, "revision": revision,
+        // Group reactions carry no role. Other messages use the authenticated directory entry.
+        let creator = sender["admin"].bool && (group == nil || kind != "reaction")
+        let headers: [String: Any] = ["group": group ?? room["creator"].string, "post": post, "creator": creator, "revision": revision,
                                       "action": kind == "reaction" ? "reaction" : "post", "enc": "A256GCM", "typ": Self.type,
                                       "sender": kid, "files": files.compactMap { $0["id"] as? String }]
         var h = headers
         h["reply"] = group == nil ? NSNull() : reply.raw
         if group == nil {
-            h["direct"] = ["fan": room["fan"].string, "kind": kind, "reply": reply.raw, "price": NSNull()] as [String: Any]
+            h["direct"] = ["fan": room["fan"].string, "kind": kind, "reply": reply.raw, "price": Record(price).raw] as [String: Any]
         }
         let contentKey = SymmetricKey(size: .bits256)
         var recipients: [[String: Any]] = []

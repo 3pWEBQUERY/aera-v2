@@ -31,7 +31,7 @@ struct SignInView: View {
                     Image(systemName: page == .code ? "lock.shield" : sent ? "envelope.open" : "envelope")
                         .font(.system(size: 32, weight: .medium)).foregroundStyle(Color.ovateo)
                         .frame(width: 62, height: 62).background(Color.ovateo.opacity(0.12), in: Circle())
-                    Text(sent ? "Schau in dein Postfach" : page.title).font(.largeTitle.bold()).tracking(-1)
+                    Text(LocalizedStringKey(sent ? "Schau in dein Postfach" : page.title)).font(.largeTitle.bold()).tracking(-1)
                     if page == .code {
                         Text("Gib den Code aus deiner Authenticator-App oder einen Wiederherstellungscode ein.")
                         TextField("Bestätigungscode", text: $value).textContentType(.oneTimeCode)
@@ -45,9 +45,9 @@ struct SignInView: View {
                                 .font(.subheadline)
                         }
                     } else {
-                        Text(page == .register
+                        Text(LocalizedStringKey(page == .register
                              ? "Erstelle dein Mitgliedskonto und folge deinen Lieblingscreators. Wir schicken dir einen persönlichen Bestätigungslink."
-                             : "Wir schicken dir einen persönlichen Anmeldelink. Du brauchst kein Passwort.")
+                             : "Wir schicken dir einen persönlichen Anmeldelink. Du brauchst kein Passwort."))
                         TextField("E-Mail-Adresse", text: $address).keyboardType(.emailAddress)
                             .textContentType(.emailAddress).field().focused($focused).privacySensitive()
                         if page == .register {
@@ -72,7 +72,7 @@ struct SignInView: View {
                     if let error { Text(error).foregroundStyle(.red).font(.callout) }
                     Button(action: submit) {
                         ZStack {
-                            Text(isEmail ? "Link senden" : "Anmeldung bestätigen")
+                            Text(LocalizedStringKey(isEmail ? "Link senden" : "Anmeldung bestätigen"))
                                 .frame(maxWidth: .infinity, minHeight: 35).opacity(working ? 0 : 1)
                             if working { ProgressView().tint(.white) }
                         }

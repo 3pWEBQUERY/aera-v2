@@ -3,11 +3,12 @@ import { IMAGE_TYPES, NAME_MAX } from '@aera/core/onboarding';
 import { BIO_MAX, HOME_SECTIONS, SECTION_TITLE_MAX, type SectionKind } from '@aera/core/page';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition, type RefObject } from 'react';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
+import { autosaveApi } from '@/lib/autosave';
 import { pageLook } from '@/lib/color';
 import { imagePath } from '@/lib/images';
 import { WishManager } from '../wishlist/manager';
-import type { ManagedWishlist, Section, SitePage } from '@/lib/types';
+import type { Creator, ManagedWishlist, Section, SitePage } from '@/lib/types';
 import { PlatformBadge } from '../brand';
 import { CoverImage } from '../cover-image';
 import { initials } from '../creator-page';
@@ -17,7 +18,7 @@ import { PageName } from '../page-logo';
 import { sectionId, type SiteSection } from '../page-parts';
 import { PageMenuBar } from './page-menu-editor';
 import { Tooltip } from '../tooltip';
-import { useAutosave } from '../use-autosave';
+import { useAreaAutosave } from '../use-autosave';
 import { useUpload } from '../use-upload';
 import { useArea } from './area';
 import { ImageEditor, type ImageDraft } from './image-editor';
@@ -40,7 +41,7 @@ export function PageEditor({
   const [list, setList] = useState(wishlist);
   const messages = useMessages();
   const t = messages.area;
-  const { data, say, refresh } = useArea();
+  const { data, say } = useArea();
   const { creator } = data;
   const router = useRouter();
   const [opening, startPreview] = useTransition();
@@ -52,9 +53,20 @@ export function PageEditor({
   const [over, setOver] = useState<number | null>(null);
 
   const savedName = useRef(creator.name);
-  const profile = useAutosave<{ name?: string; bio: string }>(async (body) => {
-    const saved = await api<{ name: string }>('PATCH', '/creators/me', body);
-    savedName.current = saved.name;
+  const profileVersion = ({ name, bio }: Creator) => JSON.stringify([name, bio]);
+  const profile = useAreaAutosave<{ name?: string; bio: string }>(data, 'profile', {
+    version: profileVersion(creator),
+    check: profileVersion,
+    send: async ({ name, bio }) => {
+      const saved = await autosaveApi<Creator>(
+        'PATCH',
+        '/creators/me',
+        { name, bio },
+        { 'x-workspace': creator.id },
+      );
+      savedName.current = saved.name;
+      return profileVersion(saved);
+    },
   });
   // Entfernen und Rückgängig laufen ohne Dialog. Die Vorschau muss auch darauf warten.
   const images = useRef(new Set<Promise<void>>());
@@ -71,31 +83,31 @@ export function PageEditor({
   const latest = useRef(sections);
   /** Stand, auf dem die nächste Änderung beruht. */
   const version = useRef(data.page.updated_at);
-  const conflicts = useRef(0);
-  const writeSections = async (list: Section[]) => {
-    const saved = await api<SitePage>('PATCH', '/pages/home', {
-      updated_at: version.current,
-      sections: list.map(({ id, kind, is_visible, content }) => ({ id, kind, is_visible, content })),
-    });
+  const writeSections = async (list: Section[], base: string) => {
+    const saved = await autosaveApi<SitePage>(
+      'PATCH',
+      '/pages/home',
+      {
+        updated_at: base,
+        sections: list.map(({ id, kind, is_visible, content }) => ({ id, kind, is_visible, content })),
+      },
+      { 'x-workspace': creator.id },
+    );
     version.current = saved.updated_at;
+    return saved.updated_at;
   };
-  const page = useAutosave<Section[]>(async (list) => {
-    try {
-      await writeSections(list);
-    } catch (err) {
-      if (!(err instanceof ApiError && err.code === 'page_changed')) throw err;
-      conflicts.current++;
-      say(t.pageChanged);
-      refresh();
-    }
+  const page = useAreaAutosave<Section[]>(data, 'sections:' + data.page.id, {
+    version: data.page.updated_at,
+    send: writeSections,
   });
   useEffect(() => {
     if (page.status !== 'saved' || data.page.updated_at <= version.current) return;
     version.current = data.page.updated_at;
+    page.adopt(data.page.updated_at);
     latest.current = data.page.sections;
     // Der Server hat einen neueren Stand, etwa weil ein Angebot seinen Abschnitt mitbringt.
     setSections(data.page.sections);
-  }, [data.page, page.status]);
+  }, [data.page, page.status, page.adopt]);
 
   const status = [profile.status, page.status];
   const saving = status.includes('error') ? 'error' : status.includes('saving') ? 'saving' : 'saved';
@@ -106,7 +118,6 @@ export function PageEditor({
   const preview = (event: { preventDefault(): void }, target = FAN_PATH) => {
     event.preventDefault();
     if (opening) return;
-    const before = conflicts.current;
     startPreview(async () => {
       try {
         await flush();
@@ -114,8 +125,7 @@ export function PageEditor({
         say(t.unsaved);
         return;
       }
-      // Bei einer parallelen Änderung zuerst den aktuellen Stand im Editor zeigen.
-      if (before === conflicts.current) router.push(target);
+      router.push(target);
     });
   };
   const change = (next: Section[]) => {
@@ -163,7 +173,7 @@ export function PageEditor({
             ? { ...section, content: { ...section.content, menu, menu_hidden: hidden || undefined } }
             : section,
         );
-        await writeSections(next);
+        page.adopt(await writeSections(next, version.current));
         latest.current = next;
         setSections(next);
         say(t.saved);
@@ -175,6 +185,8 @@ export function PageEditor({
     <>
       <Head view="page" onPreview={preview}>
         <Status saving={saving} onPreview={preview} />
+        {profile.recovery}
+        {page.recovery}
       </Head>
       <main id="inhalt" className={`${look.className} editing`} style={look.style} inert={opening}>
         <h1 className="vh">{t.title}</h1>
@@ -218,7 +230,7 @@ export function PageEditor({
           {banner && navigation}
           <div className="cp-main">
             {!banner && navigation}
-            <Progress lead={t.checklist.lead} />
+            <Progress lead={t.checklist.lead} onPreview={preview} />
             {list && (
               <section id={sectionId('wishlist')}>
                 <WishManager compact first={list} changed={setList} />

@@ -267,7 +267,12 @@ export async function payoutRoutes(app: App) {
         try {
           // Von alt nach neu, damit die Reihenfolge der IDs stimmt.
           for (const p of (await payouts.recent(account.stripe_account_id)).reverse()) {
-            const data = { status: p.status, arrival_date: p.arrivalDate, failure_reason: p.failure };
+            const data = {
+              status: p.status,
+              arrival_date: p.arrivalDate,
+              failure_reason: p.failure,
+              live_mode: p.liveMode,
+            };
             await db.payouts.upsert({
               where: { stripe_payout_id: p.id },
               create: {

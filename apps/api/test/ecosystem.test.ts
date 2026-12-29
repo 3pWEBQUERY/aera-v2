@@ -1,4 +1,5 @@
 import { beforeAll, afterAll, expect, it } from 'vitest';
+import { addDays, toLocal } from '@aera/core/time';
 import { blank } from '@aera/core/episodes';
 import { defaults } from '@aera/core/ecosystem';
 import { creator, fan } from './fans';
@@ -97,6 +98,40 @@ it('veröffentlicht nur gewählte Daten und schützt Kennzeichnungen und Revisio
   expect((await c.request('GET', '/v1/ecosystem/studio')).json().posts[0].sponsor_name).toBe(mark.name);
   expect((await update({ revision: 2, listed: false })).statusCode).toBe(200);
   expect((await visit()).statusCode).toBe(404);
+});
+
+it('veröffentlicht Besuchszahlen nur nach Freigabe und zählt jedes aktive Mitglied einmal', async () => {
+  const c = await creator(h),
+    user = await fan(h);
+  const path = '/v1/sponsoring/kit?handle=' + c.handle;
+  const kit = async () => (await h.app.inject({ method: 'GET', url: path })).json();
+  const update = (revision: number, show_audience: boolean) =>
+    c.request('PUT', '/v1/ecosystem/setup', {
+      ...defaults,
+      pitch: 'Alpen',
+      listed: true,
+      revision,
+      show_audience,
+    });
+  const today = toLocal(new Date(), 'Europe/Zurich').day;
+  const day = (n: number) => new Date(addDays(today, -n));
+  for (const n of [0, 1, 30, 31]) {
+    await h.db.analytics_daily.create({
+      data: { creator_id: c.id, metric: 'visits', day: day(n), value: 5n },
+    });
+    await h.db.member_activity.create({ data: { creator_id: c.id, user_id: user.user.id, day: day(n) } });
+  }
+  expect((await update(0, false)).statusCode).toBe(200);
+  expect(await kit()).not.toHaveProperty('audience');
+  expect((await update(1, true)).statusCode).toBe(200);
+  expect((await kit()).audience).toEqual({
+    from: addDays(today, -30),
+    to: addDays(today, -1),
+    visits: 10,
+    members: 1,
+  });
+  expect((await update(2, false)).statusCode).toBe(200);
+  expect(await kit()).not.toHaveProperty('audience');
 });
 
 it('beschränkt Erweiterungen auf einzelne Leserechte und sperrt widerrufene Schlüssel', async () => {

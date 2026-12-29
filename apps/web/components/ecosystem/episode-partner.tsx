@@ -1,8 +1,11 @@
 'use client';
 import { useState, useTransition } from 'react';
+import { useLocale } from '../i18n';
+import { sponsorCopy } from '@/lib/sponsor-copy';
 import { useRouter } from 'next/navigation';
 import type { Proposal, CampaignDetail, MarketAction } from '@aera/core/market';
 import { creatorUrl } from '@aera/core/page';
+import { formatPrice } from '@/lib/money';
 import { when } from './market-shared';
 import s from './ecosystem.module.css';
 import m from './market.module.css';
@@ -22,6 +25,8 @@ export function EpisodePartner({
   busy: boolean;
   run: (input: MarketAction) => Promise<void>;
 }) {
+  const t = sponsorCopy(useLocale());
+  const [shareSales, share] = useState(false);
   const [selected, choose] = useState('');
   const [pending, transition] = useTransition();
   const router = useRouter();
@@ -36,6 +41,9 @@ export function EpisodePartner({
   const url = creatorUrl(origin, p.handle) + '/serie/';
   const metrics: [string, number | null][] = totals
     ? [
+        [de ? 'Einblendungen' : 'Impressions', totals.impressions],
+        [de ? 'Klicks' : 'Clicks', totals.clicks],
+        [de ? 'Aktive Konten' : 'Active accounts', totals.active],
         [de ? 'Stimmen' : 'Votes', totals.votes],
         [de ? 'Gespeichert' : 'Saves', totals.saved],
         [de ? 'Abschlüsse' : 'Completions', totals.completed],
@@ -115,7 +123,10 @@ export function EpisodePartner({
               <select
                 value={candidate?.id ?? ''}
                 disabled={disabled}
-                onChange={(e) => choose(e.target.value)}
+                onChange={(e) => {
+                  choose(e.target.value);
+                  share(false);
+                }}
               >
                 <option value="">{de ? 'Folge wählen' : 'Select an episode'}</option>
                 {options.map((ep) => (
@@ -125,6 +136,17 @@ export function EpisodePartner({
                   </option>
                 ))}
               </select>
+            </label>
+          )}
+          {!linked && !owner && (
+            <label className={s.check}>
+              <input
+                type="checkbox"
+                checked={shareSales}
+                disabled={!candidate || disabled}
+                onChange={(e) => share(e.target.checked)}
+              />
+              {t('consent')}
             </label>
           )}
           {preview && (
@@ -154,6 +176,18 @@ export function EpisodePartner({
                     </div>
                   ))}
               </dl>
+              {!!totals.clicks && (
+                <p>
+                  {de ? 'Kosten je Klick' : 'Cost per click'} ·{' '}
+                  {formatPrice(Math.round(p.amount / totals.clicks), row.currency)} (
+                  {de ? 'erster Paketpreis geteilt durch Klicks' : 'first package price divided by clicks'})
+                </p>
+              )}
+              <small>
+                {de
+                  ? 'Einblendungen und Linkklicks ab Freigabe werden im Browser gezählt. Mehrfachaufrufe sind möglich. Aktive Konten haben abgestimmt oder die aktuelle Anleitung gespeichert und zählen pro Folge einmal.'
+                  : 'Impressions and link clicks are counted in the browser from approval and can include repeat visits. Accounts voting or saving the current guide count once per episode.'}
+              </small>
               {totals.goal !== null && totals.completed !== null && (
                 <label className={m.target}>
                   {de ? 'Community-Ziel' : 'Community goal'} · {totals.completed} / {totals.goal}
@@ -189,6 +223,7 @@ export function EpisodePartner({
                 void run({
                   ...pair,
                   action: 'suggestEpisode',
+                  share_sales: shareSales,
                   episode: candidate.id,
                   version: candidate.version,
                 });

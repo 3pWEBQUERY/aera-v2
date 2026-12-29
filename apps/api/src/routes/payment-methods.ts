@@ -46,6 +46,7 @@ export async function paymentMethodRoutes(app: App) {
         body: z.strictObject({
           currency: z.enum(['CHF', 'EUR', 'USD']),
           type: z.enum(['card', 'twint', 'sepa_debit']),
+          desktop: z.union([z.literal(true), z.literal('windows')]).optional(),
         }),
       },
     },
@@ -57,6 +58,17 @@ export async function paymentMethodRoutes(app: App) {
       const user = await db.users.findUniqueOrThrow({ where: { id: requireAuth(request).userId } });
       const customer = await customerFor(db, stripe(), user, currency);
       registerWallets(redis, stripe(), app.log, env.WEB_ORIGIN);
+      if (request.body.desktop) {
+        const checkout_url = await stripe().hostedSetup({
+          client: request.body.desktop,
+          userId: user.id,
+          customer,
+          currency,
+          type,
+          key: request.headers['idempotency-key'],
+        });
+        return reply.code(201).send({ checkout_url, currency });
+      }
       const client_secret = await stripe().startSetup({
         userId: user.id,
         customer,

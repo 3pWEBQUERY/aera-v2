@@ -111,8 +111,10 @@ test('klappt die Seitenleiste und ihre Kategorien ein und merkt es sich', async 
   await page.keyboard.press('Escape');
   await expect(tip).toHaveCount(0);
   await nav.getByRole('link', { name: 'Start' }).focus();
-  await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
-  await expect(tip).toHaveText('Favoriten bearbeiten');
+  for (const name of ['Beiträge', 'Angebote', 'Favoriten bearbeiten']) {
+    await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
+    await expect(tip).toHaveText(name);
+  }
   await group('Meine Seite').click();
   await expect(nav.locator('a[href="/studio/links"] .beta-badge')).toBeVisible();
   await page.keyboard.press('Escape');

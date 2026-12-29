@@ -137,6 +137,7 @@ export type Offer = {
   restricted: boolean;
 };
 export type Episode = {
+  credit?: { brand: string; destination: string | null; since: string };
   sponsor?: string;
   id: string;
   version: number;

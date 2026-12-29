@@ -1,6 +1,7 @@
 import SwiftUI
 import UserNotifications
 
+#if os(iOS)
 @MainActor final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
@@ -50,6 +51,8 @@ import UserNotifications
     }
 }
 
+#endif
+
 extension Routes {
     static func pushTarget(_ path: String) -> URL? {
         guard let url = url(path), primary(url), allowed(url),
@@ -60,6 +63,7 @@ extension Routes {
     }
 }
 
+#if os(iOS)
 struct DeviceRegistration: Encodable, Equatable {
     let token: String
     let environment: String
@@ -222,6 +226,8 @@ struct DeviceRegistration: Encodable, Equatable {
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
     }
 }
+
+#endif
 
 struct NotificationOptions: Decodable {
     struct Entry: Decodable, Identifiable {

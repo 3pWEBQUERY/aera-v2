@@ -9,15 +9,21 @@ Die Inhaberin oder der Inhaber öffnet `/studio/erweiterungen`. Teammitglieder k
 - **Pakete** sind reguläre Angebote für bezahlte Anfragen. Sie benötigen Postfach, freigeschaltete Auszahlungen und ein veröffentlichtes Angebot. Marken nutzen den bestehenden Checkout und verfolgen Anfragen in ihrem Konto. Entfernen aus dem Kit entfernt keine Angebote aus dem Shop und storniert keine Bestellungen. Im Studio bleiben frühere Aufträge über `/studio/anfragen` erreichbar. Die Kennzeichnung eines veröffentlichten Beitrags wird separat gespeichert.
 - **Fan-Pass** liegt unter `/fan-pass` und in der iOS-Bibliothek. Die Synchronisation erfolgt beim Speichern. Private Notizen und Kalendertage bleiben im eigenen Konto. Die Einkaufsliste kombiniert offene Mengen mit gleichem Zutatennamen und gleicher Einheit. Im Web kannst du die Liste drucken. [Auf iOS](../apps/ios/README.md#fan-pass-und-einkaufsliste) kannst du Zutaten im Korb abhaken und die übrigen teilen. Der Pass verleiht selbst keine Zugriffsrechte.
 
+Über die zusätzliche Freigabe **Besuche und aktive Mitglieder** veröffentlichst du im Media-Kit und PDF die letzten 30 abgeschlossenen Kalendertage in der Zeitzone Zürich. Die Besuchssumme kann Mehrfachbesuche enthalten. Jedes Mitglied mit erfasster Aktivität zählt einmal. Die Freigabe ist standardmässig ausgeschaltet.
+
 ## Marken und Agenturen
 
-Unter [sponsoring.ovateo.com](https://sponsoring.ovateo.com/) suchst du nach Name, @Handle oder Stichwort. Der Branchenfilter lässt sich mit der Suche kombinieren. Über **Vergleichen** wählst du bis zu drei Profile. Teile die Adresse, um die Auswahl weiterzugeben. Sie enthält die Handles und Suchfilter. Preise und Sichtbarkeit werden beim Öffnen neu abgefragt.
+Unter [sponsoring.ovateo.com](https://sponsoring.ovateo.com/) suchst du nach Name, @Handle oder Stichwort. Der Branchenfilter lässt sich mit der Suche kombinieren. Über **Vergleichen** wählst du bis zu drei Profile. Teile die Adresse, um die Auswahl weiterzugeben. Sie enthält die Handles und Suchfilter. Preise und Sichtbarkeit werden beim Öffnen neu abgefragt. **Merken** speichert den Handle in der Merkliste dieses Browsers. Über **Gemerkt** entfernst du ihn wieder. Ein fiktives Media-Kit mit Beispielbericht zeigt, wie ein Angebot aussehen kann.
 
 Im [Paketkatalog](https://sponsoring.ovateo.com/pakete) wählst du die Währung und kannst nach Creator, Paket, Branche, Höchstpreis und Lieferfrist filtern. Die Lieferfrist beginnt bei Zahlungseingang. Über **+ Zum Plan** stellst du bis zu acht verschiedene Pakete zusammen. Eine Auswahl reserviert keine Leistungen. Öffne für jedes Paket einzeln das Briefing und prüfe vor der Buchung den Betrag an der Kasse.
 
-Der [Kampagnenplan](https://sponsoring.ovateo.com/plan) addiert Preise je Währung. Mit einem Gesamtbudget und der Zahl weiterer Platzierungen berechnest du den verfügbaren Betrag pro Platzierung. **Budgets im Tab speichern** merkt sich deine Grenzen, bis du sie löschst oder die Sitzung beendest. **Plan-Link kopieren** teilt nur Paket-IDs und Währungen. Beim Öffnen gelten die aktuellen Preise. Nicht mehr verfügbare Pakete bleiben als Hinweis sichtbar und zählen nicht zur Summe. Die Textdatei hält die verfügbaren Positionen zum Zeitpunkt des Downloads fest. Budgetgrenzen und Briefing fehlen in beiden Exporten.
+Der [Kampagnenplan](https://sponsoring.ovateo.com/plan) addiert Preise je Währung. Mit einem Gesamtbudget und der Zahl weiterer Platzierungen berechnest du den verfügbaren Betrag pro Platzierung. Gültig sind beispielsweise 1500,50 und 1’500.50. **Budgets im Tab speichern** merkt sich deine Grenzen, Währung und Aufteilung, bis du sie löschst oder die Sitzung beendest. Wenn du über den berechneten Betrag in die Paketsuche wechselst, speichert der Tab diese Angaben ebenfalls. Die Suche übernimmt die Währung und den auf ganze Rappen oder Cent abgerundeten Höchstpreis. **Plan-Link kopieren** teilt nur Paket-IDs und Währungen. Beim Öffnen gelten die aktuellen Preise. Nicht mehr verfügbare Pakete bleiben als Hinweis sichtbar und zählen nicht zur Summe. Die Textdatei hält die verfügbaren Positionen zum Zeitpunkt des Downloads fest. Budgetgrenzen und Briefing fehlen in beiden Exporten.
 
-Unter **Briefing vorbereiten** hältst du Ziele, Formate, Termine und Nutzungsrechte fest. Mit **Im Tab speichern** liegt der Entwurf im Sitzungsspeicher dieses Browser-Tabs. **Löschen** entfernt ihn dort. Eine heruntergeladene Textdatei bleibt auf deinem Gerät. Kopiere das Briefing und öffne beim gewünschten Paket **Briefing erstellen**, um den Text in die Anfrage zu übernehmen.
+Unter **Briefing vorbereiten** hältst du Ziele, Formate, Termine und Nutzungsrechte fest. **Passende Creator finden** lädt bis zu 18 buchbare Pakete nach Branche, Währung und Budget. Der Browser gleicht die Stichwörter ab und zeigt bis zu drei unterschiedliche Creator. Bei gleicher Trefferzahl entscheidet der Preis. Die Freitexte bleiben während der Suche lokal.
+
+**Als Kampagnenentwurf übernehmen** überträgt das Briefing nach deiner Bestätigung an die Kontoseite. Ein kurzlebiges Cookie hält die Angaben dort für 15 Minuten vor. Öffne den Anmeldelink im gleichen Browser. Die Adresse enthält für die Übergabe nur eine zufällige Kennung. Ergänze Titel und Frist und prüfe die Angaben vor dem Speichern. Die Veröffentlichung ist ein eigener Schritt.
+
+Mit **Im Tab speichern** liegt der Entwurf im Sitzungsspeicher dieses Browser-Tabs. **Löschen** entfernt ihn dort. Eine heruntergeladene Textdatei bleibt auf deinem Gerät. Kopiere das Briefing und öffne beim gewünschten Paket **Briefing erstellen**, um den Text in die Anfrage zu übernehmen.
 
 Creator teilen ihr Media-Kit über `https://sponsoring.ovateo.com/kit/<handle>`. Die bisherige Adresse `https://ovateo.com/sponsoring?creator=<handle>` funktioniert weiterhin.
 
@@ -38,6 +44,12 @@ Unter [Kampagnen](https://sponsoring.ovateo.com/kampagnen) können Besucher nach
 
 Öffne [Kooperationen](https://ovateo.com/kooperationen) im persönlichen Konto. Erstelle einen Entwurf mit Budget und Nutzungsrechten, prüfe ihn und veröffentliche die Ausschreibung. Die Inhalte bleiben danach unverändert. **Bewerbungsphase beenden** entfernt die Kampagne aus dem Verzeichnis. Das passiert bei Fristablauf auch automatisch. Bereits eingereichte Vorschläge bleiben für die Beteiligten zugänglich.
 
+### Laufzeit und Branche
+
+Im Web wählst du eine einmalige Buchung oder bis zu zwölf Monate ab Auswahl. Das Gesamtbudget umfasst den Paketpreis für alle Monate. Die Marke muss jeden Auftrag separat buchen, bezahlen und zuordnen. Die Übersicht zeigt den nächsten möglichen Termin. Der Stichtag bleibt der Tag der ursprünglichen Auswahl in UTC. In kürzeren Monaten gilt der letzte Tag des Monats.
+
+Bei **Branchenexklusivität** kann derselbe Creator für die gewählte Laufzeit keine weitere überlappende Auswahl derselben Branche auf dem Ovateo-Marktplatz erhalten. Für eine einmalige Buchung gilt ein Monat. Ein Rückzug oder eine Ablehnung vor der Buchung hebt die Reservierung auf. Vereinbart zusätzliche Rechte auf anderen Plattformen ausdrücklich im Briefing. Creator bestätigen Laufzeit, Exklusivität und einen optionalen öffentlichen HTTPS-Markenlink vor ihrer Bewerbung.
+
 ### Bewerben und auswählen
 
 Für eine Bewerbung brauchst du ein eigenes öffentliches Media-Kit mit einem buchbaren Paket. Die Währung muss stimmen und der Preis ins freie Budget passen. Mit deiner Idee erhält die Marke eine Momentaufnahme von Paketname, Preis und Lieferfrist. Pro Kampagne und Creator ist eine Bewerbung möglich. **Zurückziehen** beendet sie endgültig.
@@ -54,7 +66,7 @@ Der Auftrag in **Anfragen** ist für Lieferung, Frist und Rückerstattung massge
 
 1. Sobald du als Creator den zugeordneten, bezahlten Auftrag angenommen hast, öffne die Bewerbung in **Kooperationen**. Wähle unter **Folgenpartnerschaft** eine deiner veröffentlichten Folgen aus. Prüfe die verlinkte Folge und wähle **Folge vorschlagen**. Jede Folge und jede Bewerbung kann jeweils nur eine solche Zuordnung haben.
 2. Öffne als Marke dieselbe Bewerbung. Prüfe die verlinkte Folge und wähle **Partnernennung freigeben** oder lehne den Vorschlag ab. Erst nach der Freigabe wird die Marke bei der Folge, im Fan-Pass und im OBS-Overlay als Werbung ausgewiesen.
-3. Beide Beteiligten können im Browser **Folgenbericht als PDF** oder in der App **Ovateo-Folgenbericht.pdf** öffnen. Die Zahlen beziehen sich auf die gesamte Folge einschliesslich der Zeit vor der Freigabe. Sie messen keine durch die Werbung verursachten Verkäufe. Speicherungen und Abschlüsse zählen für die aktuelle Anleitung. Namen, individuelle Antworten und Notizen bleiben privat.
+3. Beide Beteiligten können im Browser **Folgenbericht als PDF** oder in der App **Ovateo-Folgenbericht.pdf** öffnen. Einblendungen und Klicks auf den Markenlink zählen ab Freigabe auf der Web-Folgenseite. Eine Einblendung setzt voraus, dass mindestens die Hälfte der Kennzeichnung im sichtbaren Bereich liegt. Erneute Aufrufe können mehrfach zählen. Bei aktiviertem Do Not Track oder Global Privacy Control erfolgt keine Meldung. Der erste Paketpreis geteilt durch die Klicks ergibt die Kosten pro Klick. Stimmen, Speicherungen und Abschlüsse umfassen auch die Zeit vor der Freigabe. Speicherungen und Abschlüsse zählen für die aktuelle Anleitung. Bei den aktiven Konten zählt ein Konto mit Stimme oder Speicherung einmal pro Folge. Namen, individuelle Antworten und Notizen bleiben privat.
 
 Beide Seiten können die Zuordnung entfernen. Der Auftrag bleibt bestehen. Änderungen am redaktionellen Inhalt und das Zurückziehen der Folge entfernen die Zuordnung ebenfalls. Das Ende der Abstimmung und eine nachgereichte Aufzeichnung lassen die Freigabe bestehen. Solange die Kampagne archiviert oder ausgeblendet, der Auftrag erstattet oder die Seite unveröffentlicht ist, entfallen öffentliche Nennung und Zugriff auf den Bericht. Bereits heruntergeladene Dateien bleiben auf dem Gerät.
 
@@ -66,6 +78,7 @@ Angemeldete Personen melden offene Ausschreibungen über das Briefing. Moderatio
 
 - `GET /v1/sponsoring/campaigns` liefert zwölf offene Angebote je Seite. Mit `id` allein rufst du das öffentliche Briefing ab. Der Filter `minimum` verwendet Rappen oder Cent und benötigt `currency`.
 - `GET /v1/me/partnerships` liefert die persönliche Übersicht. Nutze `campaign` für die Details und `thread` für die Rückfragen einer Bewerbung.
+- `POST /v1/episodes/credit` zählt Einblendungen und Klicks zur aktuell freigegebenen Folge. Die Partner sehen Summen. Nach einem Widerruf werden Meldungen zur alten Freigabe verworfen.
 - `POST /v1/sponsoring/manage` benötigt Sitzung und CSRF-Token. Die möglichen Aktionen beschreibt [OpenAPI](spec/openapi.yaml). Gespeicherte Revisionen schützen vor doppelten Entscheidungen. Bei Konflikten den Stand neu laden.
 
 ## Leseschnittstelle für externe Anwendungen
@@ -148,6 +161,8 @@ node ovateo-live.mjs
 In OBS eine Textquelle anlegen und die ausgegebene Datei zum Lesen auswählen. Der Prozess schreibt den aktuellen Titel nach `~/.ovateo/live.txt`. Bei Sendepause oder Verbindungsfehlern wird die Datei geleert. Den Prozess mit Strg+C beenden. Bei einem Netzwerkfehler probiert das Programm es nach 30 Sekunden erneut.
 
 ## Bereitstellung und Tests
+
+Für das Sponsoring Center die [Migration 20261229153000_sponsoring](../packages/db/prisma/migrations/20261229153000_sponsoring/migration.sql) vor der aktualisierten API anwenden und den Prisma-Client neu generieren. Bestehende Ausschreibungen bleiben einmalig und ohne Exklusivität. Die Abläufe prüfen [Sponsoring](../apps/web/e2e/sponsoring.spec.ts), [Marktplatz](../apps/web/e2e/market.spec.ts) und [Auftragszuordnung](../apps/api/test/requests.test.ts).
 
 Vor dem Start der neuen API und des Workers die Migration `20261228150000_fan_ecosystem` über den regulären Migrationslauf anwenden. Die Migration ergänzt drei Tabellen sowie das optionale Feld `posts.sponsor_name`. Die App kann neue Felder mit älteren Antworten kombinieren. Zum Speichern benötigt sie die aktualisierte API.
 

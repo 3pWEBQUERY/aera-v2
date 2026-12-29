@@ -9,12 +9,13 @@ import {
 import { MESSAGE_MAX } from '@aera/core/inbox';
 import { useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
-import type { AutomationInput, AutomationStep, PostDraft } from '@/lib/types';
+import type { AutomationInput, AutomationStep, StudioChoice } from '@/lib/types';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { Toggle } from '../studio/toggle';
 import { useAction } from '../use-action';
 import { useArea } from './area';
+import { CatalogMore, CatalogSearch, TargetSelect, useCatalog } from './catalog';
 import { Sheet } from './sheet';
 
 /** Stunden nach dem Auslöser und Tage Zugang, die zur Auswahl stehen. */
@@ -31,13 +32,13 @@ type Wrong = 'name' | number | null;
 export function AutomationEditor({
   id,
   first,
-  posts,
+  targets = [],
 }: {
   id?: string;
   first?: AutomationInput;
-  posts: PostDraft[];
+  targets?: StudioChoice[];
 }) {
-  const { area, members, automations: t } = useMessages();
+  const { area, automations: t } = useMessages();
   const { data, close, say, refresh } = useArea();
   const [rule, setRule] = useState<Omit<AutomationInput, 'steps'>>(
     first ?? {
@@ -81,34 +82,18 @@ export function AutomationEditor({
       ...(trigger === 'followed' && { once: false }),
     });
 
-  const groups = (
-    [
-      ['tier', data.tiers.filter((x) => x.status === 'published').map((x) => ({ id: x.id, title: x.name }))],
-      [
-        'product',
-        data.products.filter((x) => x.status === 'published').map((x) => ({ id: x.id, title: x.name })),
-      ],
-      ['post', posts.map((x) => ({ id: x.id, title: x.title || area.untitled }))],
-    ] as const
-  ).filter(([, items]) => items.length);
-  const forSale = posts.filter((post) => post.access.some((entry) => entry.kind === 'purchase'));
-  const sold = groups
-    .filter(([kind]) => kind !== 'tier')
-    .map(
-      ([kind, items]) =>
-        [kind, kind === 'post' ? items.filter(({ id }) => forSale.some((p) => p.id === id)) : items] as const,
-    )
-    .filter(([, items]) => items.length);
-  const options = (list: typeof groups | typeof sold, kinds: boolean) =>
-    list.map(([kind, items]) => (
-      <optgroup key={kind} label={members.kinds[kind]}>
-        {items.map((item) => (
-          <option key={item.id} value={kinds ? `${kind} ${item.id}` : item.id}>
-            {item.title}
-          </option>
-        ))}
-      </optgroup>
-    ));
+  const tiers = useCatalog('/tiers', { items: data.tiers, next_cursor: data.tiersCursor });
+  const [chosenTiers, setChosenTiers] = useState(() =>
+    targets
+      .filter((target) => target.kind === 'tier' && rule.tier_ids.includes(target.id))
+      .map(({ id, title }) => ({ id, name: title })),
+  );
+  const visibleTiers = [
+    ...chosenTiers.filter(
+      (chosen) => rule.tier_ids.includes(chosen.id) && !tiers.items.some((tier) => tier.id === chosen.id),
+    ),
+    ...tiers.items,
+  ];
 
   function submit() {
     const bad: Wrong = !rule.name.trim()
@@ -190,42 +175,42 @@ export function AutomationEditor({
         {forTiers(rule.trigger) && data.tiers.length > 1 && (
           <fieldset>
             <legend>{t.tiers}</legend>
-            {data.tiers
-              .filter((tier) => tier.status !== 'archived' || rule.tier_ids.includes(tier.id))
-              .map((tier) => (
-                <label className="check" key={tier.id}>
-                  <input
-                    type="checkbox"
-                    checked={rule.tier_ids.includes(tier.id)}
-                    onChange={({ target }) =>
-                      change({
-                        tier_ids: target.checked
-                          ? [...rule.tier_ids, tier.id]
-                          : rule.tier_ids.filter((x) => x !== tier.id),
-                      })
-                    }
-                  />
-                  <span>{tier.name}</span>
-                </label>
-              ))}
+            <CatalogSearch list={tiers} label={t.tiers} />
+            {visibleTiers.map((tier) => (
+              <label className="check" key={tier.id}>
+                <input
+                  type="checkbox"
+                  checked={rule.tier_ids.includes(tier.id)}
+                  onChange={({ target }) => {
+                    setChosenTiers((chosen) =>
+                      target.checked
+                        ? [...chosen.filter((x) => x.id !== tier.id), tier]
+                        : chosen.filter((x) => x.id !== tier.id),
+                    );
+                    change({
+                      tier_ids: target.checked
+                        ? [...rule.tier_ids, tier.id]
+                        : rule.tier_ids.filter((x) => x !== tier.id),
+                    });
+                  }}
+                />
+                <span>{tier.name}</span>
+              </label>
+            ))}
+            <CatalogMore list={tiers} />
             <p className="sub">{t.tiersHint}</p>
           </fieldset>
         )}
         {rule.trigger === 'purchased' && (
           <div className="field">
-            <label htmlFor="automation-item">{t.item}</label>
-            <select
+            <TargetSelect
+              scope="purchase"
               id="automation-item"
+              label={t.item}
               value={rule.item_ids[0] ?? ''}
-              onChange={({ target }) => change({ item_ids: target.value ? [target.value] : [] })}
-            >
-              <option value="">{t.anyItem}</option>
-              {options(sold, false)}
-              {rule.item_ids[0] &&
-                !sold.some(([, items]) => items.some((x) => x.id === rule.item_ids[0])) && (
-                  <option value={rule.item_ids[0]}>{t.gone}</option>
-                )}
-            </select>
+              selected={targets.find((target) => target.id === rule.item_ids[0])}
+              onChange={(value) => change({ item_ids: value ? [value] : [] })}
+            />
           </div>
         )}
         {rule.trigger !== 'followed' && (
@@ -243,8 +228,6 @@ export function AutomationEditor({
           {steps.map((step, i) => {
             const field = `automation-${step.key}`;
             const bad = wrong === step.key;
-            const target =
-              step.type === 'access' && step.resource_id ? `${step.resource_type} ${step.resource_id}` : '';
             return (
               <li key={step.key} className="stack">
                 <div className="between">
@@ -273,9 +256,7 @@ export function AutomationEditor({
                       }
                     >
                       <option value="message">{t.types.message}</option>
-                      {(groups.length > 0 || step.type === 'access') && (
-                        <option value="access">{t.types.access}</option>
-                      )}
+                      <option value="access">{t.types.access}</option>
                     </select>
                   </div>
                   {steps.length > 1 && (
@@ -325,27 +306,21 @@ export function AutomationEditor({
                 ) : (
                   <>
                     <div className="field">
-                      <label htmlFor={field}>{t.accessTo(i + 1)}</label>
-                      <select
+                      <TargetSelect
+                        scope="access"
                         id={field}
-                        value={target}
-                        onChange={({ target }) => {
-                          const [resource_type, resource_id = ''] = target.value.split(' ');
+                        label={t.accessTo(i + 1)}
+                        value={step.resource_id}
+                        selected={targets.find((target) => target.id === step.resource_id)}
+                        onChange={(resource_id, item) =>
                           changeStep(step.key, {
-                            resource_type: (resource_type || 'post') as 'tier' | 'post' | 'product',
+                            resource_type: item && item.kind !== 'course' ? item.kind : 'post',
                             resource_id,
-                          });
-                        }}
-                        aria-invalid={bad}
-                        aria-describedby={`${field}-hint`}
-                      >
-                        <option value="">{members.accessChoose}</option>
-                        {options(groups, true)}
-                        {target &&
-                          !groups.some(([, items]) => items.some((x) => x.id === step.resource_id)) && (
-                            <option value={target}>{t.gone}</option>
-                          )}
-                      </select>
+                          })
+                        }
+                        invalid={bad}
+                        hint={`${field}-hint`}
+                      />
                       <p className={bad ? 'err' : 'sub'} id={`${field}-hint`}>
                         {bad ? t.accessMissing : t.accessHint}
                       </p>

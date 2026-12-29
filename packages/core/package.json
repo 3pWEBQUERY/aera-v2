@@ -50,6 +50,8 @@
     "./avatar-packs": "./src/avatar-packs.ts",
     "./source": "./src/source.ts",
     "./growth": "./src/growth.ts",
+    "./fan-hub": "./src/fan-hub.ts",
+    "./assistant": "./src/assistant.ts",
     "./domain": "./src/domain.ts",
     "./dns": "./src/dns.ts",
     "./payout-requirements": "./src/payout-requirements.ts",

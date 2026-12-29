@@ -60,6 +60,56 @@ import XCTest
 }
 
 @MainActor final class MemberTests: XCTestCase {
+    func testHostedPurchaseRequiresReviewedAmountAndStripeURL() throws {
+        let total: [String: Any] = ["currency": "CHF", "amount_minor": 1200]
+        let reviewed = Record(["desktop_checkout": true, "total": total])
+        let checkout = try StripeFlow.hostedInfo(reviewed)
+        XCTAssertEqual(checkout["platform"] as? String, "ios")
+        XCTAssertEqual(checkout["currency"] as? String, "CHF")
+        XCTAssertEqual(checkout["amount_minor"] as? Int, 1200)
+        XCTAssertThrowsError(try StripeFlow.hostedInfo(Record(["total": total])))
+        let valid = "https://checkout.stripe.com/c/pay/cs_test_123#confirmation"
+        var order: [String: Any] = ["checkout_url": valid, "requires_payment": true, "uses_saved_method": false,
+                                    "checkout_token": "test-token", "total": total, "client_secret": NSNull()]
+        XCTAssertEqual(try StripeFlow.checkoutURL(Record(order), reviewed: reviewed).absoluteString, valid)
+        for invalid in ["http://checkout.stripe.com/c/pay/cs_1", "https://checkout.stripe.com.evil.example/c/pay/cs_1",
+                        "https://user@checkout.stripe.com/c/pay/cs_1", "https://checkout.stripe.com/c/pay/pi_1",
+                        "https://checkout.stripe.com:1234/c/pay/cs_1"] {
+            order["checkout_url"] = invalid
+            XCTAssertThrowsError(try StripeFlow.checkoutURL(Record(order), reviewed: reviewed))
+        }
+        order["checkout_url"] = valid
+        order["client_secret"] = "cs_test_123_secret_456"
+        XCTAssertThrowsError(try StripeFlow.checkoutURL(Record(order), reviewed: reviewed))
+        order["client_secret"] = nil
+        order["total"] = ["currency": "EUR", "amount_minor": 1200]
+        XCTAssertThrowsError(try StripeFlow.checkoutURL(Record(order), reviewed: reviewed))
+        order["total"] = ["currency": "CHF", "amount_minor": 1201]
+        XCTAssertThrowsError(try StripeFlow.checkoutURL(Record(order), reviewed: reviewed))
+    }
+
+    func testTrialPriceAndReturnAreChecked() throws {
+        func offer(_ amount: Int) -> Record {
+            Record(["total": ["currency": "CHF", "amount_minor": 0],
+                    "trial": ["days": 7, "then": ["currency": "CHF", "amount_minor": amount]]])
+        }
+        XCTAssertTrue(StripeFlow.sameQuote(offer(1200), offer(1200)))
+        XCTAssertFalse(StripeFlow.sameQuote(offer(1200), offer(1201)))
+        XCTAssertTrue(StripeFlow.handle(try XCTUnwrap(URL(string: "com.ovateo.members.payment://checkout/return"))))
+        XCTAssertFalse(StripeFlow.handle(try XCTUnwrap(URL(string: "com.ovateo.members.payment://checkout/return?paid=true"))))
+        XCTAssertFalse(StripeFlow.handle(try XCTUnwrap(URL(string: "com.ovateo.mac://payment/return"))))
+    }
+
+    func testPaymentSheetRejectsCheckoutSecret() async {
+        do {
+            _ = try await StripeFlow.confirmSetup("cs_test_123_secret_456")
+            XCTFail("Checkout-Sessions sind keine SetupIntents")
+        } catch PaymentIssue.unavailable {
+        } catch {
+            XCTFail("Unerwarteter Fehler: \(error)")
+        }
+    }
+
     func testNotificationLinkOpensTheTabAndPreservesCallLinks() async throws {
         let session = TestTransport().makeSession()
         await session.verify()

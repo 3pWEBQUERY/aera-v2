@@ -2,7 +2,7 @@
 import { COLLECTION_TEXT_MAX, COLLECTION_TITLE_MAX } from '@aera/core/page';
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import type { PostDraft } from '@/lib/types';
+import type { Collection, PostDraft } from '@/lib/types';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 import { useAction } from '../use-action';
@@ -10,11 +10,11 @@ import { useArea } from './area';
 import { Confirm, Sheet } from './sheet';
 
 /** Sammlung oder Serie mit fester Reihenfolge (I-5). */
-export function CollectionEditor({ id, posts }: { id?: string; posts: PostDraft[] }) {
+export function CollectionEditor({ known, posts }: { known?: Collection; posts: PostDraft[] }) {
   const { area, studio } = useMessages();
   const t = studio.collection;
-  const { data, close, say, refresh } = useArea();
-  const known = data.collections.find((item) => item.id === id);
+  const { close, say, refresh } = useArea();
+  const id = known?.id;
   const [kind, setKind] = useState(known?.kind ?? 'collection');
   const [title, setTitle] = useState(known?.title ?? '');
   const [text, setText] = useState(known?.description ?? '');

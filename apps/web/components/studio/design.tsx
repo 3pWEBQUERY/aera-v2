@@ -4,6 +4,7 @@ import { contrast, MIN_CONTRAST, PAGE_FONTS, PAGE_MODES, textOn } from '@aera/co
 import Link from 'next/link';
 import { useId, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { autosaveApi } from '@/lib/autosave';
 import type { PostView, PublicPage, Theme } from '@/lib/types';
 import { useArea } from '../area/area';
 import { ColorPicker } from '../color-picker';
@@ -11,7 +12,7 @@ import { useLocale, useMessages } from '../i18n';
 import { Looks } from '../looks';
 import { PageLogo } from '../page-logo';
 import { Site } from '../site';
-import { useAutosave } from '../use-autosave';
+import { useAreaAutosave } from '../use-autosave';
 import { PicturePicker } from './picture-picker';
 import { NOWHERE, Preview } from './preview';
 import { Saving } from './saving';
@@ -39,11 +40,29 @@ export function Design({
   const [theme, setTheme] = useState(data.theme);
   /** Was noch nicht gesichert ist. Mehrere rasche Änderungen gehen zusammen weg. */
   const open = useRef<Change>({});
-  const { status, later, settle } = useAutosave<Change>(async (change) => {
-    await api('PATCH', '/creators/me/theme', change);
-    open.current = Object.fromEntries(
-      Object.entries(open.current).filter(([key, value]) => change[key as keyof Change] !== value),
-    );
+  const version = (saved: Theme) =>
+    JSON.stringify([
+      saved.accent_color,
+      saved.background_color,
+      saved.text_color,
+      saved.font,
+      saved.layout,
+      saved.mode,
+      saved.hide_platform_badge,
+      saved.logo_color,
+    ]);
+  const { status, later, settle, recovery, adopt } = useAreaAutosave<Change>(data, 'design', {
+    version: version(data.theme),
+    check: async () => version(await autosaveApi<Theme>('GET', '/creators/me/theme')),
+    send: async (change) => {
+      const saved = await autosaveApi<Theme>('PATCH', '/creators/me/theme', change, {
+        'x-workspace': data.creator.id,
+      });
+      open.current = Object.fromEntries(
+        Object.entries(open.current).filter(([key, value]) => change[key as keyof Change] !== value),
+      );
+      return version(saved);
+    },
   });
   const [scheme, setScheme] = useState<'light' | 'dark' | null>(null);
   const id = useId();
@@ -76,6 +95,7 @@ export function Design({
       actions={
         <>
           <Saving status={status} />
+          {recovery}
           {!data.user.team && (
             <Link href="/studio/website" className="btn small">
               {locale === 'de' ? 'Website-Editor' : 'Website editor'}
@@ -211,6 +231,7 @@ export function Design({
                     logo_is_svg: svg,
                   });
                   delete open.current.logo_color;
+                  adopt(version({ ...theme, logo, logo_is_svg, logo_color }));
                   setTheme((now) => ({ ...now, logo, logo_is_svg, logo_color }));
                   refresh();
                 }}

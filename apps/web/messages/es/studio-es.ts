@@ -45,6 +45,7 @@ export const studioEs: typeof studioDe = {
     switchTeam: 'Página de inicio',
     teamDraft: 'Esta página aún no ha sido publicada.',
     keep: 'Mantener miembros',
+    assistant: 'Asistente para creadores',
     automations: 'Automatizaciones',
     income: 'Ingresos',
     stats: 'Estadísticas',

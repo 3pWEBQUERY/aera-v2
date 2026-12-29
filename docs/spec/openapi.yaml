@@ -60,6 +60,12 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Proof'
       - $ref: '#/components/parameters/CsrfToken'
+      - in: header
+        name: X-Ovateo-Delivery
+        description: Mit dem Wert 1 wird eine kurzlebige Versandquittung angefordert.
+        schema:
+          type: string
+          enum: ['1']
       requestBody:
         required: true
         content:
@@ -68,7 +74,17 @@ paths:
               $ref: '#/components/schemas/EmailInput'
       responses:
         '202':
-          description: Angenommen, wird im Worker verarbeitet
+          description: Zur Verarbeitung angenommen. Ohne angeforderte Quittung bleibt die Antwort leer.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [receipt]
+                additionalProperties: false
+                properties:
+                  receipt:
+                    type: string
+                    format: uuid
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -77,6 +93,53 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/auth/email-link/status:
+    post:
+      operationId: emailLinkDelivery
+      tags:
+      - Anmeldung
+      summary: Versandstatus einer einzelnen angeforderten Anmeldung abrufen
+      x-requirements:
+      - F-1
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [receipt]
+              additionalProperties: false
+              properties:
+                receipt:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Nur der Versandstatus. Unbekannte und abgelaufene Quittungen bleiben offen.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                additionalProperties: false
+                properties:
+                  status:
+                    type: string
+                    enum: [pending, delivered, failed]
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
         '429':
@@ -981,7 +1044,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ClientSecret'
+                oneOf:
+                - $ref: '#/components/schemas/ClientSecret'
+                - type: object
+                  properties:
+                    checkout_url: {type: string, format: uri}
+                    currency: {type: string, enum: [CHF, EUR, USD]}
+                  required: [checkout_url, currency]
+                  additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1142,6 +1212,43 @@ paths:
       operationId: enableIosPush
       tags: [Konto]
       summary: Apple-Gerät für diese Sitzung und die persönlichen Benachrichtigungen registrieren
+      x-requirements: [F-8]
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [environment, token]
+              properties:
+                environment: { type: string, enum: [sandbox, production] }
+                token: { type: string, pattern: '^(?:[a-f0-9]{2}){16,256}$' }
+      responses:
+        '204':
+          description: Erfolg ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/mac-push:
+    put:
+      operationId: enableMacPush
+      tags: [Konto]
+      summary: Mac für diese Sitzung und die persönlichen Benachrichtigungen registrieren
       x-requirements: [F-8]
       x-role: Angemeldet
       security:
@@ -5577,6 +5684,12 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: query
+        in: query
+        description: Teil des Namens oder Titels, vor der Seitenauswahl gefiltert.
+        schema:
+          type: string
+          maxLength: 120
       responses:
         '200':
           description: Erfolg
@@ -6216,6 +6329,13 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: query
+        in: query
+        required: false
+        description: Teil des Namens, unabhängig von Gross- und Kleinschreibung
+        schema:
+          type: string
+          maxLength: 120
       responses:
         '200':
           description: Erfolg
@@ -6525,6 +6645,13 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: query
+        in: query
+        required: false
+        description: Teil des Namens, unabhängig von Gross- und Kleinschreibung
+        schema:
+          type: string
+          maxLength: 120
       responses:
         '200':
           description: Erfolg
@@ -6773,6 +6900,12 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: query
+        in: query
+        description: Teil des Namens oder Titels, vor der Seitenauswahl gefiltert.
+        schema:
+          type: string
+          maxLength: 120
       responses:
         '200':
           description: Erfolg
@@ -7752,6 +7885,13 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: query
+        in: query
+        required: false
+        description: Teil des Namens, unabhängig von Gross- und Kleinschreibung
+        schema:
+          type: string
+          maxLength: 120
       responses:
         '200':
           description: Erfolg
@@ -8287,6 +8427,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CheckoutInput'
+              not: {required: [desktop]}
       responses:
         '200':
           description: Erfolg
@@ -8306,6 +8447,29 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/desktop/payment-return:
+    get:
+      operationId: desktopPaymentReturn
+      tags: [Checkout und Mitgliedschaft]
+      summary: Rückkehr ohne Zahlungsdaten. Die App prüft den Status über die API.
+      security: []
+      x-role: Alle
+      x-requirements: [F-3]
+      parameters:
+      - in: query
+        name: platform
+        description: Ohne Angabe öffnet sich wie bisher die Mac-App.
+        schema: {type: string, enum: [ios, windows]}
+      responses:
+        '200':
+          description: Windows zeigt einen Hinweis zur Statusprüfung in der App.
+          content:
+            text/plain:
+              schema: {type: string}
+        '302':
+          description: Rückkehr zur iOS- oder Mac-App
+        '400':
+          $ref: '#/components/responses/BadRequest'
   /v1/checkout:
     post:
       operationId: createCheckout
@@ -11660,6 +11824,11 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Automation'
+                  targets:
+                    type: array
+                    description: Aktuelle Namen der verwendeten Stufen, Produkte und Beiträge
+                    items:
+                      $ref: '#/components/schemas/StudioChoice'
                   limit:
                     type: integer
                     description: So viele Automationen gibt es höchstens
@@ -17286,6 +17455,7 @@ paths:
                 listed: {type: boolean}
                 pitch: {type: string}
                 show_stats: {type: boolean}
+                show_audience: {type: boolean, description: Besuche und aktive Mitglieder der letzten 30 abgeschlossenen Tage im Media-Kit freigeben}
                 show_channels: {type: boolean}
                 package_ids: {type: array, uniqueItems: true, items: {type: string, format: uuid}}
                 challenge_goal: {type: integer, minimum: 0, maximum: 1000000}
@@ -17480,11 +17650,19 @@ paths:
               type: object
               required: [action]
               properties:
+                share_sales: {type: boolean, description: Optionale Freigabe der aggregierten Folgeverkäufe bei suggestEpisode}
                 action: {type: string, enum: [save, publish, close, archive, delete, apply, shortlist, select, withdraw, decline, read, note, link, suggestEpisode, approveEpisode, removeEpisode, report, hide, clear]}
                 campaign: {type: string, format: uuid}
                 proposal: {type: string, format: uuid}
                 revision: {type: integer, minimum: 1}
-                data: {type: object, required: [brand, title, field, brief, deliverables, rights, budget, currency, deadline]}
+                accept_terms: {const: true, description: Bei Laufzeit über einem Monat oder Exklusivität oder Markenlink erforderlich}
+                data:
+                  type: object
+                  required: [brand, title, field, brief, deliverables, rights, budget, currency, deadline]
+                  properties:
+                    months: {type: integer, minimum: 1, maximum: 12, default: 1}
+                    exclusive: {type: boolean, default: false}
+                    destination: {type: [string, 'null'], format: uri, maxLength: 500, pattern: '^https://'}
                 prior: {type: [object, 'null']}
                 authorized: {const: true}
                 amount: {type: integer, minimum: 1}
@@ -18339,6 +18517,34 @@ paths:
           content:
             application/problem+json:
               schema: {$ref: '#/components/schemas/Problem'}
+  /v1/episodes/credit:
+    post:
+      operationId: episodeCredit
+      security: []
+      summary: Einblendung oder Linkklick für die aktuell freigegebene Partnerschaft zählen
+      tags: [Community]
+      x-requirements: [Episodes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [episode, since, event]
+              properties:
+                episode: {type: string, format: uuid}
+                since: {type: string, format: date-time}
+                event: {type: string, enum: [view, click]}
+      responses:
+        '204': {description: Gezählt}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /v1/episodes/vote:
     post:
       operationId: episodeVote
@@ -20237,6 +20443,617 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/studio/choices:
+    get:
+      operationId: listStudioChoices
+      tags:
+      - Studio
+      summary: Veröffentlichte Ziele für Kurzlinks, Automationen und Bundles
+      x-requirements:
+      - ST-8
+      - W-3
+      - E-9
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: scope
+        in: query
+        required: true
+        description: Beiträge für Kurzlinks, Zugangsziele, Kaufanlässe oder digitale Bundle-Inhalte
+        schema:
+          type: string
+          enum:
+          - post
+          - access
+          - purchase
+          - bundle
+      - name: query
+        in: query
+        required: false
+        description: Teil des Namens, Beitragstitels oder Schlagworts
+        schema:
+          type: string
+          maxLength: 120
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Passende Ziele der eigenen Seite, neueste zuerst
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - items
+                - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudioChoice'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/studio/pilot:
+    get:
+      operationId: getCreatorPilot
+      tags: [Studio]
+      summary: Eigene Teilnahme an der freiwilligen Begleitung
+      x-role: Creator (Inhaber)
+      security: [{session: []}]
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotStatus'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: applyCreatorPilot
+      tags: [Studio]
+      summary: Freiwillig der Begleitung und Rückmeldung zustimmen
+      x-role: Creator (Inhaber)
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PilotConsent'}
+      responses:
+        '204': {description: Gespeichert}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: withdrawCreatorPilot
+      tags: [Studio]
+      summary: Einwilligung widerrufen und eigene Pilotdaten entfernen
+      x-role: Creator (Inhaber)
+      security: [{session: []}]
+      parameters:
+      - {name: id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Gespeichert}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/pilot:
+    get:
+      operationId: getAdminPilot
+      tags: [Admin]
+      summary: Begleitung der ersten zehn Creator mit Anmeldungen und Messwerten
+      x-role: Plattform-Admin
+      security: [{session: []}]
+      x-second-factor: true
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotOverview'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: enrollAdminPilot
+      tags: [Admin]
+      summary: Aufnahme mit persönlich geprüfter Einwilligung
+      x-role: Plattform-Admin
+      security: [{session: []}]
+      x-second-factor: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PilotEnrollment'}
+      responses:
+        '204': {description: Gespeichert}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/pilot/applications/{creatorId}:
+    delete:
+      operationId: declineAdminPilot
+      tags: [Admin]
+      summary: Offene Anmeldung löschen
+      x-role: Plattform-Admin
+      security: [{session: []}]
+      x-second-factor: true
+      parameters:
+      - {name: creatorId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: application_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Gespeichert}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/pilot/{id}/checkins:
+    post:
+      operationId: recordAdminPilot
+      tags: [Admin]
+      summary: Gespräch, bestätigte Bankgutschrift oder Ausstieg festhalten
+      x-role: Plattform-Admin
+      security: [{session: []}]
+      x-second-factor: true
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PilotCheckin'}
+      responses:
+        '204': {description: Gespeichert}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/pilot/{id}:
+    delete:
+      operationId: deleteAdminPilot
+      tags: [Admin]
+      summary: Teilnahme und alle Gesprächsnotizen löschen
+      x-role: Plattform-Admin
+      security: [{session: []}]
+      x-second-factor: true
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: revision, in: query, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '204': {description: Gespeichert}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/fan-hub:
+    get:
+      operationId: fanHub
+      summary: Persönliche Fan-Zentrale mit aktuellen Zugängen, Terminen, Livestreams und offenen Bestellungen
+      tags: [Community]
+      x-requirements: [F-10, F-4, F-5]
+      security: [{session: []}]
+      responses:
+        '200':
+          description: Begrenzte Vorschau für das eigene Konto. Auch im Team-Modus ausschliesslich persönliche Daten.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FanHub'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/studio/assistant:
+    get:
+      operationId: creatorAssistant
+      summary: Besuche, Käufer und Umsatzprognosen nach Zahlungswährung
+      tags: [Wachstum]
+      x-requirements: [ST-3, W-3]
+      x-role: Creator (Inhaber)
+      security: [{session: []}]
+      responses:
+        '200':
+          description: Vollständige Tage in Europe/Zurich. Prognose für die nächsten 28 Tage oder null bei unzureichender Datenbasis.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [today, live, ai, visits, buyers, forecasts]
+                properties:
+                  today: {type: string, format: date}
+                  live: {type: boolean}
+                  ai: {type: boolean}
+                  visits: {type: integer, minimum: 0}
+                  buyers: {type: integer, minimum: 0}
+                  forecasts:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [currency, weeks_minor, payments, estimate_minor]
+                      properties:
+                        currency: {type: string, enum: [CHF, EUR, USD]}
+                        payments: {type: integer, minimum: 1}
+                        weeks_minor: {type: array, minItems: 8, maxItems: 8, items: {type: integer, minimum: 0}}
+                        estimate_minor: {type: [integer, 'null'], minimum: 0}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /v1/studio/assistant/draft:
+    post:
+      operationId: createAssistantDraft
+      summary: Einen KI-Textentwurf anfordern, ohne ihn zu speichern oder zu versenden
+      tags: [Wachstum]
+      x-requirements: [ST-8]
+      x-role: Creator (Inhaber)
+      security: [{session: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind, tone, locale, brief, consent]
+              properties:
+                kind: {type: string, enum: [post, offer, campaign, message, pitch]}
+                tone: {type: string, enum: [warm, short, formal]}
+                locale: {type: string, enum: [de, en, es, fr, it, nl, pt]}
+                brief: {type: string, minLength: 3, maxLength: 1200}
+                consent: {type: boolean, const: true}
+      responses:
+        '200':
+          description: Unveröffentlichter Klartext
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text]
+                additionalProperties: false
+                properties:
+                  text: {type: string, minLength: 1, maxLength: 1800}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503':
+          description: Keine vollständige Antwort des Anbieters
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /v1/offer-tests:
+    get:
+      operationId: listOfferTests
+      tags: [Wachstum]
+      summary: Eigene Angebotstests, Ergebnisse und verfügbare Preise
+      x-requirements: [W-3]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Angebotstests mit Ergebnissen je Variante
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, options, live]
+                additionalProperties: false
+                properties:
+                  live: { type: boolean }
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OfferTest'
+                  options:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OfferTestOption'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createOfferTest
+      tags: [Wachstum]
+      summary: Zwei Verkaufsseiten mit bestehenden Festpreisen vergleichen
+      x-requirements: [W-3]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, a, b]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                a:
+                  $ref: '#/components/schemas/OfferTestInput'
+                b:
+                  $ref: '#/components/schemas/OfferTestInput'
+      responses:
+        '201':
+          description: Laufender Test
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                additionalProperties: false
+                properties:
+                  id: { type: string, format: uuid }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/offer-tests/{id}:
+    patch:
+      operationId: endOfferTest
+      tags: [Wachstum]
+      summary: Messung beenden und eine Variante weiter anzeigen oder den Link deaktivieren
+      x-requirements: [W-3]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [winner]
+              properties:
+                winner:
+                  type: [string, 'null']
+                  enum: [a, b, null]
+      responses:
+        '204':
+          description: Test beendet
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/offer-tests/{id}:
+    post:
+      operationId: viewOfferTest
+      tags: [Wachstum]
+      summary: Angebot aufrufen, freiwillig teilnehmen, überspringen oder die Zuordnung löschen
+      x-requirements: [W-3]
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema: { type: string }
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [choice]
+              properties:
+                choice: { type: string, enum: [open, accept, skip, withdraw] }
+      responses:
+        '200':
+          description: Nur die zugeteilte Seite, ohne interne Bezeichnung und Messwerte
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [state, participating, offer]
+                properties:
+                  state: { type: string, enum: [choice, offer, ended] }
+                  participating: { type: boolean }
+                  offer:
+                    oneOf:
+                    - type: 'null'
+                    - $ref: '#/components/schemas/OfferTestView'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/partnerships/plan:
+    get:
+      operationId: mySponsorPlan
+      security: [{session: []}]
+      summary: Privates Sponsoring-Budget mit gewählten Paketen laden
+      tags: [Community]
+      x-requirements: [Episodes]
+      responses:
+        '200':
+          description: Die aktuelle Revision und der gespeicherte Plan oder null
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SponsorPlanSnapshot'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+    post:
+      operationId: saveSponsorPlan
+      security: [{session: []}]
+      summary: Privaten Plan nur bei gleicher Revision speichern oder mit null löschen
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SponsorPlanSnapshot'}
+      responses:
+        '200':
+          description: Übernommene Planung mit neuer Revision
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SponsorPlanSnapshot'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/me/partnerships/milestones:
+    post:
+      operationId: updateSponsorMilestone
+      security: [{session: []}]
+      summary: Gemeinsame Termine für eine ausgewählte oder gebuchte Partnerschaft verwalten
+      tags: [Community]
+      x-requirements: [Episodes]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SponsorMilestoneChange'}
+      responses:
+        '200':
+          description: Kennung der Kampagne zum Aktualisieren der gemeinsamen Ansicht
+          content:
+            application/json:
+              schema: {type: object, required: [id], properties: {id: {type: string, format: uuid}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /v1/studio/home:
     get:
       operationId: getStudioHome
@@ -21564,6 +22381,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PlanChangeInput'
+              not: {required: [desktop]}
       responses:
         '200':
           description: Erfolg
@@ -26505,6 +27323,242 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    FanHub:
+      type: object
+      additionalProperties: false
+      required: [courses, exclusive, appointments, announcements, live, orders, memberships, pass]
+      properties:
+        courses:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, creator, lessons, done]
+            properties:
+              id: {type: string, format: uuid}
+              title: {type: string}
+              creator: {type: string}
+              lessons: {type: integer, minimum: 1}
+              done: {type: integer, minimum: 0}
+        exclusive:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, creator, handle, slug, published_at]
+            properties:
+              id: {type: string, format: uuid}
+              title: {type: string}
+              creator: {type: string}
+              handle: {type: string}
+              slug: {type: string}
+              published_at: {type: string, format: date-time}
+        appointments:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, creator, starts_at, kind]
+            properties:
+              id: {type: string, format: uuid}
+              title: {type: string}
+              creator: {type: string}
+              starts_at: {type: string, format: date-time}
+              kind: {type: string, enum: [call, group]}
+        announcements:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, creator, handle, slug, date]
+            properties:
+              id: {type: string}
+              title: {type: string}
+              creator: {type: string}
+              handle: {type: string}
+              slug: {type: string}
+              date: {type: string, format: date}
+        live:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, creator, url, started_at]
+            properties:
+              id: {type: string, format: uuid}
+              title: {type: string}
+              creator: {type: string}
+              url: {type: string, format: uri}
+              started_at: {type: string, format: date-time}
+        orders:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, creator, created_at, status, pickup, before]
+            properties:
+              id: {type: string, format: uuid}
+              title: {type: string}
+              creator: {type: string}
+              created_at: {type: string, format: date-time}
+              status: {type: string, enum: [new, making, ready, sent, return_requested, return_approved, review]}
+              pickup: {type: boolean}
+              before: {type: [string, 'null'], format: uuid}
+        memberships:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, creator, handle, benefits, ends_at]
+            properties:
+              id: {type: string, format: uuid}
+              title: {type: string}
+              creator: {type: string}
+              handle: {type: string}
+              benefits: {type: array, items: {type: string}}
+              ends_at: {type: [string, 'null'], format: date-time}
+        pass:
+          type: object
+          additionalProperties: false
+          required: [saved, rewards]
+          properties:
+            saved: {type: integer, minimum: 0}
+            rewards: {type: integer, minimum: 0}
+    OfferTestInput:
+      type: object
+      additionalProperties: false
+      required: [price_id, title, text]
+      properties:
+        price_id: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        text: { type: string, maxLength: 1200 }
+    OfferTestOption:
+      type: object
+      additionalProperties: false
+      required: [kind, id, name, price]
+      properties:
+        kind: { type: string, enum: [tier, product] }
+        id: { type: string, format: uuid }
+        name: { type: string }
+        price:
+          $ref: '#/components/schemas/Price'
+    OfferTestView:
+      type: object
+      additionalProperties: false
+      required: [kind, id, name, price, title, text, measured]
+      properties:
+        kind: { type: string, enum: [tier, product] }
+        id: { type: string, format: uuid }
+        name: { type: string }
+        price:
+          $ref: '#/components/schemas/Price'
+        title: { type: string }
+        text: { type: string }
+        measured: { type: boolean }
+    OfferTest:
+      type: object
+      additionalProperties: false
+      required: [id, name, created_at, ended_at, winner, url, a, b]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+        ended_at: { type: [string, 'null'], format: date-time }
+        winner: { type: [string, 'null'], enum: [a, b, null] }
+        url: { type: string, format: uri }
+        a:
+          $ref: '#/components/schemas/OfferTestResult'
+        b:
+          $ref: '#/components/schemas/OfferTestResult'
+    OfferTestResult:
+      type: object
+      additionalProperties: false
+      required: [title, text, name, currency, amount_minor, billing_interval, available, visits, buyers, revenue_minor]
+      properties:
+        title: { type: string }
+        text: { type: string }
+        name: { type: string }
+        currency: { type: string, enum: [CHF, EUR, USD] }
+        amount_minor: { type: integer }
+        billing_interval: { type: string, enum: [month, year, once] }
+        available: { type: boolean }
+        visits: { type: integer, minimum: 0 }
+        buyers: { type: integer, minimum: 0 }
+        revenue_minor: { type: integer, minimum: 0 }
+    SponsorBooking:
+      type: object
+      description: Freigegebenes monatliches Sponsoring-Paket. Der Auftrag wird erst nach erfolgreicher Zahlung zugeordnet.
+      additionalProperties: false
+      required: [proposal, period]
+      properties:
+        proposal: {type: string, format: uuid}
+        period: {type: integer, minimum: 1, maximum: 12}
+    SponsorPlanSnapshot:
+      type: object
+      additionalProperties: false
+      required: [revision, plan]
+      properties:
+        revision: {type: integer, minimum: 0}
+        plan:
+          type: [object, 'null']
+          description: Mindestens ein Budget oder ein Paket. Jedes Paket darf nur einmal vorkommen.
+          additionalProperties: false
+          required: [limits, currency, parts, packages]
+          properties:
+            limits:
+              type: object
+              additionalProperties: false
+              properties:
+                CHF: {type: integer, minimum: 1, maximum: 99999999}
+                EUR: {type: integer, minimum: 1, maximum: 99999999}
+                USD: {type: integer, minimum: 1, maximum: 99999999}
+            currency: {type: string, enum: [CHF, EUR, USD]}
+            parts: {type: integer, minimum: 1, maximum: 99}
+            packages:
+              type: array
+              maxItems: 8
+              uniqueItems: true
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, currency]
+                properties:
+                  id: {type: string, format: uuid}
+                  currency: {type: string, enum: [CHF, EUR, USD]}
+    SponsorMilestoneChange:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [action, proposal, day, title]
+          properties:
+            action: {const: add}
+            proposal: {type: string, format: uuid}
+            day: {type: string, format: date}
+            title: {type: string, minLength: 1, maxLength: 120}
+        - type: object
+          additionalProperties: false
+          required: [action, proposal, id, revision, done]
+          properties:
+            action: {const: set}
+            proposal: {type: string, format: uuid}
+            id: {type: string, format: uuid}
+            revision: {type: integer, minimum: 1}
+            done: {type: boolean}
+        - type: object
+          additionalProperties: false
+          required: [action, proposal, id, revision]
+          properties:
+            action: {const: remove}
+            proposal: {type: string, format: uuid}
+            id: {type: string, format: uuid}
+            revision: {type: integer, minimum: 1}
     FootballAlbum:
       type: object
       additionalProperties: false
@@ -26978,6 +28032,7 @@ components:
     Creator:
       type: object
       properties:
+        pilot_available: {type: boolean, description: Einladung für den Inhaber im Studio anzeigen}
         id:
           type: string
           format: uuid
@@ -31486,6 +32541,37 @@ components:
       - others
       - on_sale
       - invited_at
+    StudioChoice:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - title
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - tier
+          - post
+          - product
+          - course
+        title:
+          type: string
+        slug:
+          type: string
+          description: Ziel für den Kurzlink zu einem Beitrag
+        prices:
+          type: array
+          description: Einzelpreise für die Zusammenstellung eines Bundles
+          items:
+            $ref: '#/components/schemas/Price'
+        published:
+          type: boolean
+          description: Veröffentlichungsstand eines bereits im Bundle enthaltenen Angebots
     Bundle:
       type: object
       properties:
@@ -31520,6 +32606,11 @@ components:
           items:
             type: string
             format: uuid
+        contents:
+          type: array
+          description: Eigene Produkte und Kurse im Bundle, auch ausserhalb der ersten Suchseite
+          items:
+            $ref: '#/components/schemas/StudioChoice'
         course_ids:
           type: array
           items:
@@ -31577,6 +32668,7 @@ components:
       - status
       - prices
       - product_ids
+      - contents
       - course_ids
       - partners
       - complete
@@ -32811,6 +33903,7 @@ components:
         seal:
           type: string
           maxLength: 160000
+        partnership: {$ref: '#/components/schemas/SponsorBooking'}
         answers:
           type: object
           additionalProperties:
@@ -32860,6 +33953,16 @@ components:
     CheckoutInput:
       type: object
       properties:
+        desktop:
+          description: Kauf über Stripe Checkout im Standardbrowser. Gastkäufe erfordern E-Mail, Altersbestätigung und denselben Nachweis wie im Web.
+          type: object
+          additionalProperties: false
+          required: [amount_minor, currency]
+          properties:
+            guest: { type: boolean, const: true }
+            platform: { type: string, enum: [ios, windows], description: Ohne Angabe erfolgt der Rücksprung zur Mac-App. }
+            amount_minor: { type: integer, minimum: 0 }
+            currency: { type: string, enum: [CHF, EUR, USD] }
         football:
           type: object
           description: Rückkehr zum Vereinsheft und optionale, kontogebundene Platzreservierung
@@ -32905,6 +34008,7 @@ components:
         promo_code:
           type: string
           description: Rabattcode. Gilt er nicht, antwortet die Kasse mit 422 und dem Grund (unknown, expired, used_up, already_used, not_applicable). Zusammen mit einer Einladung zählt der höhere Rabatt.
+        offer_test_id: {type: string, format: uuid}
         tracking_code:
           type: string
         referral_code:
@@ -32923,6 +34027,12 @@ components:
     CheckoutQuote:
       type: object
       properties:
+        desktop_guest_checkout:
+          type: boolean
+          description: Für dieses Angebot ist eine Gastbestellung am Mac möglich.
+        desktop_checkout:
+          type: boolean
+          description: Bei angemeldeten Konten kann der Mac den Gesamtbetrag zur Bestätigung übermitteln.
         delivery:
           type: object
           required: [method, postage, lines]
@@ -33084,6 +34194,7 @@ components:
     Checkout:
       type: object
       properties:
+        checkout_url: {type: string, format: uri}
         checkout_token:
           type: string
         order_id:
@@ -33147,6 +34258,7 @@ components:
           - pass
         has_access:
           type: boolean
+          description: Der angemeldeten Person gehört der bezahlte Kauf. Für digitale Inhalte und Mitgliedschaften muss der zugehörige Zugang aktuell gültig sein.
         access_by_email:
           type: boolean
           description: Der Kauf gehört zu einem Konto, das hier nicht angemeldet ist. Der Zugang kommt per E-Mail-Link (AN-8).
@@ -38543,6 +39655,9 @@ components:
           format: uri
         label:
           type: string
+        target_title:
+          type: string
+          description: Titel eines verlinkten veröffentlichten Beitrags in der Kurzlinkliste
         target_path:
           type: string
         utm_source:
@@ -38789,6 +39904,13 @@ components:
     StudioHome:
       type: object
       properties:
+        first_sale:
+          type: [string, 'null']
+          enum: [offer, payout, preview, confirmed, null]
+          description: >-
+            Nächster Schritt zum ersten Verkauf. Nur für Inhaber veröffentlichter Seiten, ohne Demo.
+            Eine positive, bestätigte Zahlung zählt unabhängig vom angezeigten Monat.
+            Vollständig erstattete Zahlungen zählen nicht. Vorschau und Teilen sind lokale Bedienhilfen.
         revenue_today:
           type: array
           items:
@@ -38811,6 +39933,7 @@ components:
             $ref: '#/components/schemas/SystemMessage'
       additionalProperties: false
       required:
+      - first_sale
       - revenue_today
       - revenue_month
       - new_members_month
@@ -39622,7 +40745,13 @@ components:
           type: string
           format: uuid
         amount:
-          $ref: '#/components/schemas/Money'
+          type: object
+          description: Betrag der Bankbewegung, bei einer Rückbelastung auch negativ.
+          required: [amount_minor, currency]
+          additionalProperties: false
+          properties:
+            amount_minor: {type: integer}
+            currency: {$ref: '#/components/schemas/Money/properties/currency'}
         status:
           type: string
           enum:
@@ -39888,6 +41017,7 @@ components:
     PlanChangeInput:
       type: object
       properties:
+        desktop: {enum: [true, windows], description: true für macOS oder windows für Windows.}
         plan:
           type: string
           enum:
@@ -39913,6 +41043,7 @@ components:
     PlanChangeResult:
       type: object
       properties:
+        checkout_url: {type: string, format: uri}
         plan:
           type: string
           enum:
@@ -40624,6 +41755,116 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ModerationAction'
+    PilotStatus:
+      type: object
+      additionalProperties: false
+      required: [id, live, state]
+      properties:
+        id: {type: [string, 'null'], format: uuid}
+        live: {type: boolean}
+        state: {type: string, enum: [unavailable, open, full, applied, enrolled, stopped]}
+    PilotConsent:
+      type: object
+      additionalProperties: false
+      required: [live, consent]
+      properties:
+        live: {type: boolean}
+        consent: {type: boolean, const: true}
+    PilotEnrollment:
+      type: object
+      additionalProperties: false
+      required: [creator_id, consent, real_creator, live]
+      properties:
+        creator_id: {type: string, format: uuid}
+        live: {type: boolean}
+        application_id: {type: string, format: uuid, description: Bei einer offenen Anmeldung zwingend}
+        consent: {type: boolean, const: true}
+        real_creator: {type: boolean, const: true, description: Eignung des Kontos im gewählten Betrieb geprüft}
+        next_contact_on: {type: [string, 'null'], format: date}
+    PilotCheckin:
+      type: object
+      additionalProperties: false
+      required: [revision, note, blocker, next_contact_on, payout_received_on, stop]
+      properties:
+        revision: {type: integer, minimum: 1}
+        note: {type: string, minLength: 1, maxLength: 1000}
+        blocker: {type: [string, 'null'], minLength: 1, maxLength: 180}
+        next_contact_on: {type: [string, 'null'], format: date}
+        payout_received_on: {type: [string, 'null'], format: date, description: Vom Creator bestätigtes Datum der Bankgutschrift}
+        stop: {type: boolean}
+    PilotCount:
+      type: object
+      additionalProperties: false
+      required: [count, total]
+      properties:
+        count: {type: integer, minimum: 0}
+        total: {type: integer, minimum: 0, maximum: 10}
+    PilotOverview:
+      type: object
+      additionalProperties: false
+      required: [live, payments_live, now, applications, items, summary]
+      properties:
+        live: {type: boolean, description: Echte Gruppe oder Übungsgruppe}
+        payments_live: {type: boolean, description: Gesonderter Status des Zahlungsbetriebs}
+        now: {type: string, format: date-time}
+        applications:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, creator_id, name, handle, applied_at, email]
+            properties:
+              id: {type: string, format: uuid}
+              creator_id: {type: string, format: uuid}
+              name: {type: string}
+              handle: {type: string}
+              applied_at: {type: string, format: date-time}
+              email: {type: string}
+        items:
+          type: array
+          maxItems: 10
+          items: {$ref: '#/components/schemas/PilotMember'}
+        summary:
+          type: object
+          additionalProperties: false
+          required: [published_under_15m, sold_7d, sold_30d, access_under_5s]
+          properties:
+            published_under_15m: {type: integer, minimum: 0}
+            sold_7d: {$ref: '#/components/schemas/PilotCount'}
+            sold_30d: {$ref: '#/components/schemas/PilotCount'}
+            access_under_5s: {$ref: '#/components/schemas/PilotCount', description: Bis einschliesslich fünf Sekunden}
+    PilotMember:
+      type: object
+      additionalProperties: false
+      required: [id, revision, creator_id, name, handle, registered_at, created_at, enrolled_at, published_at,
+        first_visit_on, first_sale_at, access_ms, payout_expected_on, payout_received_on, next_contact_on, blocker, stopped_at, checkins]
+      properties:
+        id: {type: string, format: uuid}
+        revision: {type: integer, minimum: 1}
+        creator_id: {type: string, format: uuid}
+        name: {type: string}
+        handle: {type: string}
+        registered_at: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+        enrolled_at: {type: string, format: date-time}
+        published_at: {type: [string, 'null'], format: date-time}
+        first_visit_on: {type: [string, 'null'], format: date}
+        first_sale_at: {type: [string, 'null'], format: date-time}
+        access_ms: {type: [integer, 'null'], minimum: 0}
+        payout_expected_on: {type: [string, 'null'], format: date}
+        payout_received_on: {type: [string, 'null'], format: date}
+        next_contact_on: {type: [string, 'null'], format: date}
+        blocker: {type: [string, 'null']}
+        stopped_at: {type: [string, 'null'], format: date-time}
+        checkins:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [created_at, note]
+            properties:
+              created_at: {type: string, format: date-time}
+              note: {type: string}
     AdminCreator:
       type: object
       properties:
@@ -40691,6 +41932,11 @@ components:
       properties:
         creator:
           $ref: '#/components/schemas/AdminCreator'
+        sent_transfers:
+          type: array
+          description: Nur für Admins. Bereits an das Stripe-Konto übertragene Anteile abzüglich Rückholungen je Währung.
+          items:
+            $ref: '#/components/schemas/Money'
         owner_user_id:
           type: string
           format: uuid
@@ -41223,6 +42469,24 @@ components:
             - waiting
             - active
             - failed
+        payment_issues:
+          type: array
+          description: Je zehn letzte offene Stripe-Ereignisse und Versandaufträge nach 15 Minuten
+          items:
+            type: object
+            properties:
+              reference:
+                type: string
+              kind:
+                type: string
+              since:
+                type: string
+                format: date-time
+            additionalProperties: false
+            required:
+            - reference
+            - kind
+            - since
         failed_jobs:
           type: array
           description: Die letzten gescheiterten Aufträge, neuste zuerst
@@ -41800,6 +43064,7 @@ components:
     PaymentMethodInput:
       type: object
       properties:
+        desktop: {enum: [true, windows], description: true für macOS oder windows für Windows.}
         currency:
           type: string
           enum:

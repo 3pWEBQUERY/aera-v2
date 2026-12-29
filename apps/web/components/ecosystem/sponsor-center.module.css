@@ -1,0 +1,100 @@
+.currencies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 12px;
+}
+.money {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.money progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent-text);
+}
+.money strong {
+  font-size: 1.25rem;
+  letter-spacing: -0.025em;
+}
+.accounts,
+.form {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.accounts {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.accounts summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+.form {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  align-items: end;
+}
+.agenda,
+.ledger {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.agenda li,
+.ledger li {
+  display: grid;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.agenda li {
+  grid-template-columns: minmax(8rem, 26%) minmax(0, 1fr) auto;
+}
+.agenda li > div,
+.ledger li > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.agenda time {
+  color: var(--accent-text);
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.agenda li[data-done='true'] label span {
+  color: var(--secondary);
+  text-decoration: line-through;
+}
+.ledger li {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.ledger li > div:last-child {
+  text-align: right;
+}
+.ledger [data-paid='true'] {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+@media (max-width: 650px) {
+  .agenda li,
+  .ledger li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .agenda time,
+  .ledger li > div:first-child {
+    grid-column: 1/-1;
+  }
+  .ledger li > div:first-child {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+}

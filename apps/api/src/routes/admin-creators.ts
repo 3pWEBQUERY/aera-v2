@@ -11,7 +11,7 @@ import { actionView, findActions } from '../lib/moderation';
 import { guardianStatus } from '../lib/onboarding';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
-import { requireAuth } from '../plugins/sessions';
+import { hasRole, requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 import { identityStatus } from './payouts';
 
@@ -131,7 +131,7 @@ export async function adminCreatorRoutes(app: App) {
     const url = creatorUrl(env.WEB_ORIGIN, creator.handle);
     const { users_creators_owner_user_idTousers: owner, users_creators_reviewed_byTousers: reviewer } =
       creator;
-    const [views, guardian, latest, posts, tiers, products, open_reports, actions] = await Promise.all([
+    const [views, guardian, latest, posts, tiers, products, open_reports, actions, sent] = await Promise.all([
       creatorViews(db, env, [creator]),
       guardianStatus(db, id, owner.birth_date),
       db.posts.findMany({ where: published, orderBy: { published_at: 'desc' }, take: 10 }),
@@ -140,9 +140,20 @@ export async function adminCreatorRoutes(app: App) {
       db.products.count({ where: published }),
       db.reports.count({ where: { creator_id: id, status: { in: ['open', 'in_review'] } } }),
       findActions(db, { where: { creator_id: id }, orderBy: { id: 'desc' }, take: 20 }),
+      hasRole(requireAuth(request), 'admin')
+        ? db.transfers.groupBy({
+            by: ['currency'],
+            where: { creator_id: id, status: 'sent', stripe_transfer_id: { not: null } },
+            _sum: { amount_minor: true, reversed_minor: true },
+            orderBy: { currency: 'asc' },
+          })
+        : null,
     ]);
     return {
       creator: views.get(id),
+      sent_transfers: sent?.map((row) =>
+        money((row._sum.amount_minor ?? 0n) - (row._sum.reversed_minor ?? 0n), row.currency),
+      ),
       owner_user_id: creator.owner_user_id,
       own: creator.owner_user_id === requireAuth(request).userId,
       url,

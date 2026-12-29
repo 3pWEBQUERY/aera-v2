@@ -45,6 +45,7 @@ export const studioNl: typeof studioDe = {
     switchTeam: 'Pagina wisselen',
     teamDraft: 'Deze pagina is nog niet gepubliceerd.',
     keep: 'Leden houden',
+    assistant: 'Creator-assistent',
     automations: 'Automatiseringen',
     income: 'Inkomsten',
     stats: 'Statistieken',

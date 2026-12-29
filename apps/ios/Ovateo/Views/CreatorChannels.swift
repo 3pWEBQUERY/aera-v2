@@ -46,6 +46,7 @@ struct CreatorChannel: Identifiable {
 
 struct CreatorChannels: View {
     let channels: [CreatorChannel]
+    var blockID = ""
 
     var body: some View {
         if !channels.isEmpty {
@@ -59,6 +60,9 @@ struct CreatorChannels: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    #if os(macOS)
+                    .creatorClick(blockID,network:channel.network)
+                    #endif
                     .accessibilityLabel(channel.label)
                     .accessibilityIdentifier("creator-channel-" + channel.network)
                 }
@@ -66,7 +70,7 @@ struct CreatorChannels: View {
         }
     }
 
-    @ViewBuilder private func logo(_ network: String) -> some View {
+    @ViewBuilder func logo(_ network: String) -> some View {
         switch network {
         case "email": Image(systemName: "envelope").font(.title2)
         case "website": Image(systemName: "globe").font(.title2)

@@ -15,6 +15,7 @@ export type PayoutInterval = 'daily' | 'weekly' | 'monthly';
 /** Auszahlung vom Konto bei Stripe auf das Bankkonto des Creators. */
 export interface BankPayout {
   id: string;
+  liveMode?: boolean;
   currency: string;
   amount: number;
   status: 'pending' | 'in_transit' | 'paid' | 'failed' | 'canceled';
@@ -127,6 +128,7 @@ export function createPayouts(env: Env): Payouts | null {
       const { data } = await stripe.payouts.list({ limit: 100 }, { stripeAccount });
       return data.map((payout) => ({
         id: payout.id,
+        liveMode: payout.livemode,
         currency: payout.currency.toUpperCase(),
         amount: payout.amount,
         status: payout.status as BankPayout['status'],

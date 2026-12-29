@@ -30,7 +30,8 @@ import XCTest
         let creator = Creator(id: "c", handle: "lina", name: "Lina Keller")
         transport.responses["/v1/orders"] = #"{"items":[{"id":"123","status":"paid","creator":{"name":"Lina Keller"},"items":[{"label":"Siebdruck"}],"total":{"amount_minor":4500,"currency":"CHF"}}]}"#
         transport.responses["/v1/library/courses/abc"] = #"{"name":"Siebdruck","lesson_count":3,"completed_count":1,"modules":[{"name":"Technik","lessons":[{"id":"lesson","title":"Material","completed":true}]}]}"#
-        transport.responses["/v1/subscriptions"] = #"{"items":[]}"#
+        let subscriptionsPath = "/v1/subscriptions?limit=100"
+        transport.responses[subscriptionsPath] = #"{"items":[],"next_cursor":null}"#
         transport.responses["/v1/me/sessions"] = #"{"items":[{"id":"device","current":true,"user_agent":"iPhone"}]}"#
         transport.responses["/v1/creators/lina/forums"] = #"{"items":[{"id":"community","name":"Atelier","can_read":true,"kind":"forum"}]}"#
         transport.responses["/v1/bookings?as=fan"] = #"{"items":[]}"#
@@ -182,7 +183,7 @@ import XCTest
             ("Geräte", try destination("/konto/geraete"), "/v1/me/sessions"),
             ("Einkäufe", try destination("/bestellungen"), "/v1/orders"),
             ("Kurs", try destination("/bibliothek/kurs/abc"), "/v1/library/courses/abc"),
-            ("Mitgliedschaften", try destination("/mitgliedschaften"), "/v1/subscriptions"),
+            ("Mitgliedschaften", try destination("/mitgliedschaften"), subscriptionsPath),
             ("Community", try destination("/c/lina/forum"), "/v1/creators/lina/forums"),
             ("Links", try destination("/c/lina/links"), "/v1/creators/lina?page=links"),
             ("Wiki", try destination("/c/lina/forum/atelier/wiki"), "/v1/creators/lina/forums/atelier/wiki"),

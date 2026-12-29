@@ -1,4 +1,5 @@
 import { PROOF_HEADER, solveProof } from '@aera/core/proof';
+import { loginDeliveryKey } from '@aera/core/queues';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { code, createHarness, type Harness } from './harness';
 
@@ -19,6 +20,39 @@ describe('Link anfordern', () => {
     expect([fresh.statusCode, fresh.body]).toEqual([202, '']);
     expect(h.emails.map((e) => e.email)).toEqual(['bekannt@example.com', 'unbekannt@example.com']);
     expect(await h.db.users.count({ where: { email: 'unbekannt@example.com' } })).toBe(0);
+  });
+
+  it('ordnet die kurzlebige Quittung genau einem Versand zu, ohne Kontodaten oder Link zurückzugeben', async () => {
+    const browser = h.browser();
+    const email = 'quittung@example.com';
+    const request = () =>
+      browser.request('POST', '/v1/auth/email-link', { email }, { 'x-ovateo-delivery': '1' });
+    const first = await request();
+    const { receipt } = first.json();
+    expect(first.statusCode).toBe(202);
+    expect(first.json()).toEqual({ receipt: expect.any(String) });
+    expect(h.emails.at(-1)).toMatchObject({ email, receipt });
+    const second = (await request()).json().receipt;
+    expect(second).not.toBe(receipt);
+    const status = async (id: string) => {
+      const response = await browser.request('POST', '/v1/auth/email-link/status', { receipt: id });
+      expect(response.headers['cache-control']).toBe('no-store');
+      return response.json();
+    };
+    expect(await status(receipt)).toEqual({ status: 'pending' });
+    const row = await h.db.email_messages.create({
+      data: { kind: 'sign_in', to_email: email, status: 'bounced' },
+    });
+    await h.redis.set(loginDeliveryKey(receipt), row.id, 'EX', 180);
+    expect(await status(receipt)).toEqual({ status: 'failed' });
+    expect(await status(second)).toEqual({ status: 'pending' });
+    await h.redis.set(loginDeliveryKey(second), 'failed', 'EX', 180);
+    expect(await status(second)).toEqual({ status: 'failed' });
+    await h.db.email_messages.update({ where: { id: row.id }, data: { status: 'delivered' } });
+    expect(await status(receipt)).toEqual({ status: 'delivered' });
+    await h.redis.del(loginDeliveryKey(receipt));
+    expect(await status(receipt)).toEqual({ status: 'pending' });
+    expect((await browser.request('POST', '/v1/auth/email-link/status', { email })).statusCode).toBe(422);
   });
 
   it('verwirft fremde Ziele und übernimmt die Sprache des Browsers', async () => {

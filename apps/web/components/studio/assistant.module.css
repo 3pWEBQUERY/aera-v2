@@ -1,0 +1,157 @@
+.row,
+.fields {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.fields > * {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.focus {
+  border-inline-start: 4px solid var(--accent);
+}
+.focus,
+.writer,
+.forecast {
+  padding: clamp(16px, 2vw, 24px);
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.columns {
+  display: grid;
+  align-items: start;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+}
+.writer,
+.forecast {
+  min-width: 0;
+  scroll-margin-top: 90px;
+}
+.writer textarea {
+  resize: vertical;
+  width: 100%;
+  line-height: 1.55;
+}
+.row select,
+.writer select {
+  max-width: 100%;
+  min-width: 0;
+}
+.row button,
+.row a {
+  white-space: normal;
+  height: auto;
+  min-height: 38px;
+}
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.check input {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.amounts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.amounts div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.amounts dt {
+  font-size: 14px;
+}
+.amounts dd {
+  font-weight: 650;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.amounts div:last-child {
+  padding: 14px;
+  border-radius: 12px;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+.amounts div:last-child dd {
+  font-size: 21px;
+}
+.history {
+  display: grid;
+  gap: 12px;
+}
+.history + .history {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.library summary,
+.history summary {
+  color: var(--accent-text);
+  cursor: pointer;
+  font-size: 14px;
+  padding-block: 6px;
+}
+.history ol {
+  display: grid;
+  margin-top: 8px;
+  gap: 10px;
+}
+.history li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(30px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.bar {
+  height: 9px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+}
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.library > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 22px;
+  border-top: 1px solid var(--line);
+}
+.library > li > div {
+  flex: 1 1 260px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.library ol {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px;
+  margin-block: 6px;
+  background: var(--accent-soft);
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.library ol li {
+  list-style: none;
+}
+.library ol p {
+  margin-top: 4px;
+  white-space: pre-wrap;
+}

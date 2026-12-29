@@ -8,7 +8,9 @@ import { imagePath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import type { PublicPage, RequestOffer } from '@/lib/types';
 import { CheckoutProvider, useCheckout } from '../checkout/context';
-import { useMessages } from '../i18n';
+import { useLocale, useMessages } from '../i18n';
+import { sponsorCopy } from '@/lib/sponsor-copy';
+import type { SponsorBooking } from '@aera/core/market';
 import { Face } from '../inbox/inbox';
 import { useAction } from '../use-action';
 
@@ -19,6 +21,7 @@ interface Props {
   /** Das Konto hat schon einen Namen. */
   named: boolean;
   currency?: string;
+  booking?: { intent: SponsorBooking; campaign: string; title: string };
 }
 
 /** Bestellung einer Wunsch-Anfrage: zuerst die Fragen des Creators, dann die Kasse (D-6). */
@@ -35,7 +38,15 @@ export function RequestOrder({
       origin={origin}
       onBought={() => {
         drafts.forget(props.offer.id);
-        router.push('/anfragen');
+        router.push(
+          props.booking
+            ? '/kooperationen?kampagne=' +
+                props.booking.campaign +
+                '&beitrag=' +
+                props.booking.intent.proposal +
+                '#dialog'
+            : '/anfragen',
+        );
       }}
     >
       <RequestForm {...props} />
@@ -43,7 +54,8 @@ export function RequestOrder({
   );
 }
 
-function RequestForm({ creator, offer, home, named, currency }: Props) {
+function RequestForm({ creator, offer, home, named, currency, booking }: Props) {
+  const copy = sponsorCopy(useLocale());
   const messages = useMessages();
   const t = messages.requests.fan;
   const checkout = useCheckout();
@@ -80,7 +92,8 @@ function RequestForm({ creator, offer, home, named, currency }: Props) {
         ),
         days: offer.delivery_days,
         currency: price.currency,
-        currencies: offer.prices.map((p) => p.currency),
+        partnership: booking?.intent,
+        currencies: booking ? [price.currency] : offer.prices.map((p) => p.currency),
       });
     });
   };
@@ -90,6 +103,15 @@ function RequestForm({ creator, offer, home, named, currency }: Props) {
         <Face name={creator.name} image={creator.avatar && imagePath(creator.avatar)} />
         <div>
           <h1>{offer.title}</h1>
+          {booking && (
+            <p>
+              <strong>
+                {booking.title} · {copy('month')} {booking.intent.period}
+              </strong>
+              <br />
+              {copy('auto')}
+            </p>
+          )}
           <p className="sub">{t.from(creator.name)}</p>
           <p className="order-price">
             <strong>{formatPrice(price.amount_minor, price.currency)}</strong>

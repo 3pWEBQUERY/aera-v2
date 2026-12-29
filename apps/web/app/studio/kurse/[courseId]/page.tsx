@@ -18,10 +18,10 @@ export default async function Page({ params }: Props) {
   const { courseId } = await params;
   if (!/^[\da-f-]{36}$/i.test(courseId)) notFound();
   const data = await loadArea(`/studio/kurse/${courseId}`);
-  const course = data.courses.find(({ id }) => id === courseId);
+  const course = await serverApi<CourseData>(`/courses/${courseId}`);
   return (
     <AreaProvider data={data}>
-      <Course course={course ?? (await serverApi<CourseData>(`/courses/${courseId}`)) ?? notFound()} />
+      <Course course={course ?? notFound()} />
     </AreaProvider>
   );
 }

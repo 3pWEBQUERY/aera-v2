@@ -78,9 +78,13 @@ export async function emailWebhook(app: FastifyInstance) {
       if (!count) return;
       const sent =
         (await tx.email_messages.findFirst({ where: { provider_message_id: { in: ids } } })) ??
-        // Beim Versand über SMTP kennen wir nur die eigene Kennung. Dann zählt die letzte E-Mail an diese Adresse.
+        // Nur für lokale SMTP-Kennungen oder ein noch ausstehendes Ergebnis.
+        // Niemals einen alten Rückläufer der nächsten Anmeldung mit eigener Resend-ID zuordnen.
         (await tx.email_messages.findFirst({
-          where: { to_email: { in: to } },
+          where: {
+            to_email: { in: to },
+            OR: [{ provider_message_id: null }, { provider_message_id: { startsWith: '<' } }],
+          },
           orderBy: { created_at: 'desc' },
         }));
       if (sent) {

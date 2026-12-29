@@ -24,7 +24,7 @@ struct StoreView: View {
                 }
             }
             if section == "aktion" && !slug.isEmpty {
-                CampaignSection(route: path + "/campaigns/" + slug.segment)
+                CampaignSection(route: path + "/campaigns/" + slug.segment, source: source)
             }
             let selected = ["produkt":"products", "kurs":"courses", "bundle":"bundles"][section]
             if let selected, !slug.isEmpty {
@@ -50,6 +50,11 @@ struct StoreView: View {
                     }
                 }
             }
+            #if os(macOS)
+            if info["wishlist"]["enabled"].bool {
+                NavigationLink { PublicWishes(creator:publisher,list:info["wishlist"]) } label: { Label("Wunschliste",systemImage:"gift") }
+            }
+            #endif
             if info["tips_enabled"].bool {
                 CheckoutLink(creatorID: publisher.id, kind: "tip", item: Record(["title": "Trinkgeld"]),
                              price: Record(["currency": publisher["default_currency"].string]))
@@ -114,6 +119,17 @@ struct OfferSection: View {
     let item: Record
     var invite: String?
     var body: some View {
+        #if os(macOS)
+        if kind == "product" {
+            MacProductPanel(creator: creator, item: item, invite: invite)
+                .padding(.vertical, 20).frame(maxWidth: .infinity)
+                .listRowSeparator(.hidden)
+        } else { details }
+        #else
+        details
+        #endif
+    }
+    @ViewBuilder private var details: some View {
         let prices = item["prices"].array
         Section {
             if let photo = item.offerPhoto {
@@ -128,6 +144,9 @@ struct OfferSection: View {
             if let terms = item["trial_text"].string.nonempty { Text(terms) }
             Records(item["products"].array + item["courses"].array) { Text($0.name) }
         }
+        regularPurchase(prices)
+    }
+    @ViewBuilder private func regularPurchase(_ prices:[Record]) -> some View {
         if item["owned"].bool {
             if kind == "product" { NavigationLink("Meine Dateien") { DeliveryView(id: item.id) } }
             else if kind == "course" { NavigationLink("Zum Kurs") { CourseReader(id: item.id) } }
@@ -155,6 +174,9 @@ struct GiftOptions: View {
     let price: Record
 
     var body: some View {
+        #if os(macOS)
+        MacGiftOptions(creator: creator, item: item, price: price)
+        #else
         Section("Mitgliedschaft verschenken") {
             ForEach([1, 3, 6, 12], id: \.self) { months in
                 NavigationLink(months == 1 ? "1 Monat" : "\(months) Monate") {
@@ -162,6 +184,7 @@ struct GiftOptions: View {
                 }
             }
         }
+        #endif
     }
 }
 
@@ -171,6 +194,9 @@ struct InvitationView: View {
     let source: URL
     @Environment(Session.self) private var session
     @State private var notice: String?
+    #if os(macOS)
+    @Environment(MacNavigation.self) private var navigation
+    #endif
     var body: some View {
         if kind == "warteliste" {
             List {
@@ -194,19 +220,55 @@ struct InvitationView: View {
         } else if kind == "geschenk" {
             MemberList("/gifts/" + token.segment) { gift, _, reload in
                 MemberRow(title: gift.name, subtitle: gift["creator"].name, detail: gift["sender_name"].string, icon: "gift")
+                #if os(macOS)
+                if gift["months"].number > 0 { LabeledContent("Monate", value: String(gift["months"].number)) }
+                if gift["access_hours"].number > 0 { LabeledContent("Stunden", value: String(gift["access_hours"].number)) }
+                if let start = gift["starts_at"].date.nonempty { LabeledContent("Beginn", value: start) }
+                if let end = gift["ends_at"].date.nonempty { LabeledContent("Ende", value: end) }
+                let target = MacHistory.giftURL(gift)
+                #else
+                let target = Routes.url(gift["target_path"].string)
+                #endif
                 Text(gift["message"].string)
                 Records(gift["benefits"].array) { Text($0.string) }
                 if gift["status"].string == "open" {
+                    #if os(macOS)
+                    if session.member == nil {
+                        Button("Zum Einlösen anmelden") {
+                            navigation.afterLogin = source.absoluteString
+                            session.signInPage = session.phase == .confirmation ? .code : .email
+                        }
+                    }
+                    #endif
+                    if session.member != nil {
                     ActionButton("Geschenk einlösen", confirm: "Mit deinem aktuellen Konto einlösen?") {
                         _ = try await session.api.record("/gifts/" + token.segment + "/redeem", .post); await reload()
                     }
-                } else if gift["mine"].bool, let url = Routes.url(gift["target_path"].string), Routes.allowed(url) {
+                    }
+                } else if gift["mine"].bool, let url = target, Routes.allowed(url) {
                     NavigationLink("Inhalt öffnen") { MemberDetail(url: url, title: gift.name) }
                 } else { Text("Dieses Geschenk kann nicht mehr eingelöst werden.") }
             }
         } else {
             MemberList("/invites/" + token.segment) { data, _, _ in
                 MemberRow(title: data["creator"].name, subtitle: data["email_hint"].string)
+                #if os(macOS)
+                switch data["kind"].string {
+                case "patreon":
+                    Label("Deine Patreon-Mitgliedschaft läuft weiter, bis du sie bei Patreon kündigst.", systemImage: "info.circle")
+                case "win_back" where data["percent_off"].number > 0:
+                    Label("Der Rabatt gilt einmalig für eine Stufe mit Monatspreis.", systemImage: "tag")
+                case "win_back":
+                    Label("Das Rückkehrangebot ist abgelaufen.", systemImage: "clock")
+                default: EmptyView()
+                }
+                if data["duration_months"].number > 0 && data["percent_off"].number > 0 {
+                    LabeledContent("Rabattdauer in Monaten", value: String(data["duration_months"].number))
+                }
+                if let page = MacInvitation.destination(handle: data["creator"]["handle"].string, token: token) {
+                    NavigationLink("Creator ansehen") { LinkedContent(url: page, title: data["creator"].name) }
+                }
+                #endif
                 if data["percent_off"].number > 0 { Text("\(data["percent_off"].number) % Rabatt") }
                 if data["tier"].exists { OfferSection(creator: data["creator"], kind: "tier", item: data["tier"], invite: token) }
             }
@@ -216,14 +278,63 @@ struct InvitationView: View {
 
 private struct CampaignSection: View {
     let route: String
+    let source: URL
     @Environment(Session.self) private var session
     @State private var data: Record?
+    #if os(macOS)
+    @Environment(MacNavigation.self) private var navigation
+    @State private var membership: MacWaitlistState = .open
+    @State private var address = ""
+    @State private var asksEmail = false
+    #else
     @State private var result: String?
+    #endif
     @State private var issue: String?
     var body: some View {
         Section("Aktion") {
             if let data {
                 MemberRow(title: data.name, subtitle: data["text"].string, detail: data["starts_at"].date)
+                #if os(macOS)
+                if membership == .joined {
+                    Label("Du stehst auf der Warteliste.", systemImage: "checkmark.circle.fill")
+                    if session.member != nil {
+                        ActionButton("Austragen", confirm: "Von der Warteliste entfernen?", destructive: true) {
+                            _ = try await session.api.record(route + "/waitlist", .delete)
+                            membership = .left
+                        }
+                    }
+                } else if membership == .confirm {
+                    Text("Bitte bestätige deine E-Mail-Adresse.")
+                } else {
+                    if membership == .left { Text("Du hast dich von der Warteliste abgemeldet.") }
+                    if data["state"].string == "upcoming" {
+                        if asksEmail || session.member?.email.nonempty == nil {
+                            TextField("E-Mail-Adresse", text: $address)
+                                .textContentType(.emailAddress).privacySensitive().textFieldStyle(.roundedBorder)
+                            ActionButton("Auf die Warteliste", confirm: "Mit deiner E-Mail-Adresse anmelden?") {
+                                let signup = try GuestWaitlist(route: route, slug: data["slug"].string, email: address)
+                                membership = try await signup.join()
+                                address = ""
+                            }.disabled(GuestPurchase.email(address) == nil)
+                            if session.member == nil {
+                              Button("Mit meinem Konto anmelden") {
+                                navigation.afterLogin = source.absoluteString
+                                session.signInPage = session.phase == .confirmation ? .code : .email
+                              }
+                            }
+                        } else {
+                            ActionButton("Auf die Warteliste", confirm: "Mit deiner E-Mail-Adresse anmelden?") {
+                                do {
+                                    let reply = try await session.api.record(route + "/waitlist", .post, [:])
+                                    membership = try MacWaitlistState(reply: reply)
+                                } catch APIError.service(let status, _) where status == 400 || status == 422 {
+                                    asksEmail = true
+                                }
+                            }
+                        }
+                    }
+                }
+                #else
                 if let result { Text(result) }
                 else if data["on_waitlist"].bool { Text("Du stehst auf der Warteliste.") }
                 else if data["state"].string == "upcoming" {
@@ -232,9 +343,37 @@ private struct CampaignSection: View {
                         result = reply["status"].string == "joined" ? "Du stehst auf der Warteliste." : "Bitte bestätige deine E-Mail-Adresse."
                     }
                 }
+                #endif
             } else if let issue { Text(issue) } else { ProgressView() }
-        }.task {
-            do { data = try await session.api.record(route) } catch { issue = error.localizedDescription }
+        }.task(id: route + "/" + (session.member?.id ?? "")) {
+            data = nil
+            issue = nil
+            do {
+                let response = try await session.api.record(route)
+                try Task.checkCancellation()
+                #if os(macOS)
+                address = ""
+                asksEmail = false
+                membership = response["on_waitlist"].bool ? .joined : .open
+                #else
+                result = nil
+                #endif
+                data = response
+            } catch { if !Task.isCancelled { issue = error.localizedDescription } }
         }
     }
 }
+
+#if os(macOS)
+enum MacWaitlistState: Equatable {
+    case open, joined, confirm, left
+
+    init(reply: Record) throws {
+        switch reply["status"].string {
+        case "joined": self = .joined
+        case "confirm": self = .confirm
+        default: throw APIError.unexpected
+        }
+    }
+}
+#endif

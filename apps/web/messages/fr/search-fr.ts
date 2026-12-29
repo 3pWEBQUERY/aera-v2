@@ -4,7 +4,7 @@ export const searchFr: typeof searchDe = {
   find: {
     open: 'Rechercher',
     title: 'Rechercher',
-    label: 'Rechercher des messages, des membres ou des paramètres',
+    label: 'Rechercher des publications, des membres, des offres et des paramètres',
     close: 'Fermer',
     hint: 'Saisissez au moins deux caractères.',
     placeholder: 'Rechercher dans le studio',
@@ -15,7 +15,7 @@ export const searchFr: typeof searchDe = {
     searching: 'Recherche ...',
     none: (query) => `Rien trouvé pour ${query}.`,
     found: (n, more) => (more ? `Au moins ${n} résultats` : n === 1 ? 'Un résultat' : `${n} résultats`),
-    failed: 'Les postes et les membres ne peuvent pas être recherchés en ce moment.',
+    failed: 'La recherche est indisponible dans certaines rubriques.',
     memberFactor: 'Vous trouverez des membres ici une fois que vous avez signé avec votre deuxième facteur.',
     latest: 'Derniers postes',
     places: 'Domaines',

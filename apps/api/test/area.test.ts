@@ -1446,6 +1446,46 @@ describe('Beiträge', () => {
 });
 
 describe('Auszahlung und Übersicht', () => {
+  it('zeigt den nächsten Schritt je Seite und zählt nur bestätigte Verkäufe, auch vor dem aktuellen Monat', async () => {
+    const c = await online();
+    const step = async () => (await c.get('/studio/home')).first_sale;
+    const enable = async (feature: string, enabled: boolean) =>
+      expect((await c.send('PATCH', `/v1/creators/me/features/${feature}`, { enabled })).statusCode).toBe(
+        200,
+      );
+    await enable('tips', false);
+    expect(await step()).toBe('payout');
+    await enable('memberships', false);
+    expect(await step()).toBe('offer');
+    await paid(c);
+    expect(await step()).toBe('offer');
+    await enable('tips', true);
+    expect(await step()).toBe('preview');
+
+    const user_id = (await h.signIn('fan-sale@example.test')).user.id;
+    const sale = { user_id, creator_id: c.id, currency: 'CHF' };
+    const order = await h.db.orders.create({ data: { ...sale, status: 'paid', total_minor: 500 } });
+    const payment = await h.db.payments.create({
+      data: { ...sale, order_id: order.id, method: 'card', gross_minor: 500, status: 'processing' },
+    });
+    expect(await step()).toBe('preview');
+    const change = (status: string) =>
+      h.db.payments.update({
+        where: { id: payment.id },
+        data: { status, paid_at: new Date('2024-01-01T12:00:00Z') },
+      });
+    await change('succeeded');
+    expect(await c.get('/studio/home')).toMatchObject({
+      first_sale: 'confirmed',
+      revenue_month: [{ amount_minor: 0, currency: 'CHF' }],
+    });
+    expect((await (await online()).get('/studio/home')).first_sale).toBe('payout');
+    await change('partially_refunded');
+    expect(await step()).toBe('confirmed');
+    await change('refunded');
+    expect(await step()).toBe('preview');
+  });
+
   it('legt ein Konto an und übernimmt den Stand von Stripe', async () => {
     const c = await online();
     const body = { country: 'CH', payout_currency: 'CHF' };

@@ -6,7 +6,8 @@ import { may } from '@/lib/team';
 import { OVERVIEW_DAYS } from '@/lib/stats';
 import type { PostDraft, StudioActivity, StudioOverview } from '@/lib/types';
 import { useArea } from '../area/area';
-import { Checklist, TaskRows } from '../area/progress';
+import { FirstSale } from '../area/first-sale';
+import { Checklist, OverviewUnavailable, TaskRows } from '../area/progress';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { ActivityRows } from './activity';
@@ -22,16 +23,21 @@ export function Start({
   scheduled,
   overview,
   activity,
+  activityMissing,
   posts: published,
 }: {
   scheduled: PostDraft[];
   /** Nur bei veröffentlichter Seite. */
   overview: StudioOverview | null;
   activity: StudioActivity[] | null;
+  activityMissing: boolean;
   /** Was im gezeigten Zeitraum erschienen ist. */
   posts: DayPost[];
 }) {
-  const t = useMessages().studio;
+  const {
+    studio: t,
+    area: { pilot },
+  } = useMessages();
   const { data } = useArea();
   const { home, creator, features, user } = data;
   const posts = may(user, 'editorial') && features.some((f) => f.key === 'posts' && f.enabled);
@@ -55,23 +61,50 @@ export function Start({
         )
       }
       actions={
-        creator.status === 'published' && (
-          <a className="btn quiet" href={creator.url}>
-            {t.openPage}
-            <Icon name="external" size={16} />
-          </a>
-        )
+        <>
+          {!user.team && (
+            <Link href="/studio/assistent" className="btn quiet">
+              <Icon name="star" size={16} />
+              {t.assistant}
+            </Link>
+          )}
+          {creator.status === 'published' && (
+            <a className="btn quiet" href={creator.url}>
+              {t.openPage}
+              <Icon name="external" size={16} />
+            </a>
+          )}
+        </>
       }
     >
+      {home?.first_sale && <FirstSale />}
+      {(activityMissing || (creator.status === 'published' && (!home || !overview))) && (
+        <OverviewUnavailable />
+      )}
       {home && overview ? (
         <div className="panel overview">
           <Trends overview={overview} posts={posts ? published : null} />
           <Pulse home={home} activity={activity} next={posts ? (scheduled[0] ?? null) : undefined} />
         </div>
-      ) : user.team ? (
+      ) : home ? (
+        <TaskRows home={home} />
+      ) : creator.status === 'published' ? null : user.team ? (
         <p className="panel nothing">{t.teamDraft}</p>
       ) : (
         <Checklist />
+      )}
+      {creator.pilot_available && !user.team && (
+        <section className="panel" aria-labelledby="pilot-title">
+          <div className="inner between">
+            <div>
+              <h2 id="pilot-title">{pilot.title}</h2>
+              <p className="sub">{pilot.invitation}</p>
+            </div>
+            <Link className="btn small" href="/studio/pilot">
+              {pilot.manage}
+            </Link>
+          </div>
+        </section>
       )}
       {posts && <Recent scheduled={scheduled} />}
     </Shell>

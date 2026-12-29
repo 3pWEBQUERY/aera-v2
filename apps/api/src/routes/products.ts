@@ -12,7 +12,7 @@ import { imageView } from '../lib/images';
 import { addLicenseKeys, licenseKeyCounts, licenseKeysOf } from '../lib/license-keys';
 import { mediaView } from '../lib/media';
 import { enableFeature } from '../lib/page';
-import { page, pageArgs, pageQuery } from '../lib/pagination';
+import { namedPageArgs, page, searchPageQuery } from '../lib/pagination';
 import { oncePrices, setPrices } from '../lib/prices';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { missingInProduct, productInclude, productViews } from '../lib/products';
@@ -98,9 +98,9 @@ export async function productRoutes(app: App) {
 
   app.get(
     '/products',
-    { config: { access: 'user' }, schema: { querystring: pageQuery } },
+    { config: { access: 'user' }, schema: { querystring: searchPageQuery } },
     async (request) => {
-      const { where, ...args } = pageArgs(request.query);
+      const { where, ...args } = namedPageArgs(request.query);
       const rows = await db.products.findMany({
         where: {
           ...where,

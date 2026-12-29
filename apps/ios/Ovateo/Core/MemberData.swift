@@ -83,8 +83,13 @@ extension String {
         problem = nil
         defer { if current == revision { loading = false } }
         do {
+            #if os(macOS)
+            let target = more ? path.studioCursor(cursor) : path
+            #else
             let next = more ? (path.contains("?") ? "&" : "?") + "cursor=" + (cursor ?? "").segment : ""
-            let result = try await api.record(path + next)
+            let target = path + next
+            #endif
+            let result = try await api.record(target)
             guard revision == current else { return }
             if !more { value = result; rows = [] }
             rows += result.items
@@ -118,6 +123,11 @@ struct MemberList<Content: View>: View {
         .overlay { if resource.loading && resource.value == nil { ProgressView() } }
         .refreshable { await reload() }
         .task(id: path) { await reload() }
+        #if os(macOS)
+        .onChange(of: path.hasPrefix("/conversations?") ? session.push.revision : 0) { _, _ in
+            Task { await reload() }
+        }
+        #endif
     }
     private func reload() async { await resource.fetch(path, session.api) }
 }
@@ -177,13 +187,13 @@ struct ActionButton: View {
             if confirm != nil { show = true } else { run() }
         } label: {
             HStack {
-                if let system { Label(title, systemImage: system) } else { Text(title) }
+                if let system { Label(LocalizedStringKey(title), systemImage: system) } else { Text(LocalizedStringKey(title)) }
                 if busy { ProgressView() }
             }
         }
         .disabled(busy)
-        .confirmationDialog(confirm ?? title, isPresented: $show, titleVisibility: .visible) {
-            Button(title, role: destructive ? .destructive : nil, action: run)
+        .confirmationDialog(LocalizedStringKey(confirm ?? title), isPresented: $show, titleVisibility: .visible) {
+            Button(LocalizedStringKey(title), role: destructive ? .destructive : nil, action: run)
             Button("Abbrechen", role: .cancel) {}
         }
         .problem($issue)

@@ -1,6 +1,10 @@
 'use client';
+import { DesktopTransfer } from './desktop-transfer';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { EpisodePartner } from './episode-partner';
+import { SponsorCenter } from './sponsor-center';
+import { sponsorCopy } from '@/lib/sponsor-copy';
+import { useLocale } from '../i18n';
 import { useRouter } from 'next/navigation';
 import { CREATOR_TYPES, CURRENCIES } from '@aera/core/onboarding';
 import { sponsoringUrl } from '@aera/core/page';
@@ -17,13 +21,15 @@ import {
   type Proposal,
 } from '@aera/core/market';
 import { api, ApiError } from '@/lib/api';
-import { parsePrice, priceText, formatPrice } from '@/lib/money';
+import { priceText, formatPrice } from '@/lib/money';
+import { sponsorPrice, type campaignInputs } from '@/lib/sponsoring';
 import { useHydrated } from '../use-hydrated';
 import { BriefDetails, desk, Facts, openDesk, Status, when } from './market-shared';
 import s from './ecosystem.module.css';
 import m from './market.module.css';
 
 type Props = {
+  imported?: ReturnType<typeof campaignInputs> | null;
   activity: import('@aera/core/market').MarketActivity | null;
   de: boolean;
   types: Record<string, string>;
@@ -40,6 +46,11 @@ const errors: Record<string, [string, string]> = {
     'Die Folge oder der Auftrag hat sich geändert. Bitte aktualisiere die Ansicht.',
     'The episode or order has changed. Refresh this page.',
   ],
+  category_reserved: [
+    'Für diesen Creator ist die Branche in diesem Zeitraum bereits reserviert.',
+    'This creator has an overlapping category reservation.',
+  ],
+  terms_required: ['Bestätige die Bedingungen der Kampagne.', 'Please accept the campaign terms.'],
   insufficient_budget: ['Das verbleibende Budget reicht nicht aus.', 'Not enough budget remaining.'],
   already_applied: ['Du hast dich bereits beworben.', 'You already applied.'],
   account_ineligible: [
@@ -70,8 +81,20 @@ const errors: Record<string, [string, string]> = {
 };
 const studio = '/studio/erweiterungen?bereich=sponsoring';
 
-export function Partnerships({ activity, de, types, origin, data, list, tab, page, thread }: Props) {
+export function Partnerships({
+  imported,
+  activity,
+  de,
+  types,
+  origin,
+  data,
+  list,
+  tab,
+  page,
+  thread,
+}: Props) {
   const ready = useHydrated();
+  const t = sponsorCopy(useLocale());
   const router = useRouter();
   const [pending, start] = useTransition();
   const [sending, setSending] = useState(false);
@@ -145,6 +168,7 @@ export function Partnerships({ activity, de, types, origin, data, list, tab, pag
                 {de ? 'Meine Bewerbungen' : 'My applications'}{' '}
                 {activity?.creator && <span className={m.new}>{de ? 'Neu' : 'New'}</span>}
               </a>
+              <a href={desk + '?planung=1'}>{t('plan')}</a>
               {list.staff && (
                 <a aria-current={tab === 'review' ? 'page' : undefined} href={desk + '?tab=review'}>
                   {de ? 'Meldungen' : 'Reports'}
@@ -297,7 +321,7 @@ export function Partnerships({ activity, de, types, origin, data, list, tab, pag
             )}
           </div>
           {!data ? (
-            <Editor {...controls} types={types} />
+            <Editor {...controls} types={types} imported={imported} />
           ) : (
             <Manage {...controls} data={data} types={types} thread={thread} origin={origin} />
           )}
@@ -307,8 +331,16 @@ export function Partnerships({ activity, de, types, origin, data, list, tab, pag
   );
 }
 
-function Editor({ de, types, run, busy, row }: { types: Props['types']; row?: CampaignRow } & Controls) {
+function Editor({
+  de,
+  types,
+  run,
+  busy,
+  row,
+  imported,
+}: { imported?: Props['imported']; types: Props['types']; row?: CampaignRow } & Controls) {
   const [error, fail] = useState('');
+  const initial = row ?? imported;
   return (
     <form
       className={s.box}
@@ -317,9 +349,20 @@ function Editor({ de, types, run, busy, row }: { types: Props['types']; row?: Ca
         const values = new FormData(event.currentTarget);
         const parsed = listing.safeParse({
           ...Object.fromEntries(values),
-          budget: parsePrice(String(values.get('budget'))),
+          months: Number(values.get('months')),
+          exclusive: values.has('exclusive'),
+          destination: String(values.get('destination') ?? '').trim() || null,
+          budget: sponsorPrice(String(values.get('budget'))),
         });
         if (!parsed.success) {
+          if (parsed.error.issues.some((i) => i.path[0] === 'destination')) {
+            fail(
+              de
+                ? 'Gib einen öffentlichen HTTPS-Link ohne Anmeldedaten ein.'
+                : 'Enter a public HTTPS link without credentials.',
+            );
+            return;
+          }
           fail(
             de
               ? 'Prüfe die Textlängen und gib ein Budget zwischen 0.01 und 999999.99 ein.'
@@ -341,14 +384,25 @@ function Editor({ de, types, run, busy, row }: { types: Props['types']; row?: Ca
           ? 'Deine Angaben bleiben bis zur Veröffentlichung privat. Lass persönliche Kontaktdaten aus dem Briefing weg.'
           : 'Your brief stays private until you publish. Leave personal contact details out.'}
       </p>
+      {imported !== undefined && (
+        <p role="status">
+          {imported
+            ? de
+              ? 'Briefing übernommen. Prüfe alle Angaben und ergänze den Titel und die Bewerbungsfrist.'
+              : 'Brief imported. Review all fields and add a title and application deadline.'
+            : de
+              ? 'Dieser Import ist abgelaufen oder in einem anderen Browser. Öffne das Briefing erneut.'
+              : 'This import has expired or belongs to another browser. Reopen your brief.'}
+        </p>
+      )}
       <div className={m.pair}>
         <label className={s.field}>
           {de ? 'Markenname' : 'Brand name'}
-          <input name="brand" minLength={2} maxLength={80} defaultValue={row?.brand} required />
+          <input name="brand" minLength={2} maxLength={80} defaultValue={initial?.brand} required />
         </label>
         <label className={s.field}>
           {de ? 'Branche' : 'Category'}
-          <select name="field" defaultValue={row?.field ?? ''} required>
+          <select name="field" defaultValue={initial?.field ?? ''} required>
             <option value="" disabled>
               {de ? 'Bitte wählen' : 'Select'}
             </option>
@@ -379,7 +433,7 @@ function Editor({ de, types, run, busy, row }: { types: Props['types']; row?: Ca
           minLength={20}
           maxLength={1600}
           rows={4}
-          defaultValue={row?.brief}
+          defaultValue={initial?.brief}
           placeholder={
             de
               ? 'Wen möchtest du erreichen und was soll die Kampagne bewirken? Mindestens 20 Zeichen.'
@@ -395,7 +449,7 @@ function Editor({ de, types, run, busy, row }: { types: Props['types']; row?: Ca
           minLength={5}
           maxLength={650}
           rows={3}
-          defaultValue={row?.deliverables}
+          defaultValue={initial?.deliverables}
           placeholder={
             de
               ? 'Format, Kanal, Anzahl, Veröffentlichungszeitraum und Freigaben'
@@ -411,7 +465,7 @@ function Editor({ de, types, run, busy, row }: { types: Props['types']; row?: Ca
           minLength={3}
           maxLength={450}
           rows={2}
-          defaultValue={row?.rights}
+          defaultValue={initial?.rights}
           placeholder={
             de
               ? 'Wo und wie lange möchtest du die Inhalte nutzen?'
@@ -426,15 +480,15 @@ function Editor({ de, types, run, busy, row }: { types: Props['types']; row?: Ca
             <input
               name="budget"
               required
-              maxLength={9}
+              maxLength={16}
               inputMode="decimal"
-              defaultValue={row ? priceText(row.budget) : ''}
+              defaultValue={initial?.budget ? priceText(initial.budget) : ''}
               placeholder="1500.00"
             />
           </label>
           <label className={s.field}>
             {de ? 'Währung' : 'Currency'}
-            <select name="currency" defaultValue={row?.currency ?? 'CHF'}>
+            <select name="currency" defaultValue={initial?.currency ?? 'CHF'}>
               {CURRENCIES.map((x) => (
                 <option key={x}>{x}</option>
               ))}
@@ -453,11 +507,42 @@ function Editor({ de, types, run, busy, row }: { types: Props['types']; row?: Ca
           />
         </label>
       </div>
+      <div className={m.pair}>
+        <label className={s.field}>
+          {de ? 'Laufzeit ab Auswahl' : 'Term from selection'}
+          <select name="months" defaultValue={row?.months ?? 1}>
+            {Array.from({ length: 12 }, (_, i) => (
+              <option key={i} value={i + 1}>
+                {i === 0
+                  ? de
+                    ? 'Einmalig · 1 Monat'
+                    : 'One-off · 1 month'
+                  : i + 1 + (de ? ' Monate' : ' months')}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={s.field}>
+          {de ? 'Öffentlicher Markenlink (optional)' : 'Public brand link (optional)'}
+          <input
+            type="url"
+            name="destination"
+            maxLength={500}
+            placeholder="https://…"
+            defaultValue={row?.destination ?? ''}
+          />
+        </label>
+      </div>
+      <label className={s.check}>
+        <input name="exclusive" type="checkbox" defaultChecked={row?.exclusive} />
+        {de ? 'Branchenexklusivität für die Laufzeit' : 'Category exclusivity for the full term'}
+      </label>
       <small>
         {de
-          ? 'Jede Auswahl reserviert den Paketpreis im Budget. Eine Buchung erfolgt erst an der Kasse.'
-          : 'Selecting an application reserves the package price. Book separately at checkout.'}
+          ? 'Die Auswahl reserviert den Paketpreis für jeden Monat. Jeden Auftrag buchst und bezahlst du einzeln. Exklusivität sperrt parallele Auswahlen derselben Branche im Ovateo-Marktplatz ab Auswahl. Der Markenlink erscheint im Briefing und in der freigegebenen Folge.'
+          : 'Selection reserves the package price for each month. Book and pay separately each month. Exclusivity blocks overlapping selections in this category on the Ovateo marketplace from selection. The brand link appears in the brief and in the approved episode.'}
       </small>
+      <DesktopTransfer de={de} newCampaign={!row} />
       {error && <p role="alert">{error}</p>}
       <div>
         <button className="btn primary" disabled={busy}>
@@ -505,6 +590,7 @@ function Manage(props: Management) {
             </small>
           </div>
         )}
+        {owner && proposals.length > 0 && <Dashboard data={data} de={de} />}
         <details open={!owner || row.state === 'draft'} className={m.more}>
           <summary>{de ? 'Briefing' : 'Campaign brief'}</summary>
           <BriefDetails de={de} row={row} />
@@ -599,6 +685,7 @@ function Manage(props: Management) {
           </div>
         )}
       </article>
+      <SponsorCenter data={data} disabled={busy} />
       {row.state === 'draft' && owner && <Editor {...props} row={row} />}
       {!owner && !proposals.length && <Apply {...props} />}
       {owner && row.state !== 'draft' && (
@@ -682,6 +769,50 @@ function Manage(props: Management) {
   );
 }
 
+function Dashboard({ data, de }: { data: CampaignDetail; de: boolean }) {
+  const { row, proposals, results } = data;
+  const orders = proposals.flatMap((p) => (p.order ? [p.order, ...p.followups] : []));
+  const next = proposals.filter((p) => p.bookable);
+  return (
+    <section className={s.stack}>
+      <h3>{de ? 'Kampagnenübersicht' : 'Campaign overview'}</h3>
+      <dl className={m.facts}>
+        <div>
+          <dt>{de ? 'Zur Prüfung' : 'For review'}</dt>
+          <dd>{proposals.filter((p) => canChoose(p.state)).length}</dd>
+        </div>
+        <div>
+          <dt>{de ? 'Aufträge geliefert' : 'Orders delivered'}</dt>
+          <dd>
+            {orders.filter((o) => o.state === 'delivered').length} / {orders.length}
+          </dd>
+        </div>
+        <div>
+          <dt>{de ? 'Gebucht und bezahlt' : 'Booked and paid'}</dt>
+          <dd>{formatPrice(data.paid ?? 0, row.currency)}</dd>
+        </div>
+      </dl>
+      {results && results.episodes > 0 && (
+        <p>
+          {de ? 'Freigegebene Folgen' : 'Approved episodes'} · {results.episodes} · {results.impressions}{' '}
+          {de ? 'Einblendungen' : 'impressions'}{' '}
+          {row.destination && (
+            <>
+              · {results.clicks} {de ? 'Klicks' : 'clicks'}
+            </>
+          )}
+        </p>
+      )}
+      {next.map((p) => (
+        <a key={p.id} href={openDesk(row.id, p.id)}>
+          @{p.handle} · {de ? 'Monat buchen oder zuordnen' : 'Book or link month'}{' '}
+          {p.order ? 2 + p.followups.length : 1}/{row.months} →
+        </a>
+      ))}
+    </section>
+  );
+}
+
 function Apply({ de, data, run, busy }: Management) {
   const { row, offers, canApply, creator } = data;
   const [selected, pick] = useState(offers[0]?.package_id);
@@ -712,6 +843,7 @@ function Apply({ de, data, run, busy }: Management) {
           action: 'apply',
           campaign: row.id,
           ...offer,
+          ...(new FormData(event.currentTarget).has('accept_terms') && { accept_terms: true as const }),
           pitch: String(new FormData(event.currentTarget).get('pitch')),
         });
       }}
@@ -742,6 +874,16 @@ function Apply({ de, data, run, busy }: Management) {
           }
         />
       </label>
+      {(row.months > 1 || row.exclusive || row.destination) && (
+        <label className={s.check}>
+          <input type="checkbox" name="accept_terms" required />
+          {de
+            ? 'Ich akzeptiere die angezeigten Kampagnenbedingungen.'
+            : 'I accept the campaign terms shown above.'}{' '}
+          {row.months} × {formatPrice(offer.amount, row.currency)} ={' '}
+          {formatPrice(offer.amount * row.months, row.currency)}
+        </label>
+      )}
       <small>
         {de
           ? 'Die Marke erhält deinen Profilnamen, dein Paket und deine Idee. Du kannst dich einmal bewerben. Eine Auswahl ist noch keine bezahlte Buchung.'
@@ -766,11 +908,13 @@ function Review({
   expanded,
 }: Management & { p: Proposal; expanded: boolean }) {
   const { owner, row } = data;
+  const t = sponsorCopy(useLocale());
   const writable = !['hidden', 'archived'].includes(row.state);
   const pair = { campaign: row.id, proposal: p.id, revision: p.revision };
   const selected = p.state === 'selected';
   const review = canChoose(p.state);
-  const enough = p.amount <= row.available;
+  const total = p.amount * row.months;
+  const enough = total <= row.available;
   return (
     <section className={s.box + ' ' + (expanded ? m.focus : '')}>
       <div className={s.row}>
@@ -809,7 +953,14 @@ function Review({
             {de ? 'Lieferfrist in Tagen' : 'Delivery in days'} · {p.days}
           </small>
         </div>
-        <b>{formatPrice(p.amount, row.currency)}</b>
+        <b>
+          {row.months > 1 && (
+            <>
+              {row.months} × {formatPrice(p.amount, row.currency)} ={' '}
+            </>
+          )}
+          {formatPrice(total, row.currency)}
+        </b>
       </div>
       <p className={s.copy}>{p.pitch}</p>
       {writable && (review || selected) && !p.current && (
@@ -843,7 +994,7 @@ function Review({
                     (de
                       ? 'Im Kampagnenbudget reservieren? Es wird noch nichts gebucht. '
                       : 'Reserve in this campaign budget? No order will be placed. ') +
-                      formatPrice(p.amount, row.currency),
+                      formatPrice(total, row.currency),
                   )
                 )
                   void run({ ...pair, action: 'select' });
@@ -904,22 +1055,46 @@ function Review({
           </div>
         </div>
       )}
+      {p.followups.map((order) => (
+        <div className={s.row} key={order.id}>
+          <a href={(owner ? '/anfragen/' : '/studio/anfragen/') + order.id}>
+            {de ? 'Auftrag Monat' : 'Order for month'} {order.period} ↗
+          </a>
+          <Status de={de} value={order.state === 'open' ? 'pending' : order.state} />
+          {order.due && ['open', 'accepted', 'delivering'].includes(order.state) && (
+            <small>
+              {de ? 'Lieferung bis' : 'Due by'} {when(order.due, de)}
+            </small>
+          )}
+        </div>
+      ))}
+      {writable && p.order && p.next_period && (
+        <p>
+          {de ? 'Nächste Einzelbuchung ab' : 'Next separate booking from'} {when(p.next_period, de)} ·{' '}
+          {de ? 'Monat' : 'Month'} {2 + p.followups.length}/{row.months}
+        </p>
+      )}
       {p.order &&
         (expanded ? (
           <EpisodePartner {...{ p, data, origin, de, busy, run }} />
         ) : (
           <div>
             <a className="btn" href={openDesk(row.id, p.id)}>
-              {de ? 'Folgenpartnerschaft prüfen' : 'Review episode partnership'} →
+              {p.next_period && writable
+                ? de
+                  ? 'Folgebuchung und Bericht'
+                  : 'Next booking and report'
+                : de
+                  ? 'Folgenpartnerschaft prüfen'
+                  : 'Review episode partnership'}{' '}
+              →
             </a>
           </div>
         ))}
       {selected && (
         <p>
           {owner
-            ? de
-              ? 'Das Budget ist reserviert. Buche das Paket über die Kasse und verknüpfe anschliessend den bezahlten Auftrag.'
-              : 'Budget reserved. Book the package through checkout and then link the paid order.'
+            ? t('auto')
             : de
               ? 'Du wurdest ausgewählt. Beginne erst, wenn die bezahlte Anfrage im Studio vorliegt.'
               : 'You were selected. Wait for the paid request in your studio before starting.'}
@@ -942,9 +1117,10 @@ function Review({
           )}
         </div>
       )}
-      {expanded && owner && selected && (
+      {expanded && owner && writable && p.bookable && (
         <div className={s.stack}>
           <h3>{de ? 'Auftrag zuordnen' : 'Link order'}</h3>
+          {!selected && <small>{t('auto')}</small>}
           {p.candidates.length ? (
             <>
               {p.candidates.map((r) => (
@@ -978,29 +1154,41 @@ function Review({
                   ? 'Noch keine passende Zahlung gefunden. Es zählen nur neue Buchungen dieses Pakets zum ausgewählten Preis.'
                   : 'No matching payment yet. Only new orders for this package at the selected price qualify.'}
               </small>
-              <div className={s.actions}>
-                {p.current && (
-                  <a
-                    className="btn primary"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    href={'/anfragen/neu/' + p.handle + '/' + p.package_id + '?waehrung=' + row.currency}
-                  >
-                    {de ? 'Zum Briefing und zur Kasse' : 'Brief and checkout'} ↗
-                  </a>
-                )}
-                <a
-                  href={openDesk(row.id, p.id)}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    window.location.reload();
-                  }}
-                >
-                  {de ? 'Zahlung erneut prüfen' : 'Refresh payment status'}
-                </a>
-              </div>
             </>
           )}
+          <div className={s.actions}>
+            {p.current && (
+              <a
+                className="btn primary"
+                target="_blank"
+                rel="noopener noreferrer"
+                href={
+                  '/anfragen/neu/' +
+                  p.handle +
+                  '/' +
+                  p.package_id +
+                  '?' +
+                  new URLSearchParams({
+                    waehrung: row.currency,
+                    kampagne: row.id,
+                    beitrag: p.id,
+                    monat: String(p.order ? 2 + p.followups.length : 1),
+                  })
+                }
+              >
+                {de ? 'Zum Briefing und zur Kasse' : 'Brief and checkout'} ↗
+              </a>
+            )}
+            <a
+              href={openDesk(row.id, p.id)}
+              onClick={(event) => {
+                event.preventDefault();
+                window.location.reload();
+              }}
+            >
+              {de ? 'Zahlung erneut prüfen' : 'Refresh payment status'}
+            </a>
+          </div>
         </div>
       )}
       {expanded && (canDiscuss(p.state) || p.notes.length > 0) && (

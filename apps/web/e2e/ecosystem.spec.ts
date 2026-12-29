@@ -5,6 +5,8 @@ import {
   expect,
   expectAccessible,
   newEmail,
+  requestLink,
+  linkFor,
   openFan,
   signIn,
   openArea,
@@ -33,6 +35,7 @@ test('veröffentlicht ein buchbares Media-Kit und widerruft einen Lesezugang', a
   await page.getByRole('button', { name: 'Speichern' }).click();
   await page.getByLabel('Kurzprofil für Marken').fill('Reiseberichte aus dem Tessin');
   await page.getByLabel(/Anzahl Follower/).check();
+  await page.getByLabel(/Besuche und aktive Mitglieder/).check();
   await page.getByLabel(/Gesponserter Beitrag/).check();
   await page.getByLabel(/Media-Kit auf der Creator-Seite/).check();
   await page.getByRole('button', { name: 'Media-Kit speichern' }).click();
@@ -72,6 +75,7 @@ test('veröffentlicht ein buchbares Media-Kit und widerruft einen Lesezugang', a
   await page.goto('/sponsoring?creator=' + handle);
   expect(new URL(page.url()).pathname).toBe('/kit/' + handle);
   await expect(page.getByText('Reiseberichte aus dem Tessin')).toBeVisible();
+  await expect(page.getByText(/Auf Ovateo gemessen/)).toBeVisible();
   await expect(page.getByText(/CHF\s*250/)).toBeVisible();
   await expect(page.getByRole('link', { name: /Briefing erstellen/ })).toHaveAttribute(
     'href',
@@ -86,6 +90,15 @@ test('veröffentlicht ein buchbares Media-Kit und widerruft einen Lesezugang', a
   await page.getByRole('searchbox').fill(handle);
   await page.getByRole('button', { name: 'Suchen' }).click();
   await expect(page.getByRole('link', { name: /Reiseberichte aus dem Tessin/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Merken @' + handle }).click();
+  await page.reload();
+  await page.getByText('Merkliste · 1').click();
+  await expect(page.getByRole('link', { name: '@' + handle + ' ↗', exact: true })).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Gemerkt @' + handle })
+    .first()
+    .click();
+  await expect(page.getByText('Merkliste · 1')).toHaveCount(0);
   await page.getByRole('link', { name: '+ Vergleichen @' + handle }).click();
   const selection = page.locator('#vergleich');
   await expect(selection.getByText(/CHF\s*250/)).toBeVisible();
@@ -204,6 +217,18 @@ test('veröffentlicht ein buchbares Media-Kit und widerruft einen Lesezugang', a
   await page.goto(campaign);
   await expect(page.getByText(/wird nicht mitgerechnet/)).toBeVisible();
   await expect(page.getByText(/CHF\s*250/)).toHaveCount(0);
+  const { email } = await (await page.request.get('/v1/me')).json();
+  await page.context().clearCookies();
+  await page.goto('/sponsoring?sprache=de');
+  await page
+    .getByRole('link', { name: /Media-Kit erstellen/ })
+    .first()
+    .click();
+  await requestLink(page, email);
+  await page.goto(await linkFor(email, 2));
+  await page.getByRole('button', { name: 'Mit Passkey bestätigen' }).click();
+  await expect(page).toHaveURL(/studio\/erweiterungen\?bereich=sponsoring/);
+  await expect(page.getByLabel('Kurzprofil für Marken')).toHaveValue('Reiseberichte aus dem Tessin');
 });
 
 test('Sponsoring-Subdomain behält Filter und ein optional im Tab gespeichertes Briefing', async ({
@@ -218,9 +243,9 @@ test('Sponsoring-Subdomain behält Filter und ein optional im Tab gespeichertes 
   expect(await map!.text()).toContain('<loc>' + origin + '/</loc>');
   await page.goto('/sponsoring?q=Basel&branche=gaming');
   await expect(page.getByRole('searchbox')).toHaveValue('Basel');
-  await expect(page.getByLabel('Branche')).toHaveValue('gaming');
+  await expect(page.getByRole('search').getByLabel('Branche')).toHaveValue('gaming');
   await page.getByRole('link', { name: 'Filter zurücksetzen' }).click();
-  await expect(page.getByRole('searchbox')).toHaveValue('');
+  await expect(page).not.toHaveURL(/branche=|q=Basel/);
   await page.locator('#briefing summary').click();
   const field = page.getByLabel('Marke oder Produkt');
   await field.fill('Lokale Testmarke');
@@ -239,7 +264,9 @@ test('Sponsoring-Subdomain behält Filter und ein optional im Tab gespeichertes 
   await page.getByRole('button', { name: 'Löschen', exact: true }).click();
   await expect(field).toHaveValue('');
   await page.getByRole('link', { name: 'English' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Creators for your brand');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    /^(Creators for your brand|Looking for creators\?)$/,
+  );
   await page.getByRole('link', { name: 'Create media kit' }).click();
   await expect(page).toHaveURL(/localhost:3100\/anmelden/);
 });

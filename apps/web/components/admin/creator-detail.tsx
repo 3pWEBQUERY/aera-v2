@@ -126,6 +126,12 @@ export function CreatorDetail({ user, detail }: { user: User; detail: AdminCreat
               )}
               <dt>{t.money}</dt>
               <dd>{creator.waiting.length ? moneyList(creator.waiting) : t.nothing}</dd>
+              {detail.sent_transfers && (
+                <>
+                  <dt>{t.sentTransfers}</dt>
+                  <dd>{detail.sent_transfers.length ? moneyList(detail.sent_transfers) : t.nothing}</dd>
+                </>
+              )}
             </dl>
           </section>
           {actions.length > 0 && (
@@ -138,6 +144,9 @@ export function CreatorDetail({ user, detail }: { user: User; detail: AdminCreat
           )}
           {user.roles.includes('admin') && (
             <>
+              <Link className="btn" href={`/admin/pilot?creator=${creator.id}`} prefetch={false}>
+                {t.pilot}
+              </Link>
               <Link className="btn" href={`/admin/support?konto=${creator.handle}`}>
                 {t.openSupport}
               </Link>

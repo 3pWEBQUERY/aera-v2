@@ -163,7 +163,7 @@ export async function proxy(request: NextRequest) {
     `worker-src 'self' blob:`,
     `object-src 'none'`,
     `base-uri 'self'`,
-    `form-action 'self'`,
+    sponsor ? `form-action 'self' ${main.origin}` : `form-action 'self'`,
     `frame-ancestors 'none'`,
   ].join('; ');
   const headers = new Headers(request.headers);
@@ -189,7 +189,12 @@ export async function proxy(request: NextRequest) {
   // Auf der Adresse des Creators bleibt die Wahl. Auf der Hauptdomain gilt weiter die Sprache des Kontos.
   if (
     locale &&
-    site &&
+    (site ||
+      (host === main.host &&
+        !request.cookies.has('session') &&
+        /^\/(?:kooperationen|studio\/erweiterungen|anfragen\/neu\/[^/]+\/[^/]+|sponsoring)$/.test(
+          pathname,
+        ))) &&
     !request.headers.has('next-router-prefetch') &&
     !request.headers.get('purpose')?.includes('prefetch')
   )

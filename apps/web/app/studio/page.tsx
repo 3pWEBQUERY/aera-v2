@@ -6,7 +6,7 @@ import { loadArea } from '@/lib/area';
 import type { SearchParams } from '@/lib/paths';
 import { getMessages } from '@/lib/server';
 import { OVERVIEW_DAYS } from '@/lib/stats';
-import { loadActivity, loadDays, loadOverview, loadScheduled } from '@/lib/studio';
+import { loadDays, loadOverview, loadRecentActivity, loadScheduled } from '@/lib/studio';
 import { may, mayOpen } from '@/lib/team';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -20,13 +20,14 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const data = await loadArea('/studio');
   const { user, home } = data;
   const days = OVERVIEW_DAYS.find((n) => String(n) === tage) ?? OVERVIEW_DAYS[0];
-  const editorial = may(user, 'editorial');
+  const editorial = may(user, 'editorial') && data.features.some((f) => f.key === 'posts' && f.enabled);
+  const showActivity = !!home && mayOpen(user, '/studio/aktivitaet');
   const zone = user.time_zone;
   const to = toLocal(new Date(), zone).day;
   const [scheduled, overview, activity, posts] = await Promise.all([
     editorial ? loadScheduled() : [],
     home && loadOverview(days),
-    home && mayOpen(user, '/studio/aktivitaet') ? loadActivity(ROWS) : null,
+    showActivity ? loadRecentActivity(ROWS) : null,
     home && editorial ? loadDays([addDays(to, 1 - days), to], zone) : [],
   ]);
   return (
@@ -35,6 +36,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         scheduled={scheduled}
         overview={overview}
         activity={activity?.items ?? null}
+        activityMissing={showActivity && !activity}
         posts={posts
           .filter((post) => post.status === 'published')
           .map((post) => ({ day: toLocal(post.published_at!, zone).day, post }))}

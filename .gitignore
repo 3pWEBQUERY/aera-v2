@@ -17,3 +17,13 @@ coverage/
 # Originalspielstände und private Vergleichsansichten gehören nicht ins Repository.
 *.[fF][mM]
 /.fm-pruefung/
+
+# Lokale nummerierte Kopien. Die Originalprojekte bleiben versioniert.
+/apps/ios/Ovateo [2-9].xcodeproj/
+/apps/macos/Ovateo 2.xcodeproj/
+/apps/ios/README 2.md
+/apps/worker/src/personal-data 2.ts
+/apps/web/playwright.episodes.local 2.ts
+/docs/spec/openapi 2.yaml
+/packages/db/prisma/schema 2.prisma
+/pnpm-lock 2.yaml

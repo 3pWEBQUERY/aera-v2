@@ -5,6 +5,13 @@ struct FootballReader: View {
     let requested: String?
     let start: FootballIssue.Page
     var entry: String?
+    #if os(macOS)
+    var source: URL?
+    private var selectedSource: URL? { useCurrent || selection != nil ? nil : source }
+    private var readOnly: Bool { ClubReadLink(selectedSource).readOnly || reading.issue?.retained == true }
+    #else
+    private var readOnly: Bool { false }
+    #endif
     @Environment(Session.self) private var session
     @State private var reading = FootballReading()
     @State private var selection: String?
@@ -13,19 +20,31 @@ struct FootballReader: View {
     @State private var page: FootballIssue.Page?
     @State private var draft: FootballEleven?
 
+    private var readingEntry: String? {
+        #if os(macOS)
+        return reading.context["shared"].id.nonempty
+        #else
+        return nil
+        #endif
+    }
     private var stand: String? { useCurrent ? nil : selection ?? requested }
     var body: some View {
         VStack(spacing: 0) {
             if let issue = reading.issue {
                 magazine(issue)
+                    #if os(macOS)
+                    .background {
+                        if !readOnly { Color.clear.creatorVisit(.football(handle, issue.book.id)) }
+                    }
+                    #endif
                     .navigationTitle(issue.book.name)
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             Menu {
-                                if session.member != nil {
+                                if session.member != nil && !readOnly {
                                     Button("Lesestand und Hinweise", systemImage: "bookmark") { preferences = true }
                                 }
-                                if !issue.retained, let url = issue.shareURL {
+                                if !issue.retained, !readOnly, let url = issue.shareURL {
                                     ShareLink(item: url, subject: Text(issue.headline)) {
                                         Label("Ausgabe teilen", systemImage: "square.and.arrow.up")
                                     }
@@ -64,6 +83,9 @@ struct FootballReader: View {
     }
 
     private func reload() async {
+        #if os(macOS)
+        reading.source = selectedSource
+        #endif
         await reading.load(session, handle: handle, slug: slug, stand: stand)
     }
     private func latest() {
@@ -99,6 +121,9 @@ struct FootballReader: View {
                         }.id("sections")
                     }
                     VStack(alignment: .leading, spacing: 24) {
+                        #if os(macOS)
+                        ClubReadDetails(issue: issue, response: reading.context, source: selectedSource, reload: reload)
+                        #endif
                         switch selected {
                         case .journal:
                             FootballJournal(issue: issue, handle: handle, slug: slug, vote: { body in
@@ -107,24 +132,25 @@ struct FootballReader: View {
                             }) { target in
                                 page = target
                                 scroll.scrollTo("sections", anchor: .top)
-                            }
+                            }.disabled(readOnly)
                         case .matches: FootballFixtures(issue: issue)
                         case .table: FootballTable(issue: issue)
                         case .squad: FootballSquad(issue: issue)
                         case .eleven:
-                            FootballPitch(issue: issue, initial: draft, entry: entry, changed: { draft = $0 }) { squad in
+                            FootballPitch(issue: issue, initial: draft, entry: entry ?? readingEntry, changed: { draft = $0 }) { squad in
                                 guard let body = issue.lineupPayload(squad) else { throw APIError.rejected }
                                 try await reading.save(body, session: session)
                                 await reload()
                             }
+                            .disabled(readOnly)
                         }
-                        FootballLocks(rows: issue.locked)
+                        FootballLocks(rows: issue.locked).disabled(readOnly)
                         if let next = issue.next {
                             Button { turn(next) } label: {
                                 Label("Nächste Ausgabe", systemImage: "arrow.right").frame(maxWidth: .infinity)
                             }.buttonStyle(.borderedProminent).controlSize(.large)
                         }
-                        if session.member != nil {
+                        if session.member != nil && !readOnly {
                             Button { preferences = true } label: {
                                 Label("Lesestand und Hinweise", systemImage: issue.reader.exists ? "bookmark.fill" : "bookmark")
                                     .frame(maxWidth: .infinity)
@@ -172,7 +198,7 @@ private struct FootballSections: View {
     }
 }
 
-private struct FootballLocks: View {
+struct FootballLocks: View {
     let rows: [Record]
     var body: some View {
         if !rows.isEmpty {
@@ -249,6 +275,13 @@ private extension Record {
 }
 
 struct FootballLibrary: View {
+    #if os(macOS)
+    var before: String?
+    static func path(_ before: String?) -> String {
+        guard let before, UUID(uuidString: before) != nil else { return "/fm/library" }
+        return "/fm/library?before=" + before.segment
+    }
+    #endif
     @State private var resource = MemberResource()
     @Environment(Session.self) private var session
     var body: some View {
@@ -262,6 +295,12 @@ struct FootballLibrary: View {
                 }.buttonStyle(.borderedProminent).controlSize(.large)
                 if let issue = resource.problem { Retry(error: issue) { await refresh() } }
                 if let library = resource.value {
+                    #if os(macOS)
+                    if session.member != nil {
+                        PersonalClub(data:library["personal"],refresh:refresh)
+                        ClubLibraryActivity(library: library, reload: refresh)
+                    }
+                    #endif
                     let books = library["books"].array
                     let albums = library["albums"].array
                     let cards = library["entries"].array.filter { $0["card"].exists || $0["kind"].string == "lineup" }
@@ -300,6 +339,11 @@ struct FootballLibrary: View {
                             }
                         }
                     }
+                    #if os(macOS)
+                    if let next = library["before"].string.nonempty, UUID(uuidString: next) != nil, next != before {
+                        NavigationLink("Ältere Beiträge") { FootballLibrary(before: next) }
+                    }
+                    #endif
                 } else if resource.loading { ProgressView().frame(maxWidth: .infinity) }
             }
             .padding().frame(maxWidth: 710).frame(maxWidth: .infinity)
@@ -307,7 +351,13 @@ struct FootballLibrary: View {
         .task { await refresh() }
         .refreshable { await refresh() }
     }
-    private func refresh() async { await resource.fetch("/fm/library", session.api) }
+    private func refresh() async {
+        #if os(macOS)
+        await resource.fetch(Self.path(before), session.api)
+        #else
+        await resource.fetch("/fm/library", session.api)
+        #endif
+    }
 }
 
 private struct FootballContribution: View {

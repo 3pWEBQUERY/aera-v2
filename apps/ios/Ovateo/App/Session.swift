@@ -8,6 +8,11 @@ import SwiftUI
     private(set) var revision = 0
     private(set) var signingOut = false
     var destination: Destination?
+    #if os(macOS)
+    let login = MacLoginMethods()
+    var cart = Cart()
+    var sponsorBrief = SponsorBrief()
+    #endif
     var packagePlan = PackagePlan()
     var showNotices = false
     var signInPage: SignInPage?
@@ -23,6 +28,12 @@ import SwiftUI
         api = API(transport)
         api.invalidated = { [weak self] error in
             guard let self, !self.signingOut else { return }
+            #if os(macOS)
+            if self.phase == .signedOut, error == .expired {
+                self.signInPage = .email
+                return
+            }
+            #endif
             self.lock(error == .secondFactor ? .confirmation : .signedOut)
         }
     }
@@ -33,6 +44,10 @@ import SwiftUI
         push.endSession()
         shelf.clear()
         inboxSync = InboxSync()
+        #if os(macOS)
+        cart = Cart()
+        sponsorBrief = SponsorBrief()
+        #endif
         member = nil
         packagePlan = PackagePlan()
         showNotices = false
@@ -54,6 +69,9 @@ import SwiftUI
             guard id == checkID else { return }
             if account.mfaRequired { lock(.confirmation); return }
             if account.id != member?.id { api.clear(); inboxSync = InboxSync(); packagePlan = PackagePlan() }
+            #if os(macOS)
+            if member?.id != account.id { cart = Cart(); sponsorBrief = SponsorBrief() }
+            #endif
             member = account
             signInPage = nil
             phase = .signedIn
@@ -85,9 +103,19 @@ import SwiftUI
 
     func present(_ url: URL, _ title: String) {
         let legal = Routes.primary(url) && Routes.legal.contains(String(url.path.dropFirst()))
+        #if os(macOS)
+        if member == nil, PurchaseOrigin.publicHandle(url) != nil || MacLinks.publicInvitation(url) {
+            destination = Destination(url, title: title)
+            return
+        }
+        if !legal, member == nil, Routes.allowed(url) {
+            signInPage = phase == .confirmation ? .code : .email
+            return
+        }
+        #endif
         guard (legal || member != nil),
               Routes.allowed(url) else { issue = APIError.rejected.localizedDescription; return }
-        if Routes.primary(url), url.path == "/mitteilungen", phase == .signedIn {
+        if Routes.primary(url), url.path == "/mitteilungen", url.query == nil, phase == .signedIn {
             destination = nil
             showNotices = true
             return

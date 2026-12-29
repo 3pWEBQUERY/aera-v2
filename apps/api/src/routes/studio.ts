@@ -1,11 +1,14 @@
+import { isDemoCreator } from '@aera/core/demo';
 import { entryPath } from '@aera/core/forum';
 import { missingDetails } from '@aera/core/payout-requirements';
 import type { TeamRole } from '@aera/core/team';
+import type { DbLike } from '@aera/db';
 import { z } from 'zod';
+import { isMinor } from '../lib/birth-date';
 import { activity, overview } from '../lib/overview';
+import { choiceQuery, studioChoices } from '../lib/studio-choices';
 import { pageQuery } from '../lib/pagination';
 import { paidOffersVisible } from '../lib/creators';
-import { publishState } from '../lib/publish';
 import { requestPageLocale } from '../lib/users';
 import { currentMessages } from '../lib/platform';
 import { countFading } from '../lib/members';
@@ -109,61 +112,101 @@ const TASKS = {
   },
 };
 
+/** Unabhängig von der ersten Seite der Angebotslisten und dem angezeigten Umsatzzeitraum. */
+async function salesProgress(db: DbLike, id: string, minor: boolean) {
+  const [row] = await db.$queryRaw<{ draft: boolean; offer: boolean; confirmed: boolean }[]>`
+    with enabled as (select feature from creator_features where creator_id = ${id}::uuid and enabled)
+    select
+      exists(select 1 from tiers where creator_id = ${id}::uuid and status = 'draft'
+        and 'memberships' in (select feature from enabled)) as draft,
+      exists(select 1 from payments where creator_id = ${id}::uuid
+        and status in ('succeeded', 'partially_refunded') and paid_at is not null and gross_minor > 0) as confirmed,
+      ('tips' in (select feature from enabled) or exists(
+        select 1 from prices p where p.creator_id = ${id}::uuid and p.valid_until is null and p.amount_minor > 0
+          and (
+            ('memberships' in (select feature from enabled) and exists(
+              select 1 from tiers where id = p.tier_id and status = 'published'))
+            or ('shop' in (select feature from enabled) and (
+              exists(select 1 from products where id = p.product_id and status = 'published' and deleted_at is null)
+              or exists(select 1 from bundles where id = p.bundle_id and status = 'published')))
+            or ('courses' in (select feature from enabled) and exists(
+              select 1 from courses where id = p.course_id and status = 'published'))
+            or ('posts' in (select feature from enabled) and (
+              exists(select 1 from passes where id = p.pass_id and status = 'published')
+              or exists(select 1 from posts b join post_access_rules r on r.post_id = b.id
+                where b.id = p.post_id and b.status = 'published' and b.deleted_at is null
+                  and r.kind = 'purchase' and (r.available_from is null or r.available_from <= now()))))
+          )
+      ) or (not ${minor} and 'forum' in (select feature from enabled) and exists(
+        select 1 from forum_question_rounds r
+          join forum_question_prices p on p.thread_id = r.thread_id
+          join forum_threads t on t.id = r.thread_id
+          join forums f on f.id = t.forum_id
+        where r.creator_id = ${id}::uuid and r.starts_at <= now() and r.ends_at > now()
+          and t.status = 'visible' and t.deleted_at is null and t.locked_at is null and f.deleted_at is null
+      )) or (not ${minor} and 'inbox' in (select feature from enabled) and (
+        exists(select 1 from inbox_settings join inbox_prices using (creator_id)
+          where creator_id = ${id}::uuid and paid_messages_enabled and who_can_write <> 'nobody')
+        or exists(select 1 from request_types r join request_type_prices p on p.request_type_id = r.id
+          where r.creator_id = ${id}::uuid and r.status = 'published')
+        or exists(select 1 from booking_types b join booking_type_prices p on p.booking_type_id = b.id
+          where b.creator_id = ${id}::uuid and b.status = 'published'
+            and exists(select 1 from availability_rules where creator_id = b.creator_id))
+        or exists(select 1 from group_sessions s join group_session_prices p on p.session_id = s.id
+          where s.creator_id = ${id}::uuid and s.status = 'published' and s.starts_at > now())
+      ))) as offer`;
+  return row!;
+}
+
 /** Übersicht nach dem Veröffentlichen (MB-9). Umsatz ist der bezahlte Betrag vor Gebühren. */
 export async function studioRoutes(app: App) {
   const { db, env } = app.ctx;
+
+  app.get(
+    '/studio/choices',
+    { config: { access: 'user' }, schema: { querystring: choiceQuery } },
+    (request) => studioChoices(db, requireCreator(request).creatorId, request.query),
+  );
 
   app.get('/studio/home', { config: { access: 'user', team: 'any' } }, async (request) => {
     const { creatorId, userId, team } = requireCreator(request);
     const may = (role: TeamRole) => !team || team.roles.includes(role);
     const [creator, user] = await Promise.all([
       db.creators.findUniqueOrThrow({ where: { id: creatorId } }),
-      db.users.findUniqueOrThrow({ where: { id: userId }, select: { time_zone: true } }),
+      db.users.findUniqueOrThrow({ where: { id: userId }, select: { time_zone: true, birth_date: true } }),
     ]);
     const zone = user.time_zone;
-    const [
-      revenue,
-      [counts],
-      account,
-      paid,
-      { view },
-      offers,
-      unanswered,
-      requested,
-      calls,
-      questions,
-      fading,
-    ] = await Promise.all([
-      db.$queryRaw<{ currency: 'CHF' | 'EUR' | 'USD'; today: bigint; month: bigint }[]>`
+    const [revenue, [counts], account, paid, sales, unanswered, requested, calls, questions, fading] =
+      await Promise.all([
+        db.$queryRaw<{ currency: 'CHF' | 'EUR' | 'USD'; today: bigint; month: bigint }[]>`
         select currency::text as currency, sum(gross_minor)::bigint as month,
           coalesce(sum(gross_minor) filter (where paid_at >= date_trunc('day', now(), ${zone})), 0)::bigint as today
         from payments
         where creator_id = ${creatorId}::uuid and status in ('succeeded', 'partially_refunded')
           and paid_at >= date_trunc('month', now(), ${zone})
         group by currency order by currency`,
-      db.$queryRaw<{ members: number; followers: number }[]>`
+        db.$queryRaw<{ members: number; followers: number }[]>`
         select
           (select count(distinct user_id)::int from subscriptions where creator_id = ${creatorId}::uuid
             and status <> 'incomplete' and created_at >= date_trunc('month', now(), ${zone})) as members,
           (select count(*)::int from follows where creator_id = ${creatorId}::uuid
             and unfollowed_at is null and created_at >= date_trunc('month', now(), ${zone})) as followers`,
-      db.payout_accounts.findUnique({ where: { creator_id: creatorId } }),
-      paidOffersVisible(db, creatorId),
-      publishState(db, creator),
-      db.tiers.count({ where: { creator_id: creatorId, status: 'published' } }),
-      db.paid_messages.aggregate({
-        where: {
-          creator_id: creatorId,
-          status: 'awaiting_reply',
-          messages_paid_messages_creator_id_message_idTomessages: { status: 'sent' },
-        },
-        _count: true,
-        _min: { reply_due_at: true },
-      }),
-      db.$queryRaw<{ count: number; due: Date | null }[]>`
+        team ? null : db.payout_accounts.findUnique({ where: { creator_id: creatorId } }),
+        team ? false : paidOffersVisible(db, creatorId),
+        team ? null : salesProgress(db, creatorId, isMinor(user.birth_date)),
+        db.paid_messages.aggregate({
+          where: {
+            creator_id: creatorId,
+            status: 'awaiting_reply',
+            messages_paid_messages_creator_id_message_idTomessages: { status: 'sent' },
+          },
+          _count: true,
+          _min: { reply_due_at: true },
+        }),
+        db.$queryRaw<{ count: number; due: Date | null }[]>`
         select count(*)::int as count, min(case status when 'open' then decide_by else due_at end) as due
         from requests where creator_id = ${creatorId}::uuid and status in ('open', 'accepted')`,
-      db.$queryRaw<{ count: number; due: Date | null }[]>`
+        db.$queryRaw<{ count: number; due: Date | null }[]>`
         select count(*)::int as count, min(starts_at) as due from (
           select starts_at, ends_at from bookings where creator_id = ${creatorId}::uuid and status = 'booked'
           union all
@@ -171,16 +214,16 @@ export async function studioRoutes(app: App) {
             and exists (select 1 from group_seats t where t.session_id = s.id and t.status = 'booked')
         ) as planned
         where ends_at > now() and starts_at < now() + interval '24 hours'`,
-      db.forum_paid_questions.findMany({
-        where: { creator_id: creatorId, status: 'open' },
-        select: {
-          answer_due_at: true,
-          forum_threads: { select: { slug: true, forums: { select: { slug: true, kind: true } } } },
-        },
-        orderBy: { answer_due_at: 'asc' },
-      }),
-      countFading(db, creatorId),
-    ]);
+        db.forum_paid_questions.findMany({
+          where: { creator_id: creatorId, status: 'open' },
+          select: {
+            answer_due_at: true,
+            forum_threads: { select: { slug: true, forums: { select: { slug: true, kind: true } } } },
+          },
+          orderBy: { answer_due_at: 'asc' },
+        }),
+        countFading(db, creatorId),
+      ]);
     const amounts = (key: 'today' | 'month') => {
       const list = revenue.map((r) => ({ amount_minor: Number(r[key]), currency: r.currency }));
       return list.length ? list : [{ amount_minor: 0, currency: creator.default_currency }];
@@ -226,14 +269,22 @@ export async function studioRoutes(app: App) {
     if (!team && missing.length) {
       const list = missingDetails(missing, requestPageLocale(request)).join(', ');
       tasks.push(task('payout_requirements', texts.requirements(list), '/seite?aufgabe=payout_account'));
-    } else if (!team && !account && !paid && offers) {
+    } else if (!account && !paid && sales?.offer) {
       tasks.push(task('payout_requirements', texts.payout, '/seite?aufgabe=payout_account'));
     }
-    if (!team && view.checklist.some((i) => i.key === 'tiers_ready' && i.required && !i.done)) {
+    if (sales?.draft) {
       tasks.push(task('checklist', texts.tiers, '/seite?aufgabe=tiers_ready'));
     }
     if (fading) tasks.push(task('members_fading', texts.fading(fading), '/studio/mitglieder?sinkt=true'));
+    const firstSale = () => {
+      if (!sales || creator.status !== 'published' || isDemoCreator(creatorId)) return null;
+      if (sales.confirmed) return 'confirmed';
+      if (!sales.offer) return 'offer';
+      if (!paid || missing.length || creator.review_status === 'rejected') return 'payout';
+      return 'preview';
+    };
     return {
+      first_sale: firstSale(),
       revenue_today: may('finance') ? amounts('today') : [],
       revenue_month: may('finance') ? amounts('month') : [],
       new_members_month: counts!.members,
