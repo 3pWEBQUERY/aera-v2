@@ -60,6 +60,17 @@ export const bundleView = async (db: DbLike, env: Env, bundle: BundleRow) => ({
   prices: bundle.prices.map((price) => priceView(price)),
   product_ids: ownItems(bundle).map((item) => item.product_id),
   course_ids: bundle.bundle_courses.map((item) => item.course_id),
+  // Auch ausgewählte Inhalte ausserhalb der ersten Katalogseite im Editor anzeigen.
+  contents: [
+    ...ownItems(bundle).map(({ products }) => ({ kind: 'product', item: products })),
+    ...coursesIn(bundle).map((item) => ({ kind: 'course', item })),
+  ].map(({ kind, item }) => ({
+    kind,
+    id: item.id,
+    title: item.name,
+    published: item.status === 'published' && !('deleted_at' in item && item.deleted_at),
+    prices: item.prices.map((p) => priceView(p)),
+  })),
   partners: await Promise.all(
     bundle.bundle_partners.map(async (row) => ({
       id: row.id,

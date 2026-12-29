@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { formatPrice } from '@/lib/money';
 import type { Tier } from '@/lib/types';
+import { CatalogMore, CatalogSearch, useCatalog } from '../area/catalog';
 import { useArea } from '../area/area';
 import { byPrice, monthlyPrice } from '../area/offers';
 import { Blank } from '../area/sections';
@@ -26,8 +27,9 @@ const columnsFor = (cells: number) =>
 function Tiers() {
   const { area: t, studio } = useMessages();
   const { data, open } = useArea();
-  const tiers = [...data.tiers].sort(byPrice(data.creator.default_currency));
-  const tile = tiers.length <= TILE_UNTIL;
+  const list = useCatalog('/tiers', { items: data.tiers, next_cursor: data.tiersCursor });
+  const tiers = [...list.items].sort(byPrice(data.creator.default_currency));
+  const tile = !list.input && tiers.length <= TILE_UNTIL;
   const add = () => open({ kind: 'tier' });
   const label = (
     <>
@@ -45,6 +47,7 @@ function Tiers() {
           </button>
         )}
       </div>
+      <CatalogSearch list={list} label={studio.memberships} />
       {tiers.length ? (
         <div className="tiers" data-columns={columnsFor(tiers.length + (tile ? 1 : 0))}>
           {tiers.map((tier) => (
@@ -57,8 +60,9 @@ function Tiers() {
           )}
         </div>
       ) : (
-        <Blank text={t.empty.tier} onClick={add} />
+        !data.tiers.length && <Blank text={t.empty.tier} onClick={add} />
       )}
+      <CatalogMore list={list} />
     </section>
   );
 }
@@ -90,7 +94,7 @@ function StudioTier({ tier }: { tier: Tier }) {
         type="button"
         className="opener"
         aria-label={`${tier.name}: ${action}`}
-        onClick={() => open({ kind: 'tier', id: tier.id })}
+        onClick={() => open({ kind: 'tier', id: tier.id, tier })}
       >
         <Icon name="edit" size={16} />
         {action}
@@ -102,6 +106,7 @@ function StudioTier({ tier }: { tier: Tier }) {
 function Products() {
   const { area: t, studio } = useMessages();
   const { data, open } = useArea();
+  const list = useCatalog('/products', { items: data.products, next_cursor: data.productsCursor });
   const add = () => open({ kind: 'product' });
   return (
     <section className="group" aria-labelledby="offers-products">
@@ -114,9 +119,10 @@ function Products() {
           </button>
         )}
       </div>
-      {data.products.length ? (
+      <CatalogSearch list={list} label={studio.products} />
+      {list.items.length ? (
         <ul className="panel">
-          {data.products.map((product) => {
+          {list.items.map((product) => {
             const { license_keys_left: keys, files, status } = product;
             const stock = product.available
               ? t.stock(product.available.reduce((a, b) => a + b, 0))
@@ -132,7 +138,7 @@ function Products() {
                 icon={product.goods ? 'shop' : keys === null ? 'file' : 'key'}
                 action={t.productEdit}
                 tag={status === 'published' ? null : status === 'blocked' ? t.suspended : t.isDraft}
-                onClick={() => open({ kind: 'product', id: product.id })}
+                onClick={() => open({ kind: 'product', id: product.id, product })}
               >
                 <small className={keys === 0 ? 'todo' : undefined}>{stock}</small>
               </OfferRow>
@@ -140,8 +146,9 @@ function Products() {
           })}
         </ul>
       ) : (
-        <Blank text={t.empty.product} onClick={add} />
+        !data.products.length && <Blank text={t.empty.product} onClick={add} />
       )}
+      <CatalogMore list={list} />
     </section>
   );
 }

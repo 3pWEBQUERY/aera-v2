@@ -4,7 +4,7 @@ export const searchNl: typeof searchDe = {
   find: {
     open: 'Zoeken',
     title: 'Zoeken',
-    label: 'Posten, leden of instellingen zoeken',
+    label: 'Berichten, leden, aanbiedingen en instellingen zoeken',
     close: 'Sluiten',
     hint: 'Geef ten minste twee tekens.',
     placeholder: 'Doorzoek de studio',
@@ -15,7 +15,7 @@ export const searchNl: typeof searchDe = {
     searching: 'Zoeken...',
     none: (query) => `Niets gevonden voor${query}”.`,
     found: (n, more) => (more ? `Ten minste ${n} resultaten` : n === 1 ? 'Eén resultaat' : `${n} resultaten`),
-    failed: 'Berichten en leden kunnen nu niet worden doorzocht.',
+    failed: 'Je kunt nu niet in alle onderdelen zoeken.',
     memberFactor: 'U vindt hier leden zodra u zich hebt aangemeld met uw tweede factor.',
     latest: 'Laatste posten',
     places: 'Gebieden',

@@ -5678,6 +5678,12 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: query
+        in: query
+        description: Teil des Namens oder Titels, vor der Seitenauswahl gefiltert.
+        schema:
+          type: string
+          maxLength: 120
       responses:
         '200':
           description: Erfolg
@@ -6317,6 +6323,13 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: query
+        in: query
+        required: false
+        description: Teil des Namens, unabhängig von Gross- und Kleinschreibung
+        schema:
+          type: string
+          maxLength: 120
       responses:
         '200':
           description: Erfolg
@@ -6626,6 +6639,13 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: query
+        in: query
+        required: false
+        description: Teil des Namens, unabhängig von Gross- und Kleinschreibung
+        schema:
+          type: string
+          maxLength: 120
       responses:
         '200':
           description: Erfolg
@@ -6874,6 +6894,12 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: query
+        in: query
+        description: Teil des Namens oder Titels, vor der Seitenauswahl gefiltert.
+        schema:
+          type: string
+          maxLength: 120
       responses:
         '200':
           description: Erfolg
@@ -7853,6 +7879,13 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: query
+        in: query
+        required: false
+        description: Teil des Namens, unabhängig von Gross- und Kleinschreibung
+        schema:
+          type: string
+          maxLength: 120
       responses:
         '200':
           description: Erfolg
@@ -11785,6 +11818,11 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Automation'
+                  targets:
+                    type: array
+                    description: Aktuelle Namen der verwendeten Stufen, Produkte und Beiträge
+                    items:
+                      $ref: '#/components/schemas/StudioChoice'
                   limit:
                     type: integer
                     description: So viele Automationen gibt es höchstens
@@ -20390,6 +20428,68 @@ paths:
                 required:
                 - items
                 - next_cursor
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/studio/choices:
+    get:
+      operationId: listStudioChoices
+      tags:
+      - Studio
+      summary: Veröffentlichte Ziele für Kurzlinks, Automationen und Bundles
+      x-requirements:
+      - ST-8
+      - W-3
+      - E-9
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: scope
+        in: query
+        required: true
+        description: Beiträge für Kurzlinks, Zugangsziele, Kaufanlässe oder digitale Bundle-Inhalte
+        schema:
+          type: string
+          enum:
+          - post
+          - access
+          - purchase
+          - bundle
+      - name: query
+        in: query
+        required: false
+        description: Teil des Namens, Beitragstitels oder Schlagworts
+        schema:
+          type: string
+          maxLength: 120
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Passende Ziele der eigenen Seite, neueste zuerst
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - items
+                - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudioChoice'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -31645,6 +31745,37 @@ components:
       - others
       - on_sale
       - invited_at
+    StudioChoice:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - title
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - tier
+          - post
+          - product
+          - course
+        title:
+          type: string
+        slug:
+          type: string
+          description: Ziel für den Kurzlink zu einem Beitrag
+        prices:
+          type: array
+          description: Einzelpreise für die Zusammenstellung eines Bundles
+          items:
+            $ref: '#/components/schemas/Price'
+        published:
+          type: boolean
+          description: Veröffentlichungsstand eines bereits im Bundle enthaltenen Angebots
     Bundle:
       type: object
       properties:
@@ -31679,6 +31810,11 @@ components:
           items:
             type: string
             format: uuid
+        contents:
+          type: array
+          description: Eigene Produkte und Kurse im Bundle, auch ausserhalb der ersten Suchseite
+          items:
+            $ref: '#/components/schemas/StudioChoice'
         course_ids:
           type: array
           items:
@@ -31736,6 +31872,7 @@ components:
       - status
       - prices
       - product_ids
+      - contents
       - course_ids
       - partners
       - complete
@@ -38720,6 +38857,9 @@ components:
           format: uri
         label:
           type: string
+        target_title:
+          type: string
+          description: Titel eines verlinkten veröffentlichten Beitrags in der Kurzlinkliste
         target_path:
           type: string
         utm_source:
@@ -38966,6 +39106,13 @@ components:
     StudioHome:
       type: object
       properties:
+        first_sale:
+          type: [string, 'null']
+          enum: [offer, payout, preview, confirmed, null]
+          description: >-
+            Nächster Schritt zum ersten Verkauf. Nur für Inhaber veröffentlichter Seiten, ohne Demo.
+            Eine positive, bestätigte Zahlung zählt unabhängig vom angezeigten Monat.
+            Vollständig erstattete Zahlungen zählen nicht. Vorschau und Teilen sind lokale Bedienhilfen.
         revenue_today:
           type: array
           items:
@@ -38988,6 +39135,7 @@ components:
             $ref: '#/components/schemas/SystemMessage'
       additionalProperties: false
       required:
+      - first_sale
       - revenue_today
       - revenue_month
       - new_members_month

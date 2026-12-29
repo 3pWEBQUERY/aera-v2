@@ -7,14 +7,14 @@ import {
   type AvatarPack,
 } from '@aera/core/avatar-packs';
 import { useId, useState } from 'react';
-import { api } from '@/lib/api';
+import { autosaveApi } from '@/lib/autosave';
 import { mediaPath } from '@/lib/images';
 import type { AvatarPackView } from '@/lib/types';
 import { useArea } from '../area/area';
 import { initials } from '../creator-page';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
-import { useAutosave } from '../use-autosave';
+import { useAreaAutosave } from '../use-autosave';
 import { PackEditor, PackGuide } from './pack-editor';
 import { Saving } from './saving';
 import { Shell } from './shell';
@@ -40,10 +40,23 @@ export function Avatars({ packs }: { packs: AvatarPackView[] }) {
     own_avatar_pack_id: data.creator.own_avatar_pack_id,
   });
   const [editing, setEditing] = useState<AvatarPackView | 'new' | null>(null);
-  const { status, later } = useAutosave<Choice>(async (next) => {
-    await api('PATCH', '/creators/me', next);
-    refresh();
-  }, 0);
+  const version = ({ avatar_pack, own_avatar_pack_id }: Choice) =>
+    JSON.stringify([avatar_pack, own_avatar_pack_id]);
+  const { status, later, recovery, adopt } = useAreaAutosave<Choice>(data, 'avatars', {
+    delay: 0,
+    version: version(data.creator),
+    check: version,
+    send: async ({ avatar_pack, own_avatar_pack_id }) => {
+      const saved = await autosaveApi<Choice>(
+        'PATCH',
+        '/creators/me',
+        { avatar_pack, own_avatar_pack_id },
+        { 'x-workspace': data.creator.id },
+      );
+      refresh();
+      return version(saved);
+    },
+  });
   const id = useId();
   const chosen = choice.own_avatar_pack_id ?? choice.avatar_pack;
   const choose = (next: Partial<Choice>) => {
@@ -85,7 +98,15 @@ export function Avatars({ packs }: { packs: AvatarPackView[] }) {
     </div>
   );
   return (
-    <Shell view="avatars" actions={<Saving status={status} />}>
+    <Shell
+      view="avatars"
+      actions={
+        <>
+          <Saving status={status} />
+          {recovery}
+        </>
+      }
+    >
       <p className="sub">{t.lead}</p>
       <div className="avatar-packs">
         <section className="panel pack-preview" aria-labelledby={`${id}-preview`}>
@@ -192,8 +213,11 @@ export function Avatars({ packs }: { packs: AvatarPackView[] }) {
           onDeleted={() => {
             setEditing(null);
             // Die API hat die Wahl mit dem Paket aufgehoben.
-            if (editing !== 'new' && editing.id === choice.own_avatar_pack_id)
-              setChoice({ avatar_pack: null, own_avatar_pack_id: null });
+            if (editing !== 'new' && editing.id === choice.own_avatar_pack_id) {
+              const cleared = { avatar_pack: null, own_avatar_pack_id: null };
+              setChoice(cleared);
+              adopt(version(cleared));
+            }
             say(t.own.removed);
             refresh();
           }}

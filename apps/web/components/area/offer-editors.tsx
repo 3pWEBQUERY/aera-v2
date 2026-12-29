@@ -5,7 +5,7 @@ import { BENEFIT_MAX, BENEFITS_MAX, TRIAL_TEXT_MAX } from '@aera/core/page';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
-import type { Price } from '@/lib/types';
+import type { Price, Tier } from '@/lib/types';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useUpload } from '../use-upload';
@@ -135,13 +135,13 @@ export function PriceField({
   );
 }
 
-export function TierEditor({ id }: { id?: string }) {
+export function TierEditor({ id, first }: { id?: string; first?: Tier }) {
   const messages = useMessages();
   const t = messages.area;
   const e = t.editor;
   const { data, close, say, refresh } = useArea();
   const currency = data.creator.default_currency;
-  const tier = data.tiers.find((x) => x.id === id);
+  const tier = data.tiers.find((x) => x.id === id) ?? first;
   const current = tier && monthlyPrice(tier, currency);
   const live = tier?.status === 'published';
 

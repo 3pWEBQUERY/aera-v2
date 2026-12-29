@@ -4,13 +4,14 @@ import { textOn } from '@aera/core/theme';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { api } from '@/lib/api';
+import { autosaveApi } from '@/lib/autosave';
 import { hostOf, mediaPath } from '@/lib/images';
 import { searchPreview } from '@/lib/search-preview';
 import type { SitePage } from '@/lib/types';
 import { useArea } from '../area/area';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
-import { useAutosave } from '../use-autosave';
+import { useAreaAutosave } from '../use-autosave';
 import { PicturePicker } from './picture-picker';
 import { Saving } from './saving';
 import { Shell } from './shell';
@@ -25,9 +26,21 @@ export function Search() {
   const [title, setTitle] = useState(page.seo_title ?? '');
   const [text, setText] = useState(page.seo_description ?? '');
   const [image, setImage] = useState(page.og_image);
-  const { status, later } = useAutosave<{ seo_title: string; seo_description: string }>((body) =>
-    api('PATCH', '/pages/home', body),
-  );
+  const { status, later, settle, recovery, adopt } = useAreaAutosave<{
+    seo_title: string;
+    seo_description: string;
+  }>(data, 'seo:' + page.id, {
+    version: page.updated_at,
+    send: async ({ seo_title, seo_description }, updated_at) =>
+      (
+        await autosaveApi<SitePage>(
+          'PATCH',
+          '/pages/home',
+          { seo_title, seo_description, updated_at },
+          { 'x-workspace': creator.id },
+        )
+      ).updated_at,
+  });
   const change = (next: { title: string; text: string }) => {
     setTitle(next.title);
     setText(next.text);
@@ -42,7 +55,15 @@ export function Search() {
   const left = (value: string, max: number) => t.left(max - value.length);
 
   return (
-    <Shell view="seo" actions={<Saving status={status} />}>
+    <Shell
+      view="seo"
+      actions={
+        <>
+          <Saving status={status} />
+          {recovery}
+        </>
+      }
+    >
       <div className="design">
         <div className="design-form">
           <section className="panel" aria-labelledby={`${id}-texts`}>
@@ -136,9 +157,12 @@ export function Search() {
                 className="share-thumb"
                 texts={{ image: t.image, add: t.imageAdd, change: t.imageChange, remove: t.imageRemove }}
                 testId="share-file"
-                onChange={async (og_image_media_id) =>
-                  setImage((await api<SitePage>('PATCH', '/pages/home', { og_image_media_id })).og_image)
-                }
+                onChange={async (og_image_media_id) => {
+                  await settle();
+                  const saved = await api<SitePage>('PATCH', '/pages/home', { og_image_media_id });
+                  adopt(saved.updated_at);
+                  setImage(saved.og_image);
+                }}
               />
             </div>
           </section>

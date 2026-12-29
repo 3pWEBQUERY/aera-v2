@@ -4,7 +4,7 @@ export const searchEs: typeof searchDe = {
   find: {
     open: 'Buscar',
     title: 'Buscar',
-    label: 'Puestos de búsqueda, miembros o ajustes',
+    label: 'Buscar publicaciones, miembros, ofertas y ajustes',
     close: 'Cerrar',
     hint: 'Introduzca al menos dos caracteres.',
     placeholder: 'Buscar en el estudio',
@@ -15,7 +15,7 @@ export const searchEs: typeof searchDe = {
     searching: 'Buscando...',
     none: (query) => `Nada encontrado para el ${query} .`,
     found: (n, more) => (more ? `Al menos ${n} resultados` : n === 1 ? 'Un resultado' : `${n} resultados`),
-    failed: 'Los correos y los miembros no pueden ser buscados ahora mismo.',
+    failed: 'Ahora mismo no se puede buscar en algunas secciones.',
     memberFactor: 'Encontrarás miembros aquí una vez que hayas firmado con tu segundo factor.',
     latest: 'Puestos más recientes',
     places: 'Zonas',

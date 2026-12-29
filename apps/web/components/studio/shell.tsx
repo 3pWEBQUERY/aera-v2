@@ -342,6 +342,7 @@ export function Shell({
       key={view}
       view={view}
       groups={categories}
+      docked={dock.map((entry) => entry.key)}
       quick={mobile ? quick.filter((item) => !docked(item.key)) : quick}
       mobile={mobile}
       search={
@@ -437,7 +438,13 @@ export function Shell({
       </nav>
       {search && (
         <Find
-          areas={every.map((item) => ({ ...item, name: nameOf(item.key) }))}
+          areas={groups.flatMap(({ group, items }) =>
+            items.map((entry) => ({
+              ...entry,
+              name: nameOf(entry.key),
+              group: group && t.groups[group],
+            })),
+          )}
           onClose={() => setSearch(false)}
         />
       )}

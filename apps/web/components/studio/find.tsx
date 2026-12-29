@@ -6,7 +6,7 @@ import { imagePath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import { marked, matches, SEARCH_MIN } from '@/lib/search';
 import { may } from '@/lib/team';
-import type { Member, Page, PostDraft, Price } from '@/lib/types';
+import type { Collection, Course, Member, Page, PostDraft, Price, Product, Tier } from '@/lib/types';
 import type { Messages } from '@/messages';
 import { useArea, type Task } from '../area/area';
 import { DialogTitle } from '../brand';
@@ -32,6 +32,10 @@ interface Found {
   query: string;
   posts: PostDraft[];
   people: Member[];
+  products: Product[];
+  tiers: Tier[];
+  collections: Collection[];
+  courses: Course[];
   failed: boolean;
 }
 type Group = keyof Messages['find']['groups'];
@@ -107,14 +111,15 @@ export function Find({
   onClose,
 }: {
   /** Bereiche, die gerade im Menü stehen. */
-  areas: { key: string; name: string; href: string; icon: IconName }[];
+  areas: { key: string; name: string; href: string; icon: IconName; group?: string }[];
   onClose: () => void;
 }) {
   const { find: t, area, studio, members } = useMessages();
   const { data, open } = useArea();
   const { user, creator } = data;
   const [text, setText] = useState('');
-  const [found, setFound] = useState<Found | null>(null);
+  const [result, setFound] = useState<Found | null>(null);
+  const [latest, setLatest] = useState<PostDraft[]>(data.posts);
   const [attempt, setAttempt] = useState(0);
   const [only, setOnly] = useState<Group | null>(null);
   const [active, setActive] = useState<string | null>(null);
@@ -136,32 +141,56 @@ export function Find({
     box?.showModal();
     return () => box?.close();
   }, []);
+  const loaded = data.loaded.includes('posts');
+  useEffect(() => {
+    if (!editorial || loaded) return;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]);
+    api<Page<PostDraft>>('GET', '/posts?limit=5', undefined, undefined, false, signal)
+      .then((page) => {
+        if (!signal.aborted) setLatest(page.items);
+      })
+      .catch(() => {
+        /* Vorschläge sind optional. */
+      });
+    return () => controller.abort();
+  }, [editorial, loaded]);
+
   useEffect(() => {
     if (!ready || !remote) return;
-    let current = true;
-    const search = async <T,>(path: string) =>
-      (await api<Page<T>>('GET', `${path}?${new URLSearchParams({ query, limit: String(LIMIT) })}`)).items;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
-      const [posts, list] = await Promise.allSettled([
-        editorial ? search<PostDraft>('/posts') : [],
-        people ? search<Member>('/members') : [],
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+      const params = new URLSearchParams({ query, limit: String(LIMIT) });
+      let failed = false;
+      const search = async <T,>(path: string, allowed: boolean): Promise<T[]> => {
+        if (!allowed) return [];
+        try {
+          return (await api<Page<T>>('GET', path + '?' + params, undefined, undefined, false, signal)).items;
+        } catch {
+          failed = true;
+          return [];
+        }
+      };
+      const [posts, list, tiers, products, courses, collections] = await Promise.all([
+        search<PostDraft>('/posts', editorial),
+        search<Member>('/members', people),
+        search<Tier>('/tiers', owner),
+        search<Product>('/products', owner),
+        search<Course>('/courses', owner),
+        search<Collection>('/collections', editorial),
       ]);
-      // Eine ältere Antwort darf eine neuere nicht überschreiben.
-      if (!current) return;
-      setFound({
-        query,
-        posts: posts.status === 'fulfilled' ? posts.value : [],
-        people: list.status === 'fulfilled' ? list.value : [],
-        failed: posts.status === 'rejected' || list.status === 'rejected',
-      });
+      if (!controller.signal.aborted)
+        setFound({ query, posts, people: list, tiers, products, courses, collections, failed });
     }, PAUSE_MS);
     return () => {
-      current = false;
+      controller.abort();
       clearTimeout(timer);
     };
-  }, [query, ready, remote, editorial, people, attempt]);
+  }, [query, ready, remote, editorial, people, owner, attempt]);
 
-  const waiting = ready && remote && found?.query !== query;
+  const found = result?.query === query ? result : null;
+  const waiting = ready && remote && !found;
 
   const postHit = (post: PostDraft): Hit => ({
     key: post.id,
@@ -171,11 +200,12 @@ export function Find({
     aside: <PostTag status={post.status} />,
     task: { kind: 'post', id: post.id, post },
   });
-  const placeHit = ({ key, name, href, icon }: (typeof areas)[number]): Hit => ({
+  const placeHit = ({ key, name, href, icon, group }: (typeof areas)[number]): Hit => ({
     key,
     name,
     href,
     sign: <Sign name={icon} />,
+    note: ready ? group : undefined,
   });
   const create = (
     [
@@ -235,46 +265,56 @@ export function Find({
     ],
     [
       'collections',
-      data.collections
-        .filter((item) => matches(query, item.title))
-        .map((item) => ({
-          key: item.id,
-          name: item.title,
-          note: t[item.kind],
-          sign: <Sign name="collections" />,
-          href: '/studio/sammlungen',
-        })),
+      (found?.collections ?? []).map((item) => ({
+        key: item.id,
+        name: item.title,
+        note: t[item.kind],
+        sign: <Sign name="collections" />,
+        href: '/studio/sammlungen',
+      })),
     ],
     [
       'offers',
       owner
         ? [
-            ...data.tiers.map((tier) => ({ ...tier, kind: 'tier' as const, cover: null })),
-            ...data.products.map((product) => ({ ...product, kind: 'product' as const })),
-            ...data.courses.map((course) => ({ ...course, kind: 'course' as const })),
+            ...(found?.tiers ?? []).map((tier) => ({ ...tier, tier, kind: 'tier' as const, cover: null })),
+            ...(found?.products ?? []).map((product) => ({ ...product, product, kind: 'product' as const })),
+            ...(found?.courses ?? []).map((course) => ({ ...course, kind: 'course' as const })),
           ]
-            .filter((item) => item.status !== 'archived' && matches(query, item.name))
-            .map(({ id, name, kind, cover, status, prices }) => ({
-              key: id,
-              name,
-              note: t[kind],
-              sign: cover ? (
-                <span className="art">
-                  <img src={imagePath(cover)} alt="" />
-                </span>
-              ) : (
-                <Sign name={({ tier: 'memberships', product: 'shop', course: 'education' } as const)[kind]} />
-              ),
-              aside: status === 'published' ? price(prices) : <PostTag status={status} />,
-              ...(kind === 'course' ? { href: `/studio/kurse/${id}` } : { task: { kind, id } }),
-            }))
+            .filter((item) => item.status !== 'archived')
+            .map((entry) => {
+              const { id, name, kind, cover, status, prices } = entry;
+              return {
+                key: id,
+                name,
+                note: t[kind],
+                sign: cover ? (
+                  <span className="art">
+                    <img src={imagePath(cover)} alt="" />
+                  </span>
+                ) : (
+                  <Sign
+                    name={({ tier: 'memberships', product: 'shop', course: 'education' } as const)[kind]}
+                  />
+                ),
+                aside: status === 'published' ? price(prices) : <PostTag status={status} />,
+                ...(kind === 'course'
+                  ? { href: `/studio/kurse/${id}` }
+                  : {
+                      task:
+                        kind === 'tier'
+                          ? { kind, id, tier: entry.tier }
+                          : { kind, id, product: entry.product },
+                    }),
+              };
+            })
         : [],
     ],
     ['create', create.filter(({ words }) => matches(query, ...words)).map(({ hit }) => hit)],
     [
       'settings',
       [
-        ...areas.filter((item) => matches(query, item.name)).map(placeHit),
+        ...areas.filter((item) => matches(query, item.name, item.group ?? '')).map(placeHit),
         ...(owner ? (Object.keys(SETTINGS) as (keyof typeof SETTINGS)[]) : [])
           .filter((key) => matches(query, ...t.settings[key]))
           .map(settingHit),
@@ -283,7 +323,11 @@ export function Find({
   ];
   const groups = ready ? search().filter(([, list]) => list.length > 0) : [];
   const count = groups.reduce((sum, [, list]) => sum + list.length, 0);
-  const more = groups.some(([key, list]) => (key === 'posts' || key === 'people') && list.length === LIMIT);
+  const more = groups.some(
+    ([key, list]) =>
+      (key === 'posts' || key === 'people' || key === 'collections' || key === 'offers') &&
+      list.length >= LIMIT,
+  );
   // Fällt die gewählte Gruppe mit der nächsten Eingabe weg, stehen wieder alle da.
   const chosen = groups.find(([key]) => key === only)?.[0] ?? null;
 
@@ -322,7 +366,7 @@ export function Find({
           key: 'latest',
           title: t.latest,
           look: 'rows' as const,
-          hits: data.posts
+          hits: latest
             .filter((post) => post.status !== 'blocked')
             .slice(0, LATEST_SHOWN)
             .map(postHit),

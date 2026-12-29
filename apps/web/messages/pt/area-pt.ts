@@ -2,6 +2,7 @@ import type { areaDe } from '../area-de';
 
 export const areaPt: typeof areaDe = {
   area: {
+    overviewUnavailable: 'Não foi possível carregar parte do resumo.',
     title: 'O meu espaço',
     tabs: 'Secções',
     tabStart: 'Início',
@@ -56,6 +57,18 @@ export const areaPt: typeof areaDe = {
     saved: 'Guardado',
     saving: 'A guardar…',
     unsaved: 'Não guardado',
+    recovery: {
+      retry: 'Tentar novamente',
+      local: 'Alterações locais',
+      conflictTitle: 'A versão no servidor mudou',
+      conflictText: 'Você pode baixar suas alterações. A versão no servidor será mantida.',
+      restoreTitle: 'Restaurar alterações locais?',
+      restoreText:
+        'Uma alteração anterior foi salva apenas neste navegador. Agora você pode salvá-la no servidor.',
+      download: 'Baixar',
+      restore: 'Restaurar',
+      filename: 'ovateo-rascunho.json',
+    },
     undo: 'Desfazer',
     undone: 'Alteração desfeita.',
     close: 'Fechar',
@@ -120,6 +133,21 @@ export const areaPt: typeof areaDe = {
       publishText: 'Depois disso, todos podem vê-lo.',
       publishReady: (address) => `Os fãs encontrar-te-ão em ${address}.`,
       publishAction: 'Publicar',
+    },
+    firstSale: {
+      title: 'Sua primeira venda',
+      show: 'Mostrar dicas de venda',
+      hide: 'Ocultar dicas de venda',
+      offer: 'Ofereça uma assinatura ou um produto, ou ative as gorjetas.',
+      create: 'Criar uma oferta',
+      payout: 'Complete os dados de repasse para que seus fãs possam pagar.',
+      previewText: 'Confira como seus fãs veem a oferta e o preço. Nenhuma compra será feita na prévia.',
+      preview: 'Ver como fã',
+      shareText: 'Compartilhe o link da página com seus fãs.',
+      share: 'Compartilhar link',
+      wait: 'Seu primeiro pagamento confirmado aparecerá aqui e em Receitas.',
+      confirmed: 'Sua primeira venda foi confirmada. Confira os detalhes em Receitas.',
+      income: 'Ver receitas',
     },
     overview: {
       title: 'Visão geral',

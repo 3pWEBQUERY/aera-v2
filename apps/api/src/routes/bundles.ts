@@ -9,7 +9,7 @@ import { audit } from '../lib/audit';
 import { bundleInclude, bundleView, isAgreed, isComplete, ownItems } from '../lib/bundles';
 import { editing, requireOwnImage } from '../lib/creators';
 import { enableFeature } from '../lib/page';
-import { page, pageArgs, pageQuery } from '../lib/pagination';
+import { namedPageArgs, page, searchPageQuery } from '../lib/pagination';
 import { partnerView } from '../lib/partners';
 import { fixedPrices, priceView, setPrices } from '../lib/prices';
 import { invalidField, notFound, Problem } from '../lib/problem';
@@ -133,16 +133,20 @@ export async function bundleRoutes(app: App) {
     return bundleView(tx, env, bundle);
   }
 
-  app.get('/bundles', { config: { access: 'user' }, schema: { querystring: pageQuery } }, async (request) => {
-    const { where, ...args } = pageArgs(request.query);
-    const rows = await db.bundles.findMany({
-      where: { ...where, creator_id: requireCreator(request).creatorId, status: { not: 'archived' } },
-      include: bundleInclude,
-      ...args,
-    });
-    const list = page(rows, request.query.limit, (row) => row);
-    return { ...list, items: await Promise.all(list.items.map((row) => bundleView(db, env, row))) };
-  });
+  app.get(
+    '/bundles',
+    { config: { access: 'user' }, schema: { querystring: searchPageQuery } },
+    async (request) => {
+      const { where, ...args } = namedPageArgs(request.query);
+      const rows = await db.bundles.findMany({
+        where: { ...where, creator_id: requireCreator(request).creatorId, status: { not: 'archived' } },
+        include: bundleInclude,
+        ...args,
+      });
+      const list = page(rows, request.query.limit, (row) => row);
+      return { ...list, items: await Promise.all(list.items.map((row) => bundleView(db, env, row))) };
+    },
+  );
 
   app.post(
     '/bundles',

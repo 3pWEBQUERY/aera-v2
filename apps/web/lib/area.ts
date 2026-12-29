@@ -2,35 +2,28 @@ import 'server-only';
 import { isLocale } from '@aera/core/translation';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { allowedLists, loadLists, viewLists, type AreaLists } from './area-lists';
 import type { NoticePage } from './community';
 import { helpOrigin } from './config';
 import { unreadPath, hasUnread, type InboxPage } from './inbox';
-import { requireUser, serverApi } from './server';
+import { optionalApi, requireUser, serverApi } from './server';
 import { allowsStudioPath, may, mayOpen } from './team';
 import type {
-  Bundle,
-  Collection,
-  Course,
   Creator,
   FeatureState,
   GuardianStatus,
   Onboarding,
   Page,
-  Pass,
   PayoutAccount,
-  PostDraft,
-  PricingTemplate,
-  Product,
   PublishState,
   SitePage,
   StudioHome,
   Theme,
-  Tier,
   User,
 } from './types';
 
 /** Alles, was «Mein Bereich» zeigt. Nach jeder Änderung lädt die Seite diesen Stand neu. */
-export interface AreaData {
+export interface AreaData extends AreaLists {
   helpUrl: string;
   football: boolean;
   user: User;
@@ -40,16 +33,6 @@ export interface AreaData {
   state: PublishState;
   features: FeatureState[];
   page: SitePage;
-  tiers: Tier[];
-  products: Product[];
-  bundles: Bundle[];
-  courses: Course[];
-  passes: Pass[];
-  posts: PostDraft[];
-  collections: Collection[];
-  templates: PricingTemplate[];
-  /** Schlagworte, die es schon gibt. */
-  tags: string[];
   payout: PayoutAccount;
   /** Im Postfach liegt etwas Ungelesenes. */
   unread: boolean;
@@ -65,8 +48,6 @@ async function load<T>(path: string) {
   return data;
 }
 
-/** Was ein Teammitglied mit seinen Rollen nicht laden darf, bleibt leer. */
-const NONE = { items: [], next_cursor: null };
 const NO_PAGE: SitePage = {
   id: '',
   kind: 'home',
@@ -77,145 +58,80 @@ const NO_PAGE: SitePage = {
   updated_at: '',
 };
 
-export async function loadArea(path: string): Promise<AreaData> {
-  const data = await areaData(path);
-  if (!allowsStudioPath(data.creator, path)) redirect(data.user.team ? '/studio' : '/studio/tarif');
-  return data;
-}
-
 async function helpUrl() {
   const language = (await cookies()).get('locale')?.value;
   return isLocale(language) ? helpOrigin() + '/?sprache=' + language : helpOrigin();
 }
 
-async function areaData(path: string): Promise<AreaData> {
-  const user = await requireUser(path);
-  if (user.team) return loadTeamArea(user, path);
-  const onboarding = await serverApi<Onboarding>('/onboarding');
-  if (!onboarding?.completed) redirect('/start');
-  // Auszahlung zuerst: Sie holt den Stand bei Stripe, von dem die anderen abhängen.
-  const payout = await load<PayoutAccount>('/payout-account');
-  const [
-    creator,
-    theme,
-    state,
-    features,
-    page,
-    tiers,
-    products,
-    bundles,
-    courses,
-    passes,
-    posts,
-    collections,
-    templates,
-    tags,
-    home,
-    unread,
-    notices,
-  ] = await Promise.all([
-    load<Creator>('/creators/me'),
-    load<Theme>('/creators/me/theme'),
-    load<PublishState>('/creators/me/publish-state'),
-    load<Page<FeatureState>>('/creators/me/features'),
-    load<SitePage>('/pages/home'),
-    load<Page<Tier>>('/tiers?limit=100'),
-    load<Page<Product>>('/products?limit=100'),
-    load<Page<Bundle>>('/bundles?limit=100'),
-    load<Page<Course>>('/courses?limit=100'),
-    load<Page<Pass>>('/passes'),
-    load<Page<PostDraft>>('/posts?limit=50'),
-    load<Page<Collection>>('/collections?limit=100'),
-    load<Page<PricingTemplate>>('/pricing-templates?limit=100'),
-    load<Page<{ name: string }>>('/tags?limit=100'),
-    load<StudioHome>('/studio/home'),
-    load<InboxPage>(unreadPath('creator')),
-    load<NoticePage>('/community-notices?limit=1'),
-  ]);
-  return {
-    helpUrl: await helpUrl(),
-    football: !!(await serverApi<{ enabled: boolean }>('/fm/index?status=1', 'null'))?.enabled,
-    user,
-    creator,
-    theme,
-    guardian: onboarding.guardian_consent_status,
-    state,
-    features: features.items,
-    page,
-    tiers: tiers.items,
-    products: products.items,
-    bundles: bundles.items,
-    courses: courses.items,
-    passes: passes.items,
-    posts: posts.items,
-    collections: collections.items,
-    templates: templates.items,
-    tags: tags.items.map((tag) => tag.name),
-    payout,
-    unread: hasUnread(unread),
-    notices: notices.unread,
-    home: creator.status === 'published' ? home : null,
-  };
-}
+const footballPath = '/studio/vereinsheft';
+const payoutViews = new Set([
+  '/seite',
+  '/seite/ansicht',
+  '/studio',
+  '/studio/angebote',
+  '/studio/einnahmen',
+  '/studio/einstellungen',
+  '/studio/kooperationen',
+  '/studio/serien',
+  '/studio/postfach',
+  '/studio/rundnachrichten',
+  '/studio/calls',
+  '/studio/anfragen',
+  '/studio/kurse',
+  '/studio/ziel',
+]);
 
-/** Das Studio aus der Sicht eines Teammitglieds (ST-9): nur, was seine Rollen erlauben. */
-async function loadTeamArea(user: User, path: string): Promise<AreaData> {
-  // Ohne Rolle, etwa weil der Tarif der Seite kein Team mehr enthält, gibt es hier nichts zu tun.
-  if (!user.team!.roles.length) redirect('/team');
+export async function loadArea(target: string): Promise<AreaData> {
+  const user = await requireUser(target);
+  const path = target.split('?')[0]!;
+  if (user.team && !user.team.roles.length) redirect('/team');
   if (!mayOpen(user, path)) redirect('/studio');
-  const [editorial, inbox, finance] = [may(user, 'editorial'), may(user, 'inbox'), may(user, 'finance')];
-  const footballPath = '/studio/vereinsheft';
-  const [
-    creator,
-    theme,
-    state,
-    features,
-    tiers,
-    home,
-    posts,
-    collections,
-    templates,
-    tags,
-    unread,
-    payout,
-    football,
-  ] = await Promise.all([
-    load<Creator>('/creators/me'),
+  const onboarding = user.team ? null : await serverApi<Onboarding>('/onboarding');
+  if (!user.team && !onboarding?.completed) redirect('/start');
+
+  const studio = path.startsWith('/studio');
+  const root = path.split('/').slice(0, 3).join('/');
+  const needsPayout = may(user, 'finance') && payoutViews.has(root);
+  const needsPage = ['/seite', '/studio/website', '/studio/suche', '/studio/beitragsansicht'].includes(path);
+  // Nur Ansichten mit Zahlungsbezug gleichen Stripe ab. Der Freigabestatus muss diesen Stand sehen.
+  const payout = needsPayout ? await load<PayoutAccount>('/payout-account') : null;
+  const creator = await load<Creator>('/creators/me');
+  if (!allowsStudioPath(creator, path)) redirect(user.team ? '/studio' : '/studio/tarif');
+  const needsHome = creator.status === 'published' && (path === '/studio' || path === '/seite');
+  const football = user.team ? '/fm/studio?status=1' : '/fm/index?status=1';
+  const [theme, state, features, page, lists, home, unread, notices, fm, help] = await Promise.all([
     load<Theme>('/creators/me/theme'),
     load<PublishState>('/creators/me/publish-state'),
     load<Page<FeatureState>>('/creators/me/features'),
-    load<Page<Tier>>('/tiers?limit=100'),
-    load<StudioHome>('/studio/home'),
-    editorial ? load<Page<PostDraft>>('/posts?limit=50') : NONE,
-    editorial ? load<Page<Collection>>('/collections?limit=100') : NONE,
-    editorial ? load<Page<PricingTemplate>>('/pricing-templates?limit=100') : NONE,
-    editorial ? load<Page<{ name: string }>>('/tags?limit=100') : NONE,
-    inbox ? load<InboxPage>(unreadPath('creator')) : NONE,
-    finance ? load<PayoutAccount>('/payout-account') : null,
-    mayOpen(user, footballPath) ? serverApi<{ enabled: boolean }>('/fm/studio?status=1', 'null') : null,
+    needsPage ? load<SitePage>('/pages/home') : NO_PAGE,
+    loadLists(allowedLists(user, viewLists(path)), load),
+    needsHome ? optionalApi<StudioHome>('/studio/home') : null,
+    studio && may(user, 'inbox') ? optionalApi<InboxPage>(unreadPath('creator')) : null,
+    studio && !user.team ? optionalApi<NoticePage>('/community-notices?limit=1') : null,
+    path === footballPath
+      ? serverApi<{ enabled: boolean }>(football, 'null')
+      : studio && mayOpen(user, footballPath)
+        ? optionalApi<{ enabled: boolean }>(football)
+        : null,
+    helpUrl(),
   ]);
-  if (path === footballPath && !football?.enabled) redirect('/studio');
+  if (user.team && path === footballPath && !fm?.enabled) redirect('/studio');
   const step = (key: string) => state.checklist.find((item) => item.key === key);
   const consent = step('guardian_consent');
   return {
-    helpUrl: await helpUrl(),
-    football: !!football?.enabled,
+    helpUrl: help,
+    football: !!fm?.enabled,
     user,
     creator,
     theme,
-    guardian: !consent ? 'not_required' : consent.done ? 'granted' : 'required',
     state,
+    page,
+    home,
+    guardian:
+      onboarding?.guardian_consent_status ??
+      (!consent ? 'not_required' : consent.done ? 'granted' : 'required'),
     features: features.items,
-    page: NO_PAGE,
-    tiers: tiers.items,
-    products: [],
-    bundles: [],
-    courses: [],
-    passes: [],
-    posts: posts.items,
-    collections: collections.items,
-    templates: templates.items,
-    tags: tags.items.map((tag) => tag.name),
+    ...lists,
     payout: payout ?? {
       status: step('payout_account')?.done ? 'active' : 'not_started',
       holder: consent ? 'guardian' : 'creator',
@@ -226,7 +142,6 @@ async function loadTeamArea(user: User, path: string): Promise<AreaData> {
       review_reason: null,
     },
     unread: hasUnread(unread),
-    notices: 0,
-    home: creator.status === 'published' ? home : null,
+    notices: notices?.unread ?? 0,
   };
 }

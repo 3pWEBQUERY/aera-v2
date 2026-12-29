@@ -115,12 +115,27 @@ export async function growthRoutes(app: App) {
         where: { ...where, creator_id: creatorId, archived_at: null },
         ...args,
       });
-      const of = await results(
-        db,
-        creatorId,
-        rows.map((row) => row.id),
+      const slugs = rows.flatMap(({ target_path }) =>
+        target_path.startsWith('/beitrag/') ? [target_path.slice('/beitrag/'.length)] : [],
       );
-      return page(rows, request.query.limit, (row) => view(row, of));
+      const [of, posts] = await Promise.all([
+        results(
+          db,
+          creatorId,
+          rows.map((row) => row.id),
+        ),
+        slugs.length
+          ? db.posts.findMany({
+              where: { creator_id: creatorId, status: 'published', slug: { in: slugs }, deleted_at: null },
+              select: { slug: true, title: true },
+            })
+          : [],
+      ]);
+      const titles = new Map(posts.map((post) => [`/beitrag/${post.slug}`, post.title]));
+      return page(rows, request.query.limit, (row) => ({
+        ...view(row, of),
+        target_title: titles.get(row.target_path),
+      }));
     },
   );
 

@@ -2,6 +2,7 @@ import type { areaDe } from '../area-de';
 
 export const areaIt: typeof areaDe = {
   area: {
+    overviewUnavailable: 'Non è stato possibile caricare parte della panoramica.',
     title: 'Il mio spazio',
     tabs: 'Sezioni',
     tabStart: 'Home',
@@ -56,6 +57,18 @@ export const areaIt: typeof areaDe = {
     saved: 'Salvato',
     saving: 'Salvataggio…',
     unsaved: 'Non salvato',
+    recovery: {
+      retry: 'Riprova',
+      local: 'Modifiche locali',
+      conflictTitle: 'La versione sul server è cambiata',
+      conflictText: 'Puoi scaricare le tue modifiche. La versione sul server verrà mantenuta.',
+      restoreTitle: 'Ripristinare le modifiche locali?',
+      restoreText:
+        'Una modifica precedente è stata salvata solo in questo browser. Ora puoi salvarla sul server.',
+      download: 'Scarica',
+      restore: 'Ripristina',
+      filename: 'ovateo-bozza.json',
+    },
     undo: 'Annulla modifica',
     undone: 'Modifica annullata.',
     close: 'Chiudi',
@@ -119,6 +132,22 @@ export const areaIt: typeof areaDe = {
       publishText: 'Dopo di che, tutti possono vederlo.',
       publishReady: (address) => `I fan vi troveranno al ${address}.`,
       publishAction: 'Pubblica',
+    },
+    firstSale: {
+      title: 'La tua prima vendita',
+      show: 'Mostra i consigli di vendita',
+      hide: 'Nascondi i consigli di vendita',
+      offer: 'Offri un abbonamento o un prodotto, oppure attiva le mance.',
+      create: 'Crea un’offerta',
+      payout: 'Completa i dati per gli accrediti per permettere ai fan di pagare.',
+      previewText:
+        'Controlla come i fan vedono la tua offerta e il prezzo. In anteprima non si effettuano acquisti.',
+      preview: 'Visualizza come fan',
+      shareText: 'Condividi il link alla tua pagina con i fan.',
+      share: 'Condividi il link',
+      wait: 'Il primo pagamento confermato apparirà qui e nelle entrate.',
+      confirmed: 'La tua prima vendita è confermata. Trovi i dettagli nelle entrate.',
+      income: 'Vedi le entrate',
     },
     overview: {
       title: 'Panoramica',

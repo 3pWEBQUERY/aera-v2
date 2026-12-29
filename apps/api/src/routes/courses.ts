@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { courseInclude, courseViews, lessonInclude, lessonView, missingInCourse } from '../lib/courses';
 import { editing, requireOwnContent, requireOwnImage } from '../lib/creators';
 import { enableFeature } from '../lib/page';
-import { page, pageArgs, pageQuery } from '../lib/pagination';
+import { namedPageArgs, page, searchPageQuery } from '../lib/pagination';
 import { oncePrices, setPrices } from '../lib/prices';
 import { invalidField, notFound } from '../lib/problem';
 import { uniqueSlug } from '../lib/slug';
@@ -110,8 +110,8 @@ export async function courseRoutes(app: App) {
     await tx.course_tiers.createMany({ data: added.map((tier_id) => ({ creator_id, course_id, tier_id })) });
   }
 
-  app.get('/courses', { config, schema: { querystring: pageQuery } }, async (request) => {
-    const { where, ...args } = pageArgs(request.query);
+  app.get('/courses', { config, schema: { querystring: searchPageQuery } }, async (request) => {
+    const { where, ...args } = namedPageArgs(request.query);
     const rows = await db.courses.findMany({
       where: { ...where, creator_id: requireCreator(request).creatorId, status: { not: 'archived' } },
       include: courseInclude,

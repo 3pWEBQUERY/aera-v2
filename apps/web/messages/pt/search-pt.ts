@@ -4,7 +4,7 @@ export const searchPt: typeof searchDe = {
   find: {
     open: 'Pesquisar',
     title: 'Pesquisar',
-    label: 'Pesquisar mensagens, membros ou configurações',
+    label: 'Pesquisar publicações, membros, ofertas e definições',
     close: 'Fechar',
     hint: 'Digite pelo menos dois caracteres.',
     placeholder: 'Procurar no estúdio',
@@ -15,7 +15,7 @@ export const searchPt: typeof searchDe = {
     searching: 'Pesquisando...',
     none: (query) => `Nada encontrado para “${query}”.`,
     found: (n, more) => (more ? `Pelo menos ${n} resultados` : n === 1 ? 'Um resultado' : `${n} resultados`),
-    failed: 'Posts e membros não podem ser pesquisados agora.',
+    failed: 'De momento, a pesquisa está indisponível em algumas secções.',
     memberFactor: 'Você encontrará os membros aqui uma vez que você tenha assinado com seu segundo fator.',
     latest: 'Últimos posts',
     places: 'Áreas',

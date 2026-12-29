@@ -4,12 +4,13 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { api } from '@/lib/api';
+import { autosaveApi } from '@/lib/autosave';
 import type { PageTranslation } from '@/lib/types';
 import { useArea } from '../area/area';
 import { useLocale, useMessages } from '../i18n';
 import { useHydrated } from '../use-hydrated';
 import { Icon } from '../icons';
-import { useAutosave } from '../use-autosave';
+import { useAreaAutosave } from '../use-autosave';
 import { Saving } from './saving';
 import { Shell } from './shell';
 import { Toggle } from './toggle';
@@ -20,7 +21,7 @@ const LONG = 70;
 /** Übersetzt die Texte der Seite in die gewählte Sprache (S-8). */
 export function Languages({ translation }: { translation: PageTranslation }) {
   const t = useMessages().studio.translation;
-  const { act } = useArea();
+  const { act, data } = useArea();
   const router = useRouter();
   const names = new Intl.DisplayNames(useLocale(), { type: 'language' });
   const id = useId();
@@ -28,12 +29,33 @@ export function Languages({ translation }: { translation: PageTranslation }) {
   const { page_locale, locale } = translation;
   const [on, setOn] = useState(translation.is_published);
   const [texts, setTexts] = useState(translation.texts.map((item) => ({ ...item, text: item.text ?? '' })));
-  const { status, later, settle } = useAutosave<{ on: boolean; texts: typeof texts }>((draft) =>
-    api('PUT', '/creators/me/translation', {
-      locale,
-      is_published: draft.on,
-      texts: draft.texts.map(({ source, text }) => ({ source, text })),
-    }),
+  const version = (saved: PageTranslation) =>
+    JSON.stringify([
+      saved.page_locale,
+      saved.is_published,
+      saved.texts.map(({ source, text }) => [source, text]),
+    ]);
+  const { status, later, settle, recovery } = useAreaAutosave<{ on: boolean; texts: typeof texts }>(
+    data,
+    'translation:' + locale,
+    {
+      version: version(translation),
+      check: async () =>
+        version(await autosaveApi<PageTranslation>('GET', '/creators/me/translation?locale=' + locale)),
+      send: async (draft) =>
+        version(
+          await autosaveApi<PageTranslation>(
+            'PUT',
+            '/creators/me/translation',
+            {
+              locale,
+              is_published: draft.on,
+              texts: draft.texts.map(({ source, text }) => ({ source, text })),
+            },
+            { 'x-workspace': data.creator.id },
+          ),
+        ),
+    },
   );
   const change = (next: { on?: boolean; texts?: typeof texts }) => {
     const draft = { on, texts, ...next };
@@ -45,7 +67,15 @@ export function Languages({ translation }: { translation: PageTranslation }) {
   const groups = [...new Set(texts.map(({ group }) => group))];
 
   return (
-    <Shell view="languages" actions={<Saving status={status} />}>
+    <Shell
+      view="languages"
+      actions={
+        <>
+          <Saving status={status} />
+          {recovery}
+        </>
+      }
+    >
       <div className="settings">
         <section className="panel" aria-labelledby={`${id}-page`}>
           <header>

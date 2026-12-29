@@ -12,7 +12,7 @@ import { z } from 'zod';
 import type { Env } from '../env';
 import { editing, requireOwnImage } from '../lib/creators';
 import { enableFeature } from '../lib/page';
-import { page, pageArgs, pageQuery } from '../lib/pagination';
+import { namedPageArgs, page, searchPageQuery } from '../lib/pagination';
 import { setPrices, tierPrices } from '../lib/prices';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { missingInTier, tierInclude, tierViews } from '../lib/tiers';
@@ -79,9 +79,9 @@ export async function tierRoutes(app: App) {
 
   app.get(
     '/tiers',
-    { config: { access: 'user', team: 'any' }, schema: { querystring: pageQuery } },
+    { config: { access: 'user', team: 'any' }, schema: { querystring: searchPageQuery } },
     async (request) => {
-      const { where, ...args } = pageArgs(request.query);
+      const { where, ...args } = namedPageArgs(request.query);
       const rows = await db.tiers.findMany({
         where: { ...where, creator_id: requireCreator(request).creatorId, status: { not: 'archived' } },
         include: tierInclude,

@@ -358,6 +358,47 @@ a.address:hover {
 .numbers ~ ul {
   border-bottom: 0;
 }
+.first-sale {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--surface);
+  border-top: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.studio .first-sale {
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+}
+.first-sale .sub {
+  margin: 4px 0 0;
+}
+.first-sale .icon-btn {
+  grid-area: 1 / 3;
+}
+.sale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sale-hidden {
+  justify-self: start;
+}
+@media (max-width: 900px) {
+  .first-sale {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 14px 16px;
+  }
+  .first-sale .icon-btn {
+    grid-area: 1 / 2;
+    align-self: start;
+  }
+  .sale-actions {
+    grid-column: 1 / -1;
+  }
+}
 
 /* Bearbeitung direkt auf der Seite */
 .editable {

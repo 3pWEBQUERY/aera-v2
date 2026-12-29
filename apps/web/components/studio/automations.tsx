@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import type { Automation, AutomationInput, PostDraft } from '@/lib/types';
+import type { Automation, AutomationInput, StudioChoice } from '@/lib/types';
 import { useArea } from '../area/area';
 import { Confirm } from '../area/sheet';
 import { useMessages } from '../i18n';
@@ -47,11 +47,11 @@ function Switch({ item }: { item: Automation }) {
 export function Automations({
   items,
   limit,
-  posts,
+  targets = [],
 }: {
   items: Automation[];
   limit: number;
-  posts: PostDraft[];
+  targets?: StudioChoice[];
 }) {
   const { automations: t, area } = useMessages();
   const { data, open, say, refresh } = useArea();
@@ -62,8 +62,7 @@ export function Automations({
 
   const names = new Map([
     ...data.tiers.map((tier) => [tier.id, tier.name] as const),
-    ...data.products.map((product) => [product.id, product.name] as const),
-    ...posts.map((post) => [post.id, post.title || area.untitled] as const),
+    ...targets.map((target) => [target.id, target.title || area.untitled] as const),
   ]);
   const about = ({ trigger, tier_ids, item_ids, steps }: Automation) => {
     const only = [...tier_ids, ...item_ids].map((id) => names.get(id) ?? t.gone);
@@ -76,7 +75,7 @@ export function Automations({
     return `${t.when(t.triggers[trigger], only)} → ${then.join(', ')}`;
   };
   const add = items.length < limit && (
-    <button type="button" className="btn" onClick={() => open({ kind: 'automation', posts })}>
+    <button type="button" className="btn" onClick={() => open({ kind: 'automation' })}>
       <Icon name="plus" size={18} />
       {t.add}
     </button>
@@ -102,7 +101,7 @@ export function Automations({
                   type="button"
                   className="icon-btn"
                   aria-label={t.change(item.name)}
-                  onClick={() => open({ kind: 'automation', id: item.id, first: inputOf(item), posts })}
+                  onClick={() => open({ kind: 'automation', id: item.id, first: inputOf(item), targets })}
                 >
                   <Icon name="edit" size={18} />
                 </button>
@@ -150,7 +149,6 @@ export function Automations({
                         enabled: true,
                         steps: [{ type: 'message', delay_hours, text }],
                       },
-                      posts,
                     })
                   }
                 >

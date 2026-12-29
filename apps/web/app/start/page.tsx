@@ -22,5 +22,5 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const data = await serverApi<Data>('/onboarding');
   if (!data) redirect('/anmelden?weiter=%2Fstart');
   if (data.completed) redirect('/seite');
-  return <Onboarding initial={data} host={creatorHost()} referral={referral} />;
+  return <Onboarding userId={user.id} initial={data} host={creatorHost()} referral={referral} />;
 }

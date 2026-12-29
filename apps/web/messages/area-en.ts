@@ -2,6 +2,7 @@ import type { areaDe } from './area-de';
 
 export const areaEn: typeof areaDe = {
   area: {
+    overviewUnavailable: 'Part of the overview could not be loaded.',
     title: 'My space',
     tabs: 'Sections',
     tabStart: 'Home',
@@ -52,6 +53,17 @@ export const areaEn: typeof areaDe = {
     saved: 'Saved',
     saving: 'Saving …',
     unsaved: 'Not saved',
+    recovery: {
+      retry: 'Retry',
+      local: 'Local changes',
+      conflictTitle: 'The server version has changed',
+      conflictText: 'You can download your changes. The server version will be kept.',
+      restoreTitle: 'Restore local changes?',
+      restoreText: 'An earlier edit is saved only in this browser. You can save it to the server now.',
+      download: 'Download',
+      restore: 'Restore',
+      filename: 'ovateo-draft.json',
+    },
     undo: 'Undo',
     undone: 'Undone.',
     close: 'Close',
@@ -115,6 +127,21 @@ export const areaEn: typeof areaDe = {
       publishText: 'After that, everyone can see it.',
       publishReady: (address) => `Fans will then find you at ${address}.`,
       publishAction: 'Publish',
+    },
+    firstSale: {
+      title: 'Your first sale',
+      show: 'Show sales tips',
+      hide: 'Hide sales tips',
+      offer: 'Offer a membership or product, or turn on tips.',
+      create: 'Create an offer',
+      payout: 'Complete your payout details so fans can pay you.',
+      previewText: 'Preview your offer and price as a fan. No purchase will be made.',
+      preview: 'Preview as a fan',
+      shareText: 'Share the link to your page with your fans.',
+      share: 'Share page link',
+      wait: 'Your first confirmed payment will appear here and in Income.',
+      confirmed: 'Your first sale is confirmed. You can find the details in Income.',
+      income: 'View income',
     },
     overview: {
       title: 'Overview',

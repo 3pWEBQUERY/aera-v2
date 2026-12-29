@@ -102,6 +102,10 @@ export default defineConfig({
       env: { ...env, PORT: String(API) },
     },
     { command: 'node dist/index.js', cwd: '../worker', wait: { stdout: /Worker läuft/ }, env },
-    { command: `pnpm exec next start -p ${WEB}`, url: `http://localhost:${WEB}/anmelden`, env },
+    {
+      command: `pnpm exec next start -p ${WEB}`,
+      url: `http://localhost:${WEB}/anmelden`,
+      env: process.env.STUDIO_BENCHMARK ? { ...env, NODE_OPTIONS: '--import=./e2e/count-studio.mjs' } : env,
+    },
   ],
 });

@@ -1,6 +1,7 @@
 /** Texte von «Mein Bereich», der Ansicht als Fan und der öffentlichen Seite. */
 export const areaDe = {
   area: {
+    overviewUnavailable: 'Ein Teil der Übersicht konnte nicht geladen werden.',
     title: 'Mein Bereich',
     views: 'Ansicht',
     tabs: 'Abschnitte',
@@ -51,6 +52,18 @@ export const areaDe = {
     saved: 'Gespeichert',
     saving: 'Wird gespeichert …',
     unsaved: 'Nicht gespeichert',
+    recovery: {
+      retry: 'Erneut versuchen',
+      local: 'Lokale Änderungen',
+      conflictTitle: 'Auf dem Server gibt es einen anderen Stand',
+      conflictText: 'Du kannst deine Änderungen herunterladen. Der Stand auf dem Server bleibt erhalten.',
+      restoreTitle: 'Lokale Änderungen wiederherstellen?',
+      restoreText:
+        'Eine frühere Eingabe ist nur in diesem Browser gesichert. Du kannst sie jetzt auf dem Server speichern.',
+      download: 'Herunterladen',
+      restore: 'Wiederherstellen',
+      filename: 'ovateo-entwurf.json',
+    },
     undo: 'Rückgängig',
     undone: 'Rückgängig gemacht.',
     close: 'Schliessen',
@@ -114,6 +127,22 @@ export const areaDe = {
       publishText: 'Danach ist sie für alle sichtbar.',
       publishReady: (address: string) => `Ab dann finden Fans dich unter ${address}.`,
       publishAction: 'Veröffentlichen',
+    },
+    firstSale: {
+      title: 'Dein erster Verkauf',
+      show: 'Verkaufstipps einblenden',
+      hide: 'Verkaufstipps ausblenden',
+      offer: 'Wähle für den Start eine Mitgliedschaft, ein Produkt oder Trinkgeld.',
+      create: 'Angebot erstellen',
+      payout: 'Vervollständige deine Auszahlungsangaben, damit Fans bezahlen können.',
+      previewText:
+        'Prüfe in der Vorschau, wie Fans dein Angebot und den Preis sehen. Dabei wird nichts gekauft.',
+      preview: 'Fansicht prüfen',
+      shareText: 'Teile den Link zu deiner Seite mit deinen Fans.',
+      share: 'Seitenlink teilen',
+      wait: 'Deine erste bestätigte Zahlung erscheint hier und unter Einnahmen.',
+      confirmed: 'Dein erster Verkauf ist bestätigt. Die Details findest du unter Einnahmen.',
+      income: 'Einnahmen ansehen',
     },
     overview: {
       title: 'Übersicht',

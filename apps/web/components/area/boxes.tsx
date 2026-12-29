@@ -9,6 +9,7 @@ import { Dialog } from '../dialog';
 import { useLocale, useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 import { GuardianForm } from '../onboarding/guardian-form';
+import { settleEditors } from '../use-autosave';
 import { useAction } from '../use-action';
 import { taskOf, useArea } from './area';
 import { Sheet } from './sheet';
@@ -20,7 +21,7 @@ export function PublishBox() {
   const b = t.publishBox;
   const { data, open, close, say, refresh } = useArea();
   const { state, creator } = data;
-  const { run, pending, error } = useAction();
+  const { run, pending, error, setError } = useAction();
   const missing = state.checklist.filter((i) => i.required && !i.done && i.key !== 'publish_page');
   const names = {
     guardian_consent: t.checklist.guardian,
@@ -87,6 +88,12 @@ export function PublishBox() {
             aria-disabled={pending !== null}
             onClick={() =>
               run('publish', async () => {
+                try {
+                  await settleEditors(creator.id);
+                } catch {
+                  setError(t.unsaved);
+                  return;
+                }
                 await api('POST', '/creators/me/publish');
                 close();
                 refresh();
@@ -377,6 +384,7 @@ export function OfferBox() {
   return (
     <Sheet title={t.offerChoice}>
       {tile('memberships', t.createTier, () => open({ kind: 'tier' }))}
+      {tile('shop', t.createProduct, () => open({ kind: 'product' }))}
       {!tips &&
         tile('tips', t.tips, () =>
           run('tips', async () => {

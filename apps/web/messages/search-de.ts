@@ -3,7 +3,7 @@ export const searchDe = {
   find: {
     open: 'Suchen',
     title: 'Suchen',
-    label: 'Beiträge, Mitglieder oder Einstellungen suchen',
+    label: 'Beiträge, Mitglieder, Angebote und Einstellungen suchen',
     close: 'Schliessen',
     hint: 'Gib mindestens zwei Zeichen ein.',
     placeholder: 'Im Studio suchen',
@@ -16,7 +16,7 @@ export const searchDe = {
     /** `more`: Die Suche hat nicht alle geholt. */
     found: (n: number, more: boolean) =>
       more ? `Mindestens ${n} Treffer` : n === 1 ? 'Ein Treffer' : `${n} Treffer`,
-    failed: 'Beiträge und Mitglieder lassen sich gerade nicht durchsuchen.',
+    failed: 'Einige Bereiche lassen sich gerade nicht durchsuchen.',
     memberFactor: 'Mitglieder findest du hier, sobald du dich mit deinem zweiten Faktor angemeldet hast.',
     /** Vor der ersten Eingabe. */
     latest: 'Neueste Beiträge',

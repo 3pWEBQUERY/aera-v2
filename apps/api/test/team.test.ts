@@ -307,6 +307,7 @@ describe('Rollen (ST-9)', () => {
     const [tom, eve] = [await join(c, ['finance']), await join(c, ['moderation'], 'Eve')];
     expect((await tom.request('GET', '/v1/studio/home')).json().revenue_today).toHaveLength(1);
     expect((await eve.request('GET', '/v1/studio/home')).json()).toMatchObject({
+      first_sale: null,
       revenue_today: [],
       revenue_month: [],
     });

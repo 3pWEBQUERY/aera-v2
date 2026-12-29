@@ -2,6 +2,7 @@ import type { areaDe } from '../area-de';
 
 export const areaEs: typeof areaDe = {
   area: {
+    overviewUnavailable: 'No se ha podido cargar parte del resumen.',
     title: 'Mi espacio',
     tabs: 'Secciones',
     tabStart: 'Inicio',
@@ -52,6 +53,18 @@ export const areaEs: typeof areaDe = {
     saved: 'Guardado',
     saving: 'Guardando…',
     unsaved: 'Sin guardar',
+    recovery: {
+      retry: 'Volver a intentarlo',
+      local: 'Cambios locales',
+      conflictTitle: 'La versión del servidor ha cambiado',
+      conflictText: 'Puedes descargar tus cambios. Se conservará la versión del servidor.',
+      restoreTitle: '¿Restaurar los cambios locales?',
+      restoreText:
+        'Un cambio anterior solo está guardado en este navegador. Ahora puedes guardarlo en el servidor.',
+      download: 'Descargar',
+      restore: 'Restaurar',
+      filename: 'ovateo-borrador.json',
+    },
     undo: 'Deshacer',
     undone: 'Cambio deshecho.',
     close: 'Cerrar',
@@ -116,6 +129,21 @@ export const areaEs: typeof areaDe = {
       publishText: 'Después de eso, todo el mundo puede verlo.',
       publishReady: (address) => `Los fans te encontrarán en el ${address}.`,
       publishAction: 'Publicar',
+    },
+    firstSale: {
+      title: 'Tu primera venta',
+      show: 'Mostrar consejos de venta',
+      hide: 'Ocultar consejos de venta',
+      offer: 'Ofrece una suscripción o un producto, o activa las propinas.',
+      create: 'Crear una oferta',
+      payout: 'Completa los datos de cobro para que tus fans puedan pagar.',
+      previewText: 'Comprueba cómo ven tus fans la oferta y el precio. La vista previa no realiza compras.',
+      preview: 'Ver como fan',
+      shareText: 'Comparte el enlace de tu página con tus fans.',
+      share: 'Compartir enlace',
+      wait: 'Tu primer pago confirmado aparecerá aquí y en Ingresos.',
+      confirmed: 'Tu primera venta está confirmada. Encontrarás los detalles en Ingresos.',
+      income: 'Ver ingresos',
     },
     overview: {
       title: 'Resumen',

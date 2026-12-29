@@ -13,6 +13,7 @@ import type { automations, DbLike, Prisma } from '@aera/db';
 import { isOffered, type AccessKind } from '@aera/db/access';
 import { actionsOf, type Conditions } from '@aera/db/automations';
 import { z } from 'zod';
+import { automationTargets } from '../lib/studio-choices';
 import { editing } from '../lib/creators';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { requireCreator } from '../plugins/sessions';
@@ -126,7 +127,19 @@ export async function automationRoutes(app: App) {
       where: { creator_id, kind },
       orderBy: { created_at: 'asc' },
     });
-    return { items: await views(db, rows), limit: AUTOMATIONS_MAX };
+    const items = await views(db, rows);
+    const ids = new Set(
+      items.flatMap(({ tier_ids, item_ids, steps }) => [
+        ...tier_ids,
+        ...item_ids,
+        ...steps.flatMap((step) => (step.type === 'access' ? [step.resource_id] : [])),
+      ]),
+    );
+    return {
+      items,
+      limit: AUTOMATIONS_MAX,
+      ...(ids.size && { targets: await automationTargets(db, creator_id, [...ids]) }),
+    };
   });
 
   app.post('/automations', { config, schema: { body } }, async (request, reply) => {

@@ -19,7 +19,7 @@ import { postCounts } from '../lib/analytics';
 import { setCollections, setTags } from '../lib/collections';
 import { editing, requireOwnContent } from '../lib/creators';
 import { enableFeature } from '../lib/page';
-import { page, pageArgs, pageQuery } from '../lib/pagination';
+import { containsText as has, page, pageArgs, searchPageQuery } from '../lib/pagination';
 import { draftView, isClosed, pollView, postInclude, wasSold, type PostRow } from '../lib/posts';
 import { isPublic, requireComplete, textOf, type AccessRule } from '../lib/post-content';
 import { alignRelease, checkedRules, isRelease } from '../lib/post-rules';
@@ -370,12 +370,6 @@ function requireLink(type: string, url: string | null | undefined) {
   if (type === 'link' && !url) throw invalidField('link_url', 'missing', 'Die Adresse des Links fehlt');
 }
 
-/** «%» und «_» wären für die Datenbank Platzhalter. */
-const has = (query: string) => ({
-  contains: query.replace(/[\\%_]/g, '\\$&'),
-  mode: 'insensitive' as const,
-});
-
 export async function postRoutes(app: App) {
   const { db } = app.ctx;
 
@@ -384,9 +378,8 @@ export async function postRoutes(app: App) {
     {
       config: { access: 'user', team: ['editorial'] },
       schema: {
-        querystring: pageQuery.extend({
+        querystring: searchPageQuery.extend({
           status: z.enum(['draft', 'scheduled', 'published', 'archived']).optional(),
-          query: z.string().trim().max(POST_TITLE_MAX).optional(),
           from: z.iso.datetime({ offset: true }).optional(),
           to: z.iso.datetime({ offset: true }).optional(),
         }),

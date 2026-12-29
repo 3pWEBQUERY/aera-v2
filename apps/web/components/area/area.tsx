@@ -1,33 +1,49 @@
 'use client';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ApiError, setWorkspace } from '@/lib/api';
+import { allowedLists, editorLists } from '@/lib/area-lists';
 import type { AreaData } from '@/lib/area';
-import type { AlertWidget, AutomationInput, OverlayWidget, PostDraft } from '@/lib/types';
+import type {
+  AlertWidget,
+  AutomationInput,
+  Bundle,
+  Collection,
+  OverlayWidget,
+  PostDraft,
+  Product,
+  StudioChoice,
+  Tier,
+} from '@/lib/types';
 import { refreshWhenFree } from '@/lib/upload';
 import { errorText } from '@/messages';
-import { AlertEditor } from '../alerts/alert-editor';
-import { OverlayEditor } from '../alerts/overlay-editor';
 import { useMessages } from '../i18n';
 import { ColorBox, FeatureBox, GuardianBox, OfferBox, PayoutBox, PublishBox } from './boxes';
-import { BundleEditor } from './bundle-editor';
-import { AutomationEditor } from './automation-editor';
-import { BulkEditor } from './bulk-editor';
+import { EditorData } from './editor-data';
 import { AreaContext, type Area } from './context';
-import { CollectionEditor } from './collection-editor';
-import { PostEditor } from './post-editor';
-import { TierEditor } from './offer-editors';
-import { ProductEditor } from './product-editor';
+
+const AlertEditor = dynamic(() => import('../alerts/alert-editor').then((m) => m.AlertEditor));
+const OverlayEditor = dynamic(() => import('../alerts/overlay-editor').then((m) => m.OverlayEditor));
+const BundleEditor = dynamic(() => import('./bundle-editor').then((m) => m.BundleEditor));
+const AutomationEditor = dynamic(() => import('./automation-editor').then((m) => m.AutomationEditor));
+const BulkEditor = dynamic(() => import('./bulk-editor').then((m) => m.BulkEditor));
+const CollectionEditor = dynamic(() => import('./collection-editor').then((m) => m.CollectionEditor));
+const PostEditor = dynamic(() => import('./post-editor').then((m) => m.PostEditor));
+const TierEditor = dynamic(() => import('./offer-editors').then((m) => m.TierEditor));
+const ProductEditor = dynamic(() => import('./product-editor').then((m) => m.ProductEditor));
 
 export type Task =
   /** `post`: ein Beitrag, der nicht in AreaData steht. `day`: Tag, für den ein neuer Beitrag geplant wird. */
   | { kind: 'post'; id?: string; post?: PostDraft; day?: string }
-  | { kind: 'tier' | 'product' | 'bundle'; id?: string }
+  | { kind: 'tier'; id?: string; tier?: Tier }
+  | { kind: 'product'; id?: string; product?: Product }
+  | { kind: 'bundle'; id?: string; bundle?: Bundle }
   /** `posts`: alle Beiträge zur Auswahl. */
-  | { kind: 'collection'; id?: string; posts: PostDraft[] }
+  | { kind: 'collection'; first?: Collection; posts: PostDraft[] }
   | { kind: 'bulk'; posts: PostDraft[]; onDone: () => void }
-  /** `first`: Stand oder Vorschlag, mit dem der Editor aufgeht. `posts`: alle veröffentlichten Beiträge. */
-  | { kind: 'automation'; id?: string; first?: AutomationInput; posts: PostDraft[] }
+  /** `first`: Stand oder Vorschlag, `targets`: gespeicherte Ziele auch jenseits der ersten Seite. */
+  | { kind: 'automation'; id?: string; first?: AutomationInput; targets?: StudioChoice[] }
   | { kind: 'alerts'; widget: AlertWidget }
   | { kind: 'overlay'; overlay: OverlayWidget }
   | { kind: 'offer' | 'publish' | 'payout' | 'guardian' | 'color' | 'features' };
@@ -46,8 +62,10 @@ export function taskOf(key: string, { posts, tiers }: AreaData): Task | null {
   switch (key) {
     case 'guardian_consent':
       return { kind: 'guardian' };
-    case 'first_post':
-      return { kind: 'post', id: posts.find((p) => p.status === 'draft')?.id };
+    case 'first_post': {
+      const post = posts.find((p) => p.status === 'draft');
+      return { kind: 'post', id: post?.id, post };
+    }
     case 'tiers_ready':
       return { kind: 'tier', id: tiers.find((t) => t.status === 'draft')?.id };
     case 'payout_account':
@@ -107,30 +125,45 @@ export function AreaProvider({
     return () => clearTimeout(timer);
   }, [toast]);
 
+  const missing = task
+    ? allowedLists(data.user, editorLists(task.kind)).filter((key) => !data.loaded.includes(key))
+    : [];
   return (
     <AreaContext value={area}>
       {children}
-      {task?.kind === 'post' && (
-        <PostEditor
-          key={task.id}
-          post={task.post ?? data.posts.find((p) => p.id === task.id)}
-          day={task.day}
-        />
+      {task && (
+        <EditorData
+          area={area}
+          missing={missing}
+          key={[data.user.id, data.creator.id, task.kind, ...missing].join(':')}
+        >
+          {task.kind === 'post' && (
+            <PostEditor
+              key={task.id}
+              post={task.post ?? data.posts.find((p) => p.id === task.id)}
+              day={task.day}
+            />
+          )}
+          {task.kind === 'tier' && <TierEditor key={task.id} id={task.id} first={task.tier} />}
+          {task.kind === 'collection' && (
+            <CollectionEditor key={task.first?.id} known={task.first} posts={task.posts} />
+          )}
+          {task.kind === 'bulk' && <BulkEditor posts={task.posts} onDone={task.onDone} />}
+          {task.kind === 'product' && <ProductEditor key={task.id} id={task.id} first={task.product} />}
+          {task.kind === 'bundle' && <BundleEditor key={task.id} id={task.id} first={task.bundle} />}
+          {task.kind === 'overlay' && <OverlayEditor key={task.overlay.id} overlay={task.overlay} />}
+          {task.kind === 'alerts' && <AlertEditor key={task.widget.id} widget={task.widget} />}
+          {task.kind === 'automation' && (
+            <AutomationEditor id={task.id} first={task.first} targets={task.targets} />
+          )}
+          {task.kind === 'offer' && <OfferBox />}
+          {task.kind === 'publish' && <PublishBox />}
+          {task.kind === 'payout' && <PayoutBox />}
+          {task.kind === 'guardian' && <GuardianBox />}
+          {task.kind === 'color' && <ColorBox />}
+          {task.kind === 'features' && <FeatureBox />}
+        </EditorData>
       )}
-      {task?.kind === 'tier' && <TierEditor key={task.id} id={task.id} />}
-      {task?.kind === 'collection' && <CollectionEditor key={task.id} id={task.id} posts={task.posts} />}
-      {task?.kind === 'bulk' && <BulkEditor posts={task.posts} onDone={task.onDone} />}
-      {task?.kind === 'product' && <ProductEditor key={task.id} id={task.id} />}
-      {task?.kind === 'bundle' && <BundleEditor key={task.id} id={task.id} />}
-      {task?.kind === 'overlay' && <OverlayEditor key={task.overlay.id} overlay={task.overlay} />}
-      {task?.kind === 'alerts' && <AlertEditor key={task.widget.id} widget={task.widget} />}
-      {task?.kind === 'automation' && <AutomationEditor id={task.id} first={task.first} posts={task.posts} />}
-      {task?.kind === 'offer' && <OfferBox />}
-      {task?.kind === 'publish' && <PublishBox />}
-      {task?.kind === 'payout' && <PayoutBox />}
-      {task?.kind === 'guardian' && <GuardianBox />}
-      {task?.kind === 'color' && <ColorBox />}
-      {task?.kind === 'features' && <FeatureBox />}
       <div className={toast?.undo ? 'toast with-action' : 'toast'} role="status">
         {toast?.text}
         {toast?.undo && (

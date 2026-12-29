@@ -166,12 +166,14 @@ function FavoritePicker({
 export function StudioNavigation({
   view,
   quick,
+  docked,
   groups,
   search,
   mobile = false,
 }: {
   view: string;
   quick: NavItem[];
+  docked: string[];
   groups: Group[];
   search: React.ReactNode;
   mobile?: boolean;
@@ -183,7 +185,15 @@ export function StudioNavigation({
   const [editing, setEditing] = useState(false);
   const [browsing, setBrowsing] = useState(false);
   const { favorites, save } = useFavorites(groups);
-  const pinned = (key: string) => favorites.some((item) => item.key === key);
+  // Bis zur eigenen Auswahl liegen die wichtigsten Ziele wie im mobilen Dock einen Klick entfernt.
+  const defaults =
+    !mobile && !data.user.team && !favorites.length
+      ? groups.flatMap((group) => group.items).filter((item) => item.key === 'posts' || item.key === 'offers')
+      : [];
+  const pinned = (key: string) =>
+    favorites.some((item) => item.key === key) ||
+    defaults.some((item) => item.key === key) ||
+    (mobile && docked.includes(key));
   const remaining = groups
     .map((group) => ({
       ...group,
@@ -232,7 +242,7 @@ export function StudioNavigation({
       <div className="studio-browse">
         <div className="studio-quick" role="group" aria-label={t.quickAccess}>
           {search}
-          {quick.map((item) => (
+          {[...quick, ...defaults].map((item) => (
             <NavLink key={item.key} item={item} view={view} />
           ))}
           {groups.length > 0 && (

@@ -40,13 +40,13 @@ function fieldValue(values: unknown, path: string) {
 }
 
 /** Editor für Dateien, Lizenzschlüssel und physische Produkte. */
-export function ProductEditor({ id }: { id?: string }) {
+export function ProductEditor({ id, first }: { id?: string; first?: Product }) {
   const messages = useMessages();
   const t = messages.area;
   const e = t.editor;
   const { data, close, say, refresh } = useArea();
   const { creator } = data;
-  const product = data.products.find((x) => x.id === id);
+  const product = data.products.find((x) => x.id === id) ?? first;
   const [goods, setGoods] = useState<Goods | undefined>(product?.goods);
   const shop = messages.shop;
   const physicalTitle = shop.physicalProduct;
@@ -80,6 +80,7 @@ export function ProductEditor({ id }: { id?: string }) {
   const [focusRequest, requestErrorFocus] = useReducer((n: number) => n + 1, 0);
   const [dirty, setDirty] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [cleared, setCleared] = useState(false);
   const { run, pending, error, setError } = useAction();
   const picture = useUpload('public_image');
   const upload = useUpload('product');
@@ -96,7 +97,9 @@ export function ProductEditor({ id }: { id?: string }) {
     .split('\n')
     .map((key) => key.trim())
     .filter(Boolean);
-  const stock = (product?.license_keys_left ?? 0) + (product?.license_keys_used ?? 0);
+  // Nachgeladene Produkte liegen beim Aktualisieren unter Umständen ausserhalb der ersten Seite.
+  const left = cleared ? 0 : (product?.license_keys_left ?? 0);
+  const stock = left + (product?.license_keys_used ?? 0);
 
   const other = readOtherPrices(goods ? {} : others, price.free);
   // Beim Wechsel des Feldtyps bleiben Optionen im Editor erhalten. Nur sichtbare Optionen mitsenden.
@@ -445,7 +448,7 @@ export function ProductEditor({ id }: { id?: string }) {
           <p className="sub" id="product-keys-hint">
             {[
               newKeys.length ? e.keysCount(newKeys.length) : e.keysHint,
-              stock > 0 && e.keysStock(product?.license_keys_left ?? 0, product?.license_keys_used ?? 0),
+              stock > 0 && e.keysStock(left, product?.license_keys_used ?? 0),
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -454,7 +457,7 @@ export function ProductEditor({ id }: { id?: string }) {
             {errors.keys}
           </p>
           {/* Ist noch keiner verkauft, stünde ein Produkt im Shop danach ohne Schlüssel da. */}
-          {Boolean(product?.license_keys_left) && (!live || Boolean(product?.license_keys_used)) && (
+          {left > 0 && (!live || Boolean(product?.license_keys_used)) && (
             <button type="button" className="btn small self-start" onClick={() => setClearing(true)}>
               {e.keysClear}
             </button>
@@ -497,6 +500,7 @@ export function ProductEditor({ id }: { id?: string }) {
           onConfirm={() =>
             run('clear', async () => {
               await api('DELETE', `/products/${product!.id}/license-keys`);
+              setCleared(true);
               setClearing(false);
               refresh();
               say(e.keysCleared);

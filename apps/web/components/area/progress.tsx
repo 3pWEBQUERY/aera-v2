@@ -9,6 +9,8 @@ import type { Messages } from '@/messages';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { taskAt, taskOf, useArea } from './area';
+import { FirstSale, type Preview } from './first-sale';
+import { useSaleProgress } from './sale-progress';
 import { hostOf } from '@/lib/images';
 
 type Item = PublishState['checklist'][number];
@@ -105,7 +107,11 @@ export function Checklist({ lead }: { lead?: string }) {
     (key === 'guardian_consent' && data.guardian === 'requested') ||
     (key === 'payout_account' && data.payout.status === 'verifying');
   const must = checklist.filter((i) => i.required && !i.done && i.key !== 'publish_page');
-  const next = must.find((i) => !waiting(i)) ?? (must.length ? null : checklist.at(-1));
+  const next =
+    must.find((i) => !waiting(i)) ??
+    (data.state.can_publish ? checklist.find((i) => i.key === 'publish_page') : undefined);
+  // Die nächste mögliche Aktion bleibt auch auf kleinen Bildschirmen über den erledigten Aufgaben.
+  const ordered = next ? [next, ...checklist.filter((item) => item !== next)] : checklist;
   const before = [
     ...t.checklist.onboarding,
     ...(data.creator.cover || data.creator.avatar ? [t.checklist.look] : []),
@@ -124,7 +130,7 @@ export function Checklist({ lead }: { lead?: string }) {
         </div>
       </header>
       <ul>
-        {checklist.map((item) => {
+        {ordered.map((item) => {
           const [title, text, label] = describe(item, data, t);
           const style = item === next ? 'btn small primary' : 'btn small';
           const task = taskOf(item.key, data);
@@ -214,8 +220,17 @@ export function TaskRows({ home }: { home: NonNullable<AreaData['home']> }) {
 }
 
 /** Ersetzt die Checkliste, sobald die Seite öffentlich ist (MB-9). */
-export function Overview({ home }: { home: NonNullable<AreaData['home']> }) {
+export function Overview({ home, onPreview }: { home: NonNullable<AreaData['home']>; onPreview?: Preview }) {
   const t = useMessages().area;
+  const { hidden } = useSaleProgress(useArea().data.creator);
+  const guide = !hidden && home.first_sale;
+  // In der Seitenübersicht ersetzt der hervorgehobene Schritt die identische Aufgabe.
+  const featured = home.tasks.find(({ kind }) =>
+    guide === 'payout'
+      ? kind === 'payout_requirements' || kind === 'review'
+      : guide === 'offer' && kind === 'checklist',
+  );
+  const tasks = home.tasks.filter((task) => task !== featured);
   const numbers: [string, string][] = [
     [t.overview.revenue, home.revenue_month.map((m) => formatPrice(m.amount_minor, m.currency)).join(' + ')],
     [t.overview.members, String(home.new_members_month)],
@@ -235,13 +250,32 @@ export function Overview({ home }: { home: NonNullable<AreaData['home']> }) {
           </div>
         ))}
       </dl>
-      <h3 className="vh">{t.overview.tasks}</h3>
-      <TaskRows home={home} />
+      {home.first_sale && <FirstSale onPreview={onPreview} />}
+      {(tasks.length > 0 || !guide) && (
+        <>
+          <h3 className="vh">{t.overview.tasks}</h3>
+          <TaskRows home={{ ...home, tasks }} />
+        </>
+      )}
     </section>
   );
 }
 
-export function Progress({ lead }: { lead?: string }) {
-  const { home } = useArea().data;
-  return home ? <Overview home={home} /> : <Checklist lead={lead} />;
+export function OverviewUnavailable() {
+  const { area, crash } = useMessages();
+  const { refresh } = useArea();
+  return (
+    <div className="panel inner" role="status">
+      <p>{area.overviewUnavailable}</p>
+      <button type="button" className="btn small" onClick={refresh}>
+        {crash.retry}
+      </button>
+    </div>
+  );
+}
+
+export function Progress({ lead, onPreview }: { lead?: string; onPreview?: Preview }) {
+  const { home, creator } = useArea().data;
+  if (home) return <Overview home={home} onPreview={onPreview} />;
+  return creator.status === 'published' ? <OverviewUnavailable /> : <Checklist lead={lead} />;
 }

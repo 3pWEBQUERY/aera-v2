@@ -1,6 +1,7 @@
 'use client';
 import Image from 'next/image';
 import type { PostDraft } from '@/lib/types';
+import { CatalogMore, CatalogSearch, useCatalog } from '../area/catalog';
 import { useArea } from '../area/area';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -13,6 +14,7 @@ export function Collections({ posts }: { posts: PostDraft[] }) {
   const messages = useMessages().studio;
   const t = messages.collection;
   const { data, open } = useArea();
+  const list = useCatalog('/collections', { items: data.collections, next_cursor: data.collectionsCursor });
   const hasCollections = data.collections.length > 0;
   const postsById = new Map(posts.map((post) => [post.id, post]));
   return (
@@ -45,15 +47,16 @@ export function Collections({ posts }: { posts: PostDraft[] }) {
       </section>
       {hasCollections && (
         <section className="panel spill" aria-label={messages.collections}>
+          <CatalogSearch list={list} label={messages.collections} />
           <ul>
-            {data.collections.map((item) => {
+            {list.items.map((item) => {
               const cover = postsById.get(item.post_ids[0] ?? '');
               return (
                 <li className="post-row" key={item.id}>
                   <button
                     type="button"
                     className="post-open"
-                    onClick={() => open({ kind: 'collection', id: item.id, posts })}
+                    onClick={() => open({ kind: 'collection', first: item, posts })}
                   >
                     {cover?.media.length ? (
                       <Thumb post={cover} />
@@ -73,6 +76,7 @@ export function Collections({ posts }: { posts: PostDraft[] }) {
               );
             })}
           </ul>
+          <CatalogMore list={list} />
         </section>
       )}
     </Shell>

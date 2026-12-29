@@ -1,11 +1,11 @@
-import { getMessages, serverApi } from '@/lib/server';
+import { getMessages, optionalApi } from '@/lib/server';
 import type { SystemMessage } from '@/lib/types';
 
 /** Hinweise von Ovateo über jeder Seite. Antwortet die API nicht, bleibt die Seite trotzdem benutzbar. */
 export async function SystemMessages() {
   const [t, result] = await Promise.all([
     getMessages(),
-    serverApi<{ items: SystemMessage[] }>('/system-messages').catch(() => null),
+    optionalApi<{ items: SystemMessage[] }>('/system-messages'),
   ]);
   if (!result?.items.length) return null;
   return (

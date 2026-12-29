@@ -2,6 +2,7 @@ import type { areaDe } from '../area-de';
 
 export const areaNl: typeof areaDe = {
   area: {
+    overviewUnavailable: 'Een deel van het overzicht kon niet worden geladen.',
     title: 'Mijn ruimte',
     tabs: 'Secties',
     tabStart: 'Start',
@@ -52,6 +53,18 @@ export const areaNl: typeof areaDe = {
     saved: 'Opgeslagen',
     saving: 'Opslaan…',
     unsaved: 'Niet opgeslagen',
+    recovery: {
+      retry: 'Opnieuw proberen',
+      local: 'Lokale wijzigingen',
+      conflictTitle: 'De versie op de server is gewijzigd',
+      conflictText: 'Je kunt je wijzigingen downloaden. De versie op de server blijft behouden.',
+      restoreTitle: 'Lokale wijzigingen herstellen?',
+      restoreText:
+        'Een eerdere wijziging is alleen in deze browser opgeslagen. Je kunt die nu op de server opslaan.',
+      download: 'Downloaden',
+      restore: 'Herstellen',
+      filename: 'ovateo-concept.json',
+    },
     undo: 'Ongedaan maken',
     undone: 'Ongedaan gemaakt.',
     close: 'Sluiten',
@@ -115,6 +128,21 @@ export const areaNl: typeof areaDe = {
       publishText: 'Daarna kan iedereen het zien.',
       publishReady: (address) => `Fans vinden je dan op ${address}.`,
       publishAction: 'Publiceren',
+    },
+    firstSale: {
+      title: 'Je eerste verkoop',
+      show: 'Verkooptips tonen',
+      hide: 'Verkooptips verbergen',
+      offer: 'Bied een lidmaatschap of product aan, of zet fooien aan.',
+      create: 'Aanbod maken',
+      payout: 'Vul je uitbetalingsgegevens in zodat je fans kunnen betalen.',
+      previewText: 'Bekijk hoe fans je aanbod en prijs zien. Je doet geen aankoop in het voorbeeld.',
+      preview: 'Als fan bekijken',
+      shareText: 'Deel de link naar je pagina met je fans.',
+      share: 'Paginalink delen',
+      wait: 'Je eerste bevestigde betaling verschijnt hier en bij je inkomsten.',
+      confirmed: 'Je eerste verkoop is bevestigd. Je vindt de details bij je inkomsten.',
+      income: 'Inkomsten bekijken',
     },
     overview: {
       title: 'Overzicht',

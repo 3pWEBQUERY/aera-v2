@@ -18,8 +18,9 @@ import {
 } from '@aera/core/post-display';
 import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { autosaveApi } from '@/lib/autosave';
 import { pageLook } from '@/lib/color';
-import type { Page, PostView } from '@/lib/types';
+import type { Page, PostView, Theme } from '@/lib/types';
 import type { Messages } from '@/messages';
 import { useArea } from '../area/area';
 import { useLocale, useMessages } from '../i18n';
@@ -28,7 +29,7 @@ import { Icon } from '../icons';
 import { Looks } from '../looks';
 import { sectionId } from '../page-parts';
 import { PostCard, PostTiles } from '../post-tiles';
-import { useAutosave } from '../use-autosave';
+import { useAreaAutosave } from '../use-autosave';
 import { FeatureOff } from './feature-off';
 import { Saving } from './saving';
 import { Shell } from './shell';
@@ -40,9 +41,21 @@ export function PostDisplaySettings() {
   const t = messages.postDisplay;
   const { data, say } = useArea();
   const [display, setDisplay] = useState(data.theme.post_display);
-  const { status, later } = useAutosave<PostDisplay>((post_display) =>
-    api('PATCH', '/creators/me/theme', { post_display }),
-  );
+  const { status, later, recovery } = useAreaAutosave<PostDisplay>(data, 'post-display', {
+    version: JSON.stringify(data.theme.post_display),
+    check: async () => JSON.stringify((await autosaveApi<Theme>('GET', '/creators/me/theme')).post_display),
+    send: async (post_display) =>
+      JSON.stringify(
+        (
+          await autosaveApi<Theme>(
+            'PATCH',
+            '/creators/me/theme',
+            { post_display },
+            { 'x-workspace': data.creator.id },
+          )
+        ).post_display,
+      ),
+  });
   const id = useId();
 
   const save = (next: PostDisplay) => {
@@ -62,7 +75,15 @@ export function PostDisplaySettings() {
       </Shell>
     );
   return (
-    <Shell view="postDisplay" actions={<Saving status={status} />}>
+    <Shell
+      view="postDisplay"
+      actions={
+        <>
+          <Saving status={status} />
+          {recovery}
+        </>
+      }
+    >
       <p className="sub">{t.lead}</p>
       <div className="design post-design">
         <div className="design-form">

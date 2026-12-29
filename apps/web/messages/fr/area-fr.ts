@@ -2,6 +2,7 @@ import type { areaDe } from '../area-de';
 
 export const areaFr: typeof areaDe = {
   area: {
+    overviewUnavailable: 'Une partie de la vue d’ensemble n’a pas pu être chargée.',
     title: 'Mon espace',
     tabs: 'Sections',
     tabStart: 'Accueil',
@@ -56,6 +57,18 @@ export const areaFr: typeof areaDe = {
     saved: 'Enregistré',
     saving: 'Enregistrement…',
     unsaved: 'Non enregistré',
+    recovery: {
+      retry: 'Réessayer',
+      local: 'Modifications locales',
+      conflictTitle: 'La version sur le serveur a changé',
+      conflictText: 'Tu peux télécharger tes modifications. La version sur le serveur sera conservée.',
+      restoreTitle: 'Restaurer les modifications locales ?',
+      restoreText:
+        'Une modification précédente est enregistrée uniquement dans ce navigateur. Tu peux maintenant l’enregistrer sur le serveur.',
+      download: 'Télécharger',
+      restore: 'Restaurer',
+      filename: 'ovateo-brouillon.json',
+    },
     undo: 'Annuler la modification',
     undone: 'Modification annulée.',
     close: 'Fermer',
@@ -122,6 +135,21 @@ export const areaFr: typeof areaDe = {
       publishText: 'Après ça, tout le monde peut le voir.',
       publishReady: (address) => `Les fans vous trouveront alors au ${address}.`,
       publishAction: 'Publier',
+    },
+    firstSale: {
+      title: 'Ta première vente',
+      show: 'Afficher les conseils de vente',
+      hide: 'Masquer les conseils de vente',
+      offer: 'Propose un abonnement ou un produit, ou active les pourboires.',
+      create: 'Créer une offre',
+      payout: 'Complète tes informations de versement pour que tes fans puissent payer.',
+      previewText: 'Vérifie comment les fans voient ton offre et son prix. Aucun achat ne sera effectué.',
+      preview: 'Voir comme un fan',
+      shareText: 'Partage le lien de ta page avec tes fans.',
+      share: 'Partager le lien',
+      wait: 'Ton premier paiement confirmé apparaîtra ici et dans les revenus.',
+      confirmed: 'Ta première vente est confirmée. Tu trouveras les détails dans les revenus.',
+      income: 'Voir les revenus',
     },
     overview: {
       title: 'Aperçu',

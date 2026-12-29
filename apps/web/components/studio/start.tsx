@@ -6,7 +6,8 @@ import { may } from '@/lib/team';
 import { OVERVIEW_DAYS } from '@/lib/stats';
 import type { PostDraft, StudioActivity, StudioOverview } from '@/lib/types';
 import { useArea } from '../area/area';
-import { Checklist, TaskRows } from '../area/progress';
+import { FirstSale } from '../area/first-sale';
+import { Checklist, OverviewUnavailable, TaskRows } from '../area/progress';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { ActivityRows } from './activity';
@@ -22,12 +23,14 @@ export function Start({
   scheduled,
   overview,
   activity,
+  activityMissing,
   posts: published,
 }: {
   scheduled: PostDraft[];
   /** Nur bei veröffentlichter Seite. */
   overview: StudioOverview | null;
   activity: StudioActivity[] | null;
+  activityMissing: boolean;
   /** Was im gezeigten Zeitraum erschienen ist. */
   posts: DayPost[];
 }) {
@@ -63,12 +66,18 @@ export function Start({
         )
       }
     >
+      {home?.first_sale && <FirstSale />}
+      {(activityMissing || (creator.status === 'published' && (!home || !overview))) && (
+        <OverviewUnavailable />
+      )}
       {home && overview ? (
         <div className="panel overview">
           <Trends overview={overview} posts={posts ? published : null} />
           <Pulse home={home} activity={activity} next={posts ? (scheduled[0] ?? null) : undefined} />
         </div>
-      ) : user.team ? (
+      ) : home ? (
+        <TaskRows home={home} />
+      ) : creator.status === 'published' ? null : user.team ? (
         <p className="panel nothing">{t.teamDraft}</p>
       ) : (
         <Checklist />
