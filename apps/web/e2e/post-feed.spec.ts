@@ -123,6 +123,7 @@ test('zeigt Beiträge als Feed zum Lesen, Abspielen und Reagieren', async ({
   // Ohne Anmeldung führt das Herz zur Anmeldung und danach zum Beitrag.
   await expect(first.getByRole('link', { name: /Gefällt mir/ })).toHaveAttribute('href', /anmelden\?weiter=/);
   // Das Video spielt gleich im Feed.
+  await expect(items(visitor).nth(2).locator('.feed-body ~ .player.film')).toBeVisible();
   const part = visitor.waitForResponse((r) => r.url().includes('.mp4?') && r.status() === 206);
   await items(visitor)
     .nth(2)

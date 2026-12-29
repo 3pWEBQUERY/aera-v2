@@ -83,6 +83,7 @@ export function FeedPost({
 }) {
   const of = (kind: string) => (post.has_access ? post.media.filter((media) => media.kind === kind) : []);
   const videos = of('video');
+  const audio = of('audio');
   const images = of('image');
   const own = firstImage(post.media);
   const blurred = behindGlass(post);
@@ -120,13 +121,10 @@ export function FeedPost({
           </span>
           <span className="vh">: {post.title}</span>
         </a>
-      ) : videos.length ? (
-        videos.map((media) => (
-          <VideoPlayer key={media.id} media={media} artist={by.name} remember={signedIn} />
-        ))
       ) : (
         image &&
-        !of('audio').length && (
+        !videos.length &&
+        !audio.length && (
           <a className="art" href={href}>
             <img src={image} alt={alt || post.title} loading="lazy" />
             {images.length > 1 && (
@@ -143,9 +141,6 @@ export function FeedPost({
           </a>
         )
       )}
-      {of('audio').map((media) => (
-        <AudioPlayer key={media.id} media={media} artist={by.name} remember={signedIn} />
-      ))}
 
       <div className="feed-body">
         <Heading>
@@ -165,6 +160,12 @@ export function FeedPost({
           </FeedText>
         )}
       </div>
+      {videos.map((media) => (
+        <VideoPlayer key={media.id} media={media} artist={by.name} remember={signedIn} />
+      ))}
+      {audio.map((media) => (
+        <AudioPlayer key={media.id} media={media} artist={by.name} remember={signedIn} />
+      ))}
       {post.link_url && (
         <a className="attached link" href={post.link_url} rel="noopener nofollow">
           <Icon name="link" />

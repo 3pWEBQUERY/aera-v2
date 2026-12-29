@@ -1456,9 +1456,6 @@ export function SitePost({
               </a>
             </p>
           ))}
-        {of('video').map((media) => (
-          <VideoPlayer key={media.id} media={media} artist={page.creator.name} remember={signedIn} />
-        ))}
         {of('image').map((media) => (
           <img
             key={media.id}
@@ -1467,6 +1464,10 @@ export function SitePost({
             width={media.width ?? undefined}
             height={media.height ?? undefined}
           />
+        ))}
+        <RichText blocks={post.blocks} />
+        {of('video').map((media) => (
+          <VideoPlayer key={media.id} media={media} artist={page.creator.name} remember={signedIn} />
         ))}
         {of('audio').map((media) => (
           <AudioPlayer key={media.id} media={media} artist={page.creator.name} remember={signedIn} />
@@ -1479,7 +1480,6 @@ export function SitePost({
             </a>
           </p>
         )}
-        <RichText blocks={post.blocks} />
         {post.link_url && (
           <a className="attached link" href={post.link_url} rel="noopener nofollow">
             <Icon name="link" />

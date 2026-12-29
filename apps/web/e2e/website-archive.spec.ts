@@ -1,7 +1,99 @@
 import { join } from 'node:path';
+import type { Locator, Page } from '@playwright/test';
+import { POST_DISPLAY } from '@aera/core/post-display';
 import type { Website } from '@aera/core/website';
-import { expect, expectAccessible, openCheckout, openDialog, send, shot, test, uploadFile } from './helpers';
+import {
+  expect,
+  expectAccessible,
+  openArea,
+  openCheckout,
+  openDialog,
+  publishPage,
+  send,
+  shot,
+  sound,
+  test,
+  uploadFile,
+} from './helpers';
 import { openShop, visitor } from './shop';
+
+async function publishArchive(page: Page, article?: Website['article']) {
+  const site: Website = {
+    format: 1,
+    type: 'split',
+    brand: 'Atelier Kobalt',
+    style: { bg: '#121416', ink: '#faf9f8', color: '#b6c9fb', font: 'sans', r: 10, gap: 24 },
+    pages: [
+      {
+        id: 'home',
+        name: 'Start',
+        slug: '',
+        blocks: [{ id: 'journal', kind: 'posts', title: 'Journal', visible: true }],
+      },
+    ],
+    article,
+    nav: [],
+    foot: [],
+  };
+  const { revision, basis } = await (await page.request.get('/v1/creators/me/website')).json();
+  await send(page, 'POST', '/creators/me/website/publish', { site, revision, basis });
+}
+
+test('zeigt Titel und Text vor dem Song und der Umfrage im Feed und im geöffneten Beitrag', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  await send(page, 'PATCH', '/creators/me/theme', { post_display: { ...POST_DISPLAY, view: 'feed' } });
+  const title = 'Nachtfahrt';
+  const text = 'Hier ist die erste Aufnahme aus dem Studio. Wie gefällt euch der neue Refrain?';
+  const dialog = page.getByRole('dialog');
+  await page.goto('/studio');
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
+  await dialog.getByRole('textbox', { name: 'Titel' }).fill(title);
+  await dialog.getByRole('textbox', { name: 'Text', exact: true }).fill(text);
+  await dialog.getByTestId('post-audio-file').setInputFiles(sound('Refrain.wav', 3));
+  await expect(dialog.getByText(/0:03 · /)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Umfrage', exact: true }).click();
+  await dialog.getByLabel('Frage').fill('Welche Version soll als Nächstes kommen?');
+  await dialog.getByLabel('Antwort 1', { exact: true }).fill('Akustisch');
+  await dialog.getByLabel('Antwort 2', { exact: true }).fill('Mit Band');
+  await dialog.getByText('Alle', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog).toBeHidden();
+  await publishArchive(page);
+
+  const { page: fan, context } = await visitor(page);
+  async function checkOrder(post: Locator) {
+    const heading = post.getByRole('heading', { name: title, exact: true });
+    const player = post.getByRole('region', { name: /^Audio/ });
+    const parts = [heading, post.getByText(text, { exact: true }), player, post.locator('.poll')];
+    await fan.evaluate(() => document.fonts.ready);
+    let bottom = -Infinity;
+    for (const part of parts) {
+      await expect(part).toBeVisible();
+      const box = (await part.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(bottom);
+      bottom = box.y + box.height;
+    }
+    return { heading, player };
+  }
+
+  await fan.goto(`http://${handle}.localhost:3100/beitraege`);
+  const item = fan.locator('.feed-item').filter({ hasText: title });
+  const { heading, player } = await checkOrder(item);
+  await expect(item.locator('.art')).toHaveCount(0);
+  await shot(fan, 'website-song', true);
+  await player.getByRole('button', { name: /^Abspielen/ }).click();
+  await expect
+    .poll(() => player.locator('audio').evaluate((audio: HTMLAudioElement) => audio.currentTime))
+    .toBeGreaterThan(0);
+  await heading.getByRole('link').click();
+  await checkOrder(fan.locator('.article'));
+  await context.close();
+});
 
 test('durchsucht und filtert das Archiv und blättert nach den Kommentaren in zwei Reihen', async ({
   page,
@@ -46,28 +138,7 @@ test('durchsucht und filtert das Archiv und blättert nach den Kommentaren in zw
   await send(page, 'PUT', '/posts/' + sunset.id + '/reaction', { emoji: '❤️' });
   await send(page, 'POST', '/posts/' + featured.id + '/comments', { body: 'Wie mischst du das Blau?' });
 
-  const site: Website = {
-    format: 1,
-    type: 'split',
-    brand: 'Atelier Kobalt',
-    style: { bg: '#121416', ink: '#faf9f8', color: '#b6c9fb', font: 'sans', r: 10, gap: 24 },
-    pages: [
-      {
-        id: 'home',
-        name: 'Start',
-        slug: '',
-        blocks: [{ id: 'journal', kind: 'posts', title: 'Journal', visible: true }],
-      },
-    ],
-    article: {
-      list: 'grid',
-      cols: 1,
-    },
-    nav: [],
-    foot: [],
-  };
-  const { revision, basis } = await (await page.request.get('/v1/creators/me/website')).json();
-  await send(page, 'POST', '/creators/me/website/publish', { site, revision, basis });
+  await publishArchive(page, { list: 'grid', cols: 1 });
 
   await page.goto('/studio/website');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
