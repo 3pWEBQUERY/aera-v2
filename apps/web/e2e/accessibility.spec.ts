@@ -21,6 +21,7 @@ const VISITOR = [
   '/melden',
   '/nutzungsbedingungen',
   '/registrieren',
+  '/roadmap',
   '/warteliste',
 ];
 const FAN = [
