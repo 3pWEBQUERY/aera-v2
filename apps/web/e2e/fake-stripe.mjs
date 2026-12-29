@@ -155,6 +155,7 @@ const routes = [
       if (body.mode === 'subscription') find(body['line_items[0][price]']);
       const session = save('cs', {
         object: 'checkout.session',
+        ui_mode: body.ui_mode,
         status: 'open',
         payment_status: 'unpaid',
         metadata: metadata(body),
