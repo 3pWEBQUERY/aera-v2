@@ -5,6 +5,7 @@ import {
   layoutSections,
   managedAreas,
   publicationIssue,
+  references,
   selectableEntries,
   website,
   type Block,
@@ -246,4 +247,65 @@ it('zeigt Themen und bei leeren Foren die Forumskarte und erlaubt beides in der 
   expect(validate(manual)).toBeNull();
   expect(validate({ ...manual, filter: empty.key })).toContain('Linkziele');
   expect(validate({ ...manual, chosen: [chat.key] })).toContain('Linkziele');
+});
+
+it('sortiert erst innerhalb der Sammlung und hebt genau einen Beitrag hervor', () => {
+  const rows = [
+    { likes: 0, comments: 9 },
+    { likes: 5, comments: 1 },
+    { likes: 5, comments: 2 },
+    { likes: 99, comments: 55 },
+  ].map((v, i) => ({
+    ...v,
+    title: String(i),
+    key: 'post:' + i,
+    path: '/beitrag/' + i,
+    group: 'Beiträge',
+    parents: i === 3 ? [] : ['collection:a'],
+  }));
+  const single: Block = { ...posts, kind: 'post', filter: 'collection:a', limit: 10 };
+  expect(entriesFor(single, rows)).toEqual([rows[0]]);
+  expect(entriesFor({ ...single, order: 'reverse' }, rows)).toEqual([rows[2]]);
+  expect(entriesFor({ ...single, order: 'popular' }, rows)).toEqual([rows[2]]);
+  expect(entriesFor({ ...single, order: 'discussed' }, rows)).toEqual([rows[0]]);
+  expect(entriesFor({ ...single, order: 'manual', chosen: ['post:1'] }, rows)).toEqual([rows[1]]);
+  expect(entriesFor({ ...single, order: 'manual', chosen: ['post:3'] }, rows)).toEqual([]);
+  expect(entriesFor({ ...posts, order: 'popular', limit: 2 }, rows)).toEqual([rows[3], rows[2]]);
+  expect(entriesFor({ ...posts, order: 'discussed', limit: 2 }, rows)).toEqual([rows[3], rows[0]]);
+  expect(
+    references({ ...site, pages: [{ ...site.pages[0]!, blocks: [single] }] }).automatic.has('post:'),
+  ).toBe(true);
+});
+
+it('validiert die Einstellungen von Beitragskarten und Slider-Buttons', () => {
+  const doc = (props: object) => ({
+    ...site,
+    pages: [{ ...site.pages[0]!, blocks: [{ ...posts, ...props }] }],
+  });
+  const valid = doc({
+    postStyle: 'magazine',
+    order: 'popular',
+    sliderRadius: 0,
+    imageRadius: 48,
+    postTitleSize: 24,
+    dateStyle: 'written',
+    excerptLines: 6,
+    showImage: true,
+    showExcerpt: false,
+    showLikes: false,
+    showComments: false,
+  });
+  expect(website.parse(valid)).toEqual(valid);
+  for (const invalid of [
+    { sliderRadius: 23 },
+    { sliderRadius: -1 },
+    { postTitleSize: 65 },
+    { excerptLines: 0 },
+    { imageRadius: -1 },
+    { order: 'random' },
+    { kind: 'post', order: 'manual', chosen: ['post:1', 'post:2'] },
+    { showLikes: 3 },
+  ]) {
+    expect(website.safeParse(doc(invalid)).success).toBe(false);
+  }
 });

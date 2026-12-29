@@ -160,6 +160,7 @@ export function Slider({
   cols = 1,
   autoplaySeconds,
   sliderNav = 'center',
+  sliderRadius,
   ratio = 'wideimg',
   className = '',
 }: {
@@ -169,6 +170,7 @@ export function Slider({
   cols?: number;
   autoplaySeconds?: number;
   sliderNav?: Navigation;
+  sliderRadius?: number;
   ratio?: Block['ratio'];
   className?: string;
 }) {
@@ -220,6 +222,7 @@ export function Slider({
       move={move}
       seconds={autoplaySeconds}
       position={sliderNav}
+      radius={sliderRadius}
     />
   );
   return (
@@ -274,6 +277,7 @@ function Controls({
   move,
   seconds,
   position,
+  radius,
 }: {
   id: string;
   track: RefObject<HTMLElement | null>;
@@ -283,6 +287,7 @@ function Controls({
   move: (index: number) => void;
   seconds?: number;
   position: Navigation;
+  radius?: number;
 }) {
   const { onboarding, page, site } = useMessages();
   const slot = useContext(HeadingSlot);
@@ -320,7 +325,11 @@ function Controls({
   }, [playing, seconds, track, first, last, move]);
 
   const controls = (
-    <div className={`ow-slider-controls ${styles.controls}`} data-position={position}>
+    <div
+      className={`ow-slider-controls ${styles.controls}`}
+      data-position={position}
+      style={radius === undefined ? undefined : ({ '--ow-slider-radius': radius + 'px' } as CSSProperties)}
+    >
       {seconds && (
         <button
           type="button"

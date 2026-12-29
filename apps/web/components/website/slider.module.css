@@ -179,11 +179,11 @@
   background: var(--cta, var(--brand-bg));
   color: var(--on, var(--brand-fg));
   border: 1px solid transparent;
-  border-radius: var(--round, 12px);
+  border-radius: var(--ow-slider-radius, var(--round, 12px));
   cursor: pointer;
 }
 :global(.btn-pill) .controls > button {
-  border-radius: 50%;
+  border-radius: var(--ow-slider-radius, 50%);
 }
 :global(.btn-outline) .controls > button,
 .controls > button[aria-disabled='true'] {
@@ -193,7 +193,7 @@
 }
 :global(.btn-text) .controls > button {
   border-color: transparent;
-  border-radius: 0;
+  border-radius: var(--ow-slider-radius, 0);
   background: transparent;
   color: inherit;
 }

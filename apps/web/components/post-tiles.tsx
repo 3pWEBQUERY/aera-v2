@@ -54,6 +54,7 @@ export function PostTiles({
   slider,
   autoplaySeconds,
   sliderNav,
+  sliderRadius,
 }: {
   display: PostDisplay;
   children: React.ReactNode;
@@ -61,6 +62,7 @@ export function PostTiles({
   slider?: string;
   autoplaySeconds?: number;
   sliderNav?: Block['sliderNav'];
+  sliderRadius?: number;
 }) {
   const { view, corners, spacing } = display;
   const phone = columns === 1 ? 1 : display.phone_columns;
@@ -88,7 +90,13 @@ export function PostTiles({
     <div className="posts-box">
       <div className={classes.filter(Boolean).join(' ')} style={style}>
         {slider ? (
-          <Slider label={slider} cols={columns ?? 1} autoplaySeconds={autoplaySeconds} sliderNav={sliderNav}>
+          <Slider
+            label={slider}
+            cols={columns ?? 1}
+            autoplaySeconds={autoplaySeconds}
+            sliderNav={sliderNav}
+            sliderRadius={sliderRadius}
+          >
             {children}
           </Slider>
         ) : (

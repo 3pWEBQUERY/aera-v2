@@ -58,7 +58,7 @@ test('führt von Beitragskarten direkt zu den Kommentaren und respektiert Rolle 
   await expect(view.locator('.comment')).toContainText('Schöne Aussicht!');
   await view.locator('.we-back').click();
   await expect(comments).toBeFocused();
-  await expect(comments).toHaveAccessibleName('Ein Kommentar');
+  await expect(comments).toHaveAccessibleName('Kommentare 1');
   await view.locator('.ow-all').click();
   await view.locator('.we-hub a[href$="#kommentare"]').click();
   await expect(view.locator('#kommentare')).toBeFocused();
@@ -71,7 +71,7 @@ test('führt von Beitragskarten direkt zu den Kommentaren und respektiert Rolle 
   const home = 'http://' + handle + '.localhost:3100';
   await fan.goto(home);
   const direct = fan.locator('a[href$="/beitrag/hallo#kommentare"]');
-  await expect(direct).toHaveAccessibleName('Ein Kommentar');
+  await expect(direct).toHaveAccessibleName('Kommentare 1');
   await direct.click();
   await expect(fan).toHaveURL(home + '/beitrag/hallo#kommentare');
   await expect(fan.locator('#kommentare')).toBeInViewport();
@@ -93,9 +93,9 @@ test('führt von Beitragskarten direkt zu den Kommentaren und respektiert Rolle 
   await fan.getByLabel('Dein Name', { exact: true }).fill('Lea');
   await fan.getByLabel('Schreib einen Kommentar').fill('Ein schöner Tag!');
   await fan.getByRole('button', { name: 'Kommentieren', exact: true }).click();
-  await expect(fan.locator('.comments')).toContainText('Ein schöner Tag!');
+  await expect(fan.locator('.comment').filter({ hasText: 'Ein schöner Tag!' })).toBeVisible();
   await fan.goto(home);
-  await expect(direct).toHaveAccessibleName('2 Kommentare');
+  await expect(direct).toHaveAccessibleName('Kommentare 2');
 
   site.article = { ...site.article, forum: false };
   await publish();

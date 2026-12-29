@@ -19,9 +19,10 @@ import type { AreaData } from './area';
 import type { PublicPage } from './types';
 
 vi.mock('@/lib/images', () => ({ mediaPath: (id: string) => '/v1/images/' + id + '/display' }));
-vi.mock('../components/i18n', () => ({
-  useMessages: () => ({ liveNow: { channels: 'Kanäle', on: (platform: string) => platform } }),
-}));
+vi.mock('../components/i18n', async () => {
+  const { de } = await import('../messages/de');
+  return { useLocale: () => 'de', useMessages: () => de };
+});
 vi.mock('../components/wishlist/public', () => ({
   PublicWishlist: ({ url, anchorPrefix }: { url: string; anchorPrefix: string }) =>
     url + '#' + anchorPrefix + 'wunsch-test',

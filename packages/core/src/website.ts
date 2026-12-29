@@ -45,6 +45,7 @@ export const blockKinds = [
   'series',
   'bio',
   'posts',
+  'post',
   'club',
   'shop',
   'wishlist',
@@ -86,6 +87,7 @@ const displayOptions = {
   cols: size(1, 4).optional(),
   autoplaySeconds: size(2, 30).optional(),
   sliderNav: z.enum(['left', 'center', 'right', 'title']).optional(),
+  sliderRadius: size(0, 22).optional(),
 };
 const contentLayout = z.strictObject({ view: contentView, ...displayOptions });
 export type ContentLayout = z.infer<typeof contentLayout>;
@@ -135,7 +137,7 @@ const style = z.strictObject({
   inset: size(1, 15).optional(),
   buttons: z.enum(['solid', 'outline', 'pill', 'text']).optional(),
 });
-const block = z.strictObject({
+const blockFields = z.strictObject({
   id,
   kind: z.enum(blockKinds),
   title: short,
@@ -182,11 +184,21 @@ const block = z.strictObject({
   view: contentView.optional(),
   offers: z.enum(['all', 'memberships', 'other']).optional(),
   ratio: z.enum(['portrait', 'square', 'wideimg']).optional(),
-  order: z.enum(['new', 'reverse', 'manual']).optional(),
+  order: z.enum(['new', 'reverse', 'manual', 'popular', 'discussed']).optional(),
+  postStyle: z.enum(['magazine', 'classic']).optional(),
+  dateStyle: z.enum(['written', 'numeric']).optional(),
+  showImage: z.boolean().optional(),
+  showLikes: z.boolean().optional(),
+  showComments: z.boolean().optional(),
+  showExcerpt: z.boolean().optional(),
+  excerptLines: size(1, 6).optional(),
+  imageRadius: size(0, 48).optional(),
+  postTitleSize: size(12, 64).optional(),
   filter: target.optional(),
   chosen: z.array(target).max(24).optional(),
   meta: z.boolean().optional(),
 });
+const block = blockFields.refine((b) => b.kind !== 'post' || (b.chosen?.length ?? 0) <= 1);
 const unique = (items: { id: string }[]) => new Set(items.map((i) => i.id)).size === items.length;
 const page = z.strictObject({
   id,
@@ -258,6 +270,9 @@ export type Destination = {
   group: string;
   img?: string;
   desc?: string;
+  dateLabel?: string;
+  excerpt?: string;
+  likes?: number;
   comments?: number;
   locked?: boolean;
   parents?: string[];
@@ -320,7 +335,8 @@ export function publicationIssue(site: Website, targets: Destination[]) {
     if (!p.name.trim() || !p.blocks.some((b) => b.visible))
       return 'Die Seite «' + p.name + '» braucht einen Namen und sichtbaren Inhalt.';
     for (const b of p.blocks.filter((b) => b.visible)) {
-      const at = ' auf «' + p.name + '» im Abschnitt «' + (b.title || b.kind) + '».';
+      const at =
+        ' auf «' + p.name + '» im Abschnitt «' + (b.title || (b.kind === 'post' ? 'Beitrag' : b.kind)) + '».';
       if (
         (b.button && !available(b.target, keys)) ||
         (b.second && !available(b.secondTarget, keys)) ||
@@ -358,6 +374,7 @@ export function publicationIssue(site: Website, targets: Destination[]) {
 
 export const feeds: Partial<Record<Block['kind'], string>> = {
   posts: 'post:',
+  post: 'post:',
   shop: 'product:',
   courses: 'course:',
   forum: 'thread:',
@@ -377,7 +394,18 @@ export function selectableEntries(b: Block, targets: Destination[]) {
 
 export function entriesFor(b: Block, targets: Destination[]) {
   const rows = selectableEntries(b, targets);
-  if (b.order === 'manual') return (b.chosen ?? []).flatMap((k) => rows.filter((d) => d.key === k));
+  if (b.order === 'manual') {
+    const chosen = b.chosen ?? [];
+    return (b.kind === 'post' ? chosen.slice(0, 1) : chosen).flatMap((k) => rows.filter((d) => d.key === k));
+  }
+  if ((b.kind === 'posts' || b.kind === 'post') && (b.order === 'popular' || b.order === 'discussed')) {
+    // Bei gleichem Ergebnis bleibt die Reihenfolge der Veröffentlichung erhalten.
+    const byLikes = (a: Destination, z: Destination) => (z.likes ?? 0) - (a.likes ?? 0);
+    const byComments = (a: Destination, z: Destination) => (z.comments ?? 0) - (a.comments ?? 0);
+    rows.sort((a, z) =>
+      b.order === 'popular' ? byLikes(a, z) || byComments(a, z) : byComments(a, z) || byLikes(a, z),
+    );
+  }
   if (b.order === 'reverse') rows.reverse();
   if (b.kind === 'forum') {
     // Ohne freigegebenes Thema verweist die Karte direkt auf das jeweilige Forum.
@@ -386,7 +414,7 @@ export function entriesFor(b: Block, targets: Destination[]) {
     const boards = rows.filter((d) => d.key.startsWith('board:') && !represented.has(d.key));
     return [...threads, ...boards].slice(0, b.limit ?? 4);
   }
-  return rows.slice(0, b.limit ?? 4);
+  return rows.slice(0, b.kind === 'post' ? 1 : (b.limit ?? 4));
 }
 
 export function references(site: Website) {

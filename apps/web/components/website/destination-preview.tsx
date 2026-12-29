@@ -76,6 +76,7 @@ export function DestinationPreview({
         cols: site.article?.cols,
         autoplaySeconds: site.article?.autoplaySeconds,
         sliderNav: site.article?.sliderNav,
+        sliderRadius: site.article?.sliderRadius,
       }
     : key === 'hub:forum'
       ? site.hubs?.forum
@@ -119,7 +120,15 @@ export function DestinationPreview({
       </a>
     );
     return d.comments !== undefined && !d.locked && site.article?.forum !== false ? (
-      <PostDiscussionLink key={d.key} title={d.title} count={d.comments} navigate={navigate} row={row}>
+      <PostDiscussionLink
+        href={resolve(d)}
+        targetKey={d.key}
+        key={d.key}
+        title={d.title}
+        count={d.comments}
+        navigate={navigate}
+        row={row}
+      >
         {card}
       </PostDiscussionLink>
     ) : (

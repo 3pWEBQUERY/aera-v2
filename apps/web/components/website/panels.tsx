@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   anchor,
   validSlug,
@@ -35,7 +35,10 @@ export function Templates({
   const photo = site.pages[0]?.blocks.find((b) => b.kind === 'hero')?.img ?? state.images[0];
   return (
     <>
-      <h3>Designvorlagen</h3>
+      <div className="we-panel-title">
+        <h3>Designvorlagen</h3>
+        <span>{Object.keys(presets).length}</span>
+      </div>
       <small>
         Ein Design ordnet die Startseite neu. Eigene Texte, Unterseiten und Links bleiben im Entwurf.
       </small>
@@ -71,7 +74,7 @@ export function Templates({
       <button className="btn small" onClick={() => apply('empty')}>
         Mit leerer Seite beginnen
       </button>
-      <Panel title={'Eigene Vorlagen (' + state.templates.length + ')'} open>
+      <Panel icon="bookmark" title={'Eigene Vorlagen (' + state.templates.length + ')'} open>
         {state.templates.map((t) => (
           <div className="we-row" key={t.id}>
             <button className="we-pick we-fill" onClick={() => load(t.site)}>
@@ -148,7 +151,7 @@ export function Pages({ site, page, update, change, select, picker }: Structure)
           </span>
         </button>
       ))}
-      <Panel title="Seiteneinstellungen" open>
+      <Panel icon="settings" title="Seiteneinstellungen" open>
         <Field label="Seitenname" value={page.name} on={(name) => change({ name })} />
         {page.id !== 'home' && (
           <>
@@ -178,7 +181,7 @@ export function Pages({ site, page, update, change, select, picker }: Structure)
           </>
         )}
       </Panel>
-      <Panel title="Unterseite erstellen" open>
+      <Panel icon="plus" title="Unterseite erstellen" open>
         <Choice
           label="Aufbau"
           options={Object.fromEntries(Object.keys(subpages).map((s) => [s, s]))}
@@ -260,6 +263,10 @@ export function LinkPanel({
       const k = d.key.split(':')[1]!;
       if (d.key.startsWith('hub:') && ['posts', 'forum', 'chat', 'shop', 'courses', 'club'].includes(k)) {
         add(newBlock(k === 'chat' ? 'rooms' : (k as Kind), data, picker.targets));
+        return;
+      }
+      if (d.key.startsWith('post:')) {
+        add({ ...newBlock('post', data, picker.targets), order: 'manual', chosen: [d.key] });
         return;
       }
       add({ ...newBlock('links', data, picker.targets), items: [link(d.title, d.key)] });
@@ -353,6 +360,55 @@ export function LinkPanel({
     </>
   );
 }
+const sectionIcons: Record<Kind, IconName> = {
+  posts: 'posts',
+  post: 'file',
+  forum: 'comment',
+  rooms: 'chat',
+  courses: 'education',
+  shop: 'shop',
+  club: 'memberships',
+  wishlist: 'gift',
+  football: 'library',
+  links: 'link',
+  button: 'target',
+  quote: 'quote',
+  hero: 'picture',
+  series: 'collections',
+  bio: 'person',
+  contact: 'inbox',
+  text: 'text',
+  events: 'calendar',
+  faq: 'help',
+};
+
+function SectionLabel({ block: b }: { block: Block }) {
+  const name = kinds[b.kind];
+  const title = b.kind === 'faq' && b.title === 'Fragen & Antworten' ? name : b.title || name;
+  const details = [];
+  if (!b.visible) details.push('Ausgeblendet');
+  else if (b.kind === 'post') {
+    details.push(
+      {
+        new: 'Neuester Beitrag',
+        popular: 'Beliebtester Beitrag',
+        discussed: 'Meistkommentierter Beitrag',
+        reverse: 'Ältester Beitrag',
+        manual: 'Fest ausgewählt',
+      }[b.order ?? 'new'],
+    );
+  } else if (title !== name) details.push(name);
+  else if (b.view)
+    details.push({ slider: 'Slider', grid: 'Raster', list: 'Liste', card: 'Grosse Karten' }[b.view]);
+  if (b.level) details.push('Geschützt');
+  return (
+    <span>
+      <strong>{title}</strong>
+      {details.length > 0 && <small>{details.join(' · ')}</small>}
+    </span>
+  );
+}
+
 export function StructurePanel({
   page,
   change,
@@ -368,54 +424,80 @@ export function StructurePanel({
   site: Website;
   update: Structure['update'];
 }) {
+  const library = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState('');
+  const results = (Object.keys(kinds) as Kind[]).filter((k) =>
+    kinds[k].toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+  );
   return (
     <>
-      <h3>{page.name}</h3>
-      {page.blocks.map((b, i) => (
-        <div className="we-row we-section" key={b.id}>
-          <button className="we-fill" onClick={() => edit(b.id)}>
-            <strong>
-              {b.kind === 'faq' && b.title === 'Fragen & Antworten' ? kinds.faq : b.title || kinds[b.kind]}
-            </strong>
-            <small>
-              {kinds[b.kind]}
-              {b.level ? ' · Geschützt' : ''}
-            </small>
-          </button>
-          <Tool
-            icon="eye"
-            title={b.visible ? 'Ausblenden' : 'Einblenden'}
-            pressed={b.visible}
-            run={() =>
-              change({ blocks: page.blocks.map((v) => (v === b ? { ...b, visible: !b.visible } : v)) })
-            }
-          />
-          <Move
-            list={page.blocks}
-            i={i}
-            on={(blocks) => change({ blocks })}
-            remove={() => {
-              const key = anchor(page, b);
-              update({
-                pages: site.pages.map((p) =>
-                  p === page ? { ...page, blocks: page.blocks.filter((x) => x !== b) } : p,
-                ),
-                nav: site.nav.filter((l) => l.target !== key),
-                foot: site.foot.filter((l) => l.target !== key),
-              });
-            }}
-          />
-        </div>
-      ))}
+      <div className="we-panel-title">
+        <h3>{page.name}</h3>
+        <span>{page.blocks.length}</span>
+        <button
+          className="btn small"
+          onClick={() => {
+            library.current?.focus({ preventScroll: true });
+            library.current?.scrollIntoView({ block: 'start' });
+          }}
+        >
+          <Icon name="plus" size={15} /> Hinzufügen
+        </button>
+      </div>
+      <div className="we-section-list">
+        {page.blocks.map((b, i) => (
+          <div className="we-row we-section" key={b.id} data-hidden={!b.visible || undefined}>
+            <button className="we-fill" onClick={() => edit(b.id)}>
+              <Icon name={sectionIcons[b.kind]} size={16} />
+              <SectionLabel block={b} />
+            </button>
+            <Tool
+              icon="eye"
+              title={b.visible ? 'Ausblenden' : 'Einblenden'}
+              pressed={b.visible}
+              run={() =>
+                change({ blocks: page.blocks.map((v) => (v === b ? { ...b, visible: !b.visible } : v)) })
+              }
+            />
+            <Move
+              list={page.blocks}
+              i={i}
+              on={(blocks) => change({ blocks })}
+              remove={() => {
+                const key = anchor(page, b);
+                update({
+                  pages: site.pages.map((p) =>
+                    p === page ? { ...page, blocks: page.blocks.filter((x) => x !== b) } : p,
+                  ),
+                  nav: site.nav.filter((l) => l.target !== key),
+                  foot: site.foot.filter((l) => l.target !== key),
+                });
+              }}
+            />
+          </div>
+        ))}
+      </div>
       <h3>Abschnitt hinzufügen</h3>
+      <label className="we-find">
+        <Icon name="search" size={16} />
+        <input
+          type="search"
+          ref={library}
+          aria-label="Abschnitt suchen"
+          placeholder="Abschnitt suchen"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </label>
       <div className="we-add">
-        {(Object.keys(kinds) as Kind[]).map((k) => (
+        {results.map((k) => (
           <button key={k} disabled={page.blocks.length >= 64} onClick={() => add(k)}>
-            <Icon name="plus" size={14} />
+            <Icon name={sectionIcons[k]} size={16} />
             {kinds[k]}
           </button>
         ))}
       </div>
+      {!results.length && <small>Kein passender Abschnitt gefunden.</small>}
     </>
   );
 }

@@ -28375,6 +28375,7 @@ components:
               cols: {type: integer, minimum: 1, maximum: 4}
               autoplaySeconds: {$ref: '#/components/schemas/WebsiteAutoplaySeconds'}
               sliderNav: {$ref: '#/components/schemas/WebsiteSliderNav'}
+              sliderRadius: {type: integer, minimum: 0, maximum: 22}
             additionalProperties: false
         article:
           type: object
@@ -28383,6 +28384,7 @@ components:
             cols: {type: integer, minimum: 1, maximum: 4}
             autoplaySeconds: {$ref: '#/components/schemas/WebsiteAutoplaySeconds'}
             sliderNav: {$ref: '#/components/schemas/WebsiteSliderNav'}
+            sliderRadius: {type: integer, minimum: 0, maximum: 22}
             forum: {type: boolean, description: Kommentare unter Beiträgen anzeigen}
             byline: {type: boolean}
             related: {type: boolean}
@@ -28401,6 +28403,7 @@ components:
                     cols: {type: integer, minimum: 1, maximum: 4}
                     autoplaySeconds: {$ref: '#/components/schemas/WebsiteAutoplaySeconds'}
                     sliderNav: {$ref: '#/components/schemas/WebsiteSliderNav'}
+                    sliderRadius: {type: integer, minimum: 0, maximum: 22}
                     offers: {enum: [all, memberships, other]}
                     titleSize: {type: integer, minimum: 12, maximum: 140}
                     titleColor: {type: string, pattern: '^#[0-9a-fA-F]{6}$'}
@@ -28413,9 +28416,19 @@ components:
                       type: array
                       maxItems: 7
                       items: {enum: [twitch, youtube, kick, instagram, x, facebook, tiktok]}
-                    kind: {enum: [hero, series, bio, posts, club, shop, wishlist, football, contact, text, events, faq, forum, rooms, courses, links, button, quote]}
+                    kind: {enum: [hero, series, bio, posts, post, club, shop, wishlist, football, contact, text, events, faq, forum, rooms, courses, links, button, quote]}
                     limit: {type: integer, minimum: 1, maximum: 24}
                     bookId: {type: string, format: uuid, description: Einzelnes veröffentlichtes Vereinsheft}
+                    order: {enum: [new, reverse, popular, discussed, manual]}
+                    postStyle: {enum: [magazine, classic]}
+                    dateStyle: {enum: [written, numeric]}
+                    showImage: {type: boolean}
+                    showLikes: {type: boolean}
+                    showComments: {type: boolean}
+                    showExcerpt: {type: boolean}
+                    excerptLines: {type: integer, minimum: 1, maximum: 6}
+                    imageRadius: {type: integer, minimum: 0, maximum: 48}
+                    postTitleSize: {type: integer, minimum: 12, maximum: 64}
                     bookStyle: {enum: [cover, compact]}
                     bookButton: {type: string, maxLength: 160}
                     img: {type: string, format: uuid}

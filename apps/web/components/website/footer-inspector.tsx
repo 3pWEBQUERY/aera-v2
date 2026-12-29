@@ -16,7 +16,7 @@ export function FooterInspector({
   const title = site.footerTitleColor ?? text;
   const hasText = site.footerText?.trim() || site.foot.some((link) => !link.hidden);
   return (
-    <Panel title="Fusszeile" open={open}>
+    <Panel icon="page" title="Fusszeile" open={open}>
       <small>
         Deine Fusszeile erscheint über den Ovateo-Links. Eigene Links ergänzt du unter „Links → Fuss“.
       </small>

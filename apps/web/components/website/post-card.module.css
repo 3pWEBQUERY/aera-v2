@@ -1,0 +1,173 @@
+.card {
+  container: post-card / inline-size;
+  min-width: 0;
+  width: 100%;
+}
+
+.surface {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(11px, 4cqi, 16px);
+  height: 100%;
+  min-width: 0;
+  border-radius: var(--post-radius);
+}
+
+.card[data-background] .surface {
+  border: 1px solid var(--hair);
+  border-radius: var(--round);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  padding: clamp(12px, 5cqi, 24px);
+}
+
+.image {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  object-fit: cover;
+  aspect-ratio: var(--post-ratio);
+  border-radius: var(--post-radius);
+  outline: 1px solid var(--hair);
+  outline-offset: -1px;
+}
+
+.copy {
+  min-width: 0;
+  border-radius: inherit;
+  text-align: var(--ow-text, left);
+  font-size: calc(clamp(14px, 13px + 0.8cqi, 16px) * var(--body-scale));
+  line-height: 1.4;
+  --default-title: clamp(16px, 14px + 1.1cqi, 18px);
+}
+
+.card[data-layout='featured'] .copy {
+  --default-title: clamp(20px, 15px + 1cqi, 25px);
+}
+
+.copy:only-child {
+  margin-block: auto;
+}
+
+/* Nach dem Einrasten können Bruchteile eines Pixels am Rand abgeschnitten sein.
+   Der fokussierte Link bleibt ganz im Sichtbereich, damit der Slider nicht neu einrastet. */
+.card[data-layout='slider'] .copy {
+  padding-inline: 1px;
+}
+
+/* Der Hauptlink umfasst die ganze Karte, der Kommentarlink bleibt separat bedienbar. */
+.card .copy > :global(a.ow-card) {
+  display: block;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  text-align: inherit;
+}
+
+/* Nur die Metadaten teilen sich eine Textzeile mit dem zweiten Link. */
+.card .copy > :global(a.ow-card):has(> .detail):has(+ a) {
+  display: inline;
+}
+
+.copy > :global(a.ow-card)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.copy > :global(a.ow-card):focus-visible {
+  outline: none;
+}
+
+.copy > :global(a.ow-card):focus-visible::after {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.card .copy > :global(a.ow-card) strong {
+  display: block;
+  font: var(--weight) var(--post-title, calc(var(--default-title) * var(--heading-scale))) / 1.28
+    var(--display);
+  letter-spacing: -0.024em;
+}
+
+.copy > :global(a.ow-card):hover strong {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.14em;
+}
+
+.excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--post-lines);
+  overflow: hidden;
+  margin-top: 0.3em;
+  color: color-mix(in srgb, var(--ink) 76%, transparent);
+}
+
+.detail {
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  gap: 0.24em;
+  min-height: 30px;
+  margin-top: 0.2em;
+  max-width: 100%;
+  font-size: 0.94em;
+  color: color-mix(in srgb, var(--ink) 61%, transparent);
+}
+
+.detail:not(:last-child),
+.copy > a:has(+ a) > .detail:last-child {
+  margin-inline-end: clamp(8px, 4cqi, 16px);
+}
+
+.detail svg {
+  width: 1.28em;
+  height: 1.28em;
+  stroke-width: 2;
+}
+
+.copy > a.detail {
+  position: relative;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.copy > a.detail:is(:hover, :focus-visible) {
+  color: var(--ink);
+}
+
+@container post-card (min-width: 540px) {
+  .card[data-layout='featured'] .surface {
+    flex-direction: row;
+    align-items: center;
+    gap: 2.5cqi;
+  }
+  .card[data-layout='featured'] .image {
+    flex: none;
+    width: 50%;
+  }
+  .card[data-layout='featured'] .copy {
+    flex: 1;
+  }
+  .card[data-side='right'] .image {
+    order: 1;
+  }
+}
+
+@container post-card (min-width: 360px) {
+  .card[data-layout='list'] .surface {
+    flex-direction: row;
+    align-items: center;
+  }
+  .card[data-layout='list'] .image {
+    flex: none;
+    width: min(30%, 220px);
+  }
+}

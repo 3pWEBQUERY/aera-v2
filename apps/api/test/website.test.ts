@@ -259,14 +259,33 @@ it('zeigt das lokale Beitragsdatum und zählt nur sichtbare Kommentare lesbarer 
   const post = await create('abend', 'public');
   const closed = await create('still', 'public', false);
   const locked = await create('fans', 'follower');
+  await h.db.posts.update({ where: { id: locked.id }, data: { excerpt: 'Nur für Fans' } });
+  await h.db.post_blocks.createMany({
+    data: [
+      { creator_id, post_id: post.id, position: 0, kind: 'heading', content: { text: 'Im Studio' } },
+      { creator_id, post_id: post.id, position: 1, kind: 'paragraph', content: { text: 'Ein\n  neuer Tag' } },
+      { creator_id, post_id: locked.id, position: 0, kind: 'paragraph', content: { text: 'Privater Text' } },
+    ],
+  });
   const site: Website = {
     ...doc,
     pages: [{ ...doc.pages[0]!, blocks: [{ kind: 'posts', id: 'posts', title: 'Beiträge', visible: true }] }],
   };
   const card = (targets: Destination[], id: string) => targets.find((d) => d.key === 'post:' + id);
   const first = await get();
-  expect(card(first.targets, post.id)).toMatchObject({ desc: '23.12.2024', comments: 0 });
+  expect(card(first.targets, post.id)).toMatchObject({
+    desc: '23.12.2024',
+    dateLabel: '23. Dezember',
+    excerpt: 'Im Studio Ein neuer Tag',
+    likes: 0,
+    comments: 0,
+  });
   expect((await publish(site, first)).statusCode).toBe(200);
+  await h.db.reactions.createMany({
+    data: [post.id, locked.id].flatMap((post_id) =>
+      ['❤️', '🔥'].map((emoji) => ({ creator_id, post_id, user_id: c.owner_user_id, emoji })),
+    ),
+  });
   await h.db.comments.createMany({
     data: ['visible', 'hidden'].map((status) => ({
       creator_id,
@@ -278,16 +297,89 @@ it('zeigt das lokale Beitragsdatum und zählt nur sichtbare Kommentare lesbarer 
   });
   await h.db.users.update({ where: { id: c.owner_user_id }, data: { time_zone: 'Europe/Berlin' } });
   const cards = (await guest()).website.targets;
-  expect(card(cards, post.id)).toMatchObject({ desc: '23.12.2024', comments: 1 });
+  expect(card(cards, post.id)).toMatchObject({
+    desc: '23.12.2024',
+    dateLabel: '23. Dezember',
+    excerpt: 'Im Studio Ein neuer Tag',
+    likes: 2,
+    comments: 1,
+  });
   expect(card(cards, closed.id)).not.toHaveProperty('comments');
   expect(card(cards, locked.id)).toMatchObject({ locked: true });
-  expect(card(cards, locked.id)).not.toHaveProperty('comments');
+  for (const property of ['comments', 'likes', 'excerpt', 'img'])
+    expect(card(cards, locked.id)).not.toHaveProperty(property);
   await h.db.users.update({ where: { id: c.owner_user_id }, data: { time_zone: 'America/New_York' } });
   const preview = (await request('POST', path + '/preview', { site, preview_as: 'follower' })).json();
-  expect(card(preview.targets, locked.id)).toMatchObject({ desc: '22.12.2024', comments: 0 });
+  expect(card(preview.targets, locked.id)).toMatchObject({
+    desc: '22.12.2024',
+    dateLabel: '22. Dezember',
+    excerpt: 'Nur für Fans',
+    likes: 2,
+    comments: 0,
+  });
   await h.db.page_translations.create({ data: { creator_id, locale: 'en', is_published: true } });
   const translated = (await h.browser().request('GET', '/v1/creators/zeitzone?locale=en')).json();
-  expect(card(translated.website.targets, post.id)?.desc).toBe('22/12/2024');
+  expect(card(translated.website.targets, post.id)).toMatchObject({
+    desc: '22/12/2024',
+    dateLabel: '22 December',
+  });
+});
+
+it('wechselt den hervorgehobenen Beitrag mit der Beliebtheit und zeigt das verfügbare Cover', async () => {
+  const { get, publish, guest, c } = await setup('hitliste');
+  const creator_id = c.id;
+  await h.db.creator_features.upsert({
+    where: { creator_id_feature: { creator_id, feature: 'posts' } },
+    create: { creator_id, feature: 'posts', enabled: true },
+    update: { enabled: true },
+  });
+  const create = (slug: string, day: number) =>
+    h.db.posts.create({
+      data: {
+        creator_id,
+        slug,
+        title: slug,
+        type: 'audio',
+        status: 'published',
+        published_at: new Date(Date.UTC(2024, 11, day)),
+        post_access_rules: { create: { kind: 'public' } },
+      },
+    });
+  const old = await create('intro', 8);
+  const latest = await create('finale', 9);
+  const asset = (kind: 'image' | 'audio') =>
+    h.db.media_assets.create({
+      data: {
+        creator_id,
+        uploaded_by: c.owner_user_id,
+        kind,
+        purpose: 'content',
+        status: 'ready',
+        storage_key: randomUUID(),
+        file_name: kind,
+        mime_type: kind === 'image' ? 'image/png' : 'audio/mpeg',
+        size_bytes: 456,
+      },
+    });
+  const audio = await asset('audio');
+  const cover = await asset('image');
+  await h.db.post_media.create({
+    data: { creator_id, post_id: old.id, media_id: audio.id, cover_media_id: cover.id, position: 0 },
+  });
+  const block = { kind: 'post', id: 'hit', title: 'Favorit', visible: true, order: 'popular' } as const;
+  const site = { ...doc, pages: [{ ...doc.pages[0]!, blocks: [block] }] };
+  const cards = async () =>
+    ((await guest()).website.targets as Destination[]).filter((d) => d.key.startsWith('post:'));
+  const state = await get();
+  expect(state.targets.find((d) => d.key === 'post:' + old.id)?.img).toBe(cover.id);
+  expect((await publish(site, state)).statusCode).toBe(200);
+  expect(await cards()).toMatchObject([{ title: latest.title, likes: 0 }]);
+  await h.db.reactions.create({
+    data: { creator_id, post_id: old.id, user_id: c.owner_user_id, emoji: '👏' },
+  });
+  expect(await cards()).toMatchObject([{ title: old.title, likes: 1, img: cover.id }]);
+  await h.db.media_assets.update({ where: { id: cover.id }, data: { deleted_at: new Date() } });
+  expect((await cards())[0]).not.toHaveProperty('img');
 });
 
 it('verlinkt Foren auch vor dem ersten Thema, ohne private Foren oder ausgeblendete Titel preiszugeben', async () => {

@@ -136,6 +136,7 @@ export const fonts = {
 } as const;
 export const kinds: Record<Kind, string> = {
   posts: 'Beiträge',
+  post: 'Beitrag',
   forum: 'Forum',
   rooms: 'Chat',
   courses: 'Kurse',
@@ -175,6 +176,10 @@ export function newBlock(kind: Kind, data: AreaData, targets: Destination[], id:
   const primary = targets.find((d) => d.key === 'hub:posts') ?? targets.find((d) => d.key.startsWith('hub:'));
   const message = targets.find((d) => d.key === 'hub:message');
   switch (kind) {
+    case 'post':
+      return { ...base, title: '', order: 'new', dateStyle: 'written' };
+    case 'posts':
+      return { ...base, postStyle: 'magazine', dateStyle: 'written' };
     case 'hero':
       return {
         ...base,

@@ -7,6 +7,7 @@ import {
   type Website,
 } from '@aera/core/website';
 import { offerItems, type WebsiteOffers } from './content';
+import { PostSource, PostAppearance } from './post-settings';
 import { FooterInspector } from './footer-inspector';
 import { NETWORKS } from '@aera/core/link-page';
 import { contrast, textOn } from '@aera/core/theme';
@@ -61,21 +62,25 @@ const arrangements = {
   split: 'Geteilt',
 };
 type WithTools = { picker: Picker; images: Images };
-type DisplayOptions = Pick<Block, 'cols' | 'autoplaySeconds' | 'sliderNav'>;
+type DisplayOptions = Pick<Block, 'cols' | 'autoplaySeconds' | 'sliderNav' | 'sliderRadius'>;
 function Columns({
   view,
   cols,
   autoplaySeconds,
   sliderNav,
+  sliderRadius,
+  style,
   total,
   on,
 }: DisplayOptions & {
   view: Block['view'];
+  style: Website['style'];
   total?: number;
   on: (options: DisplayOptions) => void;
 }) {
   if (view !== 'grid' && view !== 'slider') return null;
   const slider = view === 'slider';
+  const defaultRadius = style.buttons === 'pill' ? 22 : style.buttons === 'text' ? 0 : Math.min(style.r, 22);
   const columns = cols ?? (slider ? 1 : 2);
   return (
     <>
@@ -114,6 +119,24 @@ function Columns({
           options={{ left: 'Links', center: 'Zentriert', right: 'Rechts', title: 'Gegenüber dem Titel' }}
           on={(position) => on({ sliderNav: position })}
         />
+      )}
+      {slider && (
+        <div className="we-row">
+          <Range
+            label="Eckenradius der Slider-Buttons"
+            n={sliderRadius ?? defaultRadius}
+            min={0}
+            max={22}
+            on={(sliderRadius) => on({ sliderRadius })}
+          />
+          {sliderRadius !== undefined && (
+            <Tool
+              icon="undo"
+              title="Radius der Vorlage verwenden"
+              run={() => on({ sliderRadius: undefined })}
+            />
+          )}
+        </div>
       )}
       {slider && (
         <Toggle
@@ -169,7 +192,7 @@ function TitleSize({ value, on }: { value?: number; on: (value?: number) => void
   // Beim Tippen sind einstellige Zwischenwerte erlaubt, im Entwurf nur gültige Grössen.
   const [draft, setDraft] = useState<string>();
   return (
-    <div className="we-row">
+    <div className="we-row we-size">
       <label className="we-field we-fill">
         Titelgrösse (px)
         <input
@@ -191,7 +214,7 @@ function TitleSize({ value, on }: { value?: number; on: (value?: number) => void
           }}
         />
       </label>
-      {value !== undefined && <button onClick={() => on(undefined)}>Zurücksetzen</button>}
+      {value !== undefined && <Tool icon="undo" title="Titelgrösse zurücksetzen" run={() => on(undefined)} />}
     </div>
   );
 }
@@ -254,7 +277,8 @@ export function BlockInspector({
     if (staticList) return items.length;
     return entriesFor(b, picker.targets).length;
   }
-  const source = b.kind === 'posts' ? 'collection:' : b.kind === 'forum' ? 'board:' : undefined;
+  const posts = b.kind === 'post' || b.kind === 'posts';
+  const source = b.kind === 'forum' ? 'board:' : undefined;
   const rows = selectableEntries(b, picker.targets);
   const chosen = b.chosen ?? [];
   const manual = b.order === 'manual';
@@ -282,25 +306,28 @@ export function BlockInspector({
   };
   return (
     <>
-      <div className="we-row">
+      <div className="we-row we-inspector-head">
         <Tool icon="back" title="Alle Abschnitte" run={back} />
         <h3 className="we-fill">{kinds[b.kind]}</h3>
         <Tool icon="copy" title="Duplizieren" run={duplicate} />
         <Tool icon="trash" title="Löschen" run={remove} />
       </div>
-      <Toggle label="Abschnitt anzeigen" value={b.visible} on={(visible) => update({ visible })} />
-      <Choice
-        label="Sichtbar für"
-        value={String(b.level ?? 0)}
-        options={{ 0: 'Alle', 1: 'Follower und Mitglieder', 2: 'Nur Mitglieder' }}
-        on={(v) => update({ level: Number(v) })}
-      />
-      {b.level ? (
-        <small>
-          Bilder aus der Mediathek bleiben über ihre öffentliche Adresse erreichbar. Geschützte Dateien
-          gehören in einen Beitrag.
-        </small>
-      ) : null}
+      <div className="we-access we-stack">
+        <Toggle label="Abschnitt anzeigen" value={b.visible} on={(visible) => update({ visible })} />
+        <Choice
+          label="Sichtbar für"
+          value={String(b.level ?? 0)}
+          options={{ 0: 'Alle', 1: 'Follower und Mitglieder', 2: 'Nur Mitglieder' }}
+          on={(v) => update({ level: Number(v) })}
+        />
+        {b.level ? (
+          <small>
+            Bilder aus der Mediathek bleiben über ihre öffentliche Adresse erreichbar. Geschützte Dateien
+            gehören in einen Beitrag.
+          </small>
+        ) : null}
+      </div>
+      {posts && <PostSource b={b} update={update} targets={picker.targets} />}
       {extra && (
         <small>
           {b.kind === 'football'
@@ -327,8 +354,8 @@ export function BlockInspector({
           on={(id) => update({ bookId: id || undefined })}
         />
       )}
-      {(b.kind === 'series' || prefix || staticList || extra) && (
-        <>
+      {b.kind !== 'post' && (b.kind === 'series' || prefix || staticList || extra) && (
+        <Panel title="Layout" icon="sidebar" open>
           {plans ? (
             <Choice
               label="Darstellung"
@@ -352,7 +379,7 @@ export function BlockInspector({
               on={(linkPosition) => update({ linkPosition })}
             />
           )}
-          {(prefix || extra || (staticList && b.view && b.view !== 'list')) && (
+          {!posts && (prefix || extra || (staticList && b.view && b.view !== 'list')) && (
             <Toggle
               label="Kartenhintergrund anzeigen"
               value={b.cardBackground !== false}
@@ -394,7 +421,7 @@ export function BlockInspector({
               on={(value) => update({ limit: value ? Number(value) : undefined })}
             />
           )}
-          {b.view === 'slider' && prefix && !plans && !manual && (
+          {b.view === 'slider' && prefix && !posts && !plans && !manual && (
             <Range
               label="Einträge insgesamt"
               n={b.limit ?? 4}
@@ -405,13 +432,15 @@ export function BlockInspector({
           )}
           <Columns
             view={b.view ?? (plans ? undefined : staticList ? 'list' : 'grid')}
-            cols={b.cols}
+            cols={b.cols ?? (posts && b.postStyle !== 'classic' && b.view !== 'slider' ? 3 : undefined)}
             autoplaySeconds={b.autoplaySeconds}
             sliderNav={b.sliderNav}
+            sliderRadius={b.sliderRadius}
+            style={style}
             total={countEntries()}
             on={update}
           />
-          {['series', 'posts', 'shop', 'courses'].includes(b.kind) && (
+          {['series', 'shop', 'courses'].includes(b.kind) && (
             <Choice
               label="Bildformat"
               value={b.ratio ?? 'wideimg'}
@@ -419,26 +448,40 @@ export function BlockInspector({
               on={(ratio) => update({ ratio })}
             />
           )}
-        </>
+        </Panel>
       )}
-      {hero && (
-        <>
-          <Choice
-            label="Anordnung"
-            value={b.arrange ?? 'right'}
-            options={arrangements}
-            on={(arrange) => update({ arrange })}
-          />
-          <Field label="Überzeile" value={b.kicker} on={(kicker) => update({ kicker })} />
-        </>
+      {posts && (
+        <Panel title={b.kind === 'post' ? 'Beitrag gestalten' : 'Karten gestalten'} open icon="card">
+          <PostAppearance b={b} update={update} />
+        </Panel>
       )}
-      <Field
-        label={b.kind === 'quote' ? 'Autor oder Quelle' : 'Überschrift'}
-        value={b.title}
-        on={(title) => update({ title })}
-      />
-      <TitleSize value={b.titleSize} on={(titleSize) => update({ titleSize })} />
-      <Panel title={b.kind === 'quote' ? 'Quelle gestalten' : 'Titel gestalten'}>
+      <Panel icon="text" title={hero ? 'Titel & Text' : 'Abschnittstext'} open>
+        {hero && (
+          <>
+            <Choice
+              label="Anordnung"
+              value={b.arrange ?? 'right'}
+              options={arrangements}
+              on={(arrange) => update({ arrange })}
+            />
+            <Field label="Überzeile" value={b.kicker} on={(kicker) => update({ kicker })} />
+          </>
+        )}
+        <Field
+          label={b.kind === 'quote' ? 'Autor oder Quelle' : 'Überschrift'}
+          value={b.title}
+          on={(title) => update({ title })}
+        />
+        <TitleSize value={b.titleSize} on={(titleSize) => update({ titleSize })} />
+        <Field
+          label={b.kind === 'quote' ? 'Zitat' : 'Text'}
+          value={b.text}
+          multi
+          max={16000}
+          on={(text) => update({ text })}
+        />
+      </Panel>
+      <Panel icon="heading" title={b.kind === 'quote' ? 'Quelle gestalten' : 'Titel gestalten'}>
         <Range
           label="Titelgrösse in px"
           n={b.titleSize ?? (hero ? 56 : b.kind === 'quote' ? 14 : 36)}
@@ -459,15 +502,67 @@ export function BlockInspector({
           <button onClick={() => update({ titleColor: undefined })}>Titelfarbe der Vorlage verwenden</button>
         )}
       </Panel>
-      <Field
-        label={b.kind === 'quote' ? 'Zitat' : 'Text'}
-        value={b.text}
-        multi
-        max={16000}
-        on={(text) => update({ text })}
-      />
+      {(hero || b.kind === 'bio') && (
+        <Panel icon="picture" title="Bilder" open>
+          {hero && (
+            <Media label="Profilbild" images={images} id={b.avatar} on={(avatar) => update({ avatar })} />
+          )}
+          {hero && b.arrange === 'plain' && <small>Bei „Nur Text“ bleibt das Titelbild ausgeblendet.</small>}
+          {((hero && b.arrange !== 'plain') || b.kind === 'bio') && (
+            <>
+              <Media
+                label={b.img ? 'Bild wechseln' : 'Bild auswählen'}
+                images={images}
+                id={b.img}
+                on={(img) => update({ img })}
+              />
+              {b.img && (
+                <>
+                  <Field label="Alternativtext" max={300} value={b.alt} on={(alt) => update({ alt })} />
+                  <Panel icon="crop" title="Bildausschnitt" open>
+                    <Range
+                      label="Zoom in %"
+                      n={b.imageZoom ?? 100}
+                      min={100}
+                      max={300}
+                      on={(imageZoom) => update({ imageZoom })}
+                    />
+                    <Range
+                      label="Horizontal · links bis rechts"
+                      n={b.focalX ?? 50}
+                      min={0}
+                      max={100}
+                      on={(focalX) => update({ focalX })}
+                    />
+                    <Range
+                      label="Vertikal · oben bis unten"
+                      n={b.focal ?? 50}
+                      min={0}
+                      max={100}
+                      on={(focal) => update({ focal })}
+                    />
+                    {(b.imageZoom ?? 100) === 100 && (
+                      <small>
+                        Bei 100 % lässt sich das Bild nur dort verschieben, wo es über den Rand reicht. Zoome
+                        hinein, um es in beide Richtungen zu bewegen.
+                      </small>
+                    )}
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() => update({ imageZoom: undefined, focalX: undefined, focal: undefined })}
+                    >
+                      Bildausschnitt zurücksetzen
+                    </button>
+                  </Panel>
+                </>
+              )}
+            </>
+          )}
+        </Panel>
+      )}
       {networks && (
-        <Panel title="Kanäle" open>
+        <Panel icon="share" title="Kanäle" open>
           <Choice
             label="Position im Titelbereich"
             value={b.channels ?? 'actions'}
@@ -517,7 +612,7 @@ export function BlockInspector({
         </Panel>
       )}
       {b.kind === 'football' && (
-        <Panel title="Vereinsheft gestalten" open>
+        <Panel icon="library" title="Vereinsheft gestalten" open>
           <Choice
             label="Kartenstil"
             value={b.bookStyle ?? 'cover'}
@@ -564,59 +659,6 @@ export function BlockInspector({
           )}
           <small>Hintergrund- und Schriftfarbe wählst du unter „Gestaltung“.</small>
         </Panel>
-      )}
-      {hero && <Media label="Profilbild" images={images} id={b.avatar} on={(avatar) => update({ avatar })} />}
-      {hero && b.arrange === 'plain' && <small>Bei „Nur Text“ bleibt das Titelbild ausgeblendet.</small>}
-      {((hero && b.arrange !== 'plain') || b.kind === 'bio') && (
-        <>
-          <Media
-            label={b.img ? 'Bild wechseln' : 'Bild auswählen'}
-            images={images}
-            id={b.img}
-            on={(img) => update({ img })}
-          />
-          {b.img && (
-            <>
-              <Field label="Alternativtext" max={300} value={b.alt} on={(alt) => update({ alt })} />
-              <Panel title="Bildausschnitt" open>
-                <Range
-                  label="Zoom in %"
-                  n={b.imageZoom ?? 100}
-                  min={100}
-                  max={300}
-                  on={(imageZoom) => update({ imageZoom })}
-                />
-                <Range
-                  label="Horizontal · links bis rechts"
-                  n={b.focalX ?? 50}
-                  min={0}
-                  max={100}
-                  on={(focalX) => update({ focalX })}
-                />
-                <Range
-                  label="Vertikal · oben bis unten"
-                  n={b.focal ?? 50}
-                  min={0}
-                  max={100}
-                  on={(focal) => update({ focal })}
-                />
-                {(b.imageZoom ?? 100) === 100 && (
-                  <small>
-                    Bei 100 % lässt sich das Bild nur dort verschieben, wo es über den Rand reicht. Zoome
-                    hinein, um es in beide Richtungen zu bewegen.
-                  </small>
-                )}
-                <button
-                  type="button"
-                  className="btn small"
-                  onClick={() => update({ imageZoom: undefined, focalX: undefined, focal: undefined })}
-                >
-                  Bildausschnitt zurücksetzen
-                </button>
-              </Panel>
-            </>
-          )}
-        </>
       )}
       {(b.kind === 'series' || (hero && b.arrange === 'wall')) && (
         <>
@@ -675,11 +717,11 @@ export function BlockInspector({
       {b.kind === 'links' && (
         <ListLinks list={b.items ?? []} on={(items) => update({ items })} picker={picker} />
       )}
-      {prefix && (!plans || manual) && (
-        <Panel title="Inhalte auswählen" open>
+      {prefix && !posts && (!plans || manual) && (
+        <Panel icon="posts" title="Inhalte auswählen" open>
           {source && (
             <Choice
-              label={b.kind === 'forum' ? 'Forum' : 'Sammlung'}
+              label="Forum"
               value={b.filter ?? ''}
               options={{
                 '': 'Alle',
@@ -693,7 +735,7 @@ export function BlockInspector({
           {!plans && (
             <Choice
               label="Reihenfolge"
-              value={b.order ?? 'new'}
+              value={b.order === 'manual' || b.order === 'reverse' ? b.order : 'new'}
               options={{
                 new: 'Automatisch · neueste zuerst',
                 reverse: 'Automatisch · älteste zuerst',
@@ -733,7 +775,7 @@ export function BlockInspector({
           )}
         </Panel>
       )}
-      <Panel title="Buttons & Links" open={hero || b.kind === 'button' || b.kind === 'contact'}>
+      <Panel icon="link" title="Buttons & Links" open={hero || b.kind === 'button' || b.kind === 'contact'}>
         {(b.button || b.second) && (
           <ActionPosition
             label="Position der Buttons"
@@ -745,7 +787,7 @@ export function BlockInspector({
         {button(false)}
         {button(true)}
       </Panel>
-      <Panel title="Gestaltung">
+      <Panel icon="palette" title="Gestaltung">
         <Choice
           label="Fläche"
           value={b.tone ?? 'plain'}
@@ -874,7 +916,7 @@ export function StyleInspector({
       {contrast(s.ink, s.bg) < 4.5 && (
         <small role="alert">Bitte erhöhe den Kontrast zwischen Text und Hintergrund.</small>
       )}
-      <Panel title="Schrift & Abstände" open>
+      <Panel icon="text" title="Schrift & Abstände" open>
         <Choice label="Überschriften" value={s.font} options={fonts} on={(font) => style({ font })} />
         <Choice
           label="Fliesstext"
@@ -894,7 +936,7 @@ export function StyleInspector({
           on={(buttons) => style({ buttons })}
         />
       </Panel>
-      <Panel title="Navigation">
+      <Panel icon="bullets" title="Navigation">
         <Choice
           label="Menü"
           value={site.menuStyle ?? 'normal'}
@@ -913,7 +955,7 @@ export function StyleInspector({
       </Panel>
       <FooterInspector site={site} update={update} />
       {extraSections.some((key) => counts[key]) && (
-        <Panel title="Automatische Abschnitte">
+        <Panel icon="automation" title="Automatische Abschnitte">
           {extraSections
             .filter((key) => counts[key])
             .map((key) => {
@@ -936,7 +978,7 @@ export function StyleInspector({
             })}
         </Panel>
       )}
-      <Panel title="Bereichsseiten">
+      <Panel icon="page" title="Bereichsseiten">
         <small>Die Übersichtsseiten lassen sich unabhängig von den einzelnen Abschnitten gestalten.</small>
         {layoutSections.map((key) => {
           if ((key === 'football' || key === 'wishlist') && managed.includes(key)) return null;
@@ -961,6 +1003,8 @@ export function StyleInspector({
                   cols={layout.cols}
                   autoplaySeconds={layout.autoplaySeconds}
                   sliderNav={layout.sliderNav}
+                  sliderRadius={layout.sliderRadius}
+                  style={s}
                   total={counts[key]}
                   on={(options) => set({ ...layout, ...options })}
                 />
@@ -969,7 +1013,7 @@ export function StyleInspector({
           );
         })}
       </Panel>
-      <Panel title="Beitragsseiten">
+      <Panel icon="posts" title="Beitragsseiten">
         <Choice
           label="Übersicht"
           value={site.article?.list ?? ''}
@@ -981,6 +1025,8 @@ export function StyleInspector({
           cols={site.article?.cols}
           autoplaySeconds={site.article?.autoplaySeconds}
           sliderNav={site.article?.sliderNav}
+          sliderRadius={site.article?.sliderRadius}
+          style={s}
           total={counts.posts}
           on={article}
         />

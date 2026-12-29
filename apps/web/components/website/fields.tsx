@@ -57,7 +57,7 @@ export function Field({
   placeholder?: string;
 }) {
   return (
-    <label className="we-field">
+    <label className={type === 'color' ? 'we-field we-color' : 'we-field'}>
       {label}
       {multi ? (
         <textarea
@@ -91,23 +91,26 @@ export function Choice<T extends string>({
   on: (v: T) => void;
 }) {
   return (
-    <label className="we-field">
+    <label className="we-field we-choice">
       {label}
-      <select value={value} onChange={(e) => on(e.target.value as T)}>
-        {Object.entries<string>(options).map(([k, v]) => (
-          <option key={k} value={k}>
-            {v}
-          </option>
-        ))}
-      </select>
+      <span>
+        <select value={value} onChange={(e) => on(e.target.value as T)}>
+          {Object.entries<string>(options).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+        <Icon name="down" size={15} />
+      </span>
     </label>
   );
 }
 export function Toggle({ label, value, on }: { label: string; value: boolean; on: (v: boolean) => void }) {
   return (
-    <label className="we-row">
+    <label className="we-row we-toggle">
+      <span>{label}</span>
       <input type="checkbox" checked={value} onChange={(e) => on(e.target.checked)} />
-      {label}
     </label>
   );
 }
@@ -125,7 +128,7 @@ export function Range({
   on: (v: number) => void;
 }) {
   return (
-    <label className="we-field">
+    <label className="we-field we-range">
       <span>
         {label} <b>{n}</b>
       </span>
@@ -133,10 +136,24 @@ export function Range({
     </label>
   );
 }
-export function Panel({ title, children, open }: { title: string; children: ReactNode; open?: boolean }) {
+export function Panel({
+  title,
+  children,
+  open,
+  icon,
+}: {
+  title: string;
+  children: ReactNode;
+  open?: boolean;
+  icon?: IconName;
+}) {
   return (
     <details className="we-group" open={open}>
-      <summary>{title}</summary>
+      <summary>
+        {icon && <Icon name={icon} size={16} />}
+        {title}
+        <Icon name="down" size={15} />
+      </summary>
       <div className="we-stack">{children}</div>
     </details>
   );

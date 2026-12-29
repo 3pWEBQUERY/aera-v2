@@ -22,7 +22,7 @@ Bei gleichzeitiger Bearbeitung schützt eine Revisionsnummer vor Überschreiben.
 ## Gestaltung
 
 - **Vorlagen** bietet 16 Designs, eine leere Startseite und eigene Vorlagen. Ein Vorlagenwechsel ordnet die Startseite neu und behält eigene Texte, Links und Unterseiten.
-- **Aufbau** bietet 18 Abschnittstypen, darunter **Q & A**, **Wunschliste** und **Vereinsheft**. Ein Abschnitt kann mehrfach vorkommen, verschoben, kopiert, ausgeblendet oder auf eine andere Seite gesetzt werden. Menülinks und Buttons folgen einem verschobenen Abschnitt.
+- **Aufbau** bietet 19 Abschnittstypen, darunter **Beitrag**, **Beiträge**, **Q & A**, **Wunschliste** und **Vereinsheft**. Ein Abschnitt kann mehrfach vorkommen, verschoben, kopiert, ausgeblendet oder auf eine andere Seite gesetzt werden. Menülinks und Buttons folgen einem verschobenen Abschnitt.
 - **Stil** enthält zwölf Farbstile, eigene Farben, Schriften, Abstände, Buttons, Menü, Logo, Fusszeile und Einstellungen für die Beitragsansicht.
 - **Seiten** verwaltet die Startseite und bis zu 31 Unterseiten. Beim Ändern einer Adresse speichert Ovateo die bisherige Adresse als Weiterleitung.
 - **Links** verbindet die Website mit Ovateo und externen Zielen. Beim Auge öffnet sich die Ansicht. Das Plus fügt den Bereich an der ausgewählten Stelle ein.
@@ -45,6 +45,14 @@ Unter **Stil → Logo** lässt sich eine SVG-, PNG-, JPG- oder WebP-Datei auswä
 
 **Logofarbe anpassen** färbt alle sichtbaren Flächen einfarbig. Am besten eignen sich Logos mit transparentem Hintergrund. **Originalfarben wiederherstellen** entfernt die Färbung ohne erneuten Upload. Beim Übernehmen der klassischen Seite bleibt eine bereits gewählte SVG-Farbe erhalten.
 
+### Einen Beitrag hervorheben oder mehrere Beiträge zeigen
+
+Öffne **Aufbau → Hinzufügen** und suche nach „Beitrag“. Mit **Beitrag** hebst du einen einzelnen Beitrag hervor. Stelle unter **Inhalte auswählen** ein, ob automatisch der neueste, beliebteste, meistkommentierte oder älteste Beitrag erscheinen soll. Mit **Beitrag fest auswählen** bleibt deine Auswahl auch nach der nächsten Veröffentlichung erhalten. Unter **Beitrag gestalten** legst du fest, ob das Bild links oder rechts steht. Bei wenig Platz erscheint es über dem Text.
+
+Mit **Beiträge** zeigst du mehrere Karten. Du kannst die gleiche Sortierung verwenden, eine Sammlung eingrenzen oder über **Eigene Auswahl** Beiträge selbst zusammenstellen und verschieben. Für **Beliebteste zuerst** zählen alle Reaktionen, bei Gleichstand die Kommentare. Für **Meistkommentierte zuerst** ist es umgekehrt. Bei gleichem Ergebnis steht der neuere Beitrag zuerst.
+
+Unter **Karten gestalten** kannst du zwischen **Magazin** und **Klassisch** wechseln. Im Magazin bestimmst du Bildformat, Eckenradius, Kartenhintergrund, Titelgrösse und die Länge des Textauszugs. Datum, Reaktionen und Kommentarlink lassen sich einzeln ausblenden. Die Freigaben des Beitrags gelten weiterhin. Besucher sehen keine Bilder, Auszüge oder Zähler von gesperrten Beiträgen.
+
 ### Raster, Liste und Slider
 
 Mit **Kartenhintergrund anzeigen** kannst du die Fläche hinter den Karten für jeden Abschnitt einzeln abschalten. Bilder, Konturen und die Farbe des Abschnitts bleiben erhalten.
@@ -53,7 +61,7 @@ Für **Beiträge**, **Mitgliedschaft**, **Forum**, **Chat**, **Shop** und **Kurs
 
 Der **Forum**-Abschnitt zeigt aktuelle Themen. Für ein Forum ohne sichtbares Thema erscheint eine Karte mit dem Link zum Forum. Unter **Inhalte auswählen** kannst du nach Forum filtern und mit **Eigene Auswahl** einzelne Foren und Themen kombinieren. Zugriffsrechte gelten weiterhin.
 
-Das Datum der Beitragskarten richtet sich nach der Zeitzone des Creator-Kontos und der Sprache der Seite. Auf Deutsch erscheint beispielsweise **22.12.2026**.
+Das Datum der Beitragskarten richtet sich nach der Zeitzone des Creator-Kontos und der Sprache der Seite. Neue Magazinkarten zeigen zum Beispiel **22. Dezember**. Bereits angelegte Abschnitte behalten das Zahlenformat **22.12.2026**, bis du es änderst.
 
 Unter **Aufbau** einen Abschnitt öffnen oder in der Vorschau auf „Bearbeiten“ klicken. Bei Beiträgen, Mitgliedschaften, Shop, Kursen, Diskussionen, Chat-Räumen, Galerien, Linklisten, Terminen, Q & A, Wunschlisten und Vereinsheften lässt sich die **Darstellung** für jeden Abschnitt getrennt wählen. Ein Creator kann zum Beispiel die drei neuesten Beiträge als Slider zeigen und darunter einen zweiten Abschnitt mit ausgewählten Beiträgen als Raster anlegen.
 
@@ -80,6 +88,8 @@ Für einen Test mit vier Beiträgen **Einträge insgesamt** auf **4** und **Glei
 Unter **Position der Slider-Navigation** stehen die Pfeile und der Zähler wahlweise links, zentriert oder rechts unter den Karten. **Gegenüber dem Titel** setzt sie in die Titelzeile. Bei wenig Platz rücken sie unter den Titel, bei einem leeren Titel rechts über die Karten. Bestehende Slider bleiben standardmässig zentriert. Die höchste Karte bestimmt die Höhe der übrigen Karten im Slider. Bei Mitgliedschaften stehen die Aktionen unten auf einer Linie.
 
 Mit **Automatisch abspielen** wechselt der Slider nach jeweils 2 bis 30 Sekunden um eine Karte und beginnt am Ende wieder von vorn. Der voreingestellte Abstand beträgt 5 Sekunden. Du kannst ihn für jeden Abschnitt und jede Übersicht getrennt ändern. Ohne Aktivierung bleiben die Karten stehen. Besucher können den Wechsel pausieren und fortsetzen. Bei reduzierter Bewegung in den Systemeinstellungen startet der Slider erst mit **Abspielen**.
+
+Mit **Eckenradius der Slider-Buttons** bestimmst du die Rundung der Pfeile und der Pausentaste je Slider von 0 bis 22 Pixeln. **Radius der Vorlage verwenden** setzt die Änderung zurück. Auch für die Beitragsübersicht und die Bereichsseiten kannst du einen eigenen Radius wählen.
 
 ### Kommentare und Antworten
 

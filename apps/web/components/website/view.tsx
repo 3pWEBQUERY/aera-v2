@@ -11,7 +11,7 @@ import {
   type Destination,
   type SiteLink,
 } from '@aera/core/website';
-import type { CSSProperties, MouseEvent, ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { mediaPath } from '@/lib/images';
 import type { PublicPage } from '@/lib/types';
 import type { Book } from '@aera/core/fm';
@@ -23,6 +23,9 @@ import { CompactMenu, WebsiteHeader } from './header';
 import { ContentList, WebsiteOffersList, type WebsiteOffers } from './content';
 import { SliderHeading, SliderSection } from './slider';
 import { PostDiscussionLink } from './post-discussion-link';
+import { PostCard } from './post-card';
+import { inEditor, previewLink } from './preview-link';
+export { inEditor, previewLink } from './preview-link';
 
 const fontCss = {
   news: '"Newsreader Variable",Georgia,serif',
@@ -54,23 +57,6 @@ const styleVars = (t: Website['style']) =>
 
 export function hrefFor(d: Destination, home: string, message?: string | null) {
   return d.key === 'hub:message' ? message || d.path : home.replace(/\/$/, '') + d.path;
-}
-export const inEditor = (key: string) =>
-  /^(page|anchor|hub|post|collection|board|thread|room|product|course|tier):/.test(key);
-
-/** Normale Klicks bleiben in der Vorschau. Der echte Link bleibt z. B. für Cmd + Klick erhalten. */
-export function previewLink(key: string, navigate?: (key: string) => void) {
-  if (key.startsWith('url:') || (navigate && !inEditor(key)))
-    return { target: '_blank', rel: 'noopener noreferrer' };
-  if (!navigate) return {};
-  return {
-    'data-preview-key': key,
-    onClick: (e: MouseEvent<HTMLAnchorElement>) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      navigate(key);
-    },
-  };
 }
 type Settings = {
   site: Website;
@@ -250,13 +236,18 @@ export function Blocks({
         .filter((b) => b.visible)
         .map((b) => {
           const books = b.bookId ? football.filter((book) => book.id === b.bookId) : football;
+          const data = b.kind === 'club' ? [] : entriesFor(b, targets);
+          const featurePost = b.kind === 'post';
+          const magazine = featurePost || (b.kind === 'posts' && b.postStyle !== 'classic');
           const empty =
-            b.kind === 'football' && !books.length
-              ? 'Nur im Editor sichtbar. Sobald dein Heft veröffentlicht ist, ersetzt es das Beispiel.'
-              : b.kind === 'wishlist' &&
-                  !(wishlist?.enabled && (wishlist.items.length || wishlist.suggestions))
-                ? 'Aktiviere die Wunschliste und füge Wünsche hinzu oder erlaube Vorschläge.'
-                : null;
+            featurePost && !data.length
+              ? 'Für diese Auswahl ist noch kein Beitrag verfügbar.'
+              : b.kind === 'football' && !books.length
+                ? 'Nur im Editor sichtbar. Sobald dein Heft veröffentlicht ist, ersetzt es das Beispiel.'
+                : b.kind === 'wishlist' &&
+                    !(wishlist?.enabled && (wishlist.items.length || wishlist.suggestions))
+                  ? 'Aktiviere die Wunschliste und füge Wünsche hinzu oder erlaube Vorschläge.'
+                  : null;
           if (empty && !edit) return null;
           const hero = b.kind === 'hero';
           const titleStyle: CSSProperties = {
@@ -276,7 +267,6 @@ export function Blocks({
                 size={b.channelSize}
               />
             );
-          const data = b.kind === 'club' ? [] : entriesFor(b, targets);
           const inlineList = b.kind === 'links' || b.kind === 'events' || b.kind === 'faq';
           const renderCards = (children: ReactNode[]) => {
             if (!children.length) return null;
@@ -285,7 +275,11 @@ export function Blocks({
             }
             return (
               <ContentList
-                layout={{ ...b, view: b.view ?? 'grid' }}
+                layout={{
+                  ...b,
+                  view: featurePost ? 'card' : (b.view ?? 'grid'),
+                  cols: b.cols ?? (magazine && b.view !== 'slider' ? 3 : undefined),
+                }}
                 label={b.title}
                 className={inlineList ? 'ow-entries' : undefined}
               >
@@ -293,7 +287,8 @@ export function Blocks({
               </ContentList>
             );
           };
-          const hub = feeds[b.kind] ? 'hub:' + (b.kind === 'rooms' ? 'chat' : b.kind) : undefined;
+          const hub =
+            feeds[b.kind] && !featurePost ? 'hub:' + (b.kind === 'rooms' ? 'chat' : b.kind) : undefined;
           const area = hub && targets.find((t) => t.key === hub);
           const areaLink = area && a(area.key, area.title + ' ansehen →', 'ow-all');
           const linkAtTitle = b.linkPosition === 'title' && !!b.title.trim();
@@ -408,7 +403,12 @@ export function Blocks({
                 </div>
               ) : (
                 <div
-                  className={'feature ' + (b.kind === 'bio' && !photo ? 'text' : b.kind) + ' image-' + b.side}
+                  className={
+                    'feature ' +
+                    (featurePost ? 'featured-post' : b.kind === 'bio' && !photo ? 'text' : b.kind) +
+                    ' image-' +
+                    b.side
+                  }
                 >
                   {b.kind === 'bio' && photo}
                   <div className="ow-copy">
@@ -505,6 +505,20 @@ export function Blocks({
                     {data.length > 0 &&
                       renderCards(
                         data.map((d) => {
+                          const discussion =
+                            d.comments !== undefined && !d.locked && settings.site.article?.forum !== false;
+                          if (magazine) {
+                            return (
+                              <PostCard
+                                key={d.key}
+                                b={b}
+                                d={d}
+                                href={settings.resolve?.(d) ?? hrefFor(d, settings.home)}
+                                navigate={settings.navigate}
+                                discussion={discussion}
+                              />
+                            );
+                          }
                           const card = a(
                             d.key,
                             <>
@@ -518,12 +532,11 @@ export function Blocks({
                             </>,
                             'ow-card',
                           );
-                          return d.comments !== undefined &&
-                            !d.locked &&
-                            settings.site.article?.forum !== false &&
-                            card ? (
+                          return discussion && d.comments !== undefined && card ? (
                             <PostDiscussionLink
                               key={d.key}
+                              href={card.props.href}
+                              targetKey={d.key}
                               count={d.comments}
                               title={d.title}
                               navigate={settings.navigate}

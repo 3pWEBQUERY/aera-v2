@@ -224,6 +224,7 @@ export function WebsiteEditor({
       (v.article.list !== site.article?.list ||
         v.article.cols !== site.article?.cols ||
         v.article.sliderNav !== site.article?.sliderNav ||
+        v.article.sliderRadius !== site.article?.sliderRadius ||
         v.article.autoplaySeconds !== site.article?.autoplaySeconds) &&
       state.targets.some((d) => d.key === 'hub:posts')
     ) {
@@ -500,58 +501,62 @@ export function WebsiteEditor({
       beside={<span className="we-status">{busy ? 'Wird geladen …' : dirty ? 'Ungesichert' : saved}</span>}
       actions={
         <div className="we-actions">
-          <Tool
-            icon="undo"
-            title="Rückgängig"
-            disabled={!before.length || busy || desktop}
-            run={() => {
-              redo([site, ...after]);
-              setSite(before.at(-1)!);
-              undo(before.slice(0, -1));
-              setFocus('');
-              setTrail([]);
-            }}
-          />
-          <Tool
-            icon="redo"
-            title="Wiederholen"
-            disabled={!after.length || busy || desktop}
-            run={() => {
-              undo([...before, site]);
-              setSite(after[0]!);
-              redo(after.slice(1));
-              setFocus('');
-              setTrail([]);
-            }}
-          />
-          <Tool
-            icon="clock"
-            title="Versionen und klassische Seite"
-            disabled={busy || desktop}
-            run={() => show({ kind: 'versions' })}
-          />
-          <button
-            className="btn small"
-            disabled={busy}
-            onClick={() => (desktop ? editMode() : previewAs('visitor'))}
-          >
-            <Icon name={desktop ? 'edit' : 'eye'} size={16} />
-            {desktop ? 'Bearbeiten' : 'Vorschau'}
-          </button>
-          <button
-            className="btn small"
-            disabled={busy || (!dirty && !!(state.live || state.draft))}
-            onClick={() => patch('save')}
-          >
-            Entwurf sichern
-          </button>
-          <button
-            className="btn small primary"
-            disabled={busy || classic}
-            onClick={() => show({ kind: 'publish' })}
-          >
-            Veröffentlichen
-          </button>
+          <div className="we-history">
+            <Tool
+              icon="undo"
+              title="Rückgängig"
+              disabled={!before.length || busy || desktop}
+              run={() => {
+                redo([site, ...after]);
+                setSite(before.at(-1)!);
+                undo(before.slice(0, -1));
+                setFocus('');
+                setTrail([]);
+              }}
+            />
+            <Tool
+              icon="redo"
+              title="Wiederholen"
+              disabled={!after.length || busy || desktop}
+              run={() => {
+                undo([...before, site]);
+                setSite(after[0]!);
+                redo(after.slice(1));
+                setFocus('');
+                setTrail([]);
+              }}
+            />
+            <Tool
+              icon="clock"
+              title="Versionen und klassische Seite"
+              disabled={busy || desktop}
+              run={() => show({ kind: 'versions' })}
+            />
+          </div>
+          <div className="we-publish">
+            <button
+              className="btn small"
+              disabled={busy}
+              onClick={() => (desktop ? editMode() : previewAs('visitor'))}
+            >
+              <Icon name={desktop ? 'edit' : 'eye'} size={16} />
+              {desktop ? 'Bearbeiten' : 'Vorschau'}
+            </button>
+            <button
+              className="btn small"
+              disabled={busy || (!dirty && !!(state.live || state.draft))}
+              onClick={() => patch('save')}
+            >
+              Entwurf sichern
+            </button>
+            <button
+              className="btn small primary"
+              disabled={busy || classic}
+              onClick={() => show({ kind: 'publish' })}
+            >
+              Veröffentlichen
+            </button>
+          </div>
         </div>
       }
     >

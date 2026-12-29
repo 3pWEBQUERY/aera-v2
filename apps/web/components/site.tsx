@@ -297,6 +297,7 @@ const PostGrid = ({ posts, page, saved = [], list, ...shared }: ListShared & { l
         slider={article?.list === 'slider' ? t.site.posts : undefined}
         autoplaySeconds={article?.autoplaySeconds}
         sliderNav={article?.sliderNav}
+        sliderRadius={article?.sliderRadius}
       >
         {listedPosts.map((post) =>
           display.view === 'feed' ? (

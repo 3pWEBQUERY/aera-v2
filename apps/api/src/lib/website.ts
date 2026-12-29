@@ -15,7 +15,7 @@ import {
 import type { creators, DbLike, Prisma } from '@aera/db';
 import { commentCounts } from './comments';
 import { features } from './creators';
-import { forumRights } from './forum';
+import { excerptOf, forumRights } from './forum';
 import { inboxSettings } from './inbox';
 import { readable, type Viewer } from './posts';
 
@@ -54,6 +54,55 @@ export function previewReadsForum(
       (view.kind !== 'visitor' && r.kind === 'follower') ||
       (view.kind === 'tier' && r.kind === 'tier' && r.tier_id === view.tierId),
   );
+}
+
+/** Auf der veröffentlichten Seite erst nach Sortierung und Begrenzung die lesbaren Karten laden. */
+async function postCards(db: DbLike, creator_id: string, targets: Destination[]) {
+  const cards = new Map(
+    targets.filter((d) => d.key.startsWith('post:') && !d.locked).map((d) => [d.key.slice(5), d]),
+  );
+  if (!cards.size) return;
+  const rows = await db.posts.findMany({
+    where: { creator_id, id: { in: [...cards.keys()] }, status: 'published', deleted_at: null },
+    select: {
+      id: true,
+      excerpt: true,
+      post_blocks: {
+        where: { kind: { in: ['paragraph', 'heading', 'list', 'quote'] } },
+        select: { kind: true, content: true },
+        orderBy: { position: 'asc' },
+        take: 4,
+      },
+      post_media: {
+        where: {
+          media_assets: { kind: { in: ['image', 'video', 'audio'] }, status: 'ready', deleted_at: null },
+        },
+        orderBy: { position: 'asc' },
+        select: {
+          media_id: true,
+          media_assets: { select: { kind: true } },
+          media_assets_post_media_creator_id_cover_media_idTomedia_assets: {
+            select: { id: true, status: true, deleted_at: true },
+          },
+        },
+      },
+    },
+  });
+  for (const row of rows) {
+    const card = cards.get(row.id)!;
+    const text = row.excerpt?.trim();
+    card.excerpt =
+      excerptOf(text ? [{ kind: 'paragraph', content: { text } }] : row.post_blocks) || undefined;
+    // Wie in der Beitragsübersicht haben Fotos Vorrang vor Covern und Video-Standbildern.
+    const media = row.post_media;
+    const cover = media
+      .map((m) => m.media_assets_post_media_creator_id_cover_media_idTomedia_assets)
+      .find((c) => c?.status === 'ready' && !c.deleted_at);
+    card.img =
+      media.find((m) => m.media_assets.kind === 'image')?.media_id ??
+      cover?.id ??
+      media.find((m) => m.media_assets.kind === 'video')?.media_id;
+  }
 }
 
 // Nur aus dem aktuellen Mandanten auflösen. Der Entwurf enthält weder Zugriffstoken noch fertige Inhaltskopien.
@@ -124,12 +173,7 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
         published_at: true,
         comments_enabled: true,
         post_access_rules: true,
-        post_media: {
-          where: { media_assets: { kind: 'image', status: 'ready', deleted_at: null } },
-          select: { media_id: true, is_locked: true },
-          orderBy: { position: 'asc' },
-          take: 1,
-        },
+        _count: { select: { reactions: true } },
         collection_posts: { select: { collection_id: true } },
       },
       orderBy: [{ published_at: 'desc' }, { id: 'desc' }],
@@ -141,14 +185,17 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
         : null,
     ]);
     // Der Kalendertag gehört zur Zeitzone des Creators. Die Schreibweise folgt der Seitensprache.
+    const locale = formatLocale(a?.locale ?? c.locale);
     const date =
       owner &&
-      new Intl.DateTimeFormat(formatLocale(a?.locale ?? c.locale), {
+      new Intl.DateTimeFormat(locale, {
         timeZone: owner.time_zone,
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
       });
+    const dateLabel =
+      owner && new Intl.DateTimeFormat(locale, { timeZone: owner.time_zone, day: 'numeric', month: 'long' });
     const comments = await commentCounts(
       db,
       rows.filter((p) => p.comments_enabled && (!rights || rights.has(p.id))).map((p) => p.id),
@@ -180,8 +227,9 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
         locked,
         parents,
         tags: tags.get(p.id),
-        img: !locked ? p.post_media[0]?.media_id : undefined,
         desc: p.published_at ? date?.format(p.published_at) : undefined,
+        dateLabel: p.published_at ? dateLabel?.format(p.published_at) : undefined,
+        likes: locked ? undefined : p._count.reactions,
         comments: !locked && p.comments_enabled ? (comments.get(p.id) ?? 0) : undefined,
       });
     }
@@ -297,6 +345,7 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
         group: 'Kurse',
         img: r.cover_media_id ?? undefined,
       });
+  if (!a?.wanted) await postCards(db, creator_id, out);
   return out;
 }
 
@@ -379,5 +428,7 @@ export async function liveWebsite(
   const { keys } = references(site);
   for (const p of site.pages)
     for (const b of p.blocks) for (const d of entriesFor(b, targets)) keys.add(d.key);
-  return { site, targets: targets.filter((d) => keys.has(d.key) || d.key.startsWith('hub:')), aliases };
+  const visible = targets.filter((d) => keys.has(d.key) || d.key.startsWith('hub:'));
+  await postCards(db, c.id, visible);
+  return { site, targets: visible, aliases };
 }
