@@ -285,6 +285,7 @@ export async function publicPageRoutes(app: App) {
                 where: null,
                 level: member || viewer.kind === 'tier' ? 2 : following ? 1 : 0,
                 translate: tr.t,
+                locale: tr.locale,
               },
               () => listed(creator, viewer),
             )

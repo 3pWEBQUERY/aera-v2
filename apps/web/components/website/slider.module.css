@@ -78,10 +78,11 @@
 .heading {
   display: contents;
 }
-.slot:empty {
+.slot:empty,
+.tools:not(:has(a, .controls)) {
   display: none;
 }
-.heading:has(.controls) {
+.heading:has(.tools :is(a, .controls)) {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
@@ -91,33 +92,49 @@
   min-width: 0;
   gap: 12px 20px;
 }
-.heading:has(.controls) > :first-child {
+.heading:has(.tools :is(a, .controls)) > :first-child {
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-:global(.align-right) .heading:has(.controls) {
+:global(.hero-content) > .heading {
+  grid-column: 1 / -1;
+  flex: none;
+}
+:global(.align-right) .heading {
   flex-direction: row-reverse;
 }
-:global(.align-center) .heading:has(.controls) {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 100%;
 }
-:global(.align-center) .heading:has(.controls) > :first-child {
+.tools > :global(.ow-all) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+:global(.align-center) .heading:has(.tools :is(a, .controls)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+:global(.align-center) .heading > :first-child {
   grid-column: 2;
 }
-:global(.align-center) .heading:has(.controls) > .slot {
-  min-width: max-content;
+:global(.align-center) .heading > .tools {
   justify-self: end;
 }
-@container (max-width: 560px) {
-  :global(.align-center) .heading:has(.controls) {
+@container (max-width: 680px) {
+  :global(.align-center) .heading:has(.tools :is(a, .controls)) {
     display: flex;
     flex-direction: column;
     justify-content: center;
   }
-  :global(.align-center) .heading:has(.controls) > .slot {
-    min-width: 0;
+  :global(.align-center) .tools {
+    justify-content: center;
   }
 }
 .slot {
@@ -210,7 +227,7 @@
   min-width: 0;
   padding: var(--tier-pad);
   border-radius: var(--round);
-  background: var(--surface);
+  background: var(--ow-card-bg, var(--surface));
   color: var(--text);
 }
 .tile > :global(.offer[data-tier-image='background']) {

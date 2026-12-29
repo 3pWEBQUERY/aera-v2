@@ -1,5 +1,5 @@
 import { Blocks, WebsiteFrame, channelHero, previewLink } from './website/view';
-import { managedAreas, type ContentLayout } from '@aera/core/website';
+import { managedAreas, type ContentLayout, type extraSections } from '@aera/core/website';
 import { ContentList, WebsiteOffersList } from './website/content';
 import { SliderSection } from './website/slider';
 import { EpisodeList } from './episodes/public';
@@ -321,6 +321,7 @@ const PostGrid = ({ posts, page, saved = [], list, ...shared }: ListShared & { l
             <PostCard
               key={post.id}
               post={post}
+              discussion={!!design}
               by={creator}
               display={display}
               t={t}
@@ -1017,6 +1018,17 @@ export function Site({
     tiers.length > 0 && !creator.membership_tier_id && sections.some(({ kind }) => kind === 'offers');
   const design = shared.signedIn === undefined && !links.website ? undefined : page.website;
   const managed = design ? managedAreas(design.site) : [];
+  const appearance = (key: (typeof extraSections)[number]) => {
+    const custom = design?.site.extraStyles?.[key];
+    if (!custom) return;
+    return {
+      'data-custom-title': custom.titleSize ? true : undefined,
+      style: {
+        '--ow-extra-title': custom.titleSize && custom.titleSize + 'px',
+        '--ow-card-bg': custom.cardBackground === false ? 'transparent' : undefined,
+      } as React.CSSProperties,
+    };
+  };
   const books = football?.map((b) => (
     <a key={b.id} className="bbtn line" href={links.home.replace(/\/$/, '') + '/vereinsheft/' + b.slug}>
       {b.featured ? '★ ' : ''}
@@ -1039,7 +1051,7 @@ export function Site({
         </a>
       )}
       {!!episodes?.length && (
-        <div data-area="episodes">
+        <div data-area="episodes" {...appearance('episodes')}>
           <EpisodeList
             items={episodes}
             handle={page.creator.handle}
@@ -1065,7 +1077,7 @@ export function Site({
         </section>
       )}
       {page.live.length > 0 && (
-        <section data-area="live" className="live-now" aria-labelledby="jetzt-live">
+        <section data-area="live" className="live-now" aria-labelledby="jetzt-live" {...appearance('live')}>
           <SliderSection
             enabled={design?.site.hubs?.live?.sliderNav === 'title'}
             heading={
@@ -1114,7 +1126,12 @@ export function Site({
               : ['goal', 'recommendations'].includes(s.kind),
           )
           .map(({ kind, title, content }) => (
-            <section key={kind} data-area={kind} id={sectionId(kind)}>
+            <section
+              key={kind}
+              data-area={kind}
+              id={sectionId(kind)}
+              {...(kind === 'goal' || kind === 'recommendations' ? appearance(kind) : undefined)}
+            >
               <SliderSection heading={<h2>{title}</h2>}>{body[kind](content)}</SliderSection>
             </section>
           ))}

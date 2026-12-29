@@ -102,6 +102,12 @@ export const layoutSections = [
   'football',
 ] as const;
 export type LayoutSection = (typeof layoutSections)[number];
+export const extraSections = ['episodes', 'live', 'recommendations', 'goal'] as const;
+const sectionStyle = {
+  titleSize: size(12, 140).optional(),
+  cardBackground: z.boolean().optional(),
+};
+const actionPosition = z.enum(['left', 'right', 'title']);
 const optionalAreas = ['wishlist', 'football'] as const;
 const short = z.string().max(160);
 const target = z
@@ -133,8 +139,10 @@ const block = z.strictObject({
   id,
   kind: z.enum(blockKinds),
   title: short,
-  titleSize: size(12, 140).optional(),
+  ...sectionStyle,
   titleColor: color.optional(),
+  linkPosition: actionPosition.optional(),
+  buttonPosition: actionPosition.optional(),
   visible: z.boolean(),
   level: size(0, 2).optional(),
   text: z.string().max(16000).optional(),
@@ -143,6 +151,8 @@ const block = z.strictObject({
   avatar: z.uuid().optional(),
   alt: z.string().max(300).optional(),
   focal: size(0, 100).optional(),
+  focalX: size(0, 100).optional(),
+  imageZoom: size(100, 300).optional(),
   overlay: size(0, 100).optional(),
   bookId: z.uuid().optional(),
   bookStyle: z.enum(['cover', 'compact']).optional(),
@@ -206,6 +216,7 @@ export const website = z
     footerPad: size(0, 100).optional(),
     footerDivider: z.boolean().optional(),
     hubs: z.partialRecord(z.enum(layoutSections), contentLayout).optional(),
+    extraStyles: z.partialRecord(z.enum(extraSections), z.strictObject(sectionStyle)).optional(),
     managedAreas: z.array(z.enum(optionalAreas)).max(optionalAreas.length).optional(),
     article: z
       .strictObject({
@@ -247,6 +258,7 @@ export type Destination = {
   group: string;
   img?: string;
   desc?: string;
+  comments?: number;
   locked?: boolean;
   parents?: string[];
   tags?: string[];
@@ -314,12 +326,7 @@ export function publicationIssue(site: Website, targets: Destination[]) {
         (b.second && !available(b.secondTarget, keys)) ||
         b.items?.some((l) => !valid(l)) ||
         (b.order === 'manual' &&
-          b.chosen?.some(
-            (v) =>
-              !keys.has(v) ||
-              !v.startsWith(feeds[b.kind] ?? '!') ||
-              (b.filter && !targets.find((t) => t.key === v)?.parents?.includes(b.filter)),
-          )) ||
+          b.chosen?.some((v) => !targets.some((d) => d.key === v && matchesEntry(b, d)))) ||
         (b.filter && !keys.has(b.filter))
       )
         return 'Bitte überprüfe die Linkziele' + at;
@@ -357,14 +364,28 @@ export const feeds: Partial<Record<Block['kind'], string>> = {
   rooms: 'room:',
   club: 'tier:',
 };
-export function entriesFor(b: Block, targets: Destination[]) {
+
+function matchesEntry(b: Block, d: Destination) {
+  if (b.kind === 'forum' && d.key.startsWith('board:')) return !b.filter || b.filter === d.key;
   const prefix = feeds[b.kind];
-  if (!prefix) return [];
-  const rows = targets.filter(
-    (d) => d.key.startsWith(prefix) && (!b.filter || d.parents?.includes(b.filter)),
-  );
+  return !!prefix && d.key.startsWith(prefix) && (!b.filter || d.parents?.includes(b.filter));
+}
+
+export function selectableEntries(b: Block, targets: Destination[]) {
+  return feeds[b.kind] ? targets.filter((d) => matchesEntry(b, d)) : [];
+}
+
+export function entriesFor(b: Block, targets: Destination[]) {
+  const rows = selectableEntries(b, targets);
   if (b.order === 'manual') return (b.chosen ?? []).flatMap((k) => rows.filter((d) => d.key === k));
   if (b.order === 'reverse') rows.reverse();
+  if (b.kind === 'forum') {
+    // Ohne freigegebenes Thema verweist die Karte direkt auf das jeweilige Forum.
+    const threads = rows.filter((d) => d.key.startsWith('thread:'));
+    const represented = new Set(threads.flatMap((d) => d.parents ?? []));
+    const boards = rows.filter((d) => d.key.startsWith('board:') && !represented.has(d.key));
+    return [...threads, ...boards].slice(0, b.limit ?? 4);
+  }
   return rows.slice(0, b.limit ?? 4);
 }
 

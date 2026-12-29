@@ -28356,6 +28356,14 @@ components:
           maxItems: 2
           items: {enum: [wishlist, football]}
           description: Abschnitte aus dem Aufbau, die nicht mehr automatisch auf der Startseite ergänzt werden.
+        extraStyles:
+          type: object
+          propertyNames: {enum: [episodes, live, recommendations, goal]}
+          additionalProperties:
+            type: object
+            properties:
+              titleSize: {type: integer, minimum: 12, maximum: 140}
+              cardBackground: {type: boolean}
         hubs:
           type: object
           propertyNames: {enum: [club, shop, courses, forum, chat, recommendations, wishlist, episodes, live, football]}
@@ -28396,6 +28404,9 @@ components:
                     offers: {enum: [all, memberships, other]}
                     titleSize: {type: integer, minimum: 12, maximum: 140}
                     titleColor: {type: string, pattern: '^#[0-9a-fA-F]{6}$'}
+                    linkPosition: {enum: [left, right, title], description: Position des Links zur Bereichsübersicht}
+                    buttonPosition: {enum: [left, right, title], description: Position der eigenen Buttons im Abschnitt}
+                    cardBackground: {type: boolean, description: Hintergrund der Karten im Abschnitt anzeigen}
                     channels: {enum: [title, text, actions, hidden], description: Position der Kanäle im geteilten Titelbereich}
                     channelSize: {type: integer, minimum: 16, maximum: 40}
                     hiddenNetworks:
@@ -28409,6 +28420,8 @@ components:
                     bookButton: {type: string, maxLength: 160}
                     img: {type: string, format: uuid}
                     focal: {type: integer, minimum: 0, maximum: 100}
+                    focalX: {type: integer, minimum: 0, maximum: 100, description: Horizontaler Bildausschnitt in Prozent}
+                    imageZoom: {type: integer, minimum: 100, maximum: 300, description: Vergrösserung des Titelbilds in Prozent}
                     overlay: {type: integer, minimum: 0, maximum: 100, description: Farbüberlagerung des Hintergrundbilds in Prozent}
         nav: {type: array, items: {type: object}}
         foot: {type: array, items: {type: object}}

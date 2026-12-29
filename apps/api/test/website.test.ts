@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, it, expect } from 'vitest';
 import { createHarness, type Harness } from './harness';
 import { project } from '../src/lib/website';
-import type { Website, EditorState } from '@aera/core/website';
+import type { Website, EditorState, Destination } from '@aera/core/website';
 let h: Harness;
 beforeAll(async () => {
   h = await createHarness();
@@ -233,6 +233,106 @@ it('blendet den Kontaktlink auch im Studio aus, wenn niemand schreiben darf', as
   const preview = await request('POST', path + '/preview', { site, preview_as: 'visitor' });
   expect(preview.json().site.nav).toEqual([]);
   expect((await guest()).website.site.nav).toEqual([]);
+});
+
+it('zeigt das lokale Beitragsdatum und zählt nur sichtbare Kommentare lesbarer Beiträge', async () => {
+  const { get, request, publish, guest, c } = await setup('zeitzone');
+  const creator_id = c.id;
+  await h.db.creator_features.upsert({
+    where: { creator_id_feature: { creator_id, feature: 'posts' } },
+    create: { creator_id, feature: 'posts', enabled: true },
+    update: { enabled: true },
+  });
+  const create = (slug: string, kind: string, comments_enabled = true) =>
+    h.db.posts.create({
+      data: {
+        creator_id,
+        type: 'text',
+        title: slug,
+        slug,
+        status: 'published',
+        published_at: new Date('2024-12-22T23:15:00Z'),
+        comments_enabled,
+        post_access_rules: { create: { kind } },
+      },
+    });
+  const post = await create('abend', 'public');
+  const closed = await create('still', 'public', false);
+  const locked = await create('fans', 'follower');
+  const site: Website = {
+    ...doc,
+    pages: [{ ...doc.pages[0]!, blocks: [{ kind: 'posts', id: 'posts', title: 'Beiträge', visible: true }] }],
+  };
+  const card = (targets: Destination[], id: string) => targets.find((d) => d.key === 'post:' + id);
+  const first = await get();
+  expect(card(first.targets, post.id)).toMatchObject({ desc: '23.12.2024', comments: 0 });
+  expect((await publish(site, first)).statusCode).toBe(200);
+  await h.db.comments.createMany({
+    data: ['visible', 'hidden'].map((status) => ({
+      creator_id,
+      post_id: post.id,
+      user_id: c.owner_user_id,
+      body: status,
+      status,
+    })),
+  });
+  await h.db.users.update({ where: { id: c.owner_user_id }, data: { time_zone: 'Europe/Berlin' } });
+  const cards = (await guest()).website.targets;
+  expect(card(cards, post.id)).toMatchObject({ desc: '23.12.2024', comments: 1 });
+  expect(card(cards, closed.id)).not.toHaveProperty('comments');
+  expect(card(cards, locked.id)).toMatchObject({ locked: true });
+  expect(card(cards, locked.id)).not.toHaveProperty('comments');
+  await h.db.users.update({ where: { id: c.owner_user_id }, data: { time_zone: 'America/New_York' } });
+  const preview = (await request('POST', path + '/preview', { site, preview_as: 'follower' })).json();
+  expect(card(preview.targets, locked.id)).toMatchObject({ desc: '22.12.2024', comments: 0 });
+  await h.db.page_translations.create({ data: { creator_id, locale: 'en', is_published: true } });
+  const translated = (await h.browser().request('GET', '/v1/creators/zeitzone?locale=en')).json();
+  expect(card(translated.website.targets, post.id)?.desc).toBe('22/12/2024');
+});
+
+it('verlinkt Foren auch vor dem ersten Thema, ohne private Foren oder ausgeblendete Titel preiszugeben', async () => {
+  const { get, request, publish, guest, c } = await setup('austausch');
+  const board = (
+    await request('POST', '/v1/forums', { name: 'Ideen', description: 'Platz für Fragen' })
+  ).json();
+  const hidden = (
+    await request('POST', '/v1/forums', {
+      name: 'Geheim',
+      titles_public: false,
+      access: ['read', 'thread', 'comment'].map((action) => ({ action, kind: 'follower' })),
+    })
+  ).json();
+  const key = 'board:' + board.id;
+  const block = { id: 'forum', kind: 'forum', title: 'Diskussionen', visible: true } as const;
+  const site: Website = {
+    ...doc,
+    pages: [{ ...doc.pages[0]!, blocks: [block, { ...block, id: 'fans', filter: 'board:' + hidden.id }] }],
+  };
+  expect((await publish(site, await get())).statusCode).toBe(200);
+  const visible = (await guest()).website;
+  expect(visible.targets).toContainEqual(
+    expect.objectContaining({ key, title: 'Ideen', desc: 'Platz für Fragen', path: '/forum/' + board.slug }),
+  );
+  expect(JSON.stringify(visible)).not.toContain(hidden.id);
+  expect(JSON.stringify(visible)).not.toContain(hidden.name);
+  const topic = (
+    await request('POST', '/v1/forums/' + board.id + '/threads', { type: 'text', title: 'Ideen zum Start' })
+  ).json();
+  expect((await guest()).website.targets).toContainEqual(
+    expect.objectContaining({ key: 'thread:' + topic.id }),
+  );
+  await h.db.forum_threads.update({ where: { id: topic.id }, data: { status: 'blocked' } });
+  const blocked = (await guest()).website;
+  expect(JSON.stringify(blocked)).not.toContain(topic.id);
+  expect(blocked.targets).toContainEqual(expect.objectContaining({ key }));
+  const manual: Website = {
+    ...doc,
+    pages: [{ ...doc.pages[0]!, blocks: [{ ...block, order: 'manual', chosen: [key] }] }],
+  };
+  expect((await publish(manual, await get())).statusCode).toBe(200);
+  expect((await guest()).website.targets).toContainEqual(expect.objectContaining({ key }));
+  await h.db.forums.updateMany({ where: { creator_id: c.id }, data: { deleted_at: new Date() } });
+  expect(JSON.stringify((await guest()).website)).not.toContain(board.id);
 });
 
 it('verknüpft echte Beiträge und Diskussionsseiten und übernimmt Änderungen an Titeln, Adressen und Freigaben', async () => {

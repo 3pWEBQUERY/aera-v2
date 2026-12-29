@@ -1,3 +1,4 @@
+import { formatLocale } from '@aera/core/translation';
 import {
   entriesFor,
   references,
@@ -12,6 +13,7 @@ import {
   type SiteLink,
 } from '@aera/core/website';
 import type { creators, DbLike, Prisma } from '@aera/db';
+import { commentCounts } from './comments';
 import { features } from './creators';
 import { forumRights } from './forum';
 import { inboxSettings } from './inbox';
@@ -37,6 +39,7 @@ type Audience = {
   where: Prisma.postsWhereInput | null;
   level: number;
   translate: (s: string) => string;
+  locale?: string;
   wanted?: ReturnType<typeof references>;
 };
 
@@ -80,11 +83,13 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
             id: true,
             name: true,
             slug: true,
+            description: true,
+            cover_media_id: true,
             kind: true,
             titles_public: true,
             forum_access_rules: { where: { action: 'read' }, select: { kind: true, tier_id: true } },
           },
-          orderBy: { position: 'asc' },
+          orderBy: [{ position: 'asc' }, { id: 'asc' }],
         })
       : [];
   if (a?.forum ?? boards.some((b) => b.kind === 'forum')) add('forum');
@@ -117,6 +122,7 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
         slug: true,
         locked_visibility: true,
         published_at: true,
+        comments_enabled: true,
         post_access_rules: true,
         post_media: {
           where: { media_assets: { kind: 'image', status: 'ready', deleted_at: null } },
@@ -128,7 +134,25 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
       },
       orderBy: [{ published_at: 'desc' }, { id: 'desc' }],
     });
-    const rights = view ? await readable(db, c, rows, view) : null;
+    const [rights, owner] = await Promise.all([
+      view ? readable(db, c, rows, view) : null,
+      rows.length
+        ? db.users.findUniqueOrThrow({ where: { id: c.owner_user_id }, select: { time_zone: true } })
+        : null,
+    ]);
+    // Der Kalendertag gehört zur Zeitzone des Creators. Die Schreibweise folgt der Seitensprache.
+    const date =
+      owner &&
+      new Intl.DateTimeFormat(formatLocale(a?.locale ?? c.locale), {
+        timeZone: owner.time_zone,
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      });
+    const comments = await commentCounts(
+      db,
+      rows.filter((p) => p.comments_enabled && (!rights || rights.has(p.id))).map((p) => p.id),
+    );
     // Die Suche im Editor benötigt Schlagwörter nur für tatsächlich lesbare Beiträge.
     const tags = new Map<string, string[]>();
     if (!a?.wanted && rows.length) {
@@ -157,7 +181,8 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
         parents,
         tags: tags.get(p.id),
         img: !locked ? p.post_media[0]?.media_id : undefined,
-        desc: p.published_at?.toISOString().slice(0, 10),
+        desc: p.published_at ? date?.format(p.published_at) : undefined,
+        comments: !locked && p.comments_enabled ? (comments.get(p.id) ?? 0) : undefined,
       });
     }
     const collections = include('collection:')
@@ -196,6 +221,8 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
         title: b.name,
         path: (chat ? '/chat/' : '/forum/') + b.slug,
         group: chat ? 'Chat' : 'Forum',
+        desc: read ? (b.description ?? undefined) : undefined,
+        img: read ? (b.cover_media_id ?? undefined) : undefined,
         locked: !read,
       });
     }

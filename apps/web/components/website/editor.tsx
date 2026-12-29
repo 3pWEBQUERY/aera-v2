@@ -1,6 +1,7 @@
 'use client';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import {
+  extraSections,
   layoutSections,
   managedAreas,
   moveBlock,
@@ -41,7 +42,7 @@ const tabs: Record<string, IconName> = {
   Seiten: 'copy',
   Links: 'link',
 };
-type Step = { key: string; tag?: string; search?: string; top: number; slides: number[] };
+type Step = { key: string; tag?: string; comments?: boolean; search?: string; top: number; slides: number[] };
 type Preview = Pick<PublishedWebsite, 'site' | 'targets'>;
 type Modal =
   | { kind: 'target'; done: (d: Destination) => void; group?: string }
@@ -94,6 +95,16 @@ export function WebsiteEditor({
   const [trail, setTrail] = useState<Step[]>([]);
   const currentStep = trail.at(-1);
   const hub = currentStep?.key ?? '';
+  // Kommentare im Creator-Modus gelten sofort, unabhängig vom gespeicherten Website-Entwurf.
+  const commentCount = useCallback(
+    (comments: number | undefined) => {
+      setState((current) => {
+        if (current.targets.find((d) => d.key === hub)?.comments === comments) return current;
+        return { ...current, targets: current.targets.map((d) => (d.key === hub ? { ...d, comments } : d)) };
+      });
+    },
+    [hub],
+  );
   const [modal, show] = useState<Modal>();
   const [busy, wait] = useState(false),
     [error, fail] = useState('');
@@ -128,6 +139,7 @@ export function WebsiteEditor({
     football: football?.length ?? 0,
     live: original.live.length,
     recommendations: original.recommendations.length,
+    goal: original.funding_goal ? 1 : 0,
   };
   const managed = managedAreas(display.site);
   const hasExtras = Boolean(
@@ -190,7 +202,9 @@ export function WebsiteEditor({
         if (view?.querySelector('.ow-foot')) view.scrollTop = view.scrollHeight;
       });
     }
-    const changed = v.hubs && layoutSections.find((key) => v.hubs?.[key] !== site.hubs?.[key]);
+    const changed =
+      (v.hubs && layoutSections.find((key) => v.hubs?.[key] !== site.hubs?.[key])) ||
+      (v.extraStyles && extraSections.find((key) => v.extraStyles?.[key] !== site.extraStyles?.[key]));
     if (changed) {
       if (state.targets.some((d) => d.key === 'hub:' + changed)) {
         setTrail([step('hub:' + changed)]);
@@ -281,7 +295,7 @@ export function WebsiteEditor({
       slides: Array.from(view?.querySelectorAll('.ow-grid.slider') ?? [], (el) => el.scrollLeft),
     };
   }
-  function navigate(key: string, tag?: string) {
+  function navigate(key: string, tag?: string, comments?: boolean) {
     const [kind, id, section] = key.split(':');
     if (kind !== 'page' && kind !== 'anchor') {
       if (!inEditor(key) || !display.targets.some((d) => d.key === key)) return;
@@ -294,8 +308,8 @@ export function WebsiteEditor({
         const entry = step(key);
         setTrail(
           kind === 'hub' && !tag
-            ? [{ ...(trail[0] ?? entry), key, tag: undefined, search: undefined }]
-            : [...trail, { ...entry, tag }],
+            ? [{ ...(trail[0] ?? entry), key, tag: undefined, search: undefined, comments: undefined }]
+            : [...trail, { ...entry, tag, comments }],
         );
       }
       compare(false);
@@ -319,9 +333,10 @@ export function WebsiteEditor({
         el.scrollTo({ left: from.slides[i] ?? 0, behavior: 'instant' });
       });
       const links = view.querySelectorAll<HTMLAnchorElement>('a[data-preview-key]');
-      const match = Array.from(links).find(
+      const matches = Array.from(links).filter(
         (link) => link.dataset.previewKey === from.key && link.getClientRects().length,
       );
+      const match = (from.comments && matches.find((link) => link.hash === '#kommentare')) || matches[0];
       match?.focus({ preventScroll: true });
     });
   }
@@ -743,6 +758,8 @@ export function WebsiteEditor({
                       key={hub + ':' + previewRole}
                       target={hubTarget}
                       tag={currentStep.tag}
+                      comments={currentStep.comments}
+                      onCommentCount={previewRole ? undefined : commentCount}
                       search={currentStep.search}
                       onSearch={(search) => setTrail([...trail.slice(0, -1), { ...currentStep, search }])}
                       original={original}

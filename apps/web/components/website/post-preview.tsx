@@ -15,12 +15,16 @@ export function PostPreview({
   display,
   role,
   navigate,
+  comments,
+  onCommentCount,
 }: {
   target: Destination;
   original: PublicPage;
   display: Pick<PublishedWebsite, 'site' | 'targets'>;
   role?: string;
   navigate: (key: string, tag?: string) => void;
+  comments?: boolean;
+  onCommentCount?: (count: number | undefined) => void;
 }) {
   const t = useMessages();
   const locale = useLocale();
@@ -102,6 +106,8 @@ export function PostPreview({
           original={original}
           query={query}
           showComments={display.site.article?.forum !== false}
+          focusComments={comments}
+          onCommentCount={onCommentCount}
         />
       }
       links={{
@@ -124,11 +130,15 @@ function PreviewDiscussion({
   post,
   query,
   showComments,
+  focusComments,
+  onCommentCount,
 }: {
   original: PublicPage;
   post: PostView;
   query: string;
   showComments: boolean;
+  focusComments?: boolean;
+  onCommentCount?: (count: number | undefined) => void;
 }) {
   const [first, setFirst] = useState<CommentPage>();
   const [error, setError] = useState(false);
@@ -171,6 +181,8 @@ function PreviewDiscussion({
         post={{ id: post.id, title: post.title, reactions: post.reactions, total: post.comment_count ?? 0 }}
         handle={original.creator.handle}
         first={load ? first : null}
+        focusComments={focusComments}
+        onCommentCount={showComments ? onCommentCount : undefined}
         previewQuery={query}
         saved={false}
         href={original.url + '/beitrag/' + post.slug}

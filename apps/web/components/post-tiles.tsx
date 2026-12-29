@@ -165,6 +165,7 @@ export function TileText({
   tags = [],
   reactions = 0,
   comments = 0,
+  commentsHref,
   end,
   t,
   locale,
@@ -180,6 +181,7 @@ export function TileText({
   tags?: string[];
   reactions?: number;
   comments?: number | null;
+  commentsHref?: string;
   /** Rechts unten: was der Klick bringt. */
   end?: React.ReactNode;
   t: Messages;
@@ -228,7 +230,7 @@ export function TileText({
           ))}
         </span>
       )}
-      {(reactions > 0 || Boolean(comments) || end) && (
+      {(reactions > 0 || Boolean(comments) || commentsHref || end) && (
         <span className="post-foot">
           {reactions > 0 && (
             <span>
@@ -237,12 +239,22 @@ export function TileText({
               <span className="vh"> {t.comments.reactions}</span>
             </span>
           )}
-          {Boolean(comments) && (
+          {commentsHref ? (
             <span>
-              <Icon name="comment" size={16} />
-              <span aria-hidden="true">{comments}</span>
-              <span className="vh">{t.comments.title(comments!)}</span>
+              <a className="post-discussion" href={commentsHref} aria-description={title}>
+                <Icon name="comment" size={16} />
+                {comments ?? 0}
+                <span className="vh"> {t.comments.title(0)}</span>
+              </a>
             </span>
+          ) : (
+            Boolean(comments) && (
+              <span>
+                <Icon name="comment" size={16} />
+                <span aria-hidden="true">{comments}</span>
+                <span className="vh">{t.comments.title(comments!)}</span>
+              </span>
+            )
           )}
           {end}
         </span>
@@ -281,6 +293,7 @@ export function PostCard({
   locale,
   href,
   picture,
+  discussion,
 }: {
   post: PostView;
   by: { name: string; avatar: ApiImage | null };
@@ -288,6 +301,8 @@ export function PostCard({
   t: Messages;
   locale: Locale;
   href?: string;
+  /** Individuelle Website mit einem direkten Link zu den Kommentaren. */
+  discussion?: boolean;
   /** Festes Bild für die Beispiele der Vorschau, samt Dauer oder Grösse. */
   picture?: { src: string; width: number; height: number; fact?: string };
 }) {
@@ -299,8 +314,21 @@ export function PostCard({
   const offer = locked?.cheapest_offer?.kind;
   const { go } = t.postDisplay;
   const ended = Boolean(post.poll?.closes_at && Date.parse(post.poll.closes_at) < Date.now());
+  const direct =
+    discussion &&
+    href &&
+    post.has_access &&
+    post.comments_enabled &&
+    shows('comments') &&
+    titlePlace(display) !== 'hidden';
+  const Card = direct ? 'div' : 'a';
   return (
-    <a className="post" href={href} style={tileStyle(picture ? shapeOf(picture) : postShape(post))}>
+    <Card
+      className="post"
+      href={direct ? undefined : href}
+      style={tileStyle(picture ? shapeOf(picture) : postShape(post))}
+    >
+      {direct && <a className="post-hit" href={href} aria-label={post.title} />}
       <TileBody
         image={picture?.src ?? (own ? mediaPath(own) : blurred && glassPath(blurred))}
         type={post.type}
@@ -333,6 +361,7 @@ export function PostCard({
           tags={shows('tags') && below ? post.tags : []}
           reactions={shows('reactions') ? post.reactions.reduce((sum, { count }) => sum + count, 0) : 0}
           comments={shows('comments') ? post.comment_count : 0}
+          commentsHref={direct ? href + '#kommentare' : undefined}
           end={
             below && (
               // Der Titel nennt das Ziel schon, das hier ist nur der sichtbare Hinweis darauf.
@@ -354,6 +383,6 @@ export function PostCard({
           locale={locale}
         />
       </TileBody>
-    </a>
+    </Card>
   );
 }

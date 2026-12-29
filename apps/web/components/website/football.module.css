@@ -16,7 +16,7 @@
   overflow: hidden;
   border: 1px solid var(--hair);
   border-radius: var(--round);
-  background: var(--paper);
+  background: var(--ow-card-bg, var(--paper));
   color: var(--ink);
   text-align: var(--ow-text, start);
   overflow-wrap: anywhere;

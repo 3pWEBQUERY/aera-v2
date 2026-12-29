@@ -72,6 +72,30 @@
 .posts-box .cp-posts .post .art {
   border-radius: var(--corner);
 }
+/* In Karten mit zwei Zielen liegt der Beitragslink hinter Bild und Text.
+   Nur der eigene Link zur Diskussion fängt dort den Klick ab. */
+.post > .post-hit {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  outline-offset: -4px;
+}
+.post > .post-hit ~ :is(.art, .post-text) {
+  pointer-events: none;
+}
+.post-foot .post-discussion {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 32px;
+  min-height: 32px;
+  color: inherit;
+  pointer-events: auto;
+}
+.post-foot .post-discussion:hover {
+  text-decoration: underline;
+}
 .posts-box .shaped .post .art {
   aspect-ratio: var(--shape, var(--own));
 }
@@ -877,6 +901,9 @@ span.post-control {
 }
 #kommentare {
   scroll-margin-top: calc(var(--top, 0px) + 16px);
+}
+.website.stickyhead #kommentare {
+  scroll-margin-top: calc(var(--split-head, 110px) + 16px);
 }
 /* Auf der eigenen Seite öffnet jeder Beitrag den Editor. */
 .view-feed .post .art:not(:has(img)) {

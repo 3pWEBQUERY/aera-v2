@@ -33,7 +33,9 @@ Bei **Geteilt** bleibt das Titelbild links bis zum Seitenende stehen, wenn der T
 
 Unter **Aufbau → Titelbereich → Kanäle** lassen sich die öffentlichen Kanäle und Profile unter dem Titel, dem Text oder den Buttons anzeigen. Die Symbolgrösse ist einstellbar. Einzelne Netzwerke oder die ganze Gruppe können ausgeblendet werden. Bei mehreren Titelbereichen zeigt nur der erste sichtbare Titelbereich der geteilten Startseite die Kanäle.
 
-- **Aufbau → Abschnitt → Titel gestalten** ändert Grösse und Farbe nur für diese Überschrift. Ohne eigene Einstellung gilt die Gestaltung der Vorlage.
+- Unter **Aufbau** steht die **Titelgrösse (px)** direkt bei der Überschrift jedes Abschnitts. Gib einen Wert von 12 bis 140 ein oder nutze den Schieberegler unter **Titel gestalten**. Dort kannst du auch die Titelfarbe ändern. Ein leeres Feld übernimmt die Vorgabe der Vorlage. Auf kleinen Geräten werden sehr grosse Überschriften verkleinert.
+- Unter **Aufbau → Titelbereich → Bildausschnitt** kannst du das Bild horizontal und vertikal verschieben und bis auf 300 % vergrössern. Hat das Bild auf einer Achse keinen Überstand, vergrössere es zuerst. **Bildausschnitt zurücksetzen** zentriert es bei 100 %. Das Original bleibt erhalten.
+- **Stil → Automatische Abschnitte** erscheint für vorhandene Serien, Live-Kanäle, Empfehlungen und Finanzierungsziele. Hier lassen sich die Titelgrössen und, bei Karten, die Hintergrundflächen getrennt einstellen.
 - **Stil → Navigation → Menü → Kompakt** bietet eine vertikale oder horizontale Anordnung. Horizontale Menüs umbrechen bei wenig Platz. Bisherige Kompaktmenüs bleiben vertikal.
 - **Stil → Fusszeile** bietet einen eigenen Titel, Text, Schriftgrössen, Farben, Ausrichtung, Innenabstand und eine Trennlinie. Unter **Links → Fuss** lassen sich zusätzlich die Links bearbeiten. Die Ovateo-Leiste mit Sprachauswahl und rechtlichen Links bleibt erhalten.
 
@@ -44,6 +46,14 @@ Unter **Stil → Logo** lässt sich eine SVG-, PNG-, JPG- oder WebP-Datei auswä
 **Logofarbe anpassen** färbt alle sichtbaren Flächen einfarbig. Am besten eignen sich Logos mit transparentem Hintergrund. **Originalfarben wiederherstellen** entfernt die Färbung ohne erneuten Upload. Beim Übernehmen der klassischen Seite bleibt eine bereits gewählte SVG-Farbe erhalten.
 
 ### Raster, Liste und Slider
+
+Mit **Kartenhintergrund anzeigen** kannst du die Fläche hinter den Karten für jeden Abschnitt einzeln abschalten. Bilder, Konturen und die Farbe des Abschnitts bleiben erhalten.
+
+Für **Beiträge**, **Mitgliedschaft**, **Forum**, **Chat**, **Shop** und **Kurse** kannst du den Link zur Übersicht links oder rechts unter den Karten oder **gegenüber dem Titel** platzieren. Die Slider-Navigation hat eine eigene Einstellung. Bei wenig Platz bricht die Titelzeile um. Fehlt der Titel, steht der Link rechts unter dem Inhalt. Für selbst angelegte Buttons findest du dieselbe Auswahl unter **Buttons & Links → Position der Buttons**.
+
+Der **Forum**-Abschnitt zeigt aktuelle Themen. Für ein Forum ohne sichtbares Thema erscheint eine Karte mit dem Link zum Forum. Unter **Inhalte auswählen** kannst du nach Forum filtern und mit **Eigene Auswahl** einzelne Foren und Themen kombinieren. Zugriffsrechte gelten weiterhin.
+
+Das Datum der Beitragskarten richtet sich nach der Zeitzone des Creator-Kontos und der Sprache der Seite. Auf Deutsch erscheint beispielsweise **22.12.2026**.
 
 Unter **Aufbau** einen Abschnitt öffnen oder in der Vorschau auf „Bearbeiten“ klicken. Bei Beiträgen, Mitgliedschaften, Shop, Kursen, Diskussionen, Chat-Räumen, Galerien, Linklisten, Terminen, Q & A, Wunschlisten und Vereinsheften lässt sich die **Darstellung** für jeden Abschnitt getrennt wählen. Ein Creator kann zum Beispiel die drei neuesten Beiträge als Slider zeigen und darunter einen zweiten Abschnitt mit ausgewählten Beiträgen als Raster anlegen.
 
@@ -73,7 +83,7 @@ Mit **Automatisch abspielen** wechselt der Slider nach jeweils 2 bis 30 Sekunden
 
 ### Kommentare und Antworten
 
-Unter **Stil → Beitragsseiten → Kommentare unter Beiträgen** bestimmst du die Anzeige für die Website. Die individuellen Kommentarfreigaben der Beiträge bleiben erhalten. Zum Lesen öffnest du einen Beitrag im Editor und scrollst zu den Kommentaren. Mit **Als Creator kommentieren** wechselst du zur echten Diskussion. Kommentare, Antworten und Moderationsaktionen gelten sofort, auch wenn der Website-Entwurf noch nicht veröffentlicht ist.
+Unter **Stil → Beitragsseiten → Kommentare unter Beiträgen** bestimmst du die Anzeige für die Website. Die individuellen Kommentarfreigaben der Beiträge bleiben erhalten. Bei freigegebenen Beiträgen öffnet **Kommentieren** oder die Kommentarzahl direkt die Diskussion. Gäste gelangen nach der Anmeldung zu den Kommentaren zurück. Mit **Als Creator kommentieren** wechselst du im Editor zur echten Diskussion. Kommentare, Antworten und Moderationsaktionen gelten sofort, auch wenn der Website-Entwurf noch nicht veröffentlicht ist.
 
 Die simulierten Ansichten als Gast, Follower oder Mitglied sind schreibgeschützt. Sie zeigen nur freigegebene Kommentare zu lesbaren Beiträgen. In der Beitragsübersicht kannst du nach Titeln und Schlagwörtern suchen.
 

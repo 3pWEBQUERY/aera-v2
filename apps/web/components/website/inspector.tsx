@@ -1,4 +1,5 @@
 import {
+  extraSections,
   layoutSections,
   managedAreas,
   type LayoutSection,
@@ -25,7 +26,8 @@ import {
   type Picker,
   type Images,
 } from './fields';
-import { entriesFor, feeds } from '@aera/core/website';
+import { entriesFor, feeds, selectableEntries } from '@aera/core/website';
+import { useState } from 'react';
 
 const views = { grid: 'Raster (Grid)', slider: 'Slider', list: 'Liste', card: 'Grosse Karten' };
 const hubNames: Record<LayoutSection, string> = {
@@ -132,6 +134,68 @@ function Columns({
     </>
   );
 }
+function ActionPosition({
+  label,
+  title,
+  value,
+  on,
+}: {
+  label: string;
+  title: string;
+  value?: Block['linkPosition'];
+  on: (position: Block['linkPosition']) => void;
+}) {
+  return (
+    <>
+      <Choice
+        label={label}
+        value={value ?? 'auto'}
+        options={{
+          auto: 'Wie der Abschnitt',
+          left: 'Links',
+          right: 'Rechts',
+          title: 'Gegenüber dem Titel',
+        }}
+        on={(position) => on(position === 'auto' ? undefined : position)}
+      />
+      {value === 'title' && !title.trim() && (
+        <small>Ohne Überschrift gilt die Position rechts unter dem Inhalt.</small>
+      )}
+    </>
+  );
+}
+
+function TitleSize({ value, on }: { value?: number; on: (value?: number) => void }) {
+  // Beim Tippen sind einstellige Zwischenwerte erlaubt, im Entwurf nur gültige Grössen.
+  const [draft, setDraft] = useState<string>();
+  return (
+    <div className="we-row">
+      <label className="we-field we-fill">
+        Titelgrösse (px)
+        <input
+          type="number"
+          min={12}
+          max={140}
+          placeholder="Vorlage"
+          value={draft ?? value ?? ''}
+          onChange={(event) => {
+            const input = event.currentTarget;
+            setDraft(input.value);
+            if (input.validity.valid) on(input.value ? input.valueAsNumber : undefined);
+          }}
+          onBlur={(event) => {
+            const field = event.currentTarget;
+            if (field.value && !field.validity.valid)
+              on(Math.min(140, Math.max(12, Math.round(field.valueAsNumber))));
+            setDraft(undefined);
+          }}
+        />
+      </label>
+      {value !== undefined && <button onClick={() => on(undefined)}>Zurücksetzen</button>}
+    </div>
+  );
+}
+
 export function BlockInspector({
   b,
   style,
@@ -191,9 +255,7 @@ export function BlockInspector({
     return entriesFor(b, picker.targets).length;
   }
   const source = b.kind === 'posts' ? 'collection:' : b.kind === 'forum' ? 'board:' : undefined;
-  const rows = prefix
-    ? picker.targets.filter((d) => d.key.startsWith(prefix) && (!b.filter || d.parents?.includes(b.filter)))
-    : [];
+  const rows = selectableEntries(b, picker.targets);
   const chosen = b.chosen ?? [];
   const manual = b.order === 'manual';
   const button = (second: boolean) => {
@@ -282,6 +344,21 @@ export function BlockInspector({
               on={(view) => update({ view })}
             />
           )}
+          {prefix && (
+            <ActionPosition
+              label={`Position von „${kinds[b.kind]} ansehen“`}
+              title={b.title}
+              value={b.linkPosition}
+              on={(linkPosition) => update({ linkPosition })}
+            />
+          )}
+          {(prefix || extra || (staticList && b.view && b.view !== 'list')) && (
+            <Toggle
+              label="Kartenhintergrund anzeigen"
+              value={b.cardBackground !== false}
+              on={(cardBackground) => update({ cardBackground })}
+            />
+          )}
           {plans && (
             <Choice
               label="Angebote anzeigen"
@@ -360,26 +437,18 @@ export function BlockInspector({
         value={b.title}
         on={(title) => update({ title })}
       />
+      <TitleSize value={b.titleSize} on={(titleSize) => update({ titleSize })} />
       <Panel title={b.kind === 'quote' ? 'Quelle gestalten' : 'Titel gestalten'}>
-        <Toggle
-          label="Eigene Titelgrösse"
-          value={b.titleSize !== undefined}
-          on={(custom) =>
-            update({ titleSize: custom ? (hero ? 56 : b.kind === 'quote' ? 14 : 36) : undefined })
-          }
+        <Range
+          label="Titelgrösse in px"
+          n={b.titleSize ?? (hero ? 56 : b.kind === 'quote' ? 14 : 36)}
+          min={12}
+          max={140}
+          on={(titleSize) => update({ titleSize })}
         />
-        {b.titleSize !== undefined && (
-          <>
-            <Range
-              label="Titelgrösse in px"
-              n={b.titleSize}
-              min={12}
-              max={140}
-              on={(titleSize) => update({ titleSize })}
-            />
-            <small>Sehr grosse Titel werden auf schmalen Bildschirmen verkleinert.</small>
-          </>
-        )}
+        <small>
+          Ohne eigenen Wert gilt die Vorlage. Sehr grosse Titel werden auf schmalen Bildschirmen verkleinert.
+        </small>
         <Field
           label="Titelfarbe"
           type="color"
@@ -496,11 +565,10 @@ export function BlockInspector({
           <small>Hintergrund- und Schriftfarbe wählst du unter „Gestaltung“.</small>
         </Panel>
       )}
-      {(hero || b.kind === 'bio') && (
+      {hero && <Media label="Profilbild" images={images} id={b.avatar} on={(avatar) => update({ avatar })} />}
+      {hero && b.arrange === 'plain' && <small>Bei „Nur Text“ bleibt das Titelbild ausgeblendet.</small>}
+      {((hero && b.arrange !== 'plain') || b.kind === 'bio') && (
         <>
-          {hero && (
-            <Media label="Profilbild" images={images} id={b.avatar} on={(avatar) => update({ avatar })} />
-          )}
           <Media
             label={b.img ? 'Bild wechseln' : 'Bild auswählen'}
             images={images}
@@ -510,13 +578,42 @@ export function BlockInspector({
           {b.img && (
             <>
               <Field label="Alternativtext" max={300} value={b.alt} on={(alt) => update({ alt })} />
-              <Range
-                label="Bildausschnitt"
-                n={b.focal ?? 50}
-                min={0}
-                max={100}
-                on={(focal) => update({ focal })}
-              />
+              <Panel title="Bildausschnitt" open>
+                <Range
+                  label="Zoom in %"
+                  n={b.imageZoom ?? 100}
+                  min={100}
+                  max={300}
+                  on={(imageZoom) => update({ imageZoom })}
+                />
+                <Range
+                  label="Horizontal · links bis rechts"
+                  n={b.focalX ?? 50}
+                  min={0}
+                  max={100}
+                  on={(focalX) => update({ focalX })}
+                />
+                <Range
+                  label="Vertikal · oben bis unten"
+                  n={b.focal ?? 50}
+                  min={0}
+                  max={100}
+                  on={(focal) => update({ focal })}
+                />
+                {(b.imageZoom ?? 100) === 100 && (
+                  <small>
+                    Bei 100 % lässt sich das Bild nur dort verschieben, wo es über den Rand reicht. Zoome
+                    hinein, um es in beide Richtungen zu bewegen.
+                  </small>
+                )}
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => update({ imageZoom: undefined, focalX: undefined, focal: undefined })}
+                >
+                  Bildausschnitt zurücksetzen
+                </button>
+              </Panel>
             </>
           )}
         </>
@@ -622,7 +719,8 @@ export function BlockInspector({
                     disabled={chosen.length >= 24}
                     onClick={() => update({ chosen: [...chosen, d.key] })}
                   >
-                    + {d.title}
+                    + {b.kind === 'forum' && (d.key.startsWith('board:') ? 'Forum · ' : 'Thema · ')}
+                    {d.title}
                   </button>
                 ))}
             </>
@@ -636,6 +734,14 @@ export function BlockInspector({
         </Panel>
       )}
       <Panel title="Buttons & Links" open={hero || b.kind === 'button' || b.kind === 'contact'}>
+        {(b.button || b.second) && (
+          <ActionPosition
+            label="Position der Buttons"
+            title={b.title}
+            value={b.buttonPosition}
+            on={(buttonPosition) => update({ buttonPosition })}
+          />
+        )}
         {button(false)}
         {button(true)}
       </Panel>
@@ -699,7 +805,7 @@ export function StyleInspector({
 }: {
   site: Website;
   images: Images;
-  counts: Partial<Record<LayoutSection | 'posts', number>>;
+  counts: Partial<Record<LayoutSection | 'posts' | 'goal', number>>;
   update: (v: Partial<Website>) => void;
 }) {
   const s = site.style;
@@ -806,6 +912,30 @@ export function StyleInspector({
         <Toggle label="Menü oben fixieren" value={!!site.sticky} on={(sticky) => update({ sticky })} />
       </Panel>
       <FooterInspector site={site} update={update} />
+      {extraSections.some((key) => counts[key]) && (
+        <Panel title="Automatische Abschnitte">
+          {extraSections
+            .filter((key) => counts[key])
+            .map((key) => {
+              const own = site.extraStyles?.[key];
+              const change = (patch: Pick<Block, 'titleSize' | 'cardBackground'>) =>
+                update({ extraStyles: { ...site.extraStyles, [key]: { ...own, ...patch } } });
+              return (
+                <fieldset className="we-item" key={key}>
+                  <legend>{key === 'goal' ? 'Finanzierungsziel' : hubNames[key]}</legend>
+                  <TitleSize value={own?.titleSize} on={(titleSize) => change({ titleSize })} />
+                  {key !== 'live' && (
+                    <Toggle
+                      label="Kartenhintergrund anzeigen"
+                      value={own?.cardBackground !== false}
+                      on={(cardBackground) => change({ cardBackground })}
+                    />
+                  )}
+                </fieldset>
+              );
+            })}
+        </Panel>
+      )}
       <Panel title="Bereichsseiten">
         <small>Die Übersichtsseiten lassen sich unabhängig von den einzelnen Abschnitten gestalten.</small>
         {layoutSections.map((key) => {

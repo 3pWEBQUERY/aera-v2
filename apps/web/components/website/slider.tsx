@@ -54,13 +54,16 @@ export function SliderSection({
   );
 }
 
-export function SliderHeading({ children }: { children: ReactNode }) {
+export function SliderHeading({ children, action }: { children: ReactNode; action?: ReactNode }) {
   const slot = useContext(HeadingSlot);
-  if (!slot) return children;
+  if (!slot && !action) return children;
   return (
     <div className={styles.heading}>
       {children}
-      <div className={styles.slot} ref={slot.mount} />
+      <div className={styles.tools}>
+        {action}
+        {slot && <div className={styles.slot} ref={slot.mount} />}
+      </div>
     </div>
   );
 }

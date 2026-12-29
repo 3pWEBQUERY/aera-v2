@@ -4,6 +4,8 @@ import {
   imageIds,
   layoutSections,
   managedAreas,
+  publicationIssue,
+  selectableEntries,
   website,
   type Block,
   type Website,
@@ -23,6 +25,28 @@ const site: Website = {
 it('liest bisherige Websites ohne neue Layoutvorgaben', () => {
   expect(website.parse(site)).toStrictEqual(site);
   expect(managedAreas(site)).toEqual([]);
+});
+
+it('speichert Karten, Übersichtslinks und den Bildausschnitt je Abschnitt', () => {
+  const custom = (settings: object) => ({
+    ...site,
+    pages: [{ ...site.pages[0], blocks: [{ ...posts, ...settings }] }],
+  });
+  for (const linkPosition of ['left', 'right', 'title']) {
+    const doc = custom({ linkPosition, cardBackground: false, titleSize: 32 });
+    expect(website.parse(doc)).toStrictEqual(doc);
+  }
+  const crop = custom({ kind: 'hero', focalX: 100, focal: 0, imageZoom: 300 });
+  expect(website.parse(crop)).toStrictEqual(crop);
+  for (const invalid of [
+    { linkPosition: 'elsewhere' },
+    { cardBackground: 'none' },
+    { focalX: -1 },
+    { focalX: 101 },
+    { imageZoom: 99 },
+    { imageZoom: 301 },
+  ])
+    expect(website.safeParse(custom(invalid)).success).toBe(false);
 });
 
 it('prüft die individuellen Titel, Kanäle, Navigation und Fusszeile', () => {
@@ -200,4 +224,26 @@ it('unterscheidet die Anzahl der sichtbaren Karten von der Länge der Auswahl', 
     items[2],
     items[0],
   ]);
+});
+
+it('zeigt Themen und bei leeren Foren die Forumskarte und erlaubt beides in der eigenen Auswahl', () => {
+  const block: Block = { id: 'diskussion', kind: 'forum', title: 'Forum', visible: true };
+  const board = { key: 'board:A', title: 'A', path: '/forum/a', group: 'Forum' };
+  const empty = { ...board, key: 'board:B', title: 'B', path: '/forum/b' };
+  const chat = { ...board, key: 'room:C', title: 'Chat', path: '/chat/c' };
+  const thread = { ...board, key: 'thread:T', title: 'Thema', path: '/forum/a/t', parents: [board.key] };
+  const targets = [board, empty, chat, thread];
+  expect(entriesFor(block, targets)).toEqual([thread, empty]);
+  expect(entriesFor({ ...block, limit: 1 }, targets)).toEqual([thread]);
+  expect(entriesFor({ ...block, filter: empty.key }, targets)).toEqual([empty]);
+  expect(entriesFor({ ...block, filter: 'board:fehlt' }, targets)).toEqual([]);
+  expect(selectableEntries({ ...block, filter: board.key }, targets)).toEqual([board, thread]);
+  const manual: Block = { ...block, order: 'manual', chosen: [board.key, thread.key] };
+  expect(entriesFor(manual, targets)).toEqual([board, thread]);
+  expect(entriesFor({ ...manual, chosen: [] }, targets)).toEqual([]);
+  const validate = (b: Block) =>
+    publicationIssue({ ...site, pages: [{ ...site.pages[0]!, blocks: [b] }] }, targets);
+  expect(validate(manual)).toBeNull();
+  expect(validate({ ...manual, filter: empty.key })).toContain('Linkziele');
+  expect(validate({ ...manual, chosen: [chat.key] })).toContain('Linkziele');
 });

@@ -419,6 +419,8 @@ interface DiscussionProps {
   platform?: string;
   /** Website-Editor: leer für den Inhaber, sonst die Abfrage der simulierten Rolle. */
   previewQuery?: string;
+  /** In der eingebetteten Vorschau findet kein echter Seitenwechsel mit #kommentare statt. */
+  focusComments?: boolean;
 }
 
 export function PostDiscussion({
@@ -426,15 +428,20 @@ export function PostDiscussion({
   first,
   saved,
   href,
+  onCommentCount,
   ...props
 }: DiscussionProps & {
   post: { id: string; title: string; reactions: ReactionCount[]; total: number };
   first?: CommentPage | null;
   saved: boolean;
   href: string;
+  onCommentCount?: (count: number | undefined) => void;
 }) {
   const [count, setCount] = useState(post.total);
   const [enabled, setEnabled] = useState(first?.enabled ?? false);
+  useEffect(() => {
+    onCommentCount?.(enabled ? count : undefined);
+  }, [count, enabled, onCommentCount]);
   return (
     <>
       <FeedActions
@@ -473,6 +480,7 @@ function Comments({
   report,
   platform = '',
   previewQuery,
+  focusComments,
 }: DiscussionProps & {
   postId: string;
   first: CommentPage;
@@ -508,11 +516,20 @@ function Comments({
   const [notice, setNotice] = useState('');
   const { run, pending, error } = useAction();
   const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!focusComments) return;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'center' });
+  }, [focusComments]);
   const { role, may_write, ban } = first.viewer;
   const [live, setLive] = useState(false);
   const readOnly = previewQuery !== undefined && !live;
   const canActivate = previewQuery === '' && role === 'creator';
   const visitor = role === 'visitor';
+  // Auch von einer Creator-Domain aus nach der Anmeldung wieder direkt zur Diskussion.
+  const login = visitor && signIn ? new URL(signIn) : null;
+  const next = login?.searchParams.get('weiter');
+  if (login && next) login.searchParams.set('weiter', next + '#kommentare');
   const creator = role === 'creator' && !readOnly;
   /** Zahl der sichtbaren Kommentare eines Gesprächs, so wie die API sie zählt. */
   const weight = (list: Comment[], comment: Comment) =>
@@ -690,7 +707,7 @@ function Comments({
               path={`/comments/${comment.id}`}
               initial={comment.reactions}
               picker={t.react(name)}
-              signIn={visitor ? signIn : null}
+              signIn={login?.href ?? null}
               readOnly={readOnly}
             />
             {!readOnly && !visitor && may_write && !comment.hidden && (
@@ -804,7 +821,7 @@ function Comments({
         )
       ) : visitor ? (
         <p className="sub">
-          {signIn && <a href={signIn}>{t.signIn}</a>} {t.signInText}
+          {login && <a href={login.href}>{t.signIn}</a>} {t.signInText}
         </p>
       ) : ban ? (
         <p className="sub">

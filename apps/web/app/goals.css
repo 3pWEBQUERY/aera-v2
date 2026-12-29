@@ -5,7 +5,7 @@
   padding: 22px;
   border: 1px solid var(--line);
   border-radius: var(--r-l);
-  background: var(--surface);
+  background: var(--ow-card-bg, var(--surface));
 }
 .goal h3 {
   font-size: 20px;

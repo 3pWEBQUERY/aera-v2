@@ -22,6 +22,7 @@ import { WebsiteFooter } from './footer';
 import { CompactMenu, WebsiteHeader } from './header';
 import { ContentList, WebsiteOffersList, type WebsiteOffers } from './content';
 import { SliderHeading, SliderSection } from './slider';
+import { PostDiscussionLink } from './post-discussion-link';
 
 const fontCss = {
   news: '"Newsreader Variable",Georgia,serif',
@@ -77,7 +78,7 @@ type Settings = {
   home: string;
   resolve?: (d: Destination) => string;
   message?: string | null;
-  navigate?: (key: string) => void;
+  navigate?: (key: string, tag?: string, comments?: boolean) => void;
 };
 function linksFor({ site, home, targets, message, navigate, resolve }: Settings) {
   const destinations = [...localTargets(site), ...targets];
@@ -295,23 +296,53 @@ export function Blocks({
           const hub = feeds[b.kind] ? 'hub:' + (b.kind === 'rooms' ? 'chat' : b.kind) : undefined;
           const area = hub && targets.find((t) => t.key === hub);
           const areaLink = area && a(area.key, area.title + ' ansehen →', 'ow-all');
+          const linkAtTitle = b.linkPosition === 'title' && !!b.title.trim();
+          const belowCards = areaLink && !linkAtTitle && (
+            <div style={{ textAlign: b.linkPosition === 'title' ? 'right' : b.linkPosition }}>{areaLink}</div>
+          );
           const clubOffers = b.kind === 'club' && offers;
-          const photo = b.img && (
+          const focus = `${b.focalX ?? 50}% ${b.focal ?? 50}%`;
+          const zoom = (b.imageZoom ?? 100) / 100;
+          const image = b.img && (
             <img
-              className={hero ? 'hero-photo' : undefined}
-              style={{ objectPosition: '50% ' + (b.focal ?? 50) + '%' }}
+              className={hero && zoom === 1 ? 'hero-photo' : undefined}
+              style={{
+                objectPosition: focus,
+                ...(zoom > 1 && { transform: `scale(${zoom})`, transformOrigin: focus }),
+              }}
               src={mediaPath(b.img)}
               alt={b.alt ?? ''}
             />
           );
+          // Der Rahmen behält die Form der Vorlage. Nur das Foto darin vergrössert sich.
+          const photo =
+            image && zoom > 1 ? (
+              <picture className={hero ? 'hero-photo ow-crop' : 'ow-crop'}>{image}</picture>
+            ) : (
+              image
+            );
+          const buttonsAtTitle = b.buttonPosition === 'title' && !!b.title.trim();
           const actions = (b.button || b.second) && (
-            <div className="hero-actions">
+            <div
+              className="hero-actions"
+              data-position={
+                buttonsAtTitle ? 'title' : b.buttonPosition === 'title' ? 'right' : b.buttonPosition
+              }
+            >
               {a(b.target, b.button, 'action')}
               {a(b.secondTarget, b.second, 'action subtle', 'second')}
             </div>
           );
+          const titleActions = (linkAtTitle || buttonsAtTitle) && (
+            <>
+              {linkAtTitle && areaLink}
+              {buttonsAtTitle && actions}
+            </>
+          );
+          const belowOffers = clubOffers && b.buttonPosition && !buttonsAtTitle;
           const vars = {
             '--space': b.pad && b.pad + 'px',
+            '--ow-card-bg': b.cardBackground === false ? 'transparent' : undefined,
             ...(b.kind === 'football' &&
               b.img && {
                 '--book-overlay': (b.overlay ?? 75) + '%',
@@ -365,11 +396,13 @@ export function Blocks({
                   <div className="hero-content">
                     {b.avatar && <img className="avatar" src={mediaPath(b.avatar)} alt="" />}
                     {b.kicker && <div className="eyebrow">{b.kicker}</div>}
-                    <h1 style={titleStyle}>{b.title}</h1>
+                    <SliderHeading action={titleActions}>
+                      <h1 style={titleStyle}>{b.title}</h1>
+                    </SliderHeading>
                     {b.channels === 'title' && channels}
                     {b.text && <p>{b.text}</p>}
                     {b.channels === 'text' && channels}
-                    {actions}
+                    {!buttonsAtTitle && actions}
                     {(!b.channels || b.channels === 'actions') && channels}
                   </div>
                 </div>
@@ -382,12 +415,16 @@ export function Blocks({
                     {b.kind === 'quote' ? (
                       <blockquote>
                         {b.text}
-                        {b.title && <cite style={titleStyle}>{b.title}</cite>}
+                        {b.title && (
+                          <SliderHeading action={titleActions}>
+                            <cite style={titleStyle}>{b.title}</cite>
+                          </SliderHeading>
+                        )}
                       </blockquote>
                     ) : (
                       <>
                         {b.title && (
-                          <SliderHeading>
+                          <SliderHeading action={titleActions}>
                             <h2 style={titleStyle}>{b.title}</h2>
                           </SliderHeading>
                         )}
@@ -458,10 +495,17 @@ export function Blocks({
                           )
                           .filter(Boolean),
                       )}
+                    {b.kind === 'forum' && !data.length && (
+                      <p>
+                        {edit
+                          ? 'Für diese Auswahl sind keine Foren oder Themen sichtbar.'
+                          : 'Hier sind noch keine Foren oder Themen sichtbar.'}
+                      </p>
+                    )}
                     {data.length > 0 &&
                       renderCards(
-                        data.map((d) =>
-                          a(
+                        data.map((d) => {
+                          const card = a(
                             d.key,
                             <>
                               {d.img && <img src={mediaPath(d.img)} loading="lazy" alt="" />}
@@ -473,11 +517,26 @@ export function Blocks({
                               <span aria-hidden="true">{inEditor(d.key) ? '→' : '↗'}</span>
                             </>,
                             'ow-card',
-                          ),
-                        ),
+                          );
+                          return d.comments !== undefined &&
+                            !d.locked &&
+                            settings.site.article?.forum !== false &&
+                            card ? (
+                            <PostDiscussionLink
+                              key={d.key}
+                              count={d.comments}
+                              title={d.title}
+                              navigate={settings.navigate}
+                            >
+                              {card}
+                            </PostDiscussionLink>
+                          ) : (
+                            card
+                          );
+                        }),
                       )}
-                    {!clubOffers && areaLink}
-                    {actions}
+                    {!clubOffers && belowCards}
+                    {!buttonsAtTitle && !belowOffers && actions}
                   </div>
                 </div>
               )}
@@ -489,9 +548,8 @@ export function Blocks({
                     label={b.title}
                     preview={!!settings.navigate}
                   />
-                  {areaLink && (
-                    <div style={{ textAlign: b.align === 'auto' ? undefined : b.align }}>{areaLink}</div>
-                  )}
+                  {belowCards}
+                  {belowOffers && actions}
                 </div>
               )}
             </section>

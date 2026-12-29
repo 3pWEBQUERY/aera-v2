@@ -4,6 +4,7 @@ import { mediaPath } from '@/lib/images';
 import { CommunityPreview } from './community-preview';
 import { OfferPreview } from './offer-preview';
 import { PostPreview } from './post-preview';
+import { PostDiscussionLink } from './post-discussion-link';
 import { ContentList, WebsiteOffersList, type WebsiteOffers } from './content';
 import { previewLink } from './view';
 import { SliderSection } from './slider';
@@ -25,6 +26,8 @@ export function DestinationPreview({
   resolve,
   offers,
   tag,
+  comments,
+  onCommentCount,
   search = tag ?? '',
   onSearch,
 }: {
@@ -32,17 +35,20 @@ export function DestinationPreview({
   original: PublicPage;
   display: Pick<PublishedWebsite, 'site' | 'targets'>;
   role?: string;
-  navigate: (key: string, tag?: string) => void;
+  navigate: (key: string, tag?: string, comments?: boolean) => void;
   resolve: (target: Destination) => string;
   offers: WebsiteOffers;
   tag?: string;
+  comments?: boolean;
+  onCommentCount?: (count: number | undefined) => void;
   search?: string;
   onSearch: (search: string) => void;
 }) {
   const { key, title } = target;
   const { site, targets } = display;
   const shared = { target, original, role, navigate };
-  if (key.startsWith('post:')) return <PostPreview {...shared} display={display} />;
+  if (key.startsWith('post:'))
+    return <PostPreview {...shared} display={display} comments={comments} onCommentCount={onCommentCount} />;
   if (key.startsWith('product:') || key.startsWith('course:'))
     return <OfferPreview {...shared} display={display} />;
   if (/^(board|thread|room):/.test(key))
@@ -90,12 +96,36 @@ export function DestinationPreview({
     if (tag && search === tag) return d.tags?.includes(tag);
     return [d.title, ...(d.tags ?? [])].some((text) => text.toLowerCase().includes(query));
   });
-  const row = (d: Destination) => (
-    <a key={d.key} className="ow-row" href={resolve(d)} {...previewLink(d.key, navigate)}>
-      {d.title}
-      {d.locked && <small>Geschützt</small>} <span aria-hidden="true">→</span>
-    </a>
-  );
+  const entry = (d: Destination, row: boolean) => {
+    const card = (
+      <a
+        key={d.key}
+        className={row ? 'ow-row' : 'ow-card'}
+        href={resolve(d)}
+        {...previewLink(d.key, navigate)}
+      >
+        {!row && d.img && <img src={mediaPath(d.img)} alt="" loading="lazy" />}
+        <span>
+          {posts && d.desc && (
+            <small>
+              {d.desc}
+              {row && <br />}
+            </small>
+          )}
+          {row ? d.title : <strong>{d.title}</strong>}
+          {d.locked && <small>Geschützt</small>}
+        </span>
+        {row && <span aria-hidden="true">→</span>}
+      </a>
+    );
+    return d.comments !== undefined && !d.locked && site.article?.forum !== false ? (
+      <PostDiscussionLink key={d.key} title={d.title} count={d.comments} navigate={navigate} row={row}>
+        {card}
+      </PostDiscussionLink>
+    ) : (
+      card
+    );
+  };
   return (
     <div className="we-hub">
       <SliderSection heading={<h2>{title}</h2>}>
@@ -109,23 +139,17 @@ export function DestinationPreview({
             onChange={(e) => onSearch(e.target.value)}
           />
         )}
-        {key === 'hub:posts' && !query && targets.filter((d) => d.key.startsWith('collection:')).map(row)}
+        {key === 'hub:posts' &&
+          !query &&
+          targets.filter((d) => d.key.startsWith('collection:')).map((d) => entry(d, true))}
         {!cards.length ? (
           <p>{query ? 'Keine passenden Beiträge.' : 'Noch keine sichtbaren Einträge.'}</p>
         ) : layout?.view && layout.view !== 'list' ? (
           <ContentList layout={layout} label={title}>
-            {cards.map((d) => (
-              <a key={d.key} className="ow-card" href={resolve(d)} {...previewLink(d.key, navigate)}>
-                {d.img && <img src={mediaPath(d.img)} alt="" loading="lazy" />}
-                <span>
-                  <strong>{d.title}</strong>
-                  {d.locked && <small>Geschützt</small>}
-                </span>
-              </a>
-            ))}
+            {cards.map((d) => entry(d, false))}
           </ContentList>
         ) : (
-          cards.map(row)
+          cards.map((d) => entry(d, true))
         )}
       </SliderSection>
     </div>

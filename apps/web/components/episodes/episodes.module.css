@@ -400,7 +400,7 @@ fieldset.stack {
   padding: 14px;
   border: 1px solid var(--hair);
   border-radius: var(--round);
-  background: var(--stroke);
+  background: var(--ow-card-bg, var(--stroke));
   overflow-wrap: anywhere;
 }
 .entries:not(:global(.list)) .entry .thumb {
