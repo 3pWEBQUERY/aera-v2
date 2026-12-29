@@ -22,6 +22,7 @@ import { Icon } from '../icons';
 import { useReducedMotion } from '../home/motion';
 import styles from './slider.module.css';
 
+export const defaultSliderSize = 34;
 type Navigation = Block['sliderNav'];
 const HeadingSlot = createContext<{
   host: HTMLDivElement | null;
@@ -161,6 +162,7 @@ export function Slider({
   autoplaySeconds,
   sliderNav = 'center',
   sliderRadius,
+  sliderSize = defaultSliderSize,
   ratio = 'wideimg',
   className = '',
 }: {
@@ -171,6 +173,7 @@ export function Slider({
   autoplaySeconds?: number;
   sliderNav?: Navigation;
   sliderRadius?: number;
+  sliderSize?: number;
   ratio?: Block['ratio'];
   className?: string;
 }) {
@@ -223,6 +226,7 @@ export function Slider({
       seconds={autoplaySeconds}
       position={sliderNav}
       radius={sliderRadius}
+      size={sliderSize}
     />
   );
   return (
@@ -278,6 +282,7 @@ function Controls({
   seconds,
   position,
   radius,
+  size,
 }: {
   id: string;
   track: RefObject<HTMLElement | null>;
@@ -288,6 +293,7 @@ function Controls({
   seconds?: number;
   position: Navigation;
   radius?: number;
+  size: number;
 }) {
   const { onboarding, page, site } = useMessages();
   const slot = useContext(HeadingSlot);
@@ -324,11 +330,17 @@ function Controls({
     };
   }, [playing, seconds, track, first, last, move]);
 
+  const iconSize = Math.max(14, Math.round(size * 0.45));
   const controls = (
     <div
       className={`ow-slider-controls ${styles.controls}`}
       data-position={position}
-      style={radius === undefined ? undefined : ({ '--ow-slider-radius': radius + 'px' } as CSSProperties)}
+      style={
+        {
+          '--ow-slider-size': size + 'px',
+          '--ow-slider-radius': radius === undefined ? undefined : radius + 'px',
+        } as CSSProperties
+      }
     >
       {seconds && (
         <button
@@ -337,7 +349,7 @@ function Controls({
           aria-label={playing ? site.player.pause : site.play}
           onClick={() => setManual(!playing)}
         >
-          <Icon name={playing ? 'pause' : 'play'} size={18} />
+          <Icon name={playing ? 'pause' : 'play'} size={iconSize} />
         </button>
       )}
       <button
@@ -347,7 +359,7 @@ function Controls({
         aria-disabled={first === 0}
         onClick={() => move(first - 1)}
       >
-        <Icon name="left" size={18} />
+        <Icon name="left" size={iconSize} />
       </button>
       <span aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
         {page.tierRange(first + 1, first + count - last, count)}
@@ -359,7 +371,7 @@ function Controls({
         aria-disabled={first === last}
         onClick={() => move(first + 1)}
       >
-        <Icon name="right" size={18} />
+        <Icon name="right" size={iconSize} />
       </button>
     </div>
   );

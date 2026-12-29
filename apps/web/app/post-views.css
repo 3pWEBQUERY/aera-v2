@@ -120,7 +120,7 @@
 }
 .posts-box .cp-posts.frame-card .post {
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: var(--ow-card-border, 1px) solid var(--line);
   background: var(--surface);
   box-shadow: var(--shadow-s);
   transition:
@@ -227,7 +227,7 @@
 }
 .frame-card:not(.title-over) .post-foot {
   padding-top: 11px;
-  border-top: 1px solid var(--line);
+  border-top: var(--ow-card-border, 1px) solid var(--line);
 }
 .post-foot > span {
   display: inline-flex;
@@ -526,11 +526,11 @@
 }
 .view-feed.frame-none > * + * {
   padding-top: var(--space);
-  border-top: 1px solid var(--line);
+  border-top: var(--ow-card-border, 1px) solid var(--line);
 }
 .view-feed.frame-card > .feed-item {
   padding: clamp(14px, 3.4cqi, 22px);
-  border: 1px solid var(--line);
+  border: var(--ow-card-border, 1px) solid var(--line);
   border-radius: calc(var(--corner) * 1.4);
   background: var(--surface);
 }
@@ -914,7 +914,7 @@ span.post-control {
 }
 .posts-box .cp-posts.view-feed.frame-none .post {
   padding-top: var(--space);
-  border-top: 1px solid var(--line);
+  border-top: var(--ow-card-border, 1px) solid var(--line);
   border-radius: 0;
 }
 .posts-box .cp-posts.view-feed.frame-none .post:first-child {

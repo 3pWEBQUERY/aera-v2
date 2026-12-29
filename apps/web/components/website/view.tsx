@@ -15,6 +15,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { mediaPath } from '@/lib/images';
 import type { PublicPage } from '@/lib/types';
 import type { Book } from '@aera/core/fm';
+import { Icon } from '../icons';
 import { ChannelLinks } from '../live-now';
 import { PublicWishlist } from '../wishlist/public';
 import { FootballBooks } from './football';
@@ -33,8 +34,19 @@ const fontCss = {
   sans: 'var(--platform-font)',
   archivo: '"Archivo Variable",Arial,sans-serif',
 };
+export function frameVars({
+  cardBorder,
+  sectionDivider,
+}: Pick<Website['style'], 'cardBorder' | 'sectionDivider'>) {
+  return {
+    '--ow-card-border': cardBorder === undefined ? undefined : cardBorder ? '1px' : '0px',
+    '--ow-divider': sectionDivider === undefined ? undefined : sectionDivider ? '1px' : '0px',
+  };
+}
+
 const styleVars = (t: Website['style']) =>
   ({
+    ...frameVars(t),
     '--eyebrow': contrast(t.color, t.bg) >= 4.5 ? t.color : t.ink,
     '--brand-bg': t.color,
     '--brand-fg': textOn(t.color),
@@ -336,6 +348,7 @@ export function Blocks({
           );
           const belowOffers = clubOffers && b.buttonPosition && !buttonsAtTitle;
           const vars = {
+            ...frameVars(b),
             '--space': b.pad && b.pad + 'px',
             '--ow-card-bg': b.cardBackground === false ? 'transparent' : undefined,
             ...(b.kind === 'football' &&
@@ -372,9 +385,12 @@ export function Blocks({
               })}
             >
               {edit && (
-                <button className="edit-chip" onClick={() => edit(b.id)}>
-                  Bearbeiten
-                </button>
+                <div className="edit-layer">
+                  <button className="edit-chip" type="button" onClick={() => edit(b.id)}>
+                    <Icon name="edit" size={15} />
+                    <span>Bearbeiten</span>
+                  </button>
+                </div>
               )}
               {hero ? (
                 <div className={'hero ' + (b.arrange ?? 'right')}>

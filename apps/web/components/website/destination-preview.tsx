@@ -77,6 +77,7 @@ export function DestinationPreview({
         autoplaySeconds: site.article?.autoplaySeconds,
         sliderNav: site.article?.sliderNav,
         sliderRadius: site.article?.sliderRadius,
+        sliderSize: site.article?.sliderSize,
       }
     : key === 'hub:forum'
       ? site.hubs?.forum

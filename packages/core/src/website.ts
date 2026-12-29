@@ -87,7 +87,8 @@ const displayOptions = {
   cols: size(1, 4).optional(),
   autoplaySeconds: size(2, 30).optional(),
   sliderNav: z.enum(['left', 'center', 'right', 'title']).optional(),
-  sliderRadius: size(0, 22).optional(),
+  sliderRadius: size(0, 28).optional(),
+  sliderSize: size(28, 56).optional(),
 };
 const contentLayout = z.strictObject({ view: contentView, ...displayOptions });
 export type ContentLayout = z.infer<typeof contentLayout>;
@@ -105,7 +106,12 @@ export const layoutSections = [
 ] as const;
 export type LayoutSection = (typeof layoutSections)[number];
 export const extraSections = ['episodes', 'live', 'recommendations', 'goal'] as const;
+const frameOptions = {
+  cardBorder: z.boolean().optional(),
+  sectionDivider: z.boolean().optional(),
+};
 const sectionStyle = {
+  ...frameOptions,
   titleSize: size(12, 140).optional(),
   cardBackground: z.boolean().optional(),
 };
@@ -125,6 +131,7 @@ const target = z
 const link = z.strictObject({ id, label: short, target, hidden: z.boolean().optional() });
 const channelNetworks = [...PLATFORMS, ...PROFILE_NETWORKS] as const;
 const style = z.strictObject({
+  ...frameOptions,
   bg: color,
   ink: color,
   color,

@@ -314,7 +314,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: 1px solid var(--line);
+  border: var(--ow-card-border, 1px) solid var(--line);
   border-radius: var(--r-l);
   background: var(--ow-card-bg, var(--surface));
   overflow: hidden;

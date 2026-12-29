@@ -386,7 +386,7 @@ fieldset.stack {
   text-decoration: none !important;
   line-height: 1.35;
   color: var(--text);
-  border-top: 1px solid var(--line);
+  border-top: var(--ow-card-border, 1px) solid var(--line);
 }
 .entry:hover b {
   text-decoration: underline;
@@ -398,7 +398,7 @@ fieldset.stack {
   align-content: start;
   align-items: start;
   padding: 14px;
-  border: 1px solid var(--hair);
+  border: var(--ow-card-border, 1px) solid var(--hair);
   border-radius: var(--round);
   background: var(--ow-card-bg, var(--stroke));
   overflow-wrap: anywhere;

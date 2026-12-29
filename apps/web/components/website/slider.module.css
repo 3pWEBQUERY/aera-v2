@@ -142,11 +142,12 @@
   max-width: 100%;
 }
 .controls {
+  --control-gap: clamp(6px, 1.2cqi, 12px);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: clamp(6px, 1.2cqi, 12px);
+  gap: var(--control-gap);
   color: inherit;
   font: 550 14px/1.4 var(--bodytype, inherit);
   font-variant-numeric: tabular-nums;
@@ -162,7 +163,7 @@
   justify-content: flex-end;
 }
 .controls > span {
-  white-space: nowrap;
+  text-wrap: balance;
   text-align: center;
   padding-inline: 2px;
 }
@@ -172,8 +173,8 @@
   place-items: center;
   flex: none;
   box-sizing: border-box;
-  width: 44px;
-  height: 44px;
+  width: var(--ow-slider-size);
+  height: var(--ow-slider-size);
   margin: 0;
   padding: 0;
   background: var(--cta, var(--brand-bg));
@@ -181,6 +182,24 @@
   border: 1px solid transparent;
   border-radius: var(--ow-slider-radius, var(--round, 12px));
   cursor: pointer;
+}
+/* Auch kleine Pfeile haben auf Touchscreens getrennte Trefferflächen von mindestens 44 px. */
+@media (any-pointer: coarse) {
+  .controls {
+    --touch-pad: max(0px, (44px - var(--ow-slider-size)) / 2);
+    padding: var(--touch-pad);
+    gap: max(var(--control-gap), 2 * var(--touch-pad));
+  }
+  .controls > button {
+    position: relative;
+    overflow: visible;
+  }
+  .controls > button::after {
+    content: '';
+    position: absolute;
+    place-self: stretch;
+    inset: calc(-1px - var(--touch-pad));
+  }
 }
 :global(.btn-pill) .controls > button {
   border-radius: var(--ow-slider-radius, 50%);
@@ -226,6 +245,7 @@
   align-items: var(--ow-position, flex-start);
   min-width: 0;
   padding: var(--tier-pad);
+  border-width: var(--ow-card-border, 1px);
   border-radius: var(--round);
   background: var(--ow-card-bg, var(--surface));
   color: var(--text);
@@ -234,7 +254,8 @@
   color: white;
 }
 .tile > :global(.offer[data-tier-image='top']) > :global(.tier-art) {
-  border-radius: max(0px, calc(var(--round) - 1px)) max(0px, calc(var(--round) - 1px)) 0 0;
+  --tier-radius: max(0px, var(--round) - var(--ow-card-border, 1px));
+  border-radius: var(--tier-radius) var(--tier-radius) 0 0;
 }
 .tile > :global(.offer) > :global(.offer-acts) {
   margin-top: auto;

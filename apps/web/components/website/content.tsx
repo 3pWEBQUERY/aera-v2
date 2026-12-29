@@ -4,7 +4,10 @@ import { MembershipTiers } from '../membership-tiers';
 import { Slider } from './slider';
 import styles from './slider.module.css';
 
-type Layout = Pick<Block, 'view' | 'cols' | 'ratio' | 'autoplaySeconds' | 'sliderNav' | 'sliderRadius'>;
+type Layout = Pick<
+  Block,
+  'view' | 'cols' | 'ratio' | 'autoplaySeconds' | 'sliderNav' | 'sliderRadius' | 'sliderSize'
+>;
 
 /** Ohne Layoutvorgabe bleibt die bisherige Liste der jeweiligen Ovateo-Seite erhalten. */
 export function ContentList({
@@ -31,6 +34,7 @@ export function ContentList({
         autoplaySeconds={layout.autoplaySeconds}
         sliderNav={layout.sliderNav}
         sliderRadius={layout.sliderRadius}
+        sliderSize={layout.sliderSize}
         className={className}
         as={Tag}
       >
@@ -92,7 +96,13 @@ export function WebsiteOffersList({
     return (
       <div className="offers">
         {!classic && tiers.length > 3 ? (
-          <Slider label={label} cols={3} sliderRadius={layout?.sliderRadius} className="ow-plans">
+          <Slider
+            label={label}
+            cols={3}
+            sliderRadius={layout?.sliderRadius}
+            sliderSize={layout?.sliderSize}
+            className="ow-plans"
+          >
             {tiers.map(card)}
           </Slider>
         ) : (

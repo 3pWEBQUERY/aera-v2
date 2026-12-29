@@ -286,6 +286,9 @@ it('validiert die Einstellungen von Beitragskarten und Slider-Buttons', () => {
     postStyle: 'magazine',
     order: 'popular',
     sliderRadius: 0,
+    sliderSize: 28,
+    cardBorder: false,
+    sectionDivider: true,
     imageRadius: 48,
     postTitleSize: 24,
     dateStyle: 'written',
@@ -297,7 +300,12 @@ it('validiert die Einstellungen von Beitragskarten und Slider-Buttons', () => {
   });
   expect(website.parse(valid)).toEqual(valid);
   for (const invalid of [
-    { sliderRadius: 23 },
+    { sliderRadius: 29 },
+    { sliderSize: 27 },
+    { sliderSize: 57 },
+    { sliderSize: 32.5 },
+    { cardBorder: 1 },
+    { sectionDivider: 'false' },
     { sliderRadius: -1 },
     { postTitleSize: 65 },
     { excerptLines: 0 },
@@ -308,4 +316,17 @@ it('validiert die Einstellungen von Beitragskarten und Slider-Buttons', () => {
   ]) {
     expect(website.safeParse(doc(invalid)).success).toBe(false);
   }
+});
+
+it('behält Rahmenvorgaben und eigene Werte für Abschnitte, Übersichten und Bereichsseiten', () => {
+  const doc = {
+    ...site,
+    style: { ...site.style, cardBorder: false, sectionDivider: true },
+    extraStyles: { goal: { cardBorder: true, sectionDivider: false } },
+    article: { list: 'slider', sliderSize: 56, sliderRadius: 28 },
+    hubs: { shop: { view: 'slider', sliderSize: 30, sliderRadius: 0 } },
+  };
+  expect(website.parse(doc)).toEqual(doc);
+  expect(website.safeParse({ ...doc, style: { ...doc.style, cardBorder: 'false' } }).success).toBe(false);
+  expect(website.safeParse({ ...doc, article: { ...doc.article, sliderSize: 27 } }).success).toBe(false);
 });

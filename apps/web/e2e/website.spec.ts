@@ -737,7 +737,8 @@ test('zeigt Mitgliedschaften als Raster oder Slider und lässt den Wechsel zur v
       const left = first.x - box.x;
       const right = box.x + box.width - last.x - last.width;
       expect(Math.abs(option === 'center' ? left - right : option === 'left' ? left : right)).toBeLessThan(2);
-      expect(first.width).toBeGreaterThanOrEqual(44);
+      expect(first.width).toBe(34);
+      expect(first.height).toBe(34);
       expect(first.y - box.y - box.height).toBeGreaterThanOrEqual(14);
       await expectMembershipLinkBelowCards(view.locator(club));
     }
@@ -916,6 +917,10 @@ test('veröffentlicht die Wunschliste als Slider und ein individuell gestaltetes
   await page.getByRole('slider', { name: /Wechselintervall/ }).press('Home');
   await expect(page.getByRole('slider', { name: /Wechselintervall/ })).toHaveValue('2');
 
+  const designGroup = page.locator('.we-group summary').filter({ hasText: /^Gestaltung$/ });
+  await designGroup.click();
+  await page.getByLabel('Kartenrahmen anzeigen').uncheck();
+
   const wishlist = '.site-block:has(.feature.wishlist)';
   const football = '.site-block:has(.feature.football)';
   const preview = page.locator('.we-viewport');
@@ -933,16 +938,19 @@ test('veröffentlicht die Wunschliste als Slider und ein individuell gestaltetes
   await page.getByLabel('Neues öffentliches Bild hochladen').setInputFiles(PHOTO);
   await panel.getByRole('slider', { name: /Bildausschnitt/ }).press('End');
   await panel.getByRole('slider', { name: /Farbüberlagerung/ }).press('ArrowLeft');
-  await page
-    .locator('.we-group summary')
-    .filter({ hasText: /^Gestaltung$/ })
-    .click();
+  await designGroup.click();
+  await page.getByLabel('Kartenrahmen anzeigen').uncheck();
   await page.getByRole('combobox', { name: 'Fläche', exact: true }).selectOption('custom');
   await page.getByLabel('Hintergrund', { exact: true }).fill('#123456');
   await page.getByLabel('Schrift', { exact: true }).fill('#fff4d0');
   if (await button('Zur Seite').isVisible()) await button('Zur Seite').click();
   await expect(preview.locator(wishlist).locator('.ow-slider article')).toHaveCount(3);
   await expect(bookCard).toHaveAttribute('data-book-style', 'compact');
+  await expect(bookCard).toHaveCSS('border-top-width', '0px');
+  await expect(preview.locator(wishlist).locator('.ow-slider article').first()).toHaveCSS(
+    'border-top-width',
+    '0px',
+  );
   await expect(bookCard.getByRole('link', { name: /Neues vom Spielfeld/ })).toHaveAttribute(
     'href',
     /\/vereinsheft\/unser-fc\?preview=guest$/,
@@ -983,6 +991,8 @@ test('veröffentlicht die Wunschliste als Slider und ein individuell gestaltetes
   await expect(section).toHaveCSS('background-color', 'rgb(18, 52, 86)');
   await expect(section).toHaveCSS('color', 'rgb(255, 244, 208)');
   await expect(section.locator('article')).toHaveAttribute('data-book-style', 'compact');
+  await expect(section.locator('article')).toHaveCSS('border-top-width', '0px');
+  await expect(track.locator('article').first()).toHaveCSS('border-top-width', '0px');
   await expect(section).toContainText('Neues vom Spielfeld');
   const link = 'a[href$="/vereinsheft/unser-fc"]';
   await expect(fan.locator(link)).toHaveCount(1);

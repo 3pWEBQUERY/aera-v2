@@ -120,7 +120,7 @@
 .fm-card,
 .fm-links {
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: var(--ow-card-border, 1px) solid var(--line);
   border-radius: var(--r-l);
   padding: clamp(16px, 2vw, 26px);
   box-shadow: var(--shadow-s);

@@ -36,7 +36,7 @@
   .ow-foot {
     padding: 20px var(--content-gutter);
     justify-content: space-between;
-    border-bottom: 1px solid var(--hair);
+    border-bottom: var(--ow-divider, 0px) solid var(--hair);
     position: relative;
     background: var(--paper);
     z-index: 4;
@@ -86,7 +86,7 @@
     padding: 20px var(--g);
     display: grid;
     gap: 15px;
-    border-block: 1px solid var(--hair);
+    border-block: var(--ow-divider, 0px) solid var(--hair);
     max-height: 60dvh;
     overflow: auto;
   }
@@ -164,7 +164,7 @@
     margin: 0;
     min-width: 0;
     padding: clamp(12px, 2cqi, 24px);
-    border: 1px solid var(--hair);
+    border: var(--ow-card-border, 1px) solid var(--hair);
     border-radius: var(--round);
     background: var(--ow-card-bg, var(--stroke));
     overflow-wrap: anywhere;
@@ -243,12 +243,12 @@
     padding: 18px 0;
     align-items: center;
     text-align: left;
-    border-top: 1px solid var(--hair);
+    border-top: var(--ow-card-border, 1px) solid var(--hair);
   }
   .ow-card {
     padding: clamp(13px, 2cqi, 32px);
     border-radius: var(--round);
-    border: 1px solid var(--hair);
+    border: var(--ow-card-border, 1px) solid var(--hair);
     background: var(--ow-card-bg, var(--stroke));
     flex-wrap: wrap;
   }
@@ -288,7 +288,7 @@
   }
   .feature details {
     padding: 14px 0;
-    border-top: 1px solid var(--hair);
+    border-top: var(--ow-card-border, 1px) solid var(--hair);
   }
   @container (max-width:680px) {
     .ow-nav {
@@ -322,49 +322,78 @@
   .ow-editable {
     cursor: pointer;
   }
-  .edit-chip {
+  /* Die Bedienung schwebt über der Vorschau, ohne Inhalte zu verschieben. */
+  .edit-layer {
     position: absolute;
-    top: 7px;
-    left: 9px;
+    inset: 12px;
+    z-index: 3;
+    display: flex;
+    align-items: flex-start;
+    pointer-events: none;
+  }
+  .ow-section > .edit-layer {
+    inset: -12px 0 0;
+    justify-content: center;
+  }
+  .edit-chip {
+    appearance: none;
+    position: sticky;
+    top: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px 0 10px;
+    min-height: 32px;
+    margin: 0;
+    font: 550 12px/1.25 var(--platform-font);
+    letter-spacing: 0;
+    color: #fff;
+    background: rgb(24 26 32 / 90%);
+    border: 1px solid rgb(255 255 255 / 22%);
+    border-radius: 999px;
+    box-shadow: 0 2px 8px #080a1226;
+    backdrop-filter: blur(12px);
+    cursor: pointer;
     opacity: 0;
     pointer-events: none;
-    z-index: 3;
-    line-height: 1.2;
-    color: #fff;
-    background: #2447d0;
-    border-radius: 6px;
-    box-shadow: 0 2px 8px #15171f1a;
-    font-size: 12px;
-    font-weight: 550;
-    padding: 6px 8px;
-    transition: opacity 0.12s;
+  }
+  .stickyhead .edit-chip {
+    top: calc(var(--split-head, 0px) + 8px);
+    scroll-margin-top: calc(var(--split-head, 0px) + 8px);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .edit-chip {
+      transition:
+        opacity 140ms,
+        background-color 140ms;
+    }
   }
   @media (hover: hover) {
-    .site-block.ow-editable:hover {
-      outline: 2px solid #4266f4;
-      outline-offset: -2px;
-      z-index: 1;
-    }
     .ow-editable:hover .edit-chip {
       opacity: 1;
-      pointer-events: all;
+      pointer-events: auto;
+    }
+    .edit-chip:hover {
+      background: #30333e;
+      box-shadow: 0 3px 12px #080a1240;
     }
   }
-  .site-block.selected {
-    outline-offset: -2px;
-    outline: 2px solid #4266f4;
-  }
-  .selected .edit-chip,
+  .site-block.selected .edit-chip,
   .edit-chip:focus-visible {
     opacity: 1;
-    pointer-events: all;
+    pointer-events: auto;
+  }
+  .edit-chip:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px #242832;
   }
   .hero {
     display: flex;
     isolation: isolate;
     position: relative;
     min-height: clamp(265px, 48cqi, 620px);
-    border-bottom: 1px solid var(--hair);
+    border-bottom: var(--ow-divider, 0px) solid var(--hair);
     align-items: stretch;
   }
   .hero-photo {
@@ -593,11 +622,11 @@
     width: 55%;
   }
 
-  /* Titel, Karten und Link teilen sich den Abstand und eine einzige Abschlusslinie. */
+  /* Eine optionale Trennlinie für den gesamten Abschnitt. */
   .ow-section {
     min-width: 0;
     padding: var(--space) var(--content-gutter);
-    border-bottom: 1px solid var(--hair);
+    border-bottom: var(--ow-divider, 0px) solid var(--hair);
   }
   .feature h2,
   .empty-site h2 {
@@ -1254,8 +1283,8 @@
         height: calc(var(--split-viewport) - var(--split-top));
         margin-inline-start: 0;
         margin-block: calc(var(--split-top) - var(--split-head)) calc(-1 * var(--split-room));
-        & > .edit-chip {
-          top: calc(7px + var(--split-head) - var(--split-top));
+        & > .edit-layer {
+          top: calc(12px + var(--split-head) - var(--split-top));
         }
         & > .hero.split {
           height: 100%;
@@ -1304,6 +1333,9 @@
   gap: 12px;
   font: 500 14px/1.45 var(--platform-font);
 }
+.cp-public > .ov-page + footer .cp-foot {
+  border-top-width: var(--ow-footer-divider, 0px);
+}
 .cp-public > .ov-page {
   flex: 1 0 auto;
 }
@@ -1334,6 +1366,9 @@
   min-width: 0;
   width: 100%;
   padding-inline: 0;
+}
+.ov-page .ow-areas [data-area]:not(.fm-links) {
+  border-bottom: var(--ow-divider, 0px) solid var(--hair);
 }
 .ov-page .ow-areas > .cp-main {
   max-width: none;
@@ -1412,7 +1447,7 @@
   flex-wrap: wrap;
   height: 100%;
   padding: 14px;
-  border: 1px solid var(--hair);
+  border: var(--ow-card-border, 1px) solid var(--hair);
   border-radius: var(--round);
   background: var(--ow-card-bg, var(--stroke));
 }

@@ -165,7 +165,7 @@
   align-content: start;
   padding-bottom: 14px;
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: var(--ow-card-border, 1px) solid var(--line);
   background: var(--surface);
 }
 .layout-banner .post .art {

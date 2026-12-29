@@ -28335,7 +28335,11 @@ components:
         format: {const: 1}
         type: {type: string}
         brand: {type: string}
-        style: {type: object}
+        style:
+          type: object
+          properties:
+            cardBorder: {type: boolean, default: true}
+            sectionDivider: {type: boolean, default: false}
         logo: {type: string, format: uuid}
         logoColor: {type: string, pattern: '^#[0-9a-fA-F]{6}$'}
         sticky: {type: boolean}
@@ -28364,6 +28368,8 @@ components:
             properties:
               titleSize: {type: integer, minimum: 12, maximum: 140}
               cardBackground: {type: boolean}
+              cardBorder: {type: boolean, description: Überschreibt den Kartenrahmen aus dem Stil}
+              sectionDivider: {type: boolean, description: Überschreibt die Trennlinie aus dem Stil}
         hubs:
           type: object
           propertyNames: {enum: [club, shop, courses, forum, chat, recommendations, wishlist, episodes, live, football]}
@@ -28375,7 +28381,8 @@ components:
               cols: {type: integer, minimum: 1, maximum: 4}
               autoplaySeconds: {$ref: '#/components/schemas/WebsiteAutoplaySeconds'}
               sliderNav: {$ref: '#/components/schemas/WebsiteSliderNav'}
-              sliderRadius: {type: integer, minimum: 0, maximum: 22}
+              sliderRadius: {type: integer, minimum: 0, maximum: 28}
+              sliderSize: {type: integer, minimum: 28, maximum: 56, default: 34}
             additionalProperties: false
         article:
           type: object
@@ -28384,7 +28391,8 @@ components:
             cols: {type: integer, minimum: 1, maximum: 4}
             autoplaySeconds: {$ref: '#/components/schemas/WebsiteAutoplaySeconds'}
             sliderNav: {$ref: '#/components/schemas/WebsiteSliderNav'}
-            sliderRadius: {type: integer, minimum: 0, maximum: 22}
+            sliderRadius: {type: integer, minimum: 0, maximum: 28}
+            sliderSize: {type: integer, minimum: 28, maximum: 56, default: 34}
             forum: {type: boolean, description: Kommentare unter Beiträgen anzeigen}
             byline: {type: boolean}
             related: {type: boolean}
@@ -28403,13 +28411,16 @@ components:
                     cols: {type: integer, minimum: 1, maximum: 4}
                     autoplaySeconds: {$ref: '#/components/schemas/WebsiteAutoplaySeconds'}
                     sliderNav: {$ref: '#/components/schemas/WebsiteSliderNav'}
-                    sliderRadius: {type: integer, minimum: 0, maximum: 22}
+                    sliderRadius: {type: integer, minimum: 0, maximum: 28}
+                    sliderSize: {type: integer, minimum: 28, maximum: 56, default: 34}
                     offers: {enum: [all, memberships, other]}
                     titleSize: {type: integer, minimum: 12, maximum: 140}
                     titleColor: {type: string, pattern: '^#[0-9a-fA-F]{6}$'}
                     linkPosition: {enum: [left, right, title], description: Position des Links zur Bereichsübersicht}
                     buttonPosition: {enum: [left, right, title], description: Position der eigenen Buttons im Abschnitt}
                     cardBackground: {type: boolean, description: Hintergrund der Karten im Abschnitt anzeigen}
+                    cardBorder: {type: boolean, description: Überschreibt den Kartenrahmen aus dem Stil}
+                    sectionDivider: {type: boolean, description: Überschreibt die Trennlinie aus dem Stil}
                     channels: {enum: [title, text, actions, hidden], description: Position der Kanäle im geteilten Titelbereich}
                     channelSize: {type: integer, minimum: 16, maximum: 40}
                     hiddenNetworks:

@@ -89,7 +89,13 @@ Unter **Position der Slider-Navigation** stehen die Pfeile und der Zähler wahlw
 
 Mit **Automatisch abspielen** wechselt der Slider nach jeweils 2 bis 30 Sekunden um eine Karte und beginnt am Ende wieder von vorn. Der voreingestellte Abstand beträgt 5 Sekunden. Du kannst ihn für jeden Abschnitt und jede Übersicht getrennt ändern. Ohne Aktivierung bleiben die Karten stehen. Besucher können den Wechsel pausieren und fortsetzen. Bei reduzierter Bewegung in den Systemeinstellungen startet der Slider erst mit **Abspielen**.
 
-Mit **Eckenradius der Slider-Buttons** bestimmst du die Rundung der Pfeile und der Pausentaste je Slider von 0 bis 22 Pixeln. **Radius der Vorlage verwenden** setzt die Änderung zurück. Auch für die Beitragsübersicht und die Bereichsseiten kannst du einen eigenen Radius wählen.
+Unter **Grösse der Slider-Buttons** wählst du für jeden Slider zwischen 28 und 56 Pixeln. Die Voreinstellung ist 34 Pixel. Auf Touchscreens bleibt die Tippfläche mindestens 44 Pixel gross. Mit **Eckenradius der Slider-Buttons** bestimmst du die Rundung der Pfeile und der Pausentaste von 0 bis 28 Pixeln. Das gilt auch für die Beitragsübersicht und die Bereichsseiten. Der Rückgängig-Pfeil neben dem jeweiligen Regler setzt den Wert zurück.
+
+### Rahmen und Trennlinien
+
+Unter **Stil → Rahmen & Trennlinien** kannst du die Kartenrahmen auf der ganzen Website abschalten. Die Trennlinien zwischen den Abschnitten sind standardmässig aus. Die Einstellungen für den Kartenhintergrund bleiben davon unabhängig.
+
+Unter **Aufbau → Abschnitt auswählen → Gestaltung** kannst du für einzelne Abschnitte von diesen Vorgaben abweichen. Mit **Stilvorgabe übernehmen** entfernst du die Ausnahme. Automatisch ergänzte Inhalte findest du unter **Stil → Automatische Abschnitte**. Die Fusszeile kann eine eigene Trennlinie behalten.
 
 ### Kommentare und Antworten
 

@@ -85,7 +85,7 @@ export function FooterInspector({
       />
       <Toggle
         label="Trennlinie anzeigen"
-        value={site.footerDivider !== false}
+        value={site.footerDivider ?? site.style.sectionDivider ?? false}
         on={(footerDivider) => update({ footerDivider })}
       />
       <button

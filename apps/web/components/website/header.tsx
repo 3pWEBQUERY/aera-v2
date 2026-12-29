@@ -9,8 +9,10 @@ export function WebsiteHeader({ split, children }: { split: boolean; children: R
   useLayoutEffect(() => {
     const header = ref.current;
     const site = header?.parentElement;
-    if (!split || !header || !site) return;
+    if (!header || !site) return;
     const preview = site.closest('.we-viewport');
+    // Auch der Bearbeiten-Button im Studio braucht die tatsächliche Menühöhe.
+    if (!split && !preview) return;
     const measure = () => {
       site.style.setProperty('--split-head', header.getBoundingClientRect().height + 'px');
       if (preview) site.style.setProperty('--split-viewport', preview.clientHeight + 'px');

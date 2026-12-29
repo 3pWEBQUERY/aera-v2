@@ -14,7 +14,7 @@
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--hair);
+  border: var(--ow-card-border, 1px) solid var(--hair);
   border-radius: var(--round);
   background: var(--ow-card-bg, var(--paper));
   color: var(--ink);

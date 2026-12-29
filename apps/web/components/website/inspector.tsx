@@ -7,6 +7,7 @@ import {
   type Website,
 } from '@aera/core/website';
 import { offerItems, type WebsiteOffers } from './content';
+import { defaultSliderSize } from './slider';
 import { PostSource, PostAppearance } from './post-settings';
 import { FooterInspector } from './footer-inspector';
 import { NETWORKS } from '@aera/core/link-page';
@@ -62,13 +63,14 @@ const arrangements = {
   split: 'Geteilt',
 };
 type WithTools = { picker: Picker; images: Images };
-type DisplayOptions = Pick<Block, 'cols' | 'autoplaySeconds' | 'sliderNav' | 'sliderRadius'>;
+type DisplayOptions = Pick<Block, 'cols' | 'autoplaySeconds' | 'sliderNav' | 'sliderRadius' | 'sliderSize'>;
 function Columns({
   view,
   cols,
   autoplaySeconds,
   sliderNav,
   sliderRadius,
+  sliderSize,
   style,
   total,
   on,
@@ -80,7 +82,10 @@ function Columns({
 }) {
   if (view !== 'grid' && view !== 'slider') return null;
   const slider = view === 'slider';
-  const defaultRadius = style.buttons === 'pill' ? 22 : style.buttons === 'text' ? 0 : Math.min(style.r, 22);
+  const buttonSize = sliderSize ?? defaultSliderSize;
+  const round = Math.ceil(buttonSize / 2);
+  const defaultRadius =
+    style.buttons === 'pill' ? round : style.buttons === 'text' ? 0 : Math.min(style.r, round);
   const columns = cols ?? (slider ? 1 : 2);
   return (
     <>
@@ -123,10 +128,24 @@ function Columns({
       {slider && (
         <div className="we-row">
           <Range
+            label="Grösse der Slider-Buttons"
+            n={buttonSize}
+            min={28}
+            max={56}
+            on={(sliderSize) => on({ sliderSize })}
+          />
+          {sliderSize !== undefined && (
+            <Tool icon="undo" title="Standardgrösse verwenden" run={() => on({ sliderSize: undefined })} />
+          )}
+        </div>
+      )}
+      {slider && (
+        <div className="we-row">
+          <Range
             label="Eckenradius der Slider-Buttons"
             n={sliderRadius ?? defaultRadius}
             min={0}
-            max={22}
+            max={28}
             on={(sliderRadius) => on({ sliderRadius })}
           />
           {sliderRadius !== undefined && (
@@ -216,6 +235,47 @@ function TitleSize({ value, on }: { value?: number; on: (value?: number) => void
       </label>
       {value !== undefined && <Tool icon="undo" title="Titelgrösse zurücksetzen" run={() => on(undefined)} />}
     </div>
+  );
+}
+
+type FrameOptions = Pick<Block, 'cardBorder' | 'sectionDivider'>;
+function SectionBorders({
+  value = {},
+  style,
+  on,
+  cards = true,
+}: {
+  value?: FrameOptions;
+  style: Website['style'];
+  on: (patch: FrameOptions) => void;
+  cards?: boolean;
+}) {
+  const border = style.cardBorder ?? true;
+  const divider = style.sectionDivider ?? false;
+  return (
+    <>
+      {cards && (
+        <Toggle
+          label="Kartenrahmen anzeigen"
+          value={value.cardBorder ?? border}
+          on={(enabled) => on({ cardBorder: enabled === border ? undefined : enabled })}
+        />
+      )}
+      <Toggle
+        label="Trennlinie anzeigen"
+        value={value.sectionDivider ?? divider}
+        on={(enabled) => on({ sectionDivider: enabled === divider ? undefined : enabled })}
+      />
+      {(value.sectionDivider !== undefined || (cards && value.cardBorder !== undefined)) && (
+        <button
+          type="button"
+          className="btn small"
+          onClick={() => on({ cardBorder: undefined, sectionDivider: undefined })}
+        >
+          Stilvorgabe übernehmen
+        </button>
+      )}
+    </>
   );
 }
 
@@ -436,6 +496,7 @@ export function BlockInspector({
             autoplaySeconds={b.autoplaySeconds}
             sliderNav={b.sliderNav}
             sliderRadius={b.sliderRadius}
+            sliderSize={b.sliderSize}
             style={style}
             total={countEntries()}
             on={update}
@@ -788,6 +849,12 @@ export function BlockInspector({
         {button(true)}
       </Panel>
       <Panel icon="palette" title="Gestaltung">
+        <SectionBorders
+          value={b}
+          style={style}
+          on={update}
+          cards={!!(prefix || staticList || extra || b.kind === 'post')}
+        />
         <Choice
           label="Fläche"
           value={b.tone ?? 'plain'}
@@ -953,6 +1020,21 @@ export function StyleInspector({
         )}
         <Toggle label="Menü oben fixieren" value={!!site.sticky} on={(sticky) => update({ sticky })} />
       </Panel>
+      <Panel icon="card" title="Rahmen & Trennlinien">
+        <Toggle
+          label="Kartenrahmen anzeigen"
+          value={s.cardBorder ?? true}
+          on={(cardBorder) => style({ cardBorder })}
+        />
+        <Toggle
+          label="Trennlinien anzeigen"
+          value={s.sectionDivider ?? false}
+          on={(sectionDivider) => style({ sectionDivider })}
+        />
+        <small>
+          Gilt für die ganze Website. Unter „Aufbau“ kannst du die Gestaltung einzelner Abschnitte anpassen.
+        </small>
+      </Panel>
       <FooterInspector site={site} update={update} />
       {extraSections.some((key) => counts[key]) && (
         <Panel icon="automation" title="Automatische Abschnitte">
@@ -960,12 +1042,13 @@ export function StyleInspector({
             .filter((key) => counts[key])
             .map((key) => {
               const own = site.extraStyles?.[key];
-              const change = (patch: Pick<Block, 'titleSize' | 'cardBackground'>) =>
+              const change = (patch: Pick<Block, 'titleSize' | 'cardBackground'> & FrameOptions) =>
                 update({ extraStyles: { ...site.extraStyles, [key]: { ...own, ...patch } } });
               return (
                 <fieldset className="we-item" key={key}>
                   <legend>{key === 'goal' ? 'Finanzierungsziel' : hubNames[key]}</legend>
                   <TitleSize value={own?.titleSize} on={(titleSize) => change({ titleSize })} />
+                  <SectionBorders value={own} style={s} on={change} cards={key !== 'live'} />
                   {key !== 'live' && (
                     <Toggle
                       label="Kartenhintergrund anzeigen"
@@ -1004,6 +1087,7 @@ export function StyleInspector({
                   autoplaySeconds={layout.autoplaySeconds}
                   sliderNav={layout.sliderNav}
                   sliderRadius={layout.sliderRadius}
+                  sliderSize={layout.sliderSize}
                   style={s}
                   total={counts[key]}
                   on={(options) => set({ ...layout, ...options })}
@@ -1026,6 +1110,7 @@ export function StyleInspector({
           autoplaySeconds={site.article?.autoplaySeconds}
           sliderNav={site.article?.sliderNav}
           sliderRadius={site.article?.sliderRadius}
+          sliderSize={site.article?.sliderSize}
           style={s}
           total={counts.posts}
           on={article}

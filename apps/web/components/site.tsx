@@ -1,4 +1,4 @@
-import { Blocks, WebsiteFrame, channelHero, previewLink } from './website/view';
+import { Blocks, WebsiteFrame, frameVars, channelHero, previewLink } from './website/view';
 import { managedAreas, type ContentLayout, type extraSections } from '@aera/core/website';
 import { ContentList, WebsiteOffersList } from './website/content';
 import { SliderSection } from './website/slider';
@@ -298,6 +298,7 @@ const PostGrid = ({ posts, page, saved = [], list, ...shared }: ListShared & { l
         autoplaySeconds={article?.autoplaySeconds}
         sliderNav={article?.sliderNav}
         sliderRadius={article?.sliderRadius}
+        sliderSize={article?.sliderSize}
       >
         {listedPosts.map((post) =>
           display.view === 'feed' ? (
@@ -519,7 +520,13 @@ export function SiteFrame({
         </WebsiteFrame>
         {footer ?? (
           <footer
-            style={{ '--ow-inset': (page.website.site.style.inset ?? 5) + 'cqi' } as React.CSSProperties}
+            style={
+              {
+                '--ow-inset': (page.website.site.style.inset ?? 5) + 'cqi',
+                '--ow-footer-divider':
+                  (page.website.site.footerDivider ?? page.website.site.style.sectionDivider) ? '1px' : '0px',
+              } as React.CSSProperties
+            }
           >
             <Foot page={page} t={t} links={links} path={path} />
           </footer>
@@ -1025,6 +1032,7 @@ export function Site({
     return {
       'data-custom-title': custom.titleSize ? true : undefined,
       style: {
+        ...frameVars(custom),
         '--ow-extra-title': custom.titleSize && custom.titleSize + 'px',
         '--ow-card-bg': custom.cardBackground === false ? 'transparent' : undefined,
       } as React.CSSProperties,

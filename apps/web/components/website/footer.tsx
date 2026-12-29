@@ -16,7 +16,7 @@ export function WebsiteFooter({ site, links }: { site: Website; links: ReactNode
         color: site.footerColor,
         fontSize: site.footerTextSize,
         paddingBlock: site.footerPad,
-        borderTop: site.footerDivider === false ? 'none' : undefined,
+        borderTop: (site.footerDivider ?? site.style.sectionDivider) ? undefined : 'none',
       }}
     >
       {(title || text) && (

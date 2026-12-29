@@ -56,7 +56,7 @@
   display: flex;
   gap: 14px;
   padding: 16px 0;
-  border-top: 1px solid var(--rule);
+  border-top: var(--ow-card-border, 1px) solid var(--rule);
 }
 .forums > li > div,
 .thread-line > div {
@@ -324,7 +324,7 @@
 .forum-board .threads,
 .forum-empty {
   border-radius: var(--r-l);
-  border: 1px solid var(--line);
+  border: var(--ow-card-border, 1px) solid var(--line);
   background: var(--surface);
 }
 .forum-board .thread-line {
@@ -379,7 +379,7 @@
   flex-direction: column;
   gap: 12px;
   padding: clamp(12px, 2cqi, 22px);
-  border: 1px solid var(--line);
+  border: var(--ow-card-border, 1px) solid var(--line);
   border-radius: var(--round);
   background: var(--surface);
   color: var(--text);

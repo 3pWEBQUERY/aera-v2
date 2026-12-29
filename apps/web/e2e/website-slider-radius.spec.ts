@@ -2,7 +2,10 @@ import type { Website } from '@aera/core/website';
 import { expect, send, test } from './helpers';
 import { openShop } from './shop';
 
-test('setzt den Eckenradius aller Slider-Buttons pro Abschnitt und Bereichsseite', async ({ page }) => {
+test('setzt Grösse und Eckenradius aller Slider-Buttons pro Abschnitt und Bereichsseite', async ({
+  page,
+  isMobile,
+}) => {
   const { home } = await openShop(page);
   const site: Website = {
     format: 1,
@@ -41,8 +44,8 @@ test('setzt den Eckenradius aller Slider-Buttons pro Abschnitt und Bereichsseite
         ],
       },
     ],
-    article: { list: 'slider', cols: 1, sliderRadius: 7 },
-    hubs: { club: { view: 'slider', cols: 1, sliderRadius: 13 } },
+    article: { list: 'slider', cols: 1, sliderRadius: 7, sliderSize: 42 },
+    hubs: { club: { view: 'slider', cols: 1, sliderRadius: 28, sliderSize: 56 } },
     nav: [],
     foot: [],
   };
@@ -51,7 +54,12 @@ test('setzt den Eckenradius aller Slider-Buttons pro Abschnitt und Bereichsseite
   const news = page.locator('[data-block="news"]');
   const controls = news.locator('.ow-slider-controls button');
   await expect(controls.first()).toHaveCSS('border-radius', '22px');
+  await expect(controls.first()).toHaveCSS('width', '34px');
   await news.locator('h2').click();
+  const size = page.getByRole('slider', { name: /Grösse der Slider-Buttons/ });
+  await expect(size).toHaveValue('34');
+  await size.press('Home');
+  await expect(size).toHaveValue('28');
   const radius = page.getByRole('slider', { name: /Eckenradius der Slider-Buttons/ });
   await radius.press('Home');
   await expect(radius).toHaveValue('0');
@@ -59,11 +67,22 @@ test('setzt den Eckenradius aller Slider-Buttons pro Abschnitt und Bereichsseite
   if (await back.isVisible()) await back.click();
   async function check() {
     await expect(controls).toHaveCount(3);
-    for (const button of await controls.all()) await expect(button).toHaveCSS('border-radius', '0px');
-    await expect(page.locator('[data-block="faq"] .ow-slider-controls button').first()).toHaveCSS(
-      'border-radius',
-      '50%',
-    );
+    for (const button of await controls.all()) {
+      await expect(button).toHaveCSS('width', '28px');
+      await expect(button).toHaveCSS('height', '28px');
+      await expect(button).toHaveCSS('border-radius', '0px');
+      if (isMobile) {
+        const touch = await button.evaluate((el) => {
+          const hit = getComputedStyle(el, '::after');
+          return [parseFloat(hit.width), parseFloat(hit.height)];
+        });
+        expect(Math.min(...touch)).toBeGreaterThanOrEqual(44);
+      }
+    }
+    const faq = page.locator('[data-block="faq"] .ow-slider-controls button').first();
+    await expect(faq).toHaveCSS('border-radius', '50%');
+    await expect(faq).toHaveCSS('width', '34px');
+    await expect(faq).toHaveCSS('height', '34px');
   }
   await check();
   await page.getByRole('button', { name: 'Veröffentlichen', exact: true }).click();
@@ -71,14 +90,15 @@ test('setzt den Eckenradius aller Slider-Buttons pro Abschnitt und Bereichsseite
   await expect(page.locator('.we-status')).toHaveText('Veröffentlicht');
   await page.goto(home);
   await check();
-  for (const [path, expected] of [
-    ['beitraege', '7px'],
-    ['mitgliedschaft', '13px'],
+  for (const [path, expectedRadius, expectedSize] of [
+    ['beitraege', '7px', '42px'],
+    ['mitgliedschaft', '28px', '56px'],
   ] as const) {
     await page.goto(home + '/' + path);
-    await expect(page.locator('.ow-areas .ow-slider-controls button').first()).toHaveCSS(
-      'border-radius',
-      expected,
-    );
+    const arrow = page.locator('.ow-areas .ow-slider-controls button').first();
+    await expect(arrow).toHaveCSS('border-radius', expectedRadius);
+    await expect(arrow).toHaveCSS('width', expectedSize);
+    await expect(arrow).toHaveCSS('height', expectedSize);
+    await expect(arrow.locator('svg')).toHaveCSS('width', path === 'beitraege' ? '19px' : '25px');
   }
 });

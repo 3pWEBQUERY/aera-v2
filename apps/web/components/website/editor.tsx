@@ -225,6 +225,7 @@ export function WebsiteEditor({
         v.article.cols !== site.article?.cols ||
         v.article.sliderNav !== site.article?.sliderNav ||
         v.article.sliderRadius !== site.article?.sliderRadius ||
+        v.article.sliderSize !== site.article?.sliderSize ||
         v.article.autoplaySeconds !== site.article?.autoplaySeconds) &&
       state.targets.some((d) => d.key === 'hub:posts')
     ) {
