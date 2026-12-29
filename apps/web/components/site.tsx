@@ -1,5 +1,5 @@
 import { Blocks, WebsiteFrame, previewLink } from './website/view';
-import type { ContentLayout } from '@aera/core/website';
+import { managedAreas, type ContentLayout } from '@aera/core/website';
 import { ContentList, WebsiteOffersList } from './website/content';
 import { SliderSection } from './website/slider';
 import { EpisodeList } from './episodes/public';
@@ -1013,6 +1013,7 @@ export function Site({
   const joinable =
     tiers.length > 0 && !creator.membership_tier_id && sections.some(({ kind }) => kind === 'offers');
   const design = shared.signedIn === undefined && !links.website ? undefined : page.website;
+  const managed = design ? managedAreas(design.site) : [];
   const books = football?.map((b) => (
     <a key={b.id} className="bbtn line" href={links.home.replace(/\/$/, '') + '/vereinsheft/' + b.slug}>
       {b.featured ? '★ ' : ''}
@@ -1044,7 +1045,7 @@ export function Site({
           />
         </div>
       )}
-      {!!books?.length && (
+      {!!books?.length && !managed.includes('football') && (
         <section className="fm-links" data-area="football">
           <SliderSection
             enabled={design?.site.hubs?.football?.sliderNav === 'title'}
@@ -1104,7 +1105,11 @@ export function Site({
       <div className="cp-main">
         {extras}
         {sections
-          .filter((s) => ['wishlist', 'goal', 'recommendations'].includes(s.kind))
+          .filter((s) =>
+            s.kind === 'wishlist'
+              ? !managed.includes('wishlist')
+              : ['goal', 'recommendations'].includes(s.kind),
+          )
           .map(({ kind, title, content }) => (
             <section key={kind} data-area={kind} id={sectionId(kind)}>
               <SliderSection heading={<h2>{title}</h2>}>{body[kind](content)}</SliderSection>
@@ -1148,6 +1153,9 @@ export function Site({
               message={links.message}
               resolve={links.website}
               offers={offerCards(page, shared)}
+              source={page}
+              football={football}
+              preview={preview}
             />
             {additional}
           </div>

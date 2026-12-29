@@ -1,5 +1,13 @@
 import { expect, it } from 'vitest';
-import { entriesFor, layoutSections, website, type Block, type Website } from './website';
+import {
+  entriesFor,
+  imageIds,
+  layoutSections,
+  managedAreas,
+  website,
+  type Block,
+  type Website,
+} from './website';
 
 const posts: Block = { id: 'posts', kind: 'posts', title: 'Beiträge', visible: true };
 const site: Website = {
@@ -14,6 +22,56 @@ const site: Website = {
 
 it('liest bisherige Websites ohne neue Layoutvorgaben', () => {
   expect(website.parse(site)).toStrictEqual(site);
+  expect(managedAreas(site)).toEqual([]);
+});
+
+it('speichert Wunschlisten und Vereinshefte unabhängig und prüft die Gestaltung', () => {
+  const img = '183864eb-b4f6-4f39-a97e-ad4ae8d63c4b';
+  const book: Block = {
+    id: 'book',
+    kind: 'football',
+    visible: true,
+    title: 'FC Atelier',
+    bookId: '71937374-c1f7-47aa-b415-ea522f1e5289',
+    img,
+    focal: 38,
+    overlay: 60,
+    bookStyle: 'compact',
+    bookButton: 'Heft öffnen',
+    meta: false,
+  };
+  const wishes: Block = {
+    id: 'wish',
+    kind: 'wishlist',
+    visible: true,
+    title: 'Wunschliste',
+    view: 'slider',
+    limit: 4,
+    cols: 2,
+    autoplaySeconds: 3,
+    sliderNav: 'title',
+  };
+  const custom = (opts = {}) => ({
+    ...site,
+    pages: [
+      site.pages[0]!,
+      { id: 'fans', name: 'Fans', slug: 'fans', blocks: [wishes, { ...book, ...opts }] },
+    ],
+  });
+  const parsed = website.parse(custom());
+  expect(parsed).toStrictEqual(custom());
+  expect(imageIds(parsed)).toEqual([img]);
+  expect(managedAreas(parsed)).toEqual(['wishlist', 'football']);
+  expect(managedAreas({ ...site, managedAreas: ['wishlist'] })).toEqual(['wishlist']);
+  for (const invalid of [
+    { overlay: -1 },
+    { overlay: 101 },
+    { bookId: 'x' },
+    { bookStyle: 'unknown' },
+    { bookButton: 'a'.repeat(161) },
+  ]) {
+    expect(website.safeParse(custom(invalid)).success).toBe(false);
+  }
 });
 
 it('speichert für jeden Slider ein eigenes Wechselintervall von 2 bis 30 Sekunden', () => {

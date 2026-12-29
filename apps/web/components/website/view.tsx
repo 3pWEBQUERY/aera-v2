@@ -13,6 +13,10 @@ import {
 } from '@aera/core/website';
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { mediaPath } from '@/lib/images';
+import type { PublicPage } from '@/lib/types';
+import type { Book } from '@aera/core/fm';
+import { PublicWishlist } from '../wishlist/public';
+import { FootballBooks } from './football';
 import { ContentList, WebsiteOffersList, type WebsiteOffers } from './content';
 import { SliderHeading, SliderSection } from './slider';
 
@@ -172,13 +176,39 @@ export function Blocks({
   edit,
   selected,
   offers,
+  source,
+  football = [],
+  preview,
   ...settings
-}: Settings & { page: WebPage; edit?: (id: string) => void; selected?: string; offers?: WebsiteOffers }) {
+}: Settings & {
+  page: WebPage;
+  edit?: (id: string) => void;
+  selected?: string;
+  offers?: WebsiteOffers;
+  source?: PublicPage;
+  football?: Book[];
+  preview?: boolean;
+}) {
   const { targets } = settings;
   const a = linksFor(settings);
+  const wishlist = source?.wishlist;
+  const pageUrl = (slug: string) =>
+    (source?.url || settings.home).replace(/\/$/, '') + (slug ? '/' + slug : '');
+  const firstList = page.blocks.find((b) => b.visible && b.kind === 'wishlist');
   const legacy =
     page.id === 'home'
-      ? ['header', 'about', 'posts', 'offers', 'shop', 'courses', 'events', 'faq'].map((kind) => {
+      ? [
+          'header',
+          'about',
+          'posts',
+          'offers',
+          'shop',
+          'courses',
+          'events',
+          'faq',
+          'wishlist',
+          'football',
+        ].map((kind) => {
           if (page.blocks.some((b) => b.visible && sectionKey(b) === kind)) return null;
           const other = settings.site.pages
             .slice(1)
@@ -186,11 +216,23 @@ export function Blocks({
           const moved = other?.blocks.find((b) => b.visible && sectionKey(b) === kind);
           const hub = targets.find((d) => d.key === 'hub:' + (kind === 'offers' ? 'club' : kind));
           const key = moved && other ? 'anchor:' + other.id + ':' + moved.id : hub?.key;
-          return key ? (
+          const jump = key ? (
             <div className="ow-jump" id={'abschnitt-' + kind} key={kind}>
               {a(key, (moved?.title || hub?.title || other?.name) + ' →')}
             </div>
           ) : null;
+          // Auch ältere Freigaben aus der Wunschverwaltung verweisen auf die Startseite.
+          if (kind === 'wishlist' && other && moved && wishlist?.enabled && !preview) {
+            return [
+              jump,
+              ...wishlist.items.slice(0, moved.limit).map((wish) => (
+                <div className="ow-jump" id={'wunsch-' + wish.id} key={wish.id}>
+                  <a href={pageUrl(other.slug) + '#wunsch-' + wish.id}>{wish.title} →</a>
+                </div>
+              )),
+            ];
+          }
+          return jump;
         })
       : null;
   return (
@@ -199,6 +241,15 @@ export function Blocks({
       {page.blocks
         .filter((b) => b.visible)
         .map((b) => {
+          const books = b.bookId ? football.filter((book) => book.id === b.bookId) : football;
+          const empty =
+            b.kind === 'football' && !books.length
+              ? 'Nur im Editor sichtbar. Sobald dein Heft veröffentlicht ist, ersetzt es das Beispiel.'
+              : b.kind === 'wishlist' &&
+                  !(wishlist?.enabled && (wishlist.items.length || wishlist.suggestions))
+                ? 'Aktiviere die Wunschliste und füge Wünsche hinzu oder erlaube Vorschläge.'
+                : null;
+          if (empty && !edit) return null;
           const hero = b.kind === 'hero';
           const data = b.kind === 'club' ? [] : entriesFor(b, targets);
           const inlineList = b.kind === 'links' || b.kind === 'events' || b.kind === 'faq';
@@ -237,6 +288,13 @@ export function Blocks({
           );
           const vars = {
             '--space': b.pad && b.pad + 'px',
+            ...(b.kind === 'football' &&
+              b.img && {
+                '--book-overlay': (b.overlay ?? 75) + '%',
+                backgroundImage: `linear-gradient(var(--book-tint), var(--book-tint)), url("${mediaPath(b.img)}")`,
+                backgroundSize: 'cover',
+                backgroundPosition: '50% ' + (b.focal ?? 50) + '%',
+              }),
             ...(b.tone === 'custom' && {
               '--paper': b.background,
               '--ink': b.foreground,
@@ -308,6 +366,28 @@ export function Blocks({
                         )}
                         {b.text && <p>{b.text}</p>}
                       </>
+                    )}
+                    {empty && <p>{empty}</p>}
+                    {b.kind === 'football' && (
+                      <FootballBooks
+                        books={books}
+                        home={settings.home}
+                        block={b}
+                        preview={preview}
+                        sampleColor={edit ? settings.site.style.color : undefined}
+                      />
+                    )}
+                    {b.kind === 'wishlist' && !empty && source && wishlist && (
+                      <PublicWishlist
+                        list={wishlist}
+                        creatorId={source.creator.id}
+                        url={pageUrl(page.slug)}
+                        preview={preview}
+                        layout={{ ...b, view: b.view ?? 'grid' }}
+                        limit={b.limit}
+                        label={b.title}
+                        anchorPrefix={firstList === b ? '' : b.id + '-'}
+                      />
                     )}
                     {b.gallery?.length && b.kind === 'series'
                       ? renderCards(

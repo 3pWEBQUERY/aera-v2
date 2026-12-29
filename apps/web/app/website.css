@@ -103,6 +103,7 @@
   }
   .site-block {
     scroll-margin-top: 110px;
+    --book-tint: color-mix(in srgb, var(--paper) var(--book-overlay, 75%), transparent);
   }
   .site-block :is(h1, h2, p) {
     margin: 0;

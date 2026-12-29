@@ -16,9 +16,14 @@ import { applyPreset, fromProfile } from '../components/website/presets';
 import { offerItems } from '../components/website/content';
 import { Blocks, WebsiteFrame } from '../components/website/view';
 import type { AreaData } from './area';
+import type { PublicPage } from './types';
 
 vi.mock('@/lib/images', () => ({ mediaPath: (id: string) => '/v1/images/' + id + '/display' }));
 vi.mock('../components/i18n', () => ({ useMessages: () => ({}) }));
+vi.mock('../components/wishlist/public', () => ({
+  PublicWishlist: ({ url, anchorPrefix }: { url: string; anchorPrefix: string }) =>
+    url + '#' + anchorPrefix + 'wunsch-test',
+}));
 const cover = '20ab9538-240a-43cc-b4cc-bf4d2dbdb59c';
 const data = {
   creator: { name: 'Atelier <Linde>', bio: 'Eigener Text', cover: { media_id: cover } },
@@ -212,6 +217,47 @@ it('rendert FAQ, Termine, Galerie, Stufen und Links mit gemeinsamen Darstellunge
     expect(html).toContain('data-preview-key="' + tier.key + '"');
     expect(html.match(/class="ow-slider[ "]/g)?.length ?? 0).toBe(view === 'slider' ? 5 : 0);
   }
+});
+it('verlinkt Wünsche auf der gewählten Unterseite eindeutig und blendet leere Bereiche aus', () => {
+  const site = fromProfile(data, state);
+  const page = {
+    id: 'fans',
+    slug: 'mein-verein',
+    name: 'Fans',
+    blocks: [
+      ...['eins', 'zwei'].map((id) => ({ kind: 'wishlist' as const, id, title: 'Wünsche', visible: true })),
+      { kind: 'football' as const, id: 'heft', title: 'Vereinsheft', visible: true },
+    ],
+  };
+  site.pages.push(page);
+  const home = 'https://ovateo.com/c/fc';
+  const source = {
+    url: home + '/',
+    creator: { id: 'fc' },
+    wishlist: { enabled: true, items: [{ id: 'test', title: 'Trikot' }] },
+  } as PublicPage;
+  const render = (preview: boolean) =>
+    renderToStaticMarkup(
+      createElement(Blocks, {
+        site,
+        page,
+        source,
+        home,
+        targets: [],
+        edit: preview ? vi.fn() : undefined,
+      }),
+    );
+  const html = render(false);
+  expect(html).toContain(home + '/mein-verein#wunsch-test');
+  expect(html).toContain(home + '/mein-verein#zwei-wunsch-test');
+  expect(html).not.toContain('Vereinsheft');
+  expect(render(true)).toContain('Beispielheft');
+  expect(render(true)).not.toContain('/vereinsheft/');
+  const start = renderToStaticMarkup(
+    createElement(Blocks, { site, page: site.pages[0]!, source, home, targets: [] }),
+  );
+  expect(start).toContain('id="wunsch-test"');
+  expect(start).toContain('href="' + home + '/mein-verein#wunsch-test"');
 });
 it('schützt bestehende Pfade und prüft verwaiste Menüeinträge vor dem Veröffentlichen', () => {
   for (const slug of [

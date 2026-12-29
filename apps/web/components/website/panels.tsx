@@ -372,7 +372,9 @@ export function StructurePanel({
       {page.blocks.map((b, i) => (
         <div className="we-row we-section" key={b.id}>
           <button className="we-fill" onClick={() => edit(b.id)}>
-            <strong>{b.title || kinds[b.kind]}</strong>
+            <strong>
+              {b.kind === 'faq' && b.title === 'Fragen & Antworten' ? kinds.faq : b.title || kinds[b.kind]}
+            </strong>
             <small>
               {kinds[b.kind]}
               {b.level ? ' · Geschützt' : ''}

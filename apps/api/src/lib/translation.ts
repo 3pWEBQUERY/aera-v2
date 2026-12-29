@@ -71,6 +71,7 @@ export async function pageTexts(db: DbLike, creator: creators) {
           b.text ?? null,
           b.alt ?? null,
           b.kicker ?? null,
+          b.bookButton ?? null,
           b.button ?? null,
           b.second ?? null,
         );

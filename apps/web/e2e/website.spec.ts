@@ -1,5 +1,6 @@
 import type { Locator } from '@playwright/test';
-import { expect, expectAccessible, openArea, publishPage, send, test } from './helpers';
+import { season } from '../../../packages/core/test/fm-fixture';
+import { expect, expectAccessible, openArea, PHOTO, publishPage, send, test } from './helpers';
 import { openShop } from './shop';
 
 test('baut eine Website im Studio, veröffentlicht gezielt und stellt das klassische Profil wieder her', async ({
@@ -810,12 +811,16 @@ test('blättert in FAQ, Terminen und Linklisten und öffnet nur bei einem Klick'
   const btn = (name: string) => page.getByRole('button', { name, exact: true });
   const view = page.locator('.we-viewport');
   for (const [name, kind] of [
-    ['Fragen & Antworten', 'faq'],
+    ['Q & A', 'faq'],
     ['Termine', 'events'],
     ['Linkliste', 'links'],
   ] as const) {
     if (await btn('Werkzeuge').isVisible()) await btn('Werkzeuge').click();
     await page.locator('.we-tabs').getByRole('button', { name: 'Aufbau' }).click();
+    if (kind === 'faq')
+      await expect(page.locator('.we-add').getByRole('button', { name: 'Fragen & Antworten' })).toHaveCount(
+        0,
+      );
     await page.locator('.we-add').getByRole('button', { name, exact: true }).click();
     await page.getByRole('combobox', { name: 'Darstellung', exact: true }).selectOption('slider');
     if (kind !== 'links') {
@@ -850,4 +855,148 @@ test('blättert in FAQ, Terminen und Linklisten und öffnet nur bei einem Klick'
     }
   }
   expect(errors).toEqual([]);
+});
+
+test('veröffentlicht die Wunschliste als Slider und ein individuell gestaltetes Vereinsheft genau einmal', async ({
+  page,
+  browser,
+  isMobile,
+}) => {
+  test.setTimeout(100_000);
+  page.setDefaultTimeout(10000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  await send(page, 'PUT', '/wishlist/settings', {
+    enabled: true,
+    suggestions: false,
+    stream: false,
+    thanks: '',
+    birthday: null,
+  });
+  const product = 'https://example.org/mikrofon';
+  for (const title of ['Stativ', 'Kopfhörer', 'Mikrofon']) {
+    await send(page, 'POST', '/wishlist/items', {
+      title,
+      description: '',
+      url: title === 'Mikrofon' ? product : null,
+      media_id: null,
+      target_minor: 5000,
+      collective: true,
+      birthday: false,
+    });
+  }
+  const edit = (body: object) => send(page, 'POST', '/fm/studio', body);
+  await edit({ op: 'enable', enabled: true });
+  const { id: book } = await edit({ op: 'book', input: { title: 'Unser FC', slug: 'unser-fc' } });
+  const { id: stand } = await edit({ op: 'import', book, episode: 8, packet: season(), confirm: true });
+  await edit({ op: 'edit', book, stand, episode: 8, input: { headline: 'Auftakt der Saison' } });
+  await edit({ op: 'release', book, stand });
+
+  await page.goto('/studio/website');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const add = async (name: string) => {
+    if (await button('Werkzeuge').isVisible()) await button('Werkzeuge').click();
+    await page.locator('.we-tabs').getByRole('button', { name: 'Aufbau' }).click();
+    await page.locator('.we-add').getByRole('button', { name, exact: true }).click();
+  };
+  await add('Wunschliste');
+  await page.getByRole('combobox', { name: 'Darstellung', exact: true }).selectOption('slider');
+  const visible = page.getByRole('slider', { name: /Gleichzeitig sichtbar/ });
+  await visible.press('Home');
+  await visible.press('ArrowRight');
+  await expect(visible).toHaveValue('2');
+  await page.getByLabel('Position der Slider-Navigation').selectOption('title');
+  await page.getByLabel('Automatisch abspielen').check();
+  await page.getByRole('slider', { name: /Wechselintervall/ }).press('Home');
+  await expect(page.getByRole('slider', { name: /Wechselintervall/ })).toHaveValue('2');
+
+  const wishlist = '.site-block:has(.feature.wishlist)';
+  const football = '.site-block:has(.feature.football)';
+  const preview = page.locator('.we-viewport');
+  const bookCard = preview.locator(football).locator('article');
+  await add('Vereinsheft');
+  await page.getByLabel('Heft auswählen').selectOption(book);
+  const panel = page.locator('.we-group').filter({ hasText: 'Vereinsheft gestalten' });
+  const style = panel.getByLabel('Kartenstil');
+  if (!(await style.isVisible())) await panel.locator('summary').click();
+  await style.selectOption('cover');
+  await expect(bookCard).toHaveAttribute('data-book-style', 'cover');
+  await style.selectOption('compact');
+  await panel.getByLabel('Text auf der Karte').fill('Neues vom Spielfeld');
+  await panel.getByRole('button', { name: 'Hintergrundbild' }).click();
+  await page.getByLabel('Neues öffentliches Bild hochladen').setInputFiles(PHOTO);
+  await panel.getByRole('slider', { name: /Bildausschnitt/ }).press('End');
+  await panel.getByRole('slider', { name: /Farbüberlagerung/ }).press('ArrowLeft');
+  await page
+    .locator('.we-group summary')
+    .filter({ hasText: /^Gestaltung$/ })
+    .click();
+  await page.getByRole('combobox', { name: 'Fläche', exact: true }).selectOption('custom');
+  await page.getByLabel('Hintergrund', { exact: true }).fill('#123456');
+  await page.getByLabel('Schrift', { exact: true }).fill('#fff4d0');
+  if (await button('Zur Seite').isVisible()) await button('Zur Seite').click();
+  await expect(preview.locator(wishlist).locator('.ow-slider article')).toHaveCount(3);
+  await expect(bookCard).toHaveAttribute('data-book-style', 'compact');
+  await expect(bookCard.getByRole('link', { name: /Neues vom Spielfeld/ })).toHaveAttribute(
+    'href',
+    /\/vereinsheft\/unser-fc\?preview=guest$/,
+  );
+  await button('Veröffentlichen').click();
+  await button('Jetzt veröffentlichen').click();
+  await expect(page.locator('.we-status')).toHaveText('Veröffentlicht');
+
+  const reader = await browser.newContext({
+    locale: 'de-CH',
+    viewport: page.viewportSize(),
+    reducedMotion: 'reduce',
+  });
+  const fan = await reader.newPage();
+  await fan.goto('http://' + handle + '.localhost:3100');
+  const wishes = fan.locator(wishlist);
+  fan.setDefaultTimeout(10000);
+  const track = wishes.locator('.ow-slider .ow-grid.slider');
+  await expect(fan.locator('article[id^="wunsch-"]')).toHaveCount(3);
+  await expect(track.locator('article')).toHaveCount(3);
+  await expect(track.getByRole('link')).toHaveAttribute('href', product);
+  await expectNavigationAtTitle(wishes, isMobile);
+  await expectAccessible(fan);
+  await expect.poll(() => visibleCards(track)).toEqual(isMobile ? [1] : [1, 2]);
+  const controls = wishes.locator('.ow-slider-controls');
+  await controls.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(track).toBeInViewport();
+  await controls.getByRole('button', { name: 'Abspielen' }).click();
+  await expect.poll(() => visibleCards(track), { timeout: 4500 }).toEqual(isMobile ? [2] : [2, 3]);
+  await controls.getByRole('button', { name: 'Pause' }).click();
+  await controls.getByRole('button', { name: 'Zurück' }).click();
+  await expect.poll(() => visibleCards(track)).toEqual(isMobile ? [1] : [1, 2]);
+
+  const section = fan.locator(football);
+  await expect(section).toHaveCSS('background-image', /linear-gradient.*url\(.*display/);
+  await expect(section).toHaveCSS('background-position', '50% 100%');
+  await expect(section).toHaveCSS('--book-overlay', '74%');
+  await expect(section).toHaveCSS('background-color', 'rgb(18, 52, 86)');
+  await expect(section).toHaveCSS('color', 'rgb(255, 244, 208)');
+  await expect(section.locator('article')).toHaveAttribute('data-book-style', 'compact');
+  await expect(section).toContainText('Neues vom Spielfeld');
+  const link = 'a[href$="/vereinsheft/unser-fc"]';
+  await expect(fan.locator(link)).toHaveCount(1);
+  await section.locator(link).click();
+  await expect(fan.getByRole('heading', { name: 'Auftakt der Saison' })).toBeVisible();
+
+  // Die bisherigen automatischen Bereiche dürfen beim Ausblenden und Löschen nicht zurückkehren.
+  await page.reload();
+  if (await button('Werkzeuge').isVisible()) await button('Werkzeuge').click();
+  await page.locator('.we-tabs').getByRole('button', { name: 'Aufbau' }).click();
+  const sections = page.locator('.we-section');
+  await sections.filter({ hasText: 'Wunschliste' }).getByRole('button', { name: 'Ausblenden' }).click();
+  await sections.filter({ hasText: 'Vereinsheft' }).getByRole('button', { name: 'Entfernen' }).click();
+  if (await button('Zur Seite').isVisible()) await button('Zur Seite').click();
+  await button('Veröffentlichen').click();
+  await button('Jetzt veröffentlichen').click();
+  await expect(page.locator('.we-status')).toHaveText('Veröffentlicht');
+  await fan.goto('http://' + handle + '.localhost:3100');
+  await expect(fan.locator('.site-block').first()).toBeVisible();
+  await expect(fan.locator('article[id^="wunsch-"]')).toHaveCount(0);
+  await expect(fan.locator(link)).toHaveCount(0);
+  await reader.close();
 });

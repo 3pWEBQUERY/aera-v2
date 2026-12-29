@@ -141,6 +141,8 @@ export const kinds: Record<Kind, string> = {
   courses: 'Kurse',
   shop: 'Shop',
   club: 'Mitgliedschaft',
+  wishlist: 'Wunschliste',
+  football: 'Vereinsheft',
   links: 'Linkliste',
   button: 'Button',
   quote: 'Zitat',
@@ -150,7 +152,7 @@ export const kinds: Record<Kind, string> = {
   contact: 'Kontakt',
   text: 'Text',
   events: 'Termine',
-  faq: 'Fragen & Antworten',
+  faq: 'Q & A',
 };
 export const uid = () => crypto.randomUUID();
 export const link = (label: string, target: string): SiteLink => ({ id: uid(), label, target });

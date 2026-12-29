@@ -22,7 +22,7 @@ Bei gleichzeitiger Bearbeitung schützt eine Revisionsnummer vor Überschreiben.
 ## Gestaltung
 
 - **Vorlagen** bietet 16 Designs, eine leere Startseite und eigene Vorlagen. Ein Vorlagenwechsel ordnet die Startseite neu und behält eigene Texte, Links und Unterseiten.
-- **Aufbau** bietet 16 Abschnittstypen. Ein Abschnitt kann mehrfach vorkommen, verschoben, kopiert, ausgeblendet oder auf eine andere Seite gesetzt werden. Menülinks und Buttons folgen einem verschobenen Abschnitt.
+- **Aufbau** bietet 18 Abschnittstypen, darunter **Q & A**, **Wunschliste** und **Vereinsheft**. Ein Abschnitt kann mehrfach vorkommen, verschoben, kopiert, ausgeblendet oder auf eine andere Seite gesetzt werden. Menülinks und Buttons folgen einem verschobenen Abschnitt.
 - **Stil** enthält zwölf Farbstile, eigene Farben, Schriften, Abstände, Buttons, Menü, Logo, Fusszeile und Einstellungen für die Beitragsansicht.
 - **Seiten** verwaltet die Startseite und bis zu 31 Unterseiten. Beim Ändern einer Adresse speichert Ovateo die bisherige Adresse als Weiterleitung.
 - **Links** verbindet die Website mit Ovateo und externen Zielen. Beim Auge öffnet sich die Ansicht. Das Plus fügt den Bereich an der ausgewählten Stelle ein.
@@ -35,7 +35,7 @@ Unter **Stil → Logo** lässt sich eine SVG-, PNG-, JPG- oder WebP-Datei auswä
 
 ### Raster, Liste und Slider
 
-Unter **Aufbau** einen Abschnitt öffnen oder in der Vorschau auf „Bearbeiten“ klicken. Bei Beiträgen, Mitgliedschaften, Shop, Kursen, Diskussionen, Chat-Räumen, Galerien, Linklisten, Terminen und FAQ lässt sich die **Darstellung** für jeden Abschnitt getrennt wählen. Ein Creator kann zum Beispiel die drei neuesten Beiträge als Slider zeigen und darunter einen zweiten Abschnitt mit ausgewählten Beiträgen als Raster anlegen.
+Unter **Aufbau** einen Abschnitt öffnen oder in der Vorschau auf „Bearbeiten“ klicken. Bei Beiträgen, Mitgliedschaften, Shop, Kursen, Diskussionen, Chat-Räumen, Galerien, Linklisten, Terminen, Q & A, Wunschlisten und Vereinsheften lässt sich die **Darstellung** für jeden Abschnitt getrennt wählen. Ein Creator kann zum Beispiel die drei neuesten Beiträge als Slider zeigen und darunter einen zweiten Abschnitt mit ausgewählten Beiträgen als Raster anlegen.
 
 | Darstellung | Einstellung |
 | --- | --- |
@@ -48,7 +48,12 @@ Unter **Mitgliedschaft → Angebote anzeigen** lassen sich alle Angebote, nur Mi
 
 Unter **Stil → Beitragsseiten → Übersicht** lässt sich die separate Beitragsübersicht gestalten. „Wie im Studio“ übernimmt die bisherige Ansicht. Im Slider erscheinen die Pfeile nur, wenn weitere Karten ausserhalb des sichtbaren Bereichs liegen.
 
-Unter **Stil → Bereichsseiten** stellst du die Übersichten für Mitgliedschaft, Shop, Kurse, Forum und Chat ein. Die Einstellung fürs Forum gilt auch für Themenlisten. Chatnachrichten und Kommentarverläufe behalten ihre Reihenfolge. Für Empfehlungen, Wunschliste, Serien, Live-Kanäle und Vereinshefte gelten die Layouts direkt auf der Startseite, sobald die entsprechenden Inhalte vorhanden sind.
+Unter **Stil → Bereichsseiten** stellst du die Übersichten für Mitgliedschaft, Shop, Kurse, Forum und Chat ein. Die Einstellung fürs Forum gilt auch für Themenlisten. Chatnachrichten und Kommentarverläufe behalten ihre Reihenfolge. Für Empfehlungen, Serien und Live-Kanäle gelten die Layouts direkt auf der Startseite.
+
+Wunschliste und Vereinshefte erscheinen wie bisher automatisch auf der Startseite, bis du den jeweiligen Abschnitt unter **Aufbau** einfügst. Dabei übernimmt der Abschnitt das bisherige Layout. Ab dann bestimmst du dort die Position und Sichtbarkeit. Wenn du den Abschnitt löschst, bleiben deine Inhalte im Studio erhalten. Du kannst den Abschnitt jederzeit wieder hinzufügen.
+
+- **Wunschliste** zeigt deine öffentlichen Wünsche. Wähle unter **Darstellung** den Slider, lege die Anzahl der Einträge und der gleichzeitig sichtbaren Karten fest und stelle bei Bedarf Navigation und automatischen Wechsel ein.
+- **Vereinsheft** zeigt alle veröffentlichten Hefte oder ein einzelnes Heft. Solange kein Heft verfügbar ist, siehst du beim Bearbeiten eine Beispielkarte. Unter **Vereinsheft gestalten** wählst du Kartenstil, Bildformat, Buttontext und ein Hintergrundbild mit Bildausschnitt und Farbüberlagerung. Du kannst die Beschreibung ein- und ausblenden. Unter **Gestaltung → Fläche → Eigene Farben** legst du Hintergrund und Schriftfarbe fest.
 
 Für einen Test mit vier Beiträgen **Einträge insgesamt** auf **4** und **Gleichzeitig sichtbar** auf **2** setzen. Bei voller Breite zeigt der Slider zunächst die Beiträge 1 und 2. Mit **Weiter** erscheinen 2 und 3, danach 3 und 4. Auf schmalen Bildschirmen sinkt die Zahl der gleichzeitig sichtbaren Karten automatisch.
 

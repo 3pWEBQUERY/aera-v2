@@ -23,6 +23,71 @@
 .public {
   gap: 18px;
 }
+/* Im Website-Block kommen Farben und Rundungen aus dem jeweiligen Abschnitt. */
+:global(.site-block) .public {
+  --brand: var(--cta);
+  --on-brand: var(--on);
+  --line: var(--hair);
+  --surface: color-mix(in srgb, var(--ink) 4%, var(--paper));
+  --canvas: var(--paper);
+  --secondary: var(--low);
+  --up: var(--ink);
+  --r: var(--round);
+  --r-l: var(--round);
+  margin-top: 20px;
+}
+:global(.site-block) .public p {
+  margin-block: 0;
+  max-width: none;
+  font-size: 14px;
+}
+:global(.site-block) .public .cards {
+  margin-top: 0;
+  text-align: start;
+}
+:global(.site-block) .external {
+  text-decoration: underline;
+}
+:global(.site-block) .public :global(.bbtn),
+:global(.site-block) .filters button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: normal;
+  max-width: 100%;
+  min-height: 44px;
+}
+:global(.site-block) .public :global(.bbtn.line),
+:global(.site-block) .filters button {
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+:global(.site-block) .filters button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+:global(.site-block) .body .heading:has(input) {
+  flex-wrap: wrap;
+}
+:global(.site-block) .body .heading input {
+  width: 100%;
+  min-width: 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+:global(.site-block) .cards:global(.slider) .card:target {
+  outline-offset: -3px;
+}
+@container (max-width: 440px) {
+  :global(.site-block) .cards:global(.ow-grid.grid) {
+    grid-template-columns: 1fr;
+  }
+}
 .manager small,
 .public small,
 .public p,
@@ -159,6 +224,8 @@
 }
 .tools button,
 .share {
+  /* Der absolute Status für Screenreader bleibt in der jeweiligen Sliderkarte. */
+  position: relative;
   background: none;
   color: var(--secondary);
   cursor: pointer;

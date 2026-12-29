@@ -45,6 +45,8 @@ export const blockKinds = [
   'posts',
   'club',
   'shop',
+  'wishlist',
+  'football',
   'contact',
   'text',
   'events',
@@ -98,6 +100,7 @@ export const layoutSections = [
   'football',
 ] as const;
 export type LayoutSection = (typeof layoutSections)[number];
+const optionalAreas = ['wishlist', 'football'] as const;
 const short = z.string().max(160);
 const target = z
   .string()
@@ -135,6 +138,10 @@ const block = z.strictObject({
   avatar: z.uuid().optional(),
   alt: z.string().max(300).optional(),
   focal: size(0, 100).optional(),
+  overlay: size(0, 100).optional(),
+  bookId: z.uuid().optional(),
+  bookStyle: z.enum(['cover', 'compact']).optional(),
+  bookButton: short.optional(),
   arrange: z.enum(layouts).optional(),
   button: short.optional(),
   target: target.optional(),
@@ -181,6 +188,7 @@ export const website = z
     menuStyle: z.enum(['normal', 'compact', 'center']).optional(),
     footerText: short.optional(),
     hubs: z.partialRecord(z.enum(layoutSections), contentLayout).optional(),
+    managedAreas: z.array(z.enum(optionalAreas)).max(optionalAreas.length).optional(),
     article: z
       .strictObject({
         list: contentView.optional(),
@@ -207,6 +215,13 @@ export type Block = z.infer<typeof block>;
 export type Kind = Block['kind'];
 export type SiteLink = z.infer<typeof link>;
 export type WebPage = Website['pages'][number];
+// Einmal platzierte Bereiche dürfen nach Löschen oder Ausblenden nicht automatisch wiederkehren.
+export function managedAreas(site: Website) {
+  return optionalAreas.filter(
+    (kind) =>
+      site.managedAreas?.includes(kind) || site.pages.some((p) => p.blocks.some((b) => b.kind === kind)),
+  );
+}
 export type Destination = {
   key: string;
   title: string;

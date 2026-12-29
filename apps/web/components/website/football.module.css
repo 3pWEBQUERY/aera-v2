@@ -1,0 +1,110 @@
+.books {
+  width: 100%;
+  min-width: 0;
+}
+@container (max-width: 440px) {
+  .books:global(.ow-grid.grid) {
+    grid-template-columns: 1fr;
+  }
+}
+.book {
+  position: relative;
+  container: book / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--hair);
+  border-radius: var(--round);
+  background: var(--paper);
+  color: var(--ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.cover {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: 24rem;
+  background-image: repeating-linear-gradient(90deg, transparent 0 10%, rgb(255 255 255 / 5%) 10% 20%);
+}
+:global(.square) > .book .cover {
+  aspect-ratio: 1;
+}
+:global(.portrait) > .book .cover {
+  aspect-ratio: 4 / 5;
+}
+.cover > :is(img, svg) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cover > svg {
+  opacity: 0.55;
+}
+.copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1;
+  min-width: 0;
+  gap: 0.65em;
+  padding: clamp(12px, 5cqi, 28px);
+}
+.badge {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-weight: 600;
+}
+.title {
+  font: var(--weight) clamp(1.1em, 6cqi, 1.7em) / 1.15 var(--display);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.description {
+  white-space: pre-line;
+  line-height: 1.5;
+}
+.book .copy .link:global(.action) {
+  min-height: 44px;
+  margin-top: auto;
+  text-align: center;
+}
+/* Im Editor öffnet nur der Lesebutton die Vorschau, die Karte bleibt auswählbar. */
+a.link:not([target])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.book[data-book-style='compact'] {
+  flex-direction: row;
+}
+.book[data-book-style='compact'] .cover {
+  flex: 0 0 min(28%, 11rem);
+  max-height: none;
+  aspect-ratio: auto;
+}
+.book[data-book-style='compact'] .copy {
+  padding: clamp(12px, 4cqi, 20px);
+}
+@container book (max-width: 270px) {
+  .book[data-book-style='compact'] .cover {
+    flex-basis: 6px;
+  }
+  .book[data-book-style='compact'] .cover > * {
+    display: none;
+  }
+  .link {
+    width: 100%;
+  }
+}

@@ -55,8 +55,9 @@ export function ShareWish({ url, title }: { url: string; title: string }) {
     </>
   );
 }
-export const linkToWish = (url: string, id?: string) =>
-  url.split('#')[0] + (id ? '#wunsch-' + id : '#abschnitt-wishlist');
+const wishAnchor = (id: string, prefix: string) => prefix + 'wunsch-' + id;
+export const linkToWish = (url: string, id?: string, anchorPrefix = '') =>
+  url.split('#')[0] + '#' + (id ? wishAnchor(id, anchorPrefix) : 'abschnitt-wishlist');
 export const birthdayLabel = (day: string | null) => (day ? day.split('-').reverse().join('.') + '.' : '');
 
 function Suggest({ creatorId, close }: { creatorId: string; close: () => void }) {
@@ -186,30 +187,50 @@ export function PublicWishlist({
   url,
   preview,
   layout,
+  limit,
+  anchorPrefix = '',
+  label,
 }: {
   list: Wishlist;
   creatorId: string;
   url: string;
   preview?: boolean;
   layout?: ContentLayout;
+  limit?: number;
+  anchorPrefix?: string;
+  label?: string;
 }) {
   const { wishes: t, goals } = useMessages();
   const [birthday, setBirthday] = useState(false);
   const [active, setActive] = useState<Wish | 'suggest' | null>(null);
   const buy = useCheckout();
+  if (!list.enabled) return null;
+  // Der Filter arbeitet innerhalb der Auswahl, damit alle geteilten Wünsche direkt erreichbar bleiben.
+  const items = list.items.slice(0, limit);
+  const hasBirthday = items.some((w) => w.birthday);
+  const onlyBirthdays = hasBirthday && birthday;
+  const canFund = buy && !preview && list.mode === 'test';
+  const suggest = list.suggestions && !preview && (
+    <>
+      <button type="button" className="bbtn line" onClick={() => setActive('suggest')}>
+        <Icon name="plus" size={16} />
+        {t.suggest}
+      </button>
+      {active === 'suggest' && <Suggest creatorId={creatorId} close={() => setActive(null)} />}
+    </>
+  );
+  if (!items.length) {
+    if (preview) return <p className={s.empty}>{t.empty}</p>;
+    return suggest ? <div className={s.public}>{suggest}</div> : null;
+  }
   return (
     <div className={s.public}>
       <div className={s.heading}>
         <p>{t.info}</p>
-        {list.suggestions && !preview && (
-          <button type="button" className="bbtn line" onClick={() => setActive('suggest')}>
-            <Icon name="plus" size={16} />
-            {t.suggest}
-          </button>
-        )}
+        {suggest}
       </div>
       <div className={s.heading}>
-        {list.items.some((w) => w.birthday) && (
+        {hasBirthday && (
           <div className={s.filters}>
             <button type="button" aria-pressed={!birthday} onClick={() => setBirthday(false)}>
               {t.all}
@@ -223,23 +244,23 @@ export function PublicWishlist({
       </div>
       <ContentList
         className={s.cards}
-        label={t.title}
+        label={label || t.title}
         layout={layout}
-        key={layout?.view === 'slider' && birthday ? 'birthday' : 'all'}
+        key={layout?.view === 'slider' && onlyBirthdays ? 'birthday' : 'all'}
       >
-        {list.items
-          .filter((w) => !birthday || w.birthday)
+        {items
+          .filter((w) => !onlyBirthdays || w.birthday)
           .map((w) => {
             const rest = w.target_minor - w.raised_minor - w.reserved_minor;
             const price = (n: number) => formatPrice(n, w.currency);
             const done = w.raised_minor >= w.target_minor;
             return (
-              <article key={w.id} id={'wunsch-' + w.id} className={s.card}>
+              <article key={w.id} id={wishAnchor(w.id, anchorPrefix)} className={s.card}>
                 <WishImage wish={w} />
                 <div className={s.body}>
                   <div className={s.heading}>
                     <h3>{w.title}</h3>
-                    <ShareWish url={linkToWish(url, w.id)} title={w.title} />
+                    <ShareWish url={linkToWish(url, w.id, anchorPrefix)} title={w.title} />
                   </div>
                   {w.description && <p>{w.description}</p>}
                   {w.url && (
@@ -284,9 +305,7 @@ export function PublicWishlist({
                     </strong>
                   ) : (
                     rest >= WISH_MIN &&
-                    buy &&
-                    !preview &&
-                    list.mode === 'test' && (
+                    canFund && (
                       <button type="button" className="bbtn" onClick={() => setActive(w)}>
                         {w.collective ? t.part : t.fund}
                       </button>
@@ -297,11 +316,7 @@ export function PublicWishlist({
             );
           })}
       </ContentList>
-      {active === 'suggest' ? (
-        <Suggest creatorId={creatorId} close={() => setActive(null)} />
-      ) : (
-        active && <Fund wish={active} close={() => setActive(null)} />
-      )}
+      {active && active !== 'suggest' && canFund && <Fund wish={active} close={() => setActive(null)} />}
     </div>
   );
 }

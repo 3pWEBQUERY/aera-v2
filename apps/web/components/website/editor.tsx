@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from 'react';
 import {
   layoutSections,
+  managedAreas,
   moveBlock,
   localTargets,
   publicationIssue,
@@ -117,13 +118,14 @@ export function WebsiteEditor({
     live: original.live.length,
     recommendations: original.recommendations.length,
   };
+  const managed = managedAreas(display.site);
   const hasExtras = Boolean(
-    original.wishlist ||
+    (original.wishlist && !managed.includes('wishlist')) ||
     original.recommendations.length ||
     original.funding_goal ||
     original.live.length ||
     episodes?.length ||
-    football?.length ||
+    (football?.length && !managed.includes('football')) ||
     original.sponsoring,
   );
   const issue = modal?.kind === 'publish' ? publicationIssue(site, state.targets) : null;
@@ -167,7 +169,9 @@ export function WebsiteEditor({
     setTrail([]);
   }
   const update = (v: Partial<Website>) => {
-    edit({ ...site, ...v });
+    const next = { ...site, ...v };
+    if (v.pages && managed.length) next.managedAreas = managed;
+    edit(next);
     const changed = v.hubs && layoutSections.find((key) => v.hubs?.[key] !== site.hubs?.[key]);
     if (changed) {
       if (state.targets.some((d) => d.key === 'hub:' + changed)) {
@@ -554,6 +558,8 @@ export function WebsiteEditor({
                         key={block.id}
                         b={block}
                         offers={offers}
+                        football={football}
+                        wishCount={counts.wishlist}
                         update={(diff) =>
                           blocks(page.blocks.map((b) => (b === block ? { ...b, ...diff } : b)))
                         }
@@ -587,7 +593,12 @@ export function WebsiteEditor({
                     <StructurePanel
                       {...structure}
                       edit={inspect}
-                      add={(k) => add(newBlock(k, data, state.targets))}
+                      add={(k) =>
+                        add({
+                          ...newBlock(k, data, state.targets),
+                          ...((k === 'wishlist' || k === 'football') && site.hubs?.[k]),
+                        })
+                      }
                     />
                   ))}
                 {tab === 'Stil' && (
@@ -723,6 +734,9 @@ export function WebsiteEditor({
                         edit={preview ? undefined : inspect}
                         selected={preview ? undefined : focus}
                         offers={offers}
+                        source={original}
+                        football={football}
+                        preview
                       />
                       {visible.id === 'home' && hasExtras && (
                         <div

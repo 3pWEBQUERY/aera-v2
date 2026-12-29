@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, it, expect } from 'vitest';
 import { createHarness, type Harness } from './harness';
+import { project } from '../src/lib/website';
 import type { Website, EditorState } from '@aera/core/website';
 let h: Harness;
 beforeAll(async () => {
@@ -28,6 +29,38 @@ const doc: Website = {
     },
   ],
 };
+it('ersetzt ausgeblendete oder geschützte Bereiche nicht durch automatische Listen', () => {
+  const custom: Website = {
+    ...doc,
+    pages: [
+      ...doc.pages,
+      {
+        id: 'fans',
+        name: 'Fans',
+        slug: 'fans',
+        blocks: [
+          { id: 'wish', kind: 'wishlist', title: 'Wünsche', visible: false },
+          {
+            id: 'book',
+            kind: 'football',
+            title: 'Vereinsheft',
+            bookButton: 'Lesen',
+            visible: true,
+            level: 2,
+          },
+        ],
+      },
+    ],
+  };
+  const translate = (s: string) => (s === 'Lesen' ? 'Read' : s);
+  expect(project(doc, [], 0, translate).managedAreas).toBeUndefined();
+  const guest = project(custom, [], 0, translate);
+  expect(guest.pages).toHaveLength(1);
+  expect(guest.managedAreas).toEqual(['wishlist', 'football']);
+  const member = project(custom, [], 2, translate);
+  expect(member.pages[1]?.blocks).toMatchObject([{ kind: 'football', bookButton: 'Read' }]);
+});
+
 async function setup(handle: string) {
   const client = await h.signIn(handle + '@example.test');
   const { request } = client;

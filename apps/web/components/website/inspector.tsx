@@ -1,4 +1,10 @@
-import { layoutSections, type LayoutSection, type Block, type Website } from '@aera/core/website';
+import {
+  layoutSections,
+  managedAreas,
+  type LayoutSection,
+  type Block,
+  type Website,
+} from '@aera/core/website';
 import { offerItems, type WebsiteOffers } from './content';
 import { contrast } from '@aera/core/theme';
 import { mediaPath } from '@/lib/images';
@@ -127,6 +133,8 @@ function Columns({
 export function BlockInspector({
   b,
   offers,
+  football = [],
+  wishCount,
   update,
   picker,
   images,
@@ -136,6 +144,8 @@ export function BlockInspector({
 }: {
   b: Block;
   offers: WebsiteOffers;
+  football?: import('@aera/core/fm').Book[];
+  wishCount: number;
   update: (diff: Partial<Block>) => void;
   back: () => void;
   duplicate: () => void;
@@ -146,17 +156,24 @@ export function BlockInspector({
   const gallery = b.gallery ?? [];
   const prefix = feeds[b.kind];
   const plans = b.kind === 'club';
-  const availableOffers = plans ? offerItems(offers, { ...b, limit: undefined }).length : 0;
+  const extra = b.kind === 'football' || b.kind === 'wishlist';
+  const availableCount =
+    b.kind === 'wishlist'
+      ? wishCount
+      : b.kind === 'football'
+        ? football.filter((book) => !b.bookId || book.id === b.bookId).length
+        : plans
+          ? offerItems(offers, { ...b, limit: undefined }).length
+          : 0;
   const staticList = ['events', 'faq', 'links'].includes(b.kind);
-  const total = plans
-    ? offerItems(offers, b).length
-    : b.kind === 'series'
-      ? gallery.length
-      : b.kind === 'links'
-        ? (b.items?.filter((l) => !l.hidden).length ?? 0)
-        : staticList
-          ? items.length
-          : entriesFor(b, picker.targets).length;
+  function countEntries() {
+    if (extra) return Math.min(availableCount, b.limit ?? availableCount);
+    if (plans) return offerItems(offers, b).length;
+    if (b.kind === 'series') return gallery.length;
+    if (b.kind === 'links') return b.items?.filter((l) => !l.hidden).length ?? 0;
+    if (staticList) return items.length;
+    return entriesFor(b, picker.targets).length;
+  }
   const source = b.kind === 'posts' ? 'collection:' : b.kind === 'forum' ? 'board:' : undefined;
   const rows = prefix
     ? picker.targets.filter((d) => d.key.startsWith(prefix) && (!b.filter || d.parents?.includes(b.filter)))
@@ -206,7 +223,33 @@ export function BlockInspector({
           gehören in einen Beitrag.
         </small>
       ) : null}
-      {(b.kind === 'series' || prefix || staticList) && (
+      {extra && (
+        <small>
+          {b.kind === 'football'
+            ? 'Die Hefte kommen aus dem Studio. Hier gestaltest du ihre Darstellung auf der Website.'
+            : 'Hier erscheinen die öffentlichen Wünsche aus deiner Wunschliste.'}{' '}
+          <a
+            href={b.kind === 'football' ? '/studio/vereinsheft' : '/studio/wunschliste'}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {b.kind === 'football' ? 'Hefte verwalten' : 'Wünsche verwalten'} ↗
+          </a>
+        </small>
+      )}
+      {b.kind === 'football' && (football.length > 0 || b.bookId) && (
+        <Choice
+          label="Heft auswählen"
+          value={b.bookId ?? ''}
+          options={{
+            '': 'Alle veröffentlichten Hefte',
+            ...(b.bookId && !availableCount && { [b.bookId]: 'Nicht verfügbar' }),
+            ...Object.fromEntries(football.map((book) => [book.id, book.title])),
+          }}
+          on={(id) => update({ bookId: id || undefined })}
+        />
+      )}
+      {(b.kind === 'series' || prefix || staticList || extra) && (
         <>
           {plans ? (
             <Choice
@@ -242,14 +285,14 @@ export function BlockInspector({
               }
             />
           )}
-          {b.view === 'slider' && plans && !manual && (
+          {((b.view === 'slider' && plans && !manual) || (extra && !b.bookId)) && (
             <Choice
               label="Einträge insgesamt"
               value={String(b.limit ?? '')}
               options={{
-                '': `Alle (${availableOffers})`,
+                '': `Alle (${availableCount})`,
                 ...Object.fromEntries(
-                  Array.from({ length: Math.min(24, Math.max(availableOffers, b.limit ?? 0)) }, (_, i) => [
+                  Array.from({ length: Math.min(24, Math.max(availableCount, b.limit ?? 0)) }, (_, i) => [
                     i + 1,
                     String(i + 1),
                   ]),
@@ -272,7 +315,7 @@ export function BlockInspector({
             cols={b.cols}
             autoplaySeconds={b.autoplaySeconds}
             sliderNav={b.sliderNav}
-            total={total}
+            total={countEntries()}
             on={update}
           />
           {['series', 'posts', 'shop', 'courses'].includes(b.kind) && (
@@ -308,6 +351,55 @@ export function BlockInspector({
         max={16000}
         on={(text) => update({ text })}
       />
+      {b.kind === 'football' && (
+        <Panel title="Vereinsheft gestalten" open>
+          <Choice
+            label="Kartenstil"
+            value={b.bookStyle ?? 'cover'}
+            options={{ cover: 'Grosses Titelbild', compact: 'Kompakt' }}
+            on={(bookStyle) => update({ bookStyle })}
+          />
+          {b.bookStyle !== 'compact' && (
+            <Choice
+              label="Bildformat"
+              value={b.ratio ?? 'wideimg'}
+              options={{ wideimg: 'Querformat', portrait: 'Hochformat', square: 'Quadratisch' }}
+              on={(ratio) => update({ ratio })}
+            />
+          )}
+          <Field
+            label="Text auf der Karte"
+            placeholder="Heft lesen"
+            value={b.bookButton}
+            on={(bookButton) => update({ bookButton })}
+          />
+          <Toggle
+            label="Beschreibung und Hinweise anzeigen"
+            value={b.meta !== false}
+            on={(meta) => update({ meta })}
+          />
+          <Media label="Hintergrundbild" images={images} id={b.img} on={(img) => update({ img })} />
+          {b.img && (
+            <>
+              <Range
+                label="Bildausschnitt"
+                n={b.focal ?? 50}
+                min={0}
+                max={100}
+                on={(focal) => update({ focal })}
+              />
+              <Range
+                label="Farbüberlagerung in %"
+                n={b.overlay ?? 75}
+                min={0}
+                max={100}
+                on={(overlay) => update({ overlay })}
+              />
+            </>
+          )}
+          <small>Hintergrund- und Schriftfarbe wählst du unter „Gestaltung“.</small>
+        </Panel>
+      )}
       {(hero || b.kind === 'bio') && (
         <>
           {hero && (
@@ -515,6 +607,7 @@ export function StyleInspector({
   update: (v: Partial<Website>) => void;
 }) {
   const s = site.style;
+  const managed = managedAreas(site);
   const style = (v: Partial<typeof s>) => update({ style: { ...s, ...v } });
   const article = (v: Website['article']) => update({ article: { ...site.article, ...v } });
   return (
@@ -612,6 +705,7 @@ export function StyleInspector({
       <Panel title="Bereichsseiten">
         <small>Die Übersichtsseiten lassen sich unabhängig von den einzelnen Abschnitten gestalten.</small>
         {layoutSections.map((key) => {
+          if ((key === 'football' || key === 'wishlist') && managed.includes(key)) return null;
           const layout = site.hubs?.[key];
           const set = (next: typeof layout) => {
             const hubs = { ...site.hubs };

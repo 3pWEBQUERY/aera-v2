@@ -4,6 +4,7 @@ import {
   available,
   hubPaths,
   localTargets,
+  managedAreas,
   website,
   type Destination,
   type PublishedWebsite,
@@ -273,6 +274,7 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
 }
 
 export function project(site: Website, targets: Destination[], level: number, t: (v: string) => string) {
+  const managed = managedAreas(site);
   const pages = site.pages
     .map((p) => ({
       ...p,
@@ -286,6 +288,7 @@ export function project(site: Website, targets: Destination[], level: number, t:
     list.filter((l) => !l.hidden && keep(l.target)).map((l) => ({ ...l, label: t(l.label) }));
   return {
     ...site,
+    ...(managed.length && { managedAreas: managed }),
     footerText: site.footerText ? t(site.footerText) : undefined,
     nav: links(site.nav),
     foot: links(site.foot),
@@ -297,6 +300,7 @@ export function project(site: Website, targets: Destination[], level: number, t:
         title: t(b.title),
         text: b.text ? t(b.text) : undefined,
         kicker: b.kicker ? t(b.kicker) : undefined,
+        bookButton: b.bookButton ? t(b.bookButton) : undefined,
         entries: b.entries?.map((e) => ({
           heading: t(e.heading),
           body: b.kind === 'faq' ? t(e.body) : e.body,

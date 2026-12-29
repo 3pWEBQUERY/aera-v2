@@ -57,7 +57,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           ...(typeof cursor === 'string' && { cursor }),
         },
   );
-  const [t, locale, page, posts, product, bundle, course] = await Promise.all([
+  const [t, locale, page, posts, product, bundle, course, football] = await Promise.all([
     getMessages(),
     getLocale(),
     serverApi<PublicPage>(`${path}?${translated}`),
@@ -71,6 +71,10 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     typeof kurs === 'string'
       ? serverApi<PublicCourse>(`${path}/courses/${encodeURIComponent(kurs)}?${translated}`)
       : null,
+    serverApi<{ items: import('@aera/core/fm').Book[] }>(
+      '/fm/index?handle=' + encodeURIComponent(data.creator.handle),
+      'null',
+    ),
   ]);
   if (!page || !posts) notFound();
 
@@ -165,7 +169,13 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         ) : chosen ? (
           <SiteList posts={posts.items} filter={chosen} collection={collection} {...shared} />
         ) : (
-          <Site websiteSlug={slug} posts={posts.items} collections={collections} {...shared} />
+          <Site
+            websiteSlug={slug}
+            posts={posts.items}
+            collections={collections}
+            football={football?.items}
+            {...shared}
+          />
         )}
       </FanView>
     </AreaProvider>
