@@ -17,6 +17,7 @@ const ITEMS = [
   { key: 'support', href: '/admin/support', group: 'users', icon: 'help', admin: true },
   { key: 'payments', href: '/admin/zahlungen', group: 'operations', icon: 'tips', admin: true },
   { key: 'metrics', href: '/admin/kennzahlen', group: 'operations', icon: 'poll', admin: true },
+  { key: 'ai', href: '/admin/ki', group: 'operations', icon: 'bulb', admin: true },
   { key: 'platform', href: '/admin/plattform', group: 'operations', icon: 'settings', admin: true },
   { key: 'server', href: '/admin/server', group: 'operations', icon: 'device', admin: true },
   { key: 'log', href: '/admin/protokoll', group: 'operations', icon: 'clock', admin: true },

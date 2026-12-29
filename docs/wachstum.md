@@ -42,7 +42,17 @@ Bei einer Folge kann der Creator die aggregierte Zahl der Verkäufe und den Umsa
 ## Betrieb und Prüfung
 
 - Die beiden Migrationen `20261229230000_offer_tests` und `20261229231000_sponsor_center` vor der neuen API- und Worker-Version anwenden. Im Projekt erledigt dies `pnpm db:migrate` für die konfigurierte Datenbank. Nach der Installation den Prisma-Client mit `pnpm --filter @aera/db generate` aktualisieren.
-- Für externe Entwürfe in der **API** sowohl `CREATOR_AI_MODEL` als auch `OPENAI_API_KEY` setzen. Das gewählte Modell muss Klartext über die Responses API unterstützen. Ohne beide Angaben bleibt die lokale Vorlage verfügbar. Der Schlüssel des Highlight-Workers allein schaltet diese Funktion nicht ein.
+- Für externe Entwürfe in der **API** `OPENAI_API_KEY` setzen und ein Modell über `CREATOR_AI_MODEL` oder die KI-Verwaltung wählen. Ohne Freigabe bleibt die lokale Vorlage verfügbar.
 - Pro Creator gelten vier KI-Anfragen pro Minute und 30 pro 24 Stunden. Die Eingabe ist auf 1’200 Zeichen begrenzt. Der Anbieteraufruf verwendet `store: false`, keine automatischen Wiederholungen und maximal 20 Sekunden Wartezeit. Bei einem Fehler bleibt ein bestehender Entwurf im Browser erhalten.
 - Die Tests unter `apps/web/e2e/growth-assistant.spec.ts` verwenden lokale Nachbildungen von OpenAI, Stripe und Mail. Sie prüfen Desktop und Handy. Weitere Tests decken Eigentumsgrenzen, Endpunkte, Erstattungen, Widerruf, Rollen und die sieben Oberflächensprachen ab.
 - Die persönliche Pilotbegleitung bleibt getrennt. Die Funktionen erzeugen weder eine Pilotgruppe noch eine Kontaktfreigabe.
+
+## KI-Verwaltung
+
+Die Migration `20261230001000_ai_management` vor dem Wechsel von API und Worker anwenden. API und Worker verwenden denselben serverseitigen `OPENAI_API_KEY`. Für Entwürfe dient `CREATOR_AI_MODEL=gpt-6.3-astra` als Startwert, für Video-Highlights ist dieses Modell im Worker voreingestellt. Für die lokale Spracherkennung braucht der Worker weiterhin sein Sprachmodell.
+
+Unter `/admin/ki` können Plattform-Admins mit zweitem Faktor jede Funktion einzeln abschalten, ihr Modell wechseln und ein tägliches Anfragelimit festlegen. Ein leeres Limit lässt die bisherigen Creator- und Tarifgrenzen bestehen. Die zuletzt gespeicherte Einstellung hat Vorrang vor dem Startwert. Sie gilt für neue Aufrufe ohne Neustart. Bereits laufende Modellanfragen können noch abgeschlossen werden.
+
+Beim Wechsel prüft die API den Projektkatalog und sendet eine kurze, kostenpflichtige Probe ohne Kundendaten. Für Highlights prüft sie zusätzlich die strukturierte Ausgabe. Bei einem Fehler bleibt das bisherige Modell eingestellt. Die Probe zählt gegen das bisherige Limit. Ist es ausgeschöpft, zuerst nur das Limit erhöhen oder den nächsten UTC-Tag abwarten. Bei gleichzeitiger Bearbeitung schützt eine Revision vor Überschreiben. Änderungen stehen im Admin-Protokoll.
+
+Die Übersicht zählt ab der Einführung alle von Ovateo gestarteten Modellanfragen einschliesslich Versuchen ohne Antwort. Der Beginn bestimmt den UTC-Tag. Tokenwerte stammen aus den Antworten. Cache-Tokens sind bereits in der Eingabe enthalten, Reasoning-Tokens in der Ausgabe. Fehlende Messungen sind ausgewiesen. Bei abgebrochenen Prozessen können Aufrufe ohne Abschluss verbleiben. Die Statistik speichert nur Summen je Funktion, Tag und Modell. Sie enthält weder Eingaben noch Ausgaben, Kontokennungen oder API-Schlüssel. Andere Anwendungen und die Abrechnung des OpenAI-Kontos sind darin nicht enthalten.

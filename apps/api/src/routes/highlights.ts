@@ -1,3 +1,4 @@
+import { AI_DEFAULT_MODEL } from '@aera/core/ai';
 import {
   CAPTION_LINE_MAX,
   CLIP_MAX_MS,
@@ -12,6 +13,7 @@ import {
   HIGHLIGHT_CLIPS_MAX,
 } from '@aera/core/highlights';
 import { downloadName } from '@aera/core/uploads';
+import { aiAvailable, aiSettings } from '@aera/db/ai';
 import { z } from 'zod';
 import type { FastifyRequest } from 'fastify';
 import { editing, studioPlan } from '../lib/creators';
@@ -68,6 +70,8 @@ const config = { access: 'user', team: ['editorial'] } as const;
 export async function highlightRoutes(app: App) {
   const { ctx } = app;
   const { db, env, storage } = ctx;
+  const ready = async () =>
+    (await highlightsReady(ctx)) && aiAvailable(db, await aiSettings(db, 'highlights', AI_DEFAULT_MODEL));
   const access = {
     config,
     preHandler: async (request: FastifyRequest) => {
@@ -80,7 +84,7 @@ export async function highlightRoutes(app: App) {
   app.get('/creators/me/highlights', access, async (request) => {
     const { creatorId: creator_id } = requireCreator(request);
     const [available, usage, runs] = await Promise.all([
-      highlightsReady(ctx),
+      ready(),
       highlightUsage(db, creator_id),
       db.highlight_runs.findMany({
         where: { creator_id, deleted_at: null },
@@ -106,8 +110,8 @@ export async function highlightRoutes(app: App) {
     '/creators/me/highlights',
     { ...access, schema: { body: z.strictObject({ media_id: z.uuid() }) } },
     async (request, reply) => {
-      if (!(await highlightsReady(ctx)))
-        throw new Problem(409, 'highlights_unavailable', 'Highlights sind noch nicht eingerichtet');
+      if (!(await ready()))
+        throw new Problem(409, 'highlights_unavailable', 'Highlights sind derzeit nicht verfügbar');
       const run = await editing(request, async (tx, { id: creator_id }, { userId }) => {
         await requireFlag(tx, 'uploads');
         const media = await tx.media_assets.findFirst({

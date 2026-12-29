@@ -108,23 +108,36 @@ it('schätzt weder aus einer einzelnen Spitze noch aus veralteten Umsätzen', ()
 });
 
 it('übermittelt nur Stichworte und Auswahl, ohne Speicherung, und verwirft abgeschnittene Antworten', async () => {
+  const usage = {
+    input_tokens: 20,
+    output_tokens: 9,
+    input_tokens_details: { cached_tokens: 4 },
+    output_tokens_details: { reasoning_tokens: 3 },
+  };
+  const finish = vi.fn(async (_status: string, _usage?: unknown) => {});
   const send = vi.fn(async (_url: unknown, _init?: RequestInit) =>
     Response.json({
       id: 'resp_fake',
       object: 'response',
       status: 'completed',
+      usage,
       output: [{ type: 'message', content: [{ type: 'output_text', text: 'Merci !' }] }],
     }),
   );
   vi.stubGlobal('fetch', send);
   try {
     const write = draftWriter('dummy', 'test', 'http://127.0.0.1:1/v1');
-    await expect(write(input)).resolves.toEqual({ text: 'Merci !' });
+    await expect(write(input, finish)).resolves.toEqual({ text: 'Merci !' });
+    expect(finish).toHaveBeenCalledWith('success', usage);
     const sent = JSON.parse(String(send.mock.calls[0]?.[1]?.body));
     expect(sent).toMatchObject({ model: 'test', input: input.brief, store: false });
     expect(sent.instructions).toContain('Français');
-    send.mockResolvedValueOnce(Response.json({ object: 'response', status: 'incomplete', output: [] }));
-    await expect(write(input)).rejects.toThrow();
+    send.mockResolvedValueOnce(
+      Response.json({ object: 'response', status: 'incomplete', output: [], usage }),
+    );
+    await expect(write(input, finish)).rejects.toThrow();
+    expect(finish).toHaveBeenLastCalledWith('failed', usage);
+    expect(finish).toHaveBeenCalledTimes(2);
   } finally {
     vi.unstubAllGlobals();
   }

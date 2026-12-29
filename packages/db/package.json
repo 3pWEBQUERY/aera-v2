@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./ai": "./src/ai.ts",
     ".": "./src/index.ts",
     "./football": "./src/football.ts",
     "./boxes": "./src/boxes.ts",

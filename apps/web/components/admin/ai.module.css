@@ -1,0 +1,89 @@
+.features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 18px;
+}
+.features form > header {
+  flex-wrap: wrap;
+}
+.title,
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.title svg {
+  color: var(--accent-text);
+}
+.toggle {
+  cursor: pointer;
+  font-weight: 500;
+}
+.features form > div {
+  grid-template-columns: minmax(0, 1fr);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.actions span {
+  margin-right: auto;
+  color: var(--up);
+}
+.actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.usage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  container-type: inline-size;
+}
+.usage .period {
+  flex-wrap: wrap;
+}
+.usage .period a {
+  flex: auto;
+  padding-inline: 10px;
+}
+.usage .facts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.usage .facts dd {
+  font-size: clamp(20px, 2.8cqi, 30px);
+}
+.usage .table {
+  padding: 4px var(--in) 12px;
+  overflow: auto;
+}
+.usage .table :is(th, td) {
+  white-space: nowrap;
+  padding-block: 12px;
+}
+.usage .table :is(th, td):not(:first-child) {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  padding-left: 22px;
+}
+.table small {
+  display: block;
+}
+.table tbody tr:last-child > * {
+  border: 0;
+}
+@container (width < 800px) {
+  .usage .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (width < 380px) {
+  .usage .period {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+}

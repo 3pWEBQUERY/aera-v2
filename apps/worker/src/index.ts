@@ -318,6 +318,7 @@ const highlightTools: HighlightTools = {
   transcribe: model ? createTranscribe(model, env.SPEECH_PROGRAM) : undefined,
   choose: apiKey
     ? createChoose({
+        db,
         apiKey,
         baseURL: env.OPENAI_BASE_URL,
         onUsage: (usage) => log.info(usage, 'Highlights ausgewählt'),

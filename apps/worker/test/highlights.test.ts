@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { AI_DEFAULT_MODEL } from '@aera/core/ai';
 import type { Word } from '@aera/core/highlights';
 import { createMemoryStorage } from '@aera/core/testing';
 import { videoKeys, type Conversion } from '@aera/core/video';
@@ -446,11 +447,12 @@ it('fragt OpenAI nur mit dem Text und verwirft eine Ablehnung', async () => {
         : { type: 'output_text', text: JSON.stringify({ clips }), annotations: [] };
     response.setHeader('content-type', 'application/json').end(
       JSON.stringify({
-        ...{ id: 'resp_1', object: 'response', model: 'gpt-6.2-sol' },
+        ...{ id: 'resp_1', object: 'response', model: asked.at(-1)!.model },
         status: reason && reason !== 'refusal' ? 'incomplete' : 'completed',
         incomplete_details: reason && reason !== 'refusal' ? { reason } : null,
         usage: {
           ...{ input_tokens: 900, output_tokens: 300, total_tokens: 1200 },
+          input_tokens_details: { cached_tokens: 100 },
           output_tokens_details: { reasoning_tokens: 120 },
         },
         output: [{ id: 'msg_1', type: 'message', role: 'assistant', status: 'completed', content: [part] }],
@@ -458,29 +460,59 @@ it('fragt OpenAI nur mit dem Text und verwirft eine Ablehnung', async () => {
     );
   }).listen(0);
   const baseURL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const choose = createChoose({ apiKey: 'test', baseURL, onUsage: (usage) => used.push(usage) });
-  expect(await choose(spoken, 75_000, 'de')).toEqual([
-    { title: 'Mut', reason: 'Klar', post_text: 'Text #mut', starts_at_ms: 4850, ends_at_ms: 20_250 },
-  ]);
-  expect(asked[0]).toMatchObject({ model: 'gpt-6.2-sol', store: false });
-  expect(asked[0]!.input).toContain('2 [0:05] w10 w11');
-  expect(JSON.stringify(asked[0])).not.toMatch(/mira|clip@example/i);
-  expect(used).toEqual([
-    {
-      model: 'gpt-6.2-sol',
-      words: spoken.length,
-      input_tokens: 900,
-      output_tokens: 300,
-      reasoning_tokens: 120,
-    },
-  ]);
-  reason = 'refusal';
-  expect(await choose(spoken, 75_000, 'en')).toEqual([]);
-  reason = 'content_filter';
-  expect(await choose(spoken, 75_000, 'en')).toEqual([]);
-  reason = 'max_output_tokens';
-  await expect(choose(spoken, 75_000, 'en')).rejects.toThrow('max_output_tokens');
-  server.close();
+  const choose = createChoose({ db, apiKey: 'test', baseURL, onUsage: (usage) => used.push(usage) });
+  try {
+    expect(await choose(spoken, 75_000, 'de')).toEqual([
+      { title: 'Mut', reason: 'Klar', post_text: 'Text #mut', starts_at_ms: 4850, ends_at_ms: 20_250 },
+    ]);
+    expect(asked[0]).toMatchObject({ model: AI_DEFAULT_MODEL, store: false });
+    expect(asked[0]!.input).toContain('2 [0:05] w10 w11');
+    expect(JSON.stringify(asked[0])).not.toMatch(/mira|clip@example/i);
+    expect(used).toEqual([
+      {
+        model: AI_DEFAULT_MODEL,
+        words: spoken.length,
+        input_tokens: 900,
+        output_tokens: 300,
+        reasoning_tokens: 120,
+      },
+    ]);
+    reason = 'refusal';
+    expect(await choose(spoken, 75_000, 'en')).toEqual([]);
+    reason = 'content_filter';
+    expect(await choose(spoken, 75_000, 'en')).toEqual([]);
+    reason = 'max_output_tokens';
+    await expect(choose(spoken, 75_000, 'en')).rejects.toThrow('max_output_tokens');
+    const [usage] = await db.$queryRaw<Record<string, number | bigint>[]>`
+    select requests, succeeded, failed, measured, input_tokens, output_tokens, cached_tokens, reasoning_tokens
+    from ai_usage_daily where feature='highlights' and model=${AI_DEFAULT_MODEL}`;
+    expect(usage).toEqual({
+      requests: 4,
+      succeeded: 1,
+      failed: 3,
+      measured: 4,
+      input_tokens: 3600n,
+      output_tokens: 1200n,
+      cached_tokens: 400n,
+      reasoning_tokens: 480n,
+    });
+
+    await db.$executeRaw`insert into ai_settings (feature, model, enabled, revision, daily_limit)
+    values ('highlights', 'test', false, 1, 5)`;
+    expect(await choose(spoken, 75_000, 'de')).toBeNull();
+    const { id } = await startRun();
+    expect(await findHighlights(tools({ choose }), { id })).toBe('interrupted');
+    expect((await run(id)).status).toBe('failed');
+    await db.$executeRaw`update ai_settings set enabled=true, revision=2 where feature='highlights'`;
+    reason = null;
+    expect(await choose(spoken, 75_000, 'de')).toHaveLength(1);
+    expect(asked.at(-1)?.model).toBe('test');
+    expect(await choose(spoken, 75_000, 'de')).toBeNull();
+    expect(asked).toHaveLength(5);
+  } finally {
+    server.close();
+    await db.$executeRaw`delete from ai_settings where feature='highlights'`;
+  }
 });
 
 it('rechnet Bildausschnitt, Dateiteile und Untertitel richtig aus', () => {

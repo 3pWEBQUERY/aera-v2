@@ -36,6 +36,8 @@ export function AuditLog({
                     <small>
                       {target_type === 'user' ? (
                         <Link href={`/admin/konten/${target_id}`}>{t.types.user}</Link>
+                      ) : target_type === 'ai' && (target_id === 'drafts' || target_id === 'highlights') ? (
+                        <Link href={`/admin/ki#ai-${target_id}`}>{t.aiText[target_id]}</Link>
                       ) : (
                         ((t.types as Record<string, string>)[target_type] ?? target_type)
                       )}

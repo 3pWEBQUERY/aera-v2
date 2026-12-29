@@ -24026,6 +24026,72 @@ paths:
                       $ref: '#/components/schemas/SystemMessage'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/ai:
+    get:
+      operationId: getAdminAi
+      summary: KI-Modelle, Tageslimits und anonyme Verbrauchswerte je UTC-Tag
+      tags: [Admin]
+      x-role: Plattform-Admin
+      x-second-factor: true
+      security: [{session: []}]
+      parameters:
+        - name: days
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 365, default: 30}
+      responses:
+        '200':
+          description: Einstellungen und Nutzung einschliesslich des heutigen Tages
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AiReport'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/admin/ai/{feature}:
+    put:
+      operationId: updateAdminAi
+      summary: KI-Modell prüfen und Einstellungen bei passender Revision speichern
+      tags: [Admin]
+      x-role: Plattform-Admin
+      x-second-factor: true
+      security: [{session: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+        - name: feature
+          in: path
+          required: true
+          schema: {type: string, enum: [drafts, highlights]}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [model, enabled, dailyLimit, revision]
+              properties:
+                model: {type: string, minLength: 1, maxLength: 128}
+                enabled: {type: boolean}
+                dailyLimit: {type: [integer, 'null'], minimum: 1, maximum: 1000000}
+                revision: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: Gespeicherte Konfiguration der Funktion
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AiSettings'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503':
+          description: Modellkatalog oder Modellprüfung fehlgeschlagen
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
   /v1/admin/metrics:
     get:
       operationId: adminGetMetrics
@@ -42771,6 +42837,46 @@ components:
       - entered
       - completed
       - drop_off_bps
+    AiSettings:
+      type: object
+      additionalProperties: false
+      required: [feature, model, enabled, dailyLimit, revision, updatedAt]
+      properties:
+        feature: {type: string, enum: [drafts, highlights]}
+        model: {type: string}
+        enabled: {type: boolean}
+        dailyLimit: {type: [integer, 'null'], minimum: 1, maximum: 1000000}
+        revision: {type: integer, minimum: 0}
+        updatedAt: {type: [string, 'null'], format: date-time}
+    AiReport:
+      type: object
+      additionalProperties: false
+      required: [today, days, keyConfigured, catalogAvailable, models, settings, usage]
+      properties:
+        today: {type: string, format: date}
+        days: {type: integer, minimum: 1, maximum: 365}
+        keyConfigured: {type: boolean}
+        catalogAvailable: {type: boolean}
+        models: {type: array, items: {type: string}}
+        settings: {type: array, items: {$ref: '#/components/schemas/AiSettings'}}
+        usage:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [day, feature, model, requests, succeeded, failed, measured, input, cached, output, reasoning]
+            properties:
+              day: {type: string, format: date}
+              feature: {type: string, enum: [drafts, highlights]}
+              model: {type: string}
+              requests: {type: integer, minimum: 0}
+              succeeded: {type: integer, minimum: 0}
+              failed: {type: integer, minimum: 0}
+              measured: {type: integer, minimum: 0}
+              input: {type: integer, minimum: 0}
+              cached: {type: integer, minimum: 0}
+              output: {type: integer, minimum: 0}
+              reasoning: {type: integer, minimum: 0}
     FeatureFlag:
       type: object
       properties:

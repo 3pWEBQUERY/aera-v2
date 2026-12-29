@@ -64,7 +64,7 @@ export const env = {
   // Highlights: Spracherkennung und OpenAI sind Nachbildungen, der Ordner muss nur gesetzt sein.
   SPEECH_MODEL_DIR: tmpdir(),
   SPEECH_PROGRAM: join(import.meta.dirname, 'e2e/fake-speech.mjs'),
-  CREATOR_AI_MODEL: 'creator-draft-e2e',
+  CREATOR_AI_MODEL: 'gpt-5.4-mini',
   OPENAI_API_KEY: 'geheim',
   OPENAI_BASE_URL: 'http://localhost:4202/v1',
   LINK_ORIGIN: `http://kurz.test:${WEB}`,

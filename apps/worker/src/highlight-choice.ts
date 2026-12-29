@@ -1,3 +1,4 @@
+import { AI_DEFAULT_MODEL } from '@aera/core/ai';
 import {
   CLIP_MAX_MS,
   CLIP_MIN_MS,
@@ -7,11 +8,12 @@ import {
   type Word,
 } from '@aera/core/highlights';
 import type { Locale } from '@aera/core/queues';
+import type { Db } from '@aera/db';
+import { aiSettings, beginAiCall } from '@aera/db/ai';
 import OpenAI from 'openai';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
 
-const MODEL = 'gpt-6.2-sol';
 const SENTENCE_PAUSE_MS = 1000;
 const SENTENCE_MAX_MS = 15_000;
 /** Etwas Luft um die Wörter, damit der Schnitt nicht abgehackt klingt. */
@@ -127,13 +129,13 @@ const time = (ms: number) =>
 export const transcript = (list: Sentence[]) =>
   list.map(({ from, text }, i) => `${i + 1} [${time(from)}] ${text}`).join('\n');
 
-/** Findet die besten Stellen in einem Text. */
+/** Bei Deaktivierung oder verbrauchtem Tageslimit entfällt die Auswahl (null). */
 export type Choose = (
   words: Word[],
   durationMs: number,
   locale: Locale,
   signal?: AbortSignal,
-) => Promise<Passage[]>;
+) => Promise<Passage[] | null>;
 
 /** Was eine Auswahl verbraucht hat. Das Nachdenken ist in der Ausgabe enthalten und kostet gleich viel. */
 export interface ChoiceUsage {
@@ -146,46 +148,68 @@ export interface ChoiceUsage {
 
 /** Auswahl mit OpenAI. Dorthin geht nur der gesprochene Text, weder Bild noch Ton noch Name. */
 export function createChoose({
+  db,
   onUsage,
   ...options
 }: {
+  db: Db;
   apiKey: string;
   baseURL?: string;
   onUsage?: (usage: ChoiceUsage) => void;
 }): Choose {
-  const client = new OpenAI({ ...options, timeout: 9 * 60_000 });
+  const client = new OpenAI({ ...options, timeout: 9 * 60_000, maxRetries: 0 });
   return async (words, durationMs, locale, signal) => {
+    // Während der lokalen Spracherkennung kann das Modell oder das Limit gewechselt haben.
+    const config = await aiSettings(db, 'highlights', AI_DEFAULT_MODEL);
+    if (!config.enabled || !config.model) return null;
     const list = sentences(words);
-    const reply = await client.responses.parse(
-      {
-        model: MODEL,
-        max_output_tokens: 16_000,
-        // Sonst bewahrt OpenAI Text und Antwort zum späteren Abrufen auf.
-        store: false,
-        instructions: task(clipCount(durationMs), locale),
-        input: `<transkript>\n${transcript(list)}\n</transkript>`,
-        reasoning: { effort: 'medium' },
-        text: { format: zodTextFormat(answer, 'clips') },
-      },
-      { signal },
-    );
-    if (reply.usage)
-      onUsage?.({
-        model: MODEL,
-        words: words.length,
-        input_tokens: reply.usage.input_tokens,
-        output_tokens: reply.usage.output_tokens,
-        reasoning_tokens: reply.usage.output_tokens_details.reasoning_tokens,
-      });
-    // Das Modell will diesen Text nicht bearbeiten. Ein neuer Versuch ändert daran nichts.
-    const refused = reply.output.some(
-      (item) => item.type === 'message' && item.content.some((part) => part.type === 'refusal'),
-    );
-    if (refused || reply.incomplete_details?.reason === 'content_filter') return [];
-    if (reply.status !== 'completed' || !reply.output_parsed)
-      throw new Error(
-        `Keine brauchbare Antwort von OpenAI: ${reply.incomplete_details?.reason ?? reply.status}`,
+    signal?.throwIfAborted();
+    const finish = await beginAiCall(db, config);
+    if (!finish) return null;
+    let usage: OpenAI.Responses.ResponseUsage | undefined;
+    let success = false;
+    let truncated = false;
+    try {
+      // Auch für ungültige oder abgeschnittene JSON-Antworten kann Verbrauch anfallen.
+      const reply = await client.responses.create(
+        {
+          model: config.model,
+          max_output_tokens: 16_000,
+          // Sonst bewahrt OpenAI Text und Antwort zum späteren Abrufen auf.
+          store: false,
+          instructions: task(clipCount(durationMs), locale),
+          input: `<transkript>\n${transcript(list)}\n</transkript>`,
+          reasoning: { effort: 'medium' },
+          text: { format: zodTextFormat(answer, 'clips') },
+        },
+        { signal },
       );
-    return toPassages(reply.output_parsed, list, durationMs);
+      usage = reply.usage;
+      if (usage)
+        onUsage?.({
+          model: config.model,
+          words: words.length,
+          input_tokens: usage.input_tokens,
+          output_tokens: usage.output_tokens,
+          reasoning_tokens: usage.output_tokens_details?.reasoning_tokens ?? 0,
+        });
+      // Das Modell will diesen Text nicht bearbeiten. Ein neuer Versuch ändert daran nichts.
+      const refused = reply.output.some(
+        (item) => item.type === 'message' && item.content.some((part) => part.type === 'refusal'),
+      );
+      if (refused || reply.incomplete_details?.reason === 'content_filter') return [];
+      truncated = reply.incomplete_details?.reason === 'max_output_tokens';
+      if (reply.status !== 'completed') throw new Error('Unvollständige Antwort');
+      const passages = toPassages(answer.parse(JSON.parse(reply.output_text)), list, durationMs);
+      success = true;
+      return passages;
+    } catch {
+      // Anbieter- und Parserfehler können Textausschnitte enthalten. BullMQ protokolliert diese Fehler.
+      throw new Error(
+        truncated ? 'Highlights: max_output_tokens' : 'Highlights konnten nicht ausgewählt werden',
+      );
+    } finally {
+      await finish(success ? 'success' : 'failed', usage);
+    }
   };
 }

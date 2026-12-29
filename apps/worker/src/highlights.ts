@@ -3,6 +3,7 @@ import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { AI_DEFAULT_MODEL } from '@aera/core/ai';
 import {
   CLIP_HEIGHT,
   CLIP_WIDTH,
@@ -13,6 +14,7 @@ import {
 } from '@aera/core/highlights';
 import { localeSchema, rowJob, type RowJob } from '@aera/core/queues';
 import { videoKeys } from '@aera/core/video';
+import { aiAvailable, aiSettings } from '@aera/db/ai';
 import { siteUrl } from '@aera/db/domains';
 import { z } from 'zod';
 import { clipOverlay, copyFonts } from './captions';
@@ -102,6 +104,10 @@ export async function findHighlights(tools: HighlightTools, data: unknown, origi
   if (Number(duration_ms) > Number(row.source_ms) * 1.05 + 5000) return fail('interrupted');
   const { transcribe, choose } = tools;
   if (!transcribe || !choose) throw new Error('Highlights sind auf diesem Server nicht eingerichtet');
+  if (!(await aiAvailable(db, await aiSettings(db, 'highlights', AI_DEFAULT_MODEL)))) {
+    await tools.heard.clear(id);
+    return fail('interrupted');
+  }
 
   let words = row.words === null ? null : wordsSchema.parse(row.words);
   if (!words) {
@@ -116,6 +122,7 @@ export async function findHighlights(tools: HighlightTools, data: unknown, origi
   await db.highlight_runs.updateMany({ where: open, data: { status: 'choosing' } });
   const locale = localeSchema.catch('de').parse(row.users?.locale ?? row.creators.locale);
   const passages = await choose(words, Number(row.source_ms), locale, tools.signal);
+  if (passages === null) return fail('interrupted');
   if (!passages.length) return fail('no_highlights');
   const clips = await db.$transaction(async (tx) => {
     const { count } = await tx.highlight_runs.updateMany({
