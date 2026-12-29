@@ -35,6 +35,10 @@ test('schreibt in Echtzeit in einem Kanal, antwortet und moderiert', async ({
   await expect(page).toHaveURL('/studio/chat');
   await page.getByLabel('Name', { exact: true }).fill('Allgemein');
   await page.getByLabel('Kurze Beschreibung').fill('Alles, was gerade läuft');
+  const symbols = page.getByRole('radiogroup', { name: 'Symbol' });
+  const music = symbols.getByRole('radio', { name: 'Musik' });
+  await music.check();
+  await expect(music).toBeChecked();
   await expect(page.getByRole('group', { name: 'Schreiben und reagieren' })).toBeVisible();
   await expect(page.getByText('Themen eröffnen')).toHaveCount(0);
   await expectAccessible(page);
@@ -43,6 +47,7 @@ test('schreibt in Echtzeit in einem Kanal, antwortet und moderiert', async ({
   await expect(page.getByText('Kanal erstellt.')).toBeVisible();
   await expect(page).toHaveURL(/\/studio\/chat\/[0-9a-f-]{36}$/);
   await expectAccessible(page);
+  await expect(music).toBeChecked();
   const news = await send(page, 'POST', '/forums', { name: 'Ankündigungen', kind: 'chat' });
   await page.goto('/studio/chat');
   await expect(page.getByRole('link', { name: /Ankündigungen/ }).first()).toBeVisible();
@@ -50,6 +55,10 @@ test('schreibt in Echtzeit in einem Kanal, antwortet und moderiert', async ({
 
   await page.goto(`${site}/allgemein`);
   await expect(page.getByText('Noch hat niemand geschrieben.')).toBeVisible();
+  await expect(page.locator('.chat-symbol svg')).toBeVisible();
+  await page.getByRole('button', { name: 'Kanalinfo' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Alles, was gerade läuft');
+  await page.getByRole('dialog').getByRole('button', { name: 'Schliessen' }).click();
   const mine = page.getByRole('textbox', { name: 'Nachricht an Allgemein' });
   await mine.click();
   await mine.pressSequentially('Willkommen im Chat!');
@@ -189,7 +198,7 @@ test('schreibt in Echtzeit in einem Kanal, antwortet und moderiert', async ({
   });
   await visitor.reload();
   await expect(visitor.getByText('Willkommen im Chat!')).toBeVisible();
-  await expect(visitor.getByRole('link', { name: 'Melde dich an,' })).toBeVisible();
+  await expect(visitor.getByRole('link', { name: 'Zum Mitschreiben anmelden' })).toBeVisible();
   await expectAccessible(visitor);
   for (const other of [fan, member, visitor]) await other.context().close();
 });

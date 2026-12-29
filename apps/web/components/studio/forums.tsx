@@ -8,6 +8,7 @@ import { FORUMS_MAX, type ForumKind } from '@aera/core/forum';
 import { api } from '@/lib/api';
 import type { ForumSettings } from '@/lib/community';
 import { useArea } from '../area/area';
+import { RoomIcon } from '../chat/room-icon';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { ForumSymbol } from '../forum/symbol';
@@ -119,7 +120,7 @@ export function Forums({
                 <Link className="post-open" href={own ? `${area}/${forum.id}` : `${site}/${forum.slug}`}>
                   <span className="art" aria-hidden="true">
                     {kind === 'chat' ? (
-                      (forum.icon ?? <Icon name="chat" size={22} />)
+                      <RoomIcon icon={forum.icon} size={22} />
                     ) : (
                       <ForumSymbol value={forum.icon} />
                     )}

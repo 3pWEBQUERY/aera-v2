@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { RoomIcon } from '@/components/chat/room-icon';
 import { Chat } from '@/components/chat/chat';
 import { BanNote } from '@/components/forum/overview';
 import { ForumGate } from '@/components/forum/gate';
@@ -58,23 +59,17 @@ export default async function Page({ params, searchParams }: Props) {
   const start = forum.can_read ? await opening(forum.id, textParam((await searchParams).nachricht)) : null;
   return (
     <ForumMain shared={shared}>
-      <ForumFrame {...shared} path={path} trail={[{ label: t.chat.title, href: links.chat! }]} wide>
-        <div className="forum-head">
-          <h1>
-            {forum.icon && <span aria-hidden="true">{forum.icon} </span>}
-            {forum.name}
-          </h1>
-        </div>
-        {forum.description && <p className="cp-text">{forum.description}</p>}
+      <ForumFrame
+        {...shared}
+        path={path}
+        trail={start ? undefined : [{ label: t.chat.title, href: links.chat! }]}
+        wide
+      >
         <BanNote viewer={viewer} t={t} locale={locale} />
-        {forum.rules && (
-          <details className="forum-rules">
-            <summary>{t.chat.rules}</summary>
-            <p>{forum.rules}</p>
-          </details>
-        )}
         {start ? (
           <Chat
+            key={forum.id}
+            zone={shared.zone}
             {...start}
             chats={items}
             forum={forum}
@@ -86,7 +81,20 @@ export default async function Page({ params, searchParams }: Props) {
             report={links.report?.(path) ?? ''}
           />
         ) : (
-          <ForumGate {...shared} title={t.forum.gate.read} offer={forum.offers.read} />
+          <>
+            <h1 className="chat-gated-title">
+              <RoomIcon icon={forum.icon} size={24} />
+              {forum.name}
+            </h1>
+            {forum.description && <p className="cp-text">{forum.description}</p>}
+            {forum.rules && (
+              <details className="forum-rules">
+                <summary>{t.chat.rules}</summary>
+                <p>{forum.rules}</p>
+              </details>
+            )}
+            <ForumGate {...shared} title={t.forum.gate.read} offer={forum.offers.read} />
+          </>
         )}
         {start && viewer.user_id && !viewer.ban && !forum.can_comment && forum.offers.comment && (
           <ForumGate {...shared} title={t.forum.gate.comment} offer={forum.offers.comment} />

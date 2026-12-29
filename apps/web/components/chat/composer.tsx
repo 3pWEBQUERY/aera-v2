@@ -56,6 +56,7 @@ export function ChatComposer({
   const empty = !blocks.length && !images.length;
 
   function submit() {
+    if (pending !== null) return;
     if (empty || upload.busy) return document.getElementById(id)?.focus();
     const missing = needsName && !name.trim();
     setNameMissing(missing);
@@ -176,8 +177,29 @@ export function ChatComposer({
           onEnter={submit}
           onChange={setBlocks}
         />
-        <button className="btn primary" aria-disabled={empty || upload.busy || pending !== null}>
-          {action ?? t.inbox.send}
+        <button
+          className="chat-submit"
+          aria-label={action ?? t.inbox.send}
+          title={action ?? t.inbox.send}
+          aria-disabled={empty || upload.busy || pending !== null}
+        >
+          {action ? (
+            <Icon name="ok" />
+          ) : (
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m21 3-7 18-3.5-7.5L3 10 21 3Zm0 0L10.5 13.5" />
+            </svg>
+          )}
         </button>
       </div>
       <p className="sub" role="status">

@@ -23,8 +23,8 @@ import { RichText } from '../rich-text';
 import { useAction } from '../use-action';
 import { ChatComposer, type Draft } from './composer';
 import { useMessages as useChatMessages, type ChatState } from './messages';
+import { ChatWelcome } from './welcome';
 
-const ZONE = 'Europe/Zurich';
 /** Näher beieinander tragen Nachrichten derselben Person nur einen Namen. */
 const GROUP_MS = 5 * 60 * 1000;
 /** So nah am Ende gilt als «liest mit»: Neues rückt nach. */
@@ -32,6 +32,7 @@ const NEAR_END = 80;
 
 export interface ChatProps {
   forum: Forum;
+  zone: string;
   viewer: CommunityViewer;
   handle: string;
   /** Adresse des Kanals. */
@@ -40,6 +41,7 @@ export interface ChatProps {
   /** Meldeformular der Plattform zum Kanal. */
   report: string;
   say: (text: string) => void;
+  copyLink: (messageId?: string) => Promise<void>;
 }
 type Ask = { kind: 'report' | 'remove' | 'ban' | 'flair'; message: ChatMessage };
 
@@ -47,11 +49,13 @@ type Ask = { kind: 'report' | 'remove' | 'ban' | 'flair'; message: ChatMessage }
 export function ChatLog({
   forum,
   viewer,
+  zone,
   handle,
   base,
   signIn,
   report,
   say,
+  copyLink,
   first,
   parent,
   marked,
@@ -179,12 +183,7 @@ export function ChatLog({
         forum.can_comment &&
         message.blocks.length > 0 &&
         button('edit', t.comments.edit, () => setEditing(message.id)),
-      visible &&
-        button('link', c.copyLink, () =>
-          navigator.clipboard
-            .writeText(`${new URL(base, location.href).href}?nachricht=${message.id}`)
-            .then(() => say(c.copied)),
-        ),
+      visible && button('link', c.copyLink, () => void copyLink(message.id)),
       moderator &&
         !visible &&
         button('ok', f.approve, () => void run('approve', () => decide(message, 'approve'))),
@@ -215,8 +214,8 @@ export function ChatLog({
   const entry = (message: ChatMessage, i: number) => {
     const { author, status } = message;
     const before = items[i - 1];
-    const { day, time } = toLocal(message.created_at, ZONE);
-    const newDay = !before || toLocal(before.created_at, ZONE).day !== day;
+    const { day, time } = toLocal(message.created_at, zone);
+    const newDay = !before || toLocal(before.created_at, zone).day !== day;
     const joined =
       !newDay &&
       author !== null &&
@@ -227,6 +226,7 @@ export function ChatLog({
     const classes = [
       'chat-entry',
       joined && 'joined',
+      message.mine && 'mine',
       status !== 'visible' && 'concealed',
       message.id === marked && 'marked',
     ];
@@ -352,6 +352,12 @@ export function ChatLog({
     );
   };
 
+  const join = !signedIn && signIn && (
+    <a href={signIn} className="chat-join">
+      {c.join}
+      <Icon name="forth" size={17} />
+    </a>
+  );
   const person = ask?.message.author;
   const wrote = (flair: CommunityAuthor['flair']) =>
     items.forEach((item) => {
@@ -385,7 +391,20 @@ export function ChatLog({
             {c.older}
           </button>
         )}
-        {!items.length && <p className="sub chat-none">{parent ? c.noReplies : c.empty}</p>}
+        {!items.length && (
+          <div className="chat-none">
+            {parent ? (
+              <p>{c.noReplies}</p>
+            ) : (
+              <>
+                <ChatWelcome />
+                <h2>{c.welcome}</h2>
+                <p>{c.empty}</p>
+                {join}
+              </>
+            )}
+          </div>
+        )}
         <div role="log" className="chat-log" aria-label={parent ? c.conversation : c.messages(forum.name)}>
           <ol>{items.map(entry)}</ol>
         </div>
@@ -409,9 +428,7 @@ export function ChatLog({
         {error}
       </p>
       {!signedIn ? (
-        <p className="sub chat-closed">
-          {signIn && <a href={signIn}>{t.comments.signIn}</a>} {f.signInText}
-        </p>
+        (parent || items.length > 0) && join && <div className="chat-closed">{join}</div>
       ) : forum.can_comment ? (
         <ChatComposer
           label={parent ? f.reply : c.write(forum.name)}

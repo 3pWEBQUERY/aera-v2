@@ -19,6 +19,7 @@ import type { ForumFlair, ForumRule, ForumSettings } from '@/lib/community';
 import type { ApiImage } from '@/lib/types';
 import { useArea } from '../area/area';
 import { Confirm, Sheet } from '../area/sheet';
+import { groupIcon, RoomIcon } from '../chat/room-icon';
 import { ForumSymbol, forumSymbols } from '../forum/symbol';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -57,16 +58,23 @@ const NUMBERS = {
 const COLORS = ['#3057ee', '#0a7a52', '#b8253b', '#a2430f', '#7a3fd1', '#0f7c8f'];
 
 function SymbolPicker({
+  chat,
   original,
   value,
   onChange,
 }: {
+  chat: boolean;
   original?: string | null;
   value: string | null;
   onChange: (value: string | null) => void;
 }) {
-  const { fields, symbols } = useMessages().forumStudio;
-  const choices = forumSymbols.map(({ name, value }) => ({ label: symbols[name], value }));
+  const { forumStudio, chatStudio } = useMessages();
+  const { fields, symbols } = forumStudio;
+  const choices = forumSymbols.map(({ name, value }) =>
+    chat && name === 'chat'
+      ? { label: chatStudio.communitySymbol, value: groupIcon }
+      : { label: symbols[name], value },
+  );
   if (original && !choices.some((item) => item.value === original)) {
     choices.push({ label: original, value: original });
   }
@@ -87,7 +95,7 @@ function SymbolPicker({
               onChange={() => onChange(item.value)}
             />
             <span aria-hidden="true">
-              <ForumSymbol value={item.value} />
+              {chat ? <RoomIcon icon={item.value} size={22} /> : <ForumSymbol value={item.value} />}
               {item.value === value && (
                 <i>
                   <Icon name="ok" size={12} />
@@ -184,7 +192,7 @@ export function ForumForm({
       }
     });
   }
-  const text = (key: 'name' | 'description' | 'icon', max: number) => (
+  const text = (key: 'name' | 'description', max: number) => (
     <div className="field">
       <label htmlFor={`forum-${key}`}>{f.fields[key]}</label>
       <input
@@ -211,11 +219,12 @@ export function ForumForm({
         <h2 id="forum-basics">{f.basics}</h2>
         {text('name', FORUM_NAME_MAX)}
         {text('description', FORUM_DESCRIPTION_MAX)}
-        {chat ? (
-          text('icon', 16)
-        ) : (
-          <SymbolPicker original={forum?.icon} value={draft.icon} onChange={(icon) => change({ icon })} />
-        )}
+        <SymbolPicker
+          chat={chat}
+          original={forum?.icon}
+          value={draft.icon}
+          onChange={(icon) => change({ icon })}
+        />
         {!chat && (
           <div className="field">
             <span>{f.cover}</span>

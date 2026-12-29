@@ -4,6 +4,7 @@ import { moderates, PERIOD_PARAMS, SORT_PARAMS, withQuery, type CommunityAuthor 
 import { imagePath } from '@/lib/images';
 import type { Page } from '@/lib/types';
 import type { ThreadPeriod, ThreadSort } from '@aera/core/forum';
+import { RoomIcon } from '../chat/room-icon';
 import { Icon } from '../icons';
 import { ContentList } from '../website/content';
 import { SliderHeading } from '../website/slider';
@@ -161,7 +162,7 @@ export function ForumCard({ forum, links, t, locale }: ForumShared & { forum: Fo
   return (
     <li>
       <span className="forum-icon" aria-hidden="true">
-        {chat ? (forum.icon ?? <Icon name="chat" />) : <ForumSymbol value={forum.icon} />}
+        {chat ? <RoomIcon icon={forum.icon} /> : <ForumSymbol value={forum.icon} />}
       </span>
       <div>
         <h2>

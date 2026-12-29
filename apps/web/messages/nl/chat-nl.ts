@@ -2,6 +2,11 @@ import type { chatDe } from '../chat-de';
 
 export const chatNl: typeof chatDe = {
   chat: {
+    welcome: 'Welkom in de chat',
+    publicRoom: 'Openbaar kanaal',
+    privateRoom: 'Besloten kanaal',
+    roomInfo: 'Kanaalinformatie',
+    join: 'Log in om mee te praten',
     title: 'Gesprek',
     of: (name) => `${name}Gesprek`,
     none: 'Er zijn hier nog geen kanalen.',
@@ -10,7 +15,7 @@ export const chatNl: typeof chatDe = {
     unread: 'nieuw',
     locked: 'vergrendeld',
     messages: (name) => `Berichten in ${name}`,
-    empty: 'Er is nog niemand die heeft geschreven.',
+    empty: 'Er zijn nog geen berichten.',
     older: 'Eerdere berichten',
     newer: 'Latere berichten',
     newest: 'Spring naar het laatste',
@@ -36,6 +41,7 @@ export const chatNl: typeof chatDe = {
     },
   },
   chatStudio: {
+    communitySymbol: 'Groep',
     add: 'Nieuw kanaal',
     none: 'In een kanaal praat je in real time met je fans. Je bepaalt wie leest en wie schrijft.',
     create: 'Kanaal aanmaken',
@@ -43,7 +49,6 @@ export const chatNl: typeof chatDe = {
     hints: {
       name: 'Bijvoorbeeld: Algemeen',
       description: 'Eén zin over waar dit voor is.',
-      icon: 'Optioneel, een emoji naast de naam.',
     },
     nameMissing: 'Het kanaal heeft een naam nodig.',
     rulesHint: 'Ze verschijnen boven de berichten.',

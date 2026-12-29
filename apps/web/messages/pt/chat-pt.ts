@@ -2,6 +2,11 @@ import type { chatDe } from '../chat-de';
 
 export const chatPt: typeof chatDe = {
   chat: {
+    welcome: 'Boas-vindas ao chat',
+    publicRoom: 'Canal público',
+    privateRoom: 'Canal privado',
+    roomInfo: 'Informações do canal',
+    join: 'Inicia sessão para participar',
     title: 'Conversar',
     of: (name) => `Conversa de ${name}`,
     none: 'Ainda não há canais aqui.',
@@ -10,7 +15,7 @@ export const chatPt: typeof chatDe = {
     unread: 'novo',
     locked: 'bloqueado',
     messages: (name) => `Mensagens em ${name}`,
-    empty: 'Ninguém escreveu ainda.',
+    empty: 'Ainda não há mensagens.',
     older: 'Mensagens anteriores',
     newer: 'Mensagens posteriores',
     newest: 'Ir para o mais recente',
@@ -36,6 +41,7 @@ export const chatPt: typeof chatDe = {
     },
   },
   chatStudio: {
+    communitySymbol: 'Grupo',
     add: 'Novo canal',
     none: 'Em um canal você fala com seus fãs em tempo real. Você decide quem lê e quem escreve.',
     create: 'Criar canal',
@@ -43,7 +49,6 @@ export const chatPt: typeof chatDe = {
     hints: {
       name: 'Por exemplo: medicine',
       description: 'Uma frase sobre para que serve isto.',
-      icon: 'Opcional, um emoji ao lado do nome.',
     },
     nameMissing: 'O canal precisa de um nome.',
     rulesHint: 'Eles aparecem acima das mensagens.',

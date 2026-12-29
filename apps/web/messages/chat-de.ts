@@ -1,6 +1,11 @@
 /** Kanäle auf der Seite eines Creators und ihre Einstellungen im Studio. */
 export const chatDe = {
   chat: {
+    welcome: 'Willkommen im Chat',
+    publicRoom: 'Öffentlicher Kanal',
+    privateRoom: 'Geschützter Kanal',
+    roomInfo: 'Kanalinfo',
+    join: 'Zum Mitschreiben anmelden',
     title: 'Chat',
     of: (name: string) => `Chat von ${name}`,
     none: 'Hier gibt es noch keine Kanäle.',
@@ -9,7 +14,7 @@ export const chatDe = {
     unread: 'neu',
     locked: 'gesperrt',
     messages: (name: string) => `Nachrichten in ${name}`,
-    empty: 'Noch hat niemand geschrieben. Mach den Anfang.',
+    empty: 'Noch hat niemand geschrieben.',
     older: 'Ältere Nachrichten',
     newer: 'Neuere Nachrichten',
     newest: 'Zu den neusten',
@@ -36,6 +41,7 @@ export const chatDe = {
   },
   /** Weicht nur dort von `forumStudio` ab, wo es um Kanäle geht. */
   chatStudio: {
+    communitySymbol: 'Gruppe',
     add: 'Neuer Kanal',
     none: 'In einem Kanal schreibst du mit deinen Fans in Echtzeit. Du bestimmst, wer liest und wer schreibt.',
     create: 'Kanal erstellen',
@@ -43,7 +49,6 @@ export const chatDe = {
     hints: {
       name: 'Zum Beispiel: Allgemein',
       description: 'Ein Satz darüber, worum es hier geht.',
-      icon: 'Freiwillig, ein Emoji neben dem Namen.',
     },
     nameMissing: 'Der Kanal braucht einen Namen.',
     rulesHint: 'Sie stehen über den Nachrichten.',

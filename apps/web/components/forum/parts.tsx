@@ -48,10 +48,15 @@ export function ForumFrame({
   wide?: boolean;
   children: React.ReactNode;
 }) {
+  const frame = wide
+    ? 'article forum chat-page wide'
+    : path === '/chat'
+      ? 'article forum chat-page'
+      : 'article forum';
   const parent = path.startsWith('/forum') && trail?.at(-1);
   return (
     <SiteFrame page={page} t={t} links={links} signedIn={signedIn} path={path}>
-      <div className={wide ? 'article forum wide' : 'article forum'}>
+      <div className={frame}>
         {trail && (
           <nav className="crumbs" aria-label={t.forum.trail}>
             {parent && <ForumBack href={parent.href} label={t.onboarding.back} />}
@@ -62,7 +67,7 @@ export function ForumFrame({
             ))}
           </nav>
         )}
-        {page.website?.site.hubs?.[path === '/chat' ? 'chat' : 'forum']?.sliderNav === 'title' ? (
+        {!wide && page.website?.site.hubs?.[path === '/chat' ? 'chat' : 'forum']?.sliderNav === 'title' ? (
           <SliderSection>{children}</SliderSection>
         ) : (
           children

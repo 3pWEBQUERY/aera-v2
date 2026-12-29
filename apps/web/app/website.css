@@ -1374,7 +1374,7 @@
 }
 .ov-page .website[data-template='classic'],
 .cp-public
-  > .ov-page:has(> .website[data-template='classic'] > .ow-body > :is(.ow-blocks, .ow-areas))
+  > .ov-page:has(> .website[data-template='classic'] > .ow-body > :is(.ow-blocks, .ow-areas, .chat-page))
   + footer {
   --page-width: 1060px;
   --page-margin: max(0px, (100cqi - var(--page-width)) / 2);
@@ -1383,7 +1383,7 @@
 }
 /* Inhaltsseiten aller Vorlagen folgen dem eingestellten Seitenrand.
    Beitragsarchiv und Produkte behalten ihre eigene Lesebreite. */
-.cp-public > .ov-page:has(> .website > .ow-body > :is(.ow-blocks, .ow-areas)) + footer {
+.cp-public > .ov-page:has(> .website > .ow-body > :is(.ow-blocks, .ow-areas, .chat-page)) + footer {
   margin-inline: calc(var(--page-margin, 0px) + var(--content-gutter));
 }
 @container (min-width:850px) {

@@ -2,6 +2,11 @@ import type { chatDe } from '../chat-de';
 
 export const chatIt: typeof chatDe = {
   chat: {
+    welcome: 'Ti diamo il benvenuto in chat',
+    publicRoom: 'Canale pubblico',
+    privateRoom: 'Canale privato',
+    roomInfo: 'Informazioni sul canale',
+    join: 'Accedi per partecipare',
     title: 'Chat',
     of: (name) => `${name} chat`,
     none: 'Non ci sono ancora canali qui.',
@@ -10,7 +15,7 @@ export const chatIt: typeof chatDe = {
     unread: 'nuovo nuovo',
     locked: 'chiuso a chiave',
     messages: (name) => `Messaggi nel ${name}`,
-    empty: 'Nessuno ha ancora scritto.',
+    empty: 'Non ci sono ancora messaggi.',
     older: 'Messaggi precedenti',
     newer: 'Messaggi successivi',
     newest: "Vai all'ultimo",
@@ -36,6 +41,7 @@ export const chatIt: typeof chatDe = {
     },
   },
   chatStudio: {
+    communitySymbol: 'Gruppo',
     add: 'Nuovo canale',
     none: 'In un canale si parla con i vostri fan in tempo reale, si decide chi legge e chi scrive.',
     create: 'Crea un canale',
@@ -43,7 +49,6 @@ export const chatIt: typeof chatDe = {
     hints: {
       name: 'Ad esempio: Generale',
       description: 'Una frase su quello che è per.',
-      icon: 'Opzionale, un emoji accanto al nome.',
     },
     nameMissing: 'Il canale ha bisogno di un nome.',
     rulesHint: 'Essi appaiono sopra i messaggi.',
