@@ -296,7 +296,7 @@ const PostGrid = ({ posts, page, saved = [], list, ...shared }: ListShared & { l
   const joinable =
     page.tiers.length > 0 &&
     !creator.membership_tier_id &&
-    (club || page.page.sections.some(({ kind }) => kind === 'offers'));
+    (club || (!design && page.page.sections.some(({ kind }) => kind === 'offers')));
   const action = joinable ? (
     <a
       className="pill"
@@ -903,6 +903,32 @@ export function offerCards(
   return { memberships, other };
 }
 
+/** Dieselben Aktionen im frei platzierten Stream und auf der bisherigen Creator-Seite. */
+export function streamSupport(page: PublicPage, { t, preview, links }: Shared) {
+  const joinable =
+    page.tiers.length > 0 &&
+    !page.creator.membership_tier_id &&
+    (page.website
+      ? page.website.targets.some((d) => d.key === 'hub:club')
+      : page.page.sections.some(({ kind }) => kind === 'offers'));
+  if (!page.tips_enabled && !joinable) return null;
+  return (
+    <div className="live-support" inert={preview}>
+      <strong>{t.liveNow.support}</strong>
+      {page.tips_enabled && (
+        <BuyButton preview={preview} item={{ kind: 'tip', currency: page.creator.default_currency }}>
+          {t.page.tip}
+        </BuyButton>
+      )}
+      {joinable && (
+        <a className="bbtn" href={page.website ? links.home + '/mitgliedschaft' : '#' + sectionId('offers')}>
+          {t.page.join}
+        </a>
+      )}
+    </div>
+  );
+}
+
 /** Seite eines Creators, wie Fans sie sehen. */
 export function Site({
   page,
@@ -1022,9 +1048,14 @@ export function Site({
           tips={page.tips_enabled}
           offers={
             goal.counts === 'all'
-              ? (sections
-                  .filter(({ kind }) => kind === 'offers' || kind === 'shop')
-                  .map(({ kind }) => `#${sectionId(kind)}`)[0] ?? null)
+              ? (sections.flatMap(({ kind }) => {
+                  if (kind !== 'offers' && kind !== 'shop') return [];
+                  if (!design) return ['#' + sectionId(kind)];
+                  const hub = design.targets.find(
+                    (d) => d.key === (kind === 'shop' ? 'hub:shop' : 'hub:club'),
+                  );
+                  return hub ? [links.website?.(hub) ?? links.home + hub.path] : [];
+                })[0] ?? null)
               : null
           }
           preview={preview}
@@ -1055,8 +1086,6 @@ export function Site({
       </ContentList>
     ),
   };
-  const joinable =
-    tiers.length > 0 && !creator.membership_tier_id && sections.some(({ kind }) => kind === 'offers');
   const design = shared.signedIn === undefined && !links.website ? undefined : page.website;
   const hero = design && homeHero(design.site);
   const contact = contactButtons(page, shared, !!hero);
@@ -1120,7 +1149,7 @@ export function Site({
           </SliderSection>
         </section>
       )}
-      {page.live.length > 0 && (
+      {page.live.length > 0 && !managed.includes('live') && (
         <section data-area="live" className="live-now" aria-labelledby="jetzt-live" {...appearance('live')}>
           <SliderSection
             enabled={design?.site.hubs?.live?.sliderNav === 'title'}
@@ -1137,24 +1166,7 @@ export function Site({
               ))}
             </ContentList>
           </SliderSection>
-          {(page.tips_enabled || joinable) && (
-            <div className="live-support">
-              <strong>{t.liveNow.support}</strong>
-              {page.tips_enabled && (
-                <BuyButton preview={preview} item={{ kind: 'tip', currency: creator.default_currency }}>
-                  {t.page.tip}
-                </BuyButton>
-              )}
-              {joinable && (
-                <a
-                  className="bbtn"
-                  href={design ? links.home + '/mitgliedschaft' : '#' + sectionId('offers')}
-                >
-                  {t.page.join}
-                </a>
-              )}
-            </div>
-          )}
+          {streamSupport(page, shared)}
         </section>
       )}
     </>
@@ -1266,6 +1278,7 @@ export function Site({
               message={links.message}
               resolve={links.website}
               offers={offerCards(page, shared)}
+              support={streamSupport(page, shared)}
               contact={contact}
               source={page}
               football={football}
@@ -1696,7 +1709,12 @@ export function SiteProduct({
   const path = `/produkt/${product.slug}`;
   const shopSection = page.page.sections.find(({ kind }) => kind === 'shop');
   const hasShop = shopSection && (page.products.length > 0 || page.bundles.length > 0);
-  const shop = navigate ? links.home + '/shop' : hasShop ? `${links.home}#${sectionId('shop')}` : links.home;
+  const shopHub = navigate || page.website?.targets.some((d) => d.key === 'hub:shop');
+  const shop = shopHub
+    ? links.home + '/shop'
+    : !page.website && hasShop
+      ? `${links.home}#${sectionId('shop')}`
+      : links.home;
   // Einen kurzen ersten Absatz direkt beim Preis zeigen. Lange Texte folgen unter dem Kaufbereich.
   const paragraphs = product.description?.trim().split(/\r?\n\s*\r?\n/) ?? [];
   const intro = paragraphs[0] && paragraphs[0].length <= 160 ? paragraphs.shift() : undefined;
@@ -1736,9 +1754,9 @@ export function SiteProduct({
               <div className="product-bar">
                 <a href={shop} {...previewLink('hub:shop', navigate)}>
                   <Icon name="back" size={18} />
-                  {navigate
+                  {shopHub
                     ? t.area.sections.shop
-                    : hasShop
+                    : !page.website && hasShop
                       ? shopSection.content.title || t.area.sections.shop
                       : page.creator.name}
                 </a>
@@ -1921,10 +1939,14 @@ export function SiteCourse({
                 </BuyButton>
               )}
               {course.tiers.length > 0 &&
-                (!navigate || page.website?.targets.some((d) => d.key === 'hub:club')) && (
+                (!page.website || page.website.targets.some((d) => d.key === 'hub:club')) && (
                   <a
                     className={price ? 'bbtn line' : 'bbtn'}
-                    href={navigate ? links.home + '/mitgliedschaft' : `${links.home}#${sectionId('offers')}`}
+                    href={
+                      navigate || page.website
+                        ? links.home + '/mitgliedschaft'
+                        : `${links.home}#${sectionId('offers')}`
+                    }
                     {...previewLink('hub:club', navigate)}
                   >
                     {c.site.toTiers}

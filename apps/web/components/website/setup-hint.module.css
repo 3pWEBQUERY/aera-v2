@@ -1,0 +1,33 @@
+.hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border: 1px dashed color-mix(in srgb, currentColor 30%, transparent);
+  font: 400 14px/1.5 var(--platform-font);
+  text-align: start;
+}
+.hint > span {
+  flex: 1 1 220px;
+}
+.hint[data-setup] :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand-bg);
+  color: var(--brand-fg);
+  font: 600 13px/1.5 var(--platform-font);
+  text-decoration: none;
+  cursor: pointer;
+}
+.hint[data-setup] :is(button, a):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

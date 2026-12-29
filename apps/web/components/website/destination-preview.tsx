@@ -2,6 +2,7 @@ import type { Destination, PublishedWebsite } from '@aera/core/website';
 import type { PublicPage } from '@/lib/types';
 import { cardImagePath } from '@/lib/images';
 import { CommunityPreview } from './community-preview';
+import { RoomCardContent } from './room-card';
 import { OfferPreview } from './offer-preview';
 import { ArchivePreview } from './archive-preview';
 import { PostPreview } from './post-preview';
@@ -108,18 +109,24 @@ export function DestinationPreview({
         href={resolve(d)}
         {...previewLink(d.key, navigate)}
       >
-        {image && <img src={image} alt="" loading="lazy" />}
-        <span>
-          {posts && d.desc && (
-            <small>
-              {d.desc}
-              {row && <br />}
-            </small>
-          )}
-          {row ? d.title : <strong>{d.title}</strong>}
-          {d.locked && <small>Geschützt</small>}
-        </span>
-        {row && <span aria-hidden="true">→</span>}
+        {key === 'hub:chat' ? (
+          <RoomCardContent room={d} />
+        ) : (
+          <>
+            {image && <img src={image} alt="" loading="lazy" />}
+            <span>
+              {posts && d.desc && (
+                <small>
+                  {d.desc}
+                  {row && <br />}
+                </small>
+              )}
+              {row ? d.title : <strong>{d.title}</strong>}
+              {d.locked && <small>Geschützt</small>}
+            </span>
+            {row && <span aria-hidden="true">→</span>}
+          </>
+        )}
       </a>
     );
     return d.comments !== undefined && !d.locked && site.article?.forum !== false ? (

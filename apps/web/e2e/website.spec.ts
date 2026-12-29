@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test';
 import { season } from '../../../packages/core/test/fm-fixture';
-import { expect, expectAccessible, openArea, PHOTO, publishPage, send, test } from './helpers';
+import { expect, expectAccessible, openArea, PHOTO, portrait, publishPage, send, test } from './helpers';
 import { openShop } from './shop';
 import { expectClosedPanels, openWebsitePanel } from './website';
 
@@ -255,6 +255,17 @@ test('lädt ein SVG als Website-Logo, veröffentlicht die gewählte Farbe und be
   await expect(toggle).not.toBeChecked();
   await expect(logo).toHaveCSS('mask-image', 'none');
   await expect(image).toHaveCSS('opacity', '1');
+  expect(await image.getAttribute('src')).toBe(src);
+  for (const raster of [PHOTO, await portrait(page)]) {
+    await button('Logo').click();
+    await file.setInputFiles(raster);
+    await expect(file).toHaveCount(0, { timeout: 30000 });
+    await expect(toggle).toHaveCount(0);
+    await expect(logo).toHaveCSS('mask-image', 'none');
+  }
+  await button('Logo').click();
+  await page.locator('.we-pics button').nth(2).click();
+  await expect(toggle).toBeVisible();
   expect(await image.getAttribute('src')).toBe(src);
 });
 

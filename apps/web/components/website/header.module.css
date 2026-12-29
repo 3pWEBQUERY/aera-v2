@@ -29,6 +29,19 @@
 .header:global(.ow-head)[data-sized] :global(.word) :global(.ow-logo) img {
   max-height: calc(var(--header-height) - 12px);
 }
-:global(.stickyhead) > .header[data-sized] ~ :global(.ow-body) :global(.site-block) {
-  scroll-margin-top: calc(var(--split-head, 100px) + 10px);
+.header ~ :global(.ow-body) :global(.site-block) {
+  scroll-margin-top: 0;
+}
+:global(.stickyhead) > .header ~ :global(.ow-body) :global(.site-block) {
+  scroll-margin-top: var(--split-head, 110px);
+}
+.pending {
+  display: none;
+}
+.header a:has(.pending),
+.header :global(.ow-menu):has(.pending) summary,
+:global(.ow-foot) a:has(.pending) {
+  cursor: progress;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }

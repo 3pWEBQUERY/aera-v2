@@ -26,11 +26,12 @@ import { Dialog } from '../dialog';
 import { Icon, type IconName } from '../icons';
 import { Shell } from '../studio/shell';
 import { NOWHERE } from '../studio/preview';
-import { Site, contactButtons, offerCards } from '../site';
+import { Site, contactButtons, offerCards, streamSupport } from '../site';
 import { Blocks, WebsiteFrame, homeHero, channelPosition, hrefFor, inEditor } from './view';
+import { scrollWebsite } from './header';
 import { DestinationPreview } from './destination-preview';
 import { applyPreset, fromProfile, newBlock, uid, presets, withEditableAreas } from './presets';
-import { Choice, Tool, DestinationDialog, Library, type Picker, type Images } from './fields';
+import { Choice, Tool, DestinationDialog, Library, type Picker, type Images, type PickImage } from './fields';
 import { BlockInspector, StyleInspector } from './inspector';
 import { Templates, StructurePanel, LinkPanel, Pages } from './panels';
 
@@ -43,10 +44,10 @@ const tabs: Record<string, IconName> = {
   Links: 'link',
 };
 type Step = { key: string; tag?: string; comments?: boolean; search?: string; top: number; slides: number[] };
-type Preview = Pick<PublishedWebsite, 'site' | 'targets'>;
+type Preview = Pick<PublishedWebsite, 'site' | 'targets'> & Pick<PublicPage, 'live'>;
 type Modal =
   | { kind: 'target'; done: (d: Destination) => void; group?: string }
-  | { kind: 'picture'; done: (id: string) => void; allowSvg?: boolean }
+  | { kind: 'picture'; done: PickImage; allowSvg?: boolean }
   | { kind: 'publish' | 'revert' | 'versions' | 'discard' };
 const name = (site: Website | null) =>
   !site ? 'Klassische Seite' : site.type === 'empty' ? 'Eigene Seite' : presets[site.type].name;
@@ -70,6 +71,7 @@ export function WebsiteEditor({
   const { creator } = data;
   const areas = {
     football: !!football?.length,
+    live: !!(original.channels.length || original.live.length),
     wishlist: !!(
       original.wishlist?.enabled &&
       (original.wishlist.items.length || original.wishlist.suggestions)
@@ -83,7 +85,35 @@ export function WebsiteEditor({
     draft: initial.draft && withEditableAreas(initial.draft, areas),
     live: initial.live && withEditableAreas(initial.live, areas),
   }));
+  // Ein Rücksprung aus der Einrichtung lädt nur die Quellen neu. Der offene Entwurf,
+  // seine Versionsnummer und die Rückgängig-Schritte bleiben im Editor erhalten.
+  const [catalog, setCatalog] = useState(initial);
+  if (catalog !== initial) {
+    setCatalog(initial);
+    setState({ ...state, targets: initial.targets, images: initial.images });
+  }
+  const setupOpened = useRef(false);
+  useEffect(() => {
+    const returned = () => {
+      if (!setupOpened.current) return;
+      setupOpened.current = false;
+      refresh();
+    };
+    window.addEventListener('focus', returned);
+    return () => window.removeEventListener('focus', returned);
+  }, [refresh]);
   const [site, setSite] = useState(state.draft ?? state.live ?? startSite);
+  // Die Mediathek enthält ausschliesslich Pixelbilder. Beim erneuten Auswählen zählen die
+  // tatsächlichen SVG-Importe aus dieser Sitzung und den gespeicherten Website-Versionen.
+  const [svgLogos, setSvgLogos] = useState(() => {
+    const known = new Set<string>();
+    const remember = (doc: Website | null) => {
+      if (doc?.logoIsSvg && doc.logo) known.add(doc.logo);
+    };
+    [startSite, initial.draft, initial.live].forEach(remember);
+    for (const entry of [...initial.templates, ...initial.history]) remember(entry.site);
+    return known;
+  });
   const [before, undo] = useState<Website[]>([]),
     [after, redo] = useState<Website[]>([]);
   const [tab, setTab] = useState('Links');
@@ -121,6 +151,7 @@ export function WebsiteEditor({
   // Die eingebetteten Ovateo-Karten verwenden dieselben Farben wie auf der veröffentlichten Seite.
   const previewPage = websiteTheme({
     ...original,
+    live: preview?.live ?? original.live,
     creator: { ...original.creator, following: !!preview && as !== 'visitor' },
     website: { ...display, aliases: {} },
   });
@@ -154,7 +185,7 @@ export function WebsiteEditor({
     (original.wishlist && !managed.includes('wishlist')) ||
     original.recommendations.length ||
     original.funding_goal ||
-    original.live.length ||
+    (previewPage.live.length && !managed.includes('live')) ||
     episodes?.length ||
     (football?.length && !managed.includes('football')) ||
     original.sponsoring,
@@ -264,17 +295,28 @@ export function WebsiteEditor({
     setTrail([]);
     panel.current?.scrollTo(0, 0);
   }
-  function scrollToBlock(id: string) {
+  function scrollToBlock(id: string, navigate = false) {
     requestAnimationFrame(() => {
       const view = viewport.current;
-      const section = view?.querySelector('[data-block="' + id + '"]');
-      if (view && section)
-        view.scrollTop += section.getBoundingClientRect().top - view.getBoundingClientRect().top - 65;
+      const section = view?.querySelector<HTMLElement>('[data-block="' + id + '"]');
+      if (!view || !section || !view.clientHeight) return;
+      if (navigate) section.focus({ preventScroll: true });
+      scrollWebsite(section, view, navigate);
     });
   }
-  function inspect(id: string) {
+  function inspect(id: string, openPanel?: string) {
     switchTab('Aufbau', id);
     scrollToBlock(id);
+    if (openPanel)
+      requestAnimationFrame(() => {
+        const group = panel.current?.querySelector<HTMLDetailsElement>(
+          `details[data-panel="${CSS.escape(openPanel)}"]`,
+        );
+        if (!group) return;
+        group.open = true;
+        group.scrollIntoView({ block: 'nearest' });
+        group.querySelector('summary')?.focus();
+      });
   }
   function add(b: Block) {
     if (page.blocks.length >= 64) {
@@ -332,8 +374,13 @@ export function WebsiteEditor({
       viewport.current?.scrollTo(0, 0);
       return;
     }
-    if (id) select(id);
-    if (section) scrollToBlock(section);
+    const samePage = id === visible.id && !hub;
+    if (id && !samePage) select(id);
+    if (section) scrollToBlock(section, true);
+    else if (samePage && viewport.current) {
+      viewport.current.querySelector<HTMLElement>('.ow-body')?.focus({ preventScroll: true });
+      scrollWebsite(null, viewport.current);
+    }
     setTools(false);
   }
   function goBack() {
@@ -575,7 +622,13 @@ export function WebsiteEditor({
       }
     >
       {!modal && issueText}
-      <div className={'we-workspace' + (tools ? ' tools-open' : '') + (desktop ? ' we-wide' : '')}>
+      <div
+        className={'we-workspace' + (tools ? ' tools-open' : '') + (desktop ? ' we-wide' : '')}
+        onClickCapture={(e) => {
+          if ((e.target as Element).closest('a[target="_blank"][href^="/studio/"]'))
+            setupOpened.current = true;
+        }}
+      >
         {!desktop && (
           <aside className="we-tools" inert={busy}>
             <div className="we-tabs">
@@ -628,6 +681,7 @@ export function WebsiteEditor({
                         }
                         offers={offers}
                         football={football}
+                        streams={original.live}
                         wishCount={counts.wishlist}
                         update={(diff) =>
                           blocks(page.blocks.map((b) => (b === block ? { ...b, ...diff } : b)))
@@ -669,7 +723,7 @@ export function WebsiteEditor({
                           ...newBlock(k, data, state.targets),
                           ...(k === 'hero' &&
                             site.type !== 'empty' && { arrange: presets[site.type].arrange }),
-                          ...((k === 'wishlist' || k === 'football') && site.hubs?.[k]),
+                          ...((k === 'wishlist' || k === 'football' || k === 'live') && site.hubs?.[k]),
                         })
                       }
                     />
@@ -687,7 +741,14 @@ export function WebsiteEditor({
                 {tab === 'Links' && <LinkPanel {...structure} add={add} show={navigate} />}
               </div>
             </div>
-            <button className="we-mobile btn small" onClick={() => setTools(false)}>
+            <button
+              className="we-mobile btn small"
+              onClick={() => {
+                setTools(false);
+                // Mobil ist die Vorschau während der Bearbeitung ausgeblendet und erst jetzt messbar.
+                if (focus && !currentStep) scrollToBlock(focus);
+              }}
+            >
               Zur Seite
             </button>
           </aside>
@@ -816,7 +877,8 @@ export function WebsiteEditor({
                         selected={preview ? undefined : focus}
                         offers={offers}
                         contact={contactButtons(previewPage, settings)}
-                        source={original}
+                        source={previewPage}
+                        support={streamSupport(previewPage, settings)}
                         football={football}
                         preview
                       />
@@ -876,8 +938,9 @@ export function WebsiteEditor({
         <Library
           allowSvg={modal.allowSvg}
           images={state.images}
-          on={(id) => {
-            modal.done(id);
+          on={(id, svg) => {
+            if (svg) setSvgLogos(new Set(svgLogos).add(id));
+            modal.done(id, svg || svgLogos.has(id));
             setState({ ...state, images: [...new Set([id, ...state.images])] });
             close();
           }}

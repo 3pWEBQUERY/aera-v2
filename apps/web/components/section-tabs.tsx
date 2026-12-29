@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { MenuTab } from '@/lib/page-menu';
 import { useMessages } from './i18n';
@@ -77,27 +78,45 @@ export function SectionTabs({
     };
   }, [kinds, home]);
 
-  const tab = (kind: SiteSection | null, title: string) => (
-    <a
-      key={kind ?? 'start'}
-      href={
-        kind
-          ? `${edit && (kind === 'goal' || kind === 'recommendations') ? '/seite/ansicht' : (home ?? '')}#${sectionId(kind)}`
-          : (home ?? '#top')
-      }
-      aria-current={kind === selected ? 'true' : undefined}
-      onClick={
-        home
-          ? undefined
-          : () => {
-              clicked.current = performance.now();
-              setCurrent(kind);
-            }
-      }
-    >
-      {title}
-    </a>
-  );
+  const tab = (kind: SiteSection | null, title: string) => {
+    const key = kind ?? 'start';
+    const hash = kind ? '#' + sectionId(kind) : '';
+    const marked = kind === selected ? 'true' : undefined;
+    if (home)
+      return (
+        <Link key={key} href={home + hash} aria-current={marked} prefetch={false}>
+          {title}
+        </Link>
+      );
+    const preview = edit && (kind === 'goal' || kind === 'recommendations');
+    return (
+      <a
+        key={key}
+        href={preview ? '/seite/ansicht' + hash : hash || '#top'}
+        aria-current={marked}
+        onClick={(event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented)
+            return;
+          clicked.current = performance.now();
+          setCurrent(kind);
+          if (edit) return;
+          const section = kind && document.getElementById(sectionId(kind));
+          if (kind && !section) return;
+          event.preventDefault();
+          if (location.hash !== event.currentTarget.hash)
+            history.pushState(null, '', event.currentTarget.hash);
+          const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+          if (section) {
+            section.tabIndex = -1;
+            section.focus({ preventScroll: true });
+            section.scrollIntoView({ behavior });
+          } else window.scrollTo({ top: 0, behavior });
+        }}
+      >
+        {title}
+      </a>
+    );
+  };
   return (
     <nav className="cp-tabs" aria-label={t.tabs} ref={nav}>
       {items.map((item, i) =>

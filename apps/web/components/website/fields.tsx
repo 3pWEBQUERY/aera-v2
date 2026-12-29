@@ -148,7 +148,7 @@ export function Panel({
   icon?: IconName;
 }) {
   return (
-    <details className="we-group" open={open}>
+    <details className="we-group" data-panel={title} open={open}>
       <summary>
         {icon && <Icon name={icon} size={16} />}
         {title}
@@ -194,7 +194,8 @@ export type Picker = {
   navigate: (key: string) => void;
   pick: (done: (d: Destination) => void, group?: string) => void;
 };
-export type Images = { ids: string[]; choose: (done: (id: string) => void, allowSvg?: boolean) => void };
+export type PickImage = (id: string, svg?: boolean) => void;
+export type Images = { ids: string[]; choose: (done: PickImage, allowSvg?: boolean) => void };
 export function Media({
   label,
   id,
@@ -208,7 +209,7 @@ export function Media({
   images: Images;
   allowSvg?: boolean;
   logoColor?: string;
-  on: (id?: string) => void;
+  on: (id?: string, svg?: boolean) => void;
 }) {
   return (
     <div className="we-row">
@@ -234,7 +235,7 @@ export function Library({
 }: {
   images: string[];
   allowSvg?: boolean;
-  on: (id: string) => void;
+  on: PickImage;
   close: () => void;
 }) {
   const upload = useUpload('public_image');
@@ -261,14 +262,12 @@ export function Library({
                 if (!image) return setError(studio.looks.logoInvalid);
                 if (!target.isConnected || !upload.valid(image)) return;
                 const media = await upload.upload(image);
-                if (media) on(media.id);
+                if (media) on(media.id, !!svg);
               });
             }}
           />
         </label>
-        {allowSvg && (
-          <small>Mit transparentem Hintergrund kannst du das Logo später einfarbig gestalten.</small>
-        )}
+        {allowSvg && <small>Bei SVG-Logos kannst du die Farbe später anpassen.</small>}
         {upload.busy && <progress value={upload.progress} max={100} />}
         {(error || upload.error) && <p role="alert">{error || upload.error}</p>}
         <div className="we-pics">

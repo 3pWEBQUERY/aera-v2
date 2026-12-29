@@ -2959,7 +2959,13 @@ paths:
           description: Ansicht für die gewählte Rolle
           content:
             application/json:
-              schema: {type: object, required: [site, targets], properties: {site: {$ref: '#/components/schemas/WebsiteDocument'}, targets: {type: array, items: {type: object}}}}
+              schema:
+                type: object
+                required: [site, targets, live]
+                properties:
+                  site: {$ref: '#/components/schemas/WebsiteDocument'}
+                  targets: {type: array, items: {type: object}}
+                  live: {type: array, items: {$ref: '#/components/schemas/LiveChannel'}}
         '404':
           $ref: '#/components/responses/NotFound'
         '400':
@@ -28387,6 +28393,7 @@ components:
             cardBorder: {type: boolean, default: true}
             sectionDivider: {type: boolean, default: false}
         logo: {type: string, format: uuid}
+        logoIsSvg: {type: boolean, description: Das ausgewählte Logo wurde aus einer SVG-Datei importiert.}
         logoColor: {type: string, pattern: '^#[0-9a-fA-F]{6}$'}
         sticky: {type: boolean}
         menuStyle: {enum: [normal, compact, center]}
@@ -28403,8 +28410,8 @@ components:
         footerDivider: {type: boolean}
         managedAreas:
           type: array
-          maxItems: 2
-          items: {enum: [wishlist, football]}
+          maxItems: 3
+          items: {enum: [wishlist, football, live]}
           description: Abschnitte aus dem Aufbau, die nicht mehr automatisch auf der Startseite ergänzt werden.
         extraStyles:
           type: object
@@ -28485,7 +28492,9 @@ components:
                       type: array
                       maxItems: 7
                       items: {enum: [twitch, youtube, kick, instagram, x, facebook, tiktok]}
-                    kind: {enum: [hero, series, bio, posts, post, club, shop, wishlist, football, contact, text, events, faq, forum, rooms, courses, links, button, quote]}
+                    kind: {enum: [hero, series, bio, posts, post, club, shop, wishlist, football, contact, text, events, faq, forum, rooms, live, courses, links, button, quote]}
+                    streamPlatform: {enum: [twitch, youtube, kick], description: Ohne Auswahl erscheinen alle aktiven Livestreams.}
+                    streamSupport: {type: boolean, default: true, description: Zeigt verfügbare Unterstützungsaktionen beim Stream.}
                     limit: {type: integer, minimum: 1, maximum: 24}
                     bookId: {type: string, format: uuid, description: Einzelnes veröffentlichtes Vereinsheft}
                     order: {enum: [new, reverse, popular, discussed, manual]}

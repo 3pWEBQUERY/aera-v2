@@ -153,15 +153,17 @@ export async function publicPageRoutes(app: App) {
       const { creator, viewer } = await open(request, c.handle, request.body);
       const level = viewer.kind === 'tier' ? 2 : viewer.kind === 'follower' ? 1 : 0;
       const translate = (s: string) => s;
+      const on = await features(db, creatorId);
+      const live = on.has('stream_tools') ? await liveViews(db, creatorId) : [];
       const targets = await destinations(db, creator, {
         viewer,
-        on: await features(db, creatorId),
+        on,
         offers: true,
         where: await listed(creator, viewer),
         translate,
         level,
       });
-      return { site: project(request.body.site, targets, level, translate), targets };
+      return { site: project(request.body.site, targets, level, translate, live), targets, live };
     },
   );
   app.get(
@@ -269,6 +271,7 @@ export async function publicPageRoutes(app: App) {
           ? await linkPageView(db, env, page, { following, translate: tr.t })
           : pageView(env, page);
       const messages_enabled = on.has('inbox') && (await writable());
+      const live = on.has('stream_tools') ? await liveViews(db, creator_id) : [];
       const website =
         page.kind === 'home'
           ? await liveWebsite(
@@ -288,6 +291,7 @@ export async function publicPageRoutes(app: App) {
                 locale: tr.locale,
               },
               () => listed(creator, viewer),
+              live,
             )
           : undefined;
       return {
@@ -357,7 +361,7 @@ export async function publicPageRoutes(app: App) {
         forum_enabled: has('forum'),
         chat_enabled: has('chat'),
         channels: on.has('stream_tools') ? await channelViews(db, creator_id) : [],
-        live: on.has('stream_tools') ? await liveViews(db, creator_id) : [],
+        live,
         fan_referrals_enabled: Boolean(program?.enabled),
         recommendations: page.kind === 'home' ? await publicRecommendations(db, env, creator_id) : [],
         show_platform_badge: !(theme.hide_platform_badge && plan),

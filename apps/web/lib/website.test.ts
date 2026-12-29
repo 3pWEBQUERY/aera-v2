@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   website,
+  blockKinds,
   moveBlock,
   entriesFor,
   publicationIssue,
@@ -119,6 +120,62 @@ it('übernimmt automatische Bereiche einmalig mit ihrem bisherigen Layout und er
   const moved = moveBlock({ ...site, pages: [home, team] }, home, home.blocks.at(-1)!, team);
   moved.pages[0]!.blocks.find((b) => b.kind === 'football')!.visible = false;
   expect(withEditableAreas(moved, available)).toBe(moved);
+});
+
+it('übernimmt den automatischen Stream einmalig und lässt entfernte Streams entfernt', () => {
+  const original = fromProfile(data, state);
+  original.hubs = { live: { view: 'slider', cols: 1 } };
+  original.extraStyles = { live: { titleSize: 28, sectionDivider: true } };
+  const available = { football: false, wishlist: false, live: true };
+  const site = website.parse(withEditableAreas(original, available));
+  expect(site.pages[0]?.blocks.at(-1)).toMatchObject({
+    kind: 'live',
+    title: 'Jetzt live',
+    ...original.hubs.live,
+    ...original.extraStyles.live,
+  });
+  expect(withEditableAreas(site, available)).toBe(site);
+  const empty = applyPreset(site, 'empty', data, state);
+  expect(withEditableAreas(empty, available).pages[0]!.blocks).toEqual([]);
+});
+
+it('zeigt den Stream offline nur im Aufbau und lädt online keinen Player vor dem Klick', () => {
+  const site = fromProfile(data, state);
+  const page = site.pages[0]!;
+  page.blocks = [{ id: 'show', kind: 'live', title: 'Auf Sendung', visible: true, streamPlatform: 'kick' }];
+  const source = { live: [], channels: [] } as unknown as PublicPage;
+  const render = (edit?: () => void) =>
+    renderToStaticMarkup(
+      createElement(Blocks, {
+        site,
+        page,
+        source,
+        edit,
+        targets: [],
+        home: 'https://atelier.example',
+        support: 'Unterstützen',
+      }),
+    );
+  expect(render()).toBe('');
+  expect(render(() => {})).toContain('/studio/kanaele');
+  for (const platform of ['twitch', 'kick'] as const) {
+    source.live.push({
+      platform,
+      title: 'Konzert auf ' + platform,
+      channel: 'Atelier',
+      player_url: 'https://player.example',
+      url: 'https://channel.example/' + platform,
+      started_at: '2026-12-29T10:00:00.000Z',
+    });
+  }
+  expect(render()).toContain('Konzert auf kick');
+  expect(render()).not.toContain('Konzert auf twitch');
+  expect(render()).not.toContain('player.example');
+  expect(render()).toContain('Unterstützen');
+  page.blocks[0]!.streamSupport = false;
+  page.blocks[0]!.streamPlatform = undefined;
+  expect(render()).toContain('Konzert auf twitch');
+  expect(render()).not.toContain('Unterstützen');
 });
 
 it('startet klassisch und übernimmt die alte geteilte Ansicht nur beim Profilimport', () => {
@@ -430,4 +487,52 @@ it('nimmt Verlinkungen mit, wenn ein Abschnitt auf eine Unterseite verschoben wi
   expect(localTargets(next).find((d) => d.key === next.nav[1]?.target)?.path).toBe(
     '/mehr#abschnitt-block-old-about',
   );
+});
+
+it('führt bei jedem leeren Abschnitt zur Einrichtung, ohne Hinweise zu veröffentlichen', () => {
+  const site = fromProfile(data, state);
+  const page = site.pages[0]!;
+  const render = (edit?: () => void) =>
+    renderToStaticMarkup(
+      createElement(Blocks, {
+        site,
+        page,
+        edit,
+        targets: [],
+        home: 'https://atelier.example',
+      }),
+    );
+  for (const kind of blockKinds) {
+    page.blocks = [{ id: 'area', kind, title: kind === 'hero' ? 'Atelier' : '', visible: true }];
+    const html = render(() => {});
+    expect(html, kind).toContain('data-block="area"');
+    if (kind === 'hero') expect(html).toContain('Atelier');
+    else expect(html, kind).toContain('data-setup');
+    expect(render(), kind).not.toContain('data-setup');
+  }
+});
+
+it('unterscheidet fehlende Beiträge von einer leeren manuellen Auswahl', () => {
+  const site = fromProfile(data, state);
+  const page = site.pages[0]!;
+  page.blocks = [{ id: 'one', kind: 'post', title: 'Auswahl', visible: true, order: 'manual', chosen: [] }];
+  const render = (targets: Destination[]) =>
+    renderToStaticMarkup(
+      createElement(Blocks, {
+        site,
+        page,
+        edit: () => {},
+        targets,
+        home: 'https://atelier.example',
+      }),
+    );
+  expect(render([])).toContain('/studio/beitraege');
+  expect(render(posts)).toContain('Auswahl ändern');
+  expect(render(posts)).not.toContain('/studio/beitraege');
+});
+
+it('übernimmt die SVG-Kennzeichnung des Profillogos nur bei verfügbarem Bild', () => {
+  const profile = { ...data, theme: { ...data.theme, logo: data.creator.cover, logo_is_svg: true } };
+  expect(website.parse(fromProfile(profile, state))).toMatchObject({ logo: cover, logoIsSvg: true });
+  expect(fromProfile(profile, { ...state, images: [] }).logoIsSvg).toBeUndefined();
 });

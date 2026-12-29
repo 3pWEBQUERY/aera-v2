@@ -143,9 +143,10 @@ export async function proxy(request: NextRequest) {
   // Zahlungsfelder kommen in Rahmen von Stripe. Die Regel gilt überall, denn sie bleibt beim Wechsel der Seite ohne
   // Neuladen bestehen, etwa auf dem Weg ins Konto.
   const pay = Boolean(stripeKey());
-  // Player anderer Dienste gibt es auf Link-Seiten und, wenn ein Kanal live ist, auf der Startseite eines Creators.
+  // Ein Stream kann auf jeder Website-Unterseite stehen. Bei interner Navigation bleibt
+  // die Richtlinie der Einstiegsseite gültig, auch wenn der Besuch z.B. im Shop beginnt.
   const embeds = /^\/c\/[^/]+\/links(\/|$)/.test(site || pathname);
-  const live = /^\/c\/[^/]+\/?$/.test(site || pathname);
+  const live = /^\/c\/[^/]+(\/|$)/.test(site || pathname);
   const frames = [
     ...(pay ? ['https://js.stripe.com', 'https://*.js.stripe.com', 'https://hooks.stripe.com'] : []),
     ...(embeds ? EMBED_ORIGINS : live ? PLAYER_ORIGINS : []),

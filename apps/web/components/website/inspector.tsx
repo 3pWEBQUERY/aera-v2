@@ -9,7 +9,8 @@ import {
 import { offerItems, type WebsiteOffers } from './content';
 import { defaultSliderSize } from './slider';
 import { GiftSettings, PostSource, PostAppearance } from './post-settings';
-import type { Tier } from '@/lib/types';
+import type { LiveChannel, Tier } from '@/lib/types';
+import { PLATFORM_NAMES } from '@aera/core/channels';
 import { headerColors } from './header-style';
 import { FooterInspector } from './footer-inspector';
 import { NETWORKS } from '@aera/core/link-page';
@@ -320,6 +321,7 @@ export function BlockInspector({
   channelPosition,
   offers,
   football = [],
+  streams,
   wishCount,
   update,
   picker,
@@ -335,6 +337,7 @@ export function BlockInspector({
   channelPosition: NonNullable<Block['channels']>;
   offers: WebsiteOffers;
   football?: import('@aera/core/fm').Book[];
+  streams: LiveChannel[];
   wishCount: number;
   update: (diff: Partial<Block>) => void;
   back: () => void;
@@ -356,15 +359,18 @@ export function BlockInspector({
   const gallery = b.gallery ?? [];
   const prefix = feeds[b.kind];
   const plans = b.kind === 'club';
-  const extra = b.kind === 'football' || b.kind === 'wishlist';
+  const stream = b.kind === 'live';
+  const extra = b.kind === 'football' || b.kind === 'wishlist' || stream;
   const availableCount =
     b.kind === 'wishlist'
       ? wishCount
       : b.kind === 'football'
         ? football.filter((book) => !b.bookId || book.id === b.bookId).length
-        : plans
-          ? offerItems(offers, { ...b, limit: undefined }).length
-          : 0;
+        : stream
+          ? streams.filter((c) => !b.streamPlatform || c.platform === b.streamPlatform).length
+          : plans
+            ? offerItems(offers, { ...b, limit: undefined }).length
+            : 0;
   const staticList = ['events', 'faq', 'links'].includes(b.kind);
   function countEntries() {
     if (extra) return Math.min(availableCount, b.limit ?? availableCount);
@@ -425,7 +431,44 @@ export function BlockInspector({
         ) : null}
       </div>
       {posts && <PostSource b={b} update={update} targets={picker.targets} />}
-      {extra && (
+      {b.kind === 'rooms' && (
+        <div className="we-row">
+          <small className="we-fill">
+            {rows.length
+              ? 'Öffne einen Kanal in der Vorschau, um die Nachrichten zu lesen.'
+              : 'Lege im Studio einen Kanal an oder aktiviere den Chat.'}{' '}
+            <a href="/studio/chat" target="_blank" rel="noopener noreferrer">
+              {rows.length ? 'Kanäle verwalten' : 'Chat einrichten'} ↗
+            </a>
+          </small>
+          {rows.length > 0 && (
+            <Tool icon="eye" title="Chat-Übersicht ansehen" run={() => picker.navigate('hub:chat')} />
+          )}
+        </div>
+      )}
+      {stream && (
+        <>
+          <Choice
+            label="Plattform"
+            value={b.streamPlatform ?? ''}
+            options={{ '': 'Alle verknüpften Kanäle', ...PLATFORM_NAMES }}
+            on={(value) => update({ streamPlatform: value || undefined })}
+          />
+          <small>
+            Dieser Abschnitt erscheint nur während eines Streams. Verknüpfe deinen Kanal und aktiviere „Auf
+            meiner Seite zeigen“.{' '}
+            <a href="/studio/kanaele" target="_blank" rel="noopener noreferrer">
+              Kanäle verwalten ↗
+            </a>
+          </small>
+          <Toggle
+            label="Trinkgeld und Mitgliedschaft anbieten"
+            value={b.streamSupport !== false}
+            on={(streamSupport) => update({ streamSupport })}
+          />
+        </>
+      )}
+      {extra && !stream && (
         <small>
           {b.kind === 'football'
             ? 'Die Hefte kommen aus dem Studio. Hier gestaltest du ihre Darstellung auf der Website.'
@@ -463,7 +506,7 @@ export function BlockInspector({
           ) : (
             <Choice
               label="Darstellung"
-              value={b.view ?? (staticList ? 'list' : 'grid')}
+              value={b.view ?? (stream ? 'card' : staticList ? 'list' : 'grid')}
               options={views}
               on={(view) => update({ view })}
             />
@@ -502,7 +545,7 @@ export function BlockInspector({
               }
             />
           )}
-          {((b.view === 'slider' && plans && !manual) || (extra && !b.bookId)) && (
+          {((b.view === 'slider' && plans && !manual) || (extra && !b.bookId && !stream)) && (
             <Choice
               label="Einträge insgesamt"
               value={String(b.limit ?? '')}
@@ -528,7 +571,7 @@ export function BlockInspector({
             />
           )}
           <Columns
-            view={b.view ?? (plans ? undefined : staticList ? 'list' : 'grid')}
+            view={b.view ?? (plans ? undefined : stream ? 'card' : staticList ? 'list' : 'grid')}
             cols={b.cols ?? (posts && b.postStyle !== 'classic' && b.view !== 'slider' ? 3 : undefined)}
             autoplaySeconds={b.autoplaySeconds}
             sliderNav={b.sliderNav}
@@ -891,8 +934,8 @@ export function BlockInspector({
               label="Reihenfolge"
               value={b.order === 'manual' || b.order === 'reverse' ? b.order : 'new'}
               options={{
-                new: 'Automatisch · neueste zuerst',
-                reverse: 'Automatisch · älteste zuerst',
+                new: b.kind === 'rooms' ? 'Wie im Chat' : 'Automatisch · neueste zuerst',
+                reverse: b.kind === 'rooms' ? 'Umgekehrte Kanalreihenfolge' : 'Automatisch · älteste zuerst',
                 manual: 'Eigene Auswahl',
               }}
               on={(order) => update({ order })}
@@ -923,9 +966,15 @@ export function BlockInspector({
           ) : b.view !== 'slider' ? (
             <Range label="Anzahl" n={b.limit ?? 4} min={1} max={24} on={(limit) => update({ limit })} />
           ) : null}
-          {!rows.length && <small>Für diese Auswahl gibt es noch keine veröffentlichten Inhalte.</small>}
+          {!rows.length && b.kind !== 'rooms' && (
+            <small>Für diese Auswahl gibt es noch keine veröffentlichten Inhalte.</small>
+          )}
           {!plans && (
-            <Toggle label="Zusatzinformationen" value={b.meta !== false} on={(meta) => update({ meta })} />
+            <Toggle
+              label={b.kind === 'rooms' ? 'Kanalbeschreibung anzeigen' : 'Zusatzinformationen'}
+              value={b.meta !== false}
+              on={(meta) => update({ meta })}
+            />
           )}
         </Panel>
       )}
@@ -1015,6 +1064,7 @@ export function StyleInspector({
   const s = site.style;
   const header = headerColors(site);
   const managed = managedAreas(site);
+  const automatic = extraSections.filter((key) => counts[key] && !(key === 'live' && managed.includes(key)));
   const style = (v: Partial<typeof s>) => update({ style: { ...s, ...v } });
   const article = (v: Website['article']) => update({ article: { ...site.article, ...v } });
   return (
@@ -1028,9 +1078,11 @@ export function StyleInspector({
           id={site.logo}
           logoColor={site.logoColor}
           allowSvg
-          on={(logo) => update({ logo, logoColor: undefined })}
+          on={(logo, svg) =>
+            update({ logo, logoIsSvg: logo && svg ? true : undefined, logoColor: undefined })
+          }
         />
-        {site.logo ? (
+        {site.logo && site.logoIsSvg ? (
           <>
             <Toggle
               label="Logofarbe anpassen"
@@ -1052,8 +1104,12 @@ export function StyleInspector({
             )}
             <small>Die Farbe gilt für alle sichtbaren Flächen. Transparente Bereiche bleiben frei.</small>
           </>
+        ) : site.logo ? (
+          site.logoColor && (
+            <button onClick={() => update({ logoColor: undefined })}>Originalbild verwenden</button>
+          )
         ) : (
-          <small>SVG, PNG, JPG oder WebP. Transparente Logos kannst du hier umfärben.</small>
+          <small>SVG, PNG, JPG oder WebP. SVG-Logos kannst du hier umfärben.</small>
         )}
       </div>
       <div className="we-palettes">
@@ -1173,35 +1229,34 @@ export function StyleInspector({
         </small>
       </Panel>
       <FooterInspector site={site} update={update} />
-      {extraSections.some((key) => counts[key]) && (
+      {automatic.length > 0 && (
         <Panel icon="automation" title="Automatische Abschnitte">
-          {extraSections
-            .filter((key) => counts[key])
-            .map((key) => {
-              const own = site.extraStyles?.[key];
-              const change = (patch: Pick<Block, 'titleSize' | 'cardBackground'> & FrameOptions) =>
-                update({ extraStyles: { ...site.extraStyles, [key]: { ...own, ...patch } } });
-              return (
-                <fieldset className="we-item" key={key}>
-                  <legend>{key === 'goal' ? 'Finanzierungsziel' : hubNames[key]}</legend>
-                  <PixelSize value={own?.titleSize} on={(titleSize) => change({ titleSize })} />
-                  <SectionBorders value={own} style={s} on={change} cards={key !== 'live'} />
-                  {key !== 'live' && (
-                    <Toggle
-                      label="Kartenhintergrund anzeigen"
-                      value={own?.cardBackground !== false}
-                      on={(cardBackground) => change({ cardBackground })}
-                    />
-                  )}
-                </fieldset>
-              );
-            })}
+          {automatic.map((key) => {
+            const own = site.extraStyles?.[key];
+            const change = (patch: Pick<Block, 'titleSize' | 'cardBackground'> & FrameOptions) =>
+              update({ extraStyles: { ...site.extraStyles, [key]: { ...own, ...patch } } });
+            return (
+              <fieldset className="we-item" key={key}>
+                <legend>{key === 'goal' ? 'Finanzierungsziel' : hubNames[key]}</legend>
+                <PixelSize value={own?.titleSize} on={(titleSize) => change({ titleSize })} />
+                <SectionBorders value={own} style={s} on={change} cards={key !== 'live'} />
+                {key !== 'live' && (
+                  <Toggle
+                    label="Kartenhintergrund anzeigen"
+                    value={own?.cardBackground !== false}
+                    on={(cardBackground) => change({ cardBackground })}
+                  />
+                )}
+              </fieldset>
+            );
+          })}
         </Panel>
       )}
       <Panel icon="page" title="Bereichsseiten">
         <small>Die Übersichtsseiten lassen sich unabhängig von den einzelnen Abschnitten gestalten.</small>
         {layoutSections.map((key) => {
-          if ((key === 'football' || key === 'wishlist') && managed.includes(key)) return null;
+          if ((key === 'football' || key === 'wishlist' || key === 'live') && managed.includes(key))
+            return null;
           const layout = site.hubs?.[key];
           const set = (next: typeof layout) => {
             const hubs = { ...site.hubs };

@@ -139,6 +139,7 @@ export const kinds: Record<Kind, string> = {
   post: 'Beitrag',
   forum: 'Forum',
   rooms: 'Chat',
+  live: 'Stream',
   courses: 'Kurse',
   shop: 'Shop',
   club: 'Mitgliedschaft',
@@ -180,6 +181,8 @@ export function newBlock(kind: Kind, data: AreaData, targets: Destination[], id:
       return { ...base, title: '', order: 'new', dateStyle: 'written' };
     case 'posts':
       return { ...base, postStyle: 'magazine', dateStyle: 'written' };
+    case 'live':
+      return { ...base, title: 'Jetzt live', view: 'card' };
     case 'hero':
       return {
         ...base,
@@ -221,11 +224,11 @@ export function newBlock(kind: Kind, data: AreaData, targets: Destination[], id:
  * zu normalen Abschnitten. Erst Speichern oder Veröffentlichen übernimmt die Kopie. */
 export function withEditableAreas(
   site: Website,
-  available: { football: boolean; wishlist: boolean },
+  available: { football: boolean; wishlist: boolean; live?: boolean },
 ): Website {
   const managed = managedAreas(site);
   let result = site;
-  for (const kind of ['football', 'wishlist'] as const) {
+  for (const kind of ['football', 'live', 'wishlist'] as const) {
     if (!available[kind] || managed.includes(kind)) continue;
     const [home, ...rest] = result.pages;
     if (!home) break;
@@ -235,8 +238,9 @@ export function withEditableAreas(
     const block: Block = {
       id,
       kind,
-      title: kind === 'football' ? 'Vereinshefte' : kinds.wishlist,
+      title: kind === 'football' ? 'Vereinshefte' : kind === 'live' ? 'Jetzt live' : kinds.wishlist,
       visible: true,
+      ...(kind === 'live' && { view: 'card', ...site.extraStyles?.live }),
       ...site.hubs?.[kind],
     };
     const next = { ...result, pages: [{ ...home, blocks: [...home.blocks, block] }, ...rest] };
@@ -308,6 +312,7 @@ export function fromProfile(
       font: t.font === 'newsreader' ? 'news' : t.font === 'grotesk' || t.font === 'archivo' ? t.font : 'sans',
     },
     logo,
+    logoIsSvg: logo && t.logo_is_svg ? true : undefined,
     logoColor: logo && t.logo_is_svg ? (t.logo_color ?? undefined) : undefined,
     pages: [home],
     nav,

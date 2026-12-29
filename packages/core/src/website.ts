@@ -57,6 +57,7 @@ export const blockKinds = [
   'faq',
   'forum',
   'rooms',
+  'live',
   'courses',
   'links',
   'button',
@@ -117,7 +118,7 @@ const sectionStyle = {
   cardBackground: z.boolean().optional(),
 };
 const actionPosition = z.enum(['left', 'right', 'title']);
-const optionalAreas = ['wishlist', 'football'] as const;
+const optionalAreas = ['wishlist', 'football', 'live'] as const;
 const short = z.string().max(160);
 const target = z
   .string()
@@ -167,6 +168,8 @@ const blockFields = z.strictObject({
   bookId: z.uuid().optional(),
   bookStyle: z.enum(['cover', 'compact']).optional(),
   bookButton: short.optional(),
+  streamPlatform: z.enum(PLATFORMS).optional(),
+  streamSupport: z.boolean().optional(),
   arrange: z.enum(layouts).optional(),
   showFollow: z.boolean().optional(),
   showMessage: z.boolean().optional(),
@@ -227,6 +230,8 @@ export const website = z
     brand: short,
     style,
     logo: z.uuid().optional(),
+    // SVGs werden vor dem Upload gerastert. Der MIME-Typ der gespeicherten Datei ist immer PNG.
+    logoIsSvg: z.boolean().optional(),
     logoColor: color.optional(),
     sticky: z.boolean().optional(),
     headerHeight: size(48, 200).optional(),
@@ -300,6 +305,8 @@ export type Destination = {
   img?: string;
   /** Nur für den Milchglas-Endpunkt, nie als freigegebenes Bild verwenden. */
   blurredImg?: string;
+  roomIcon?: string;
+  roomAccess?: 'follower' | 'member';
   desc?: string;
   dateLabel?: string;
   excerpt?: string;

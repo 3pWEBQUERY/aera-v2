@@ -1,0 +1,31 @@
+.card {
+  min-width: 0;
+  border: var(--ow-card-border, 1px) solid var(--hair);
+  border-radius: var(--round);
+  background: var(--ow-card-bg, var(--stroke));
+}
+.card :global(.live-frame),
+.sample {
+  border-radius: var(--round);
+}
+.card figcaption {
+  padding: 0 14px 12px;
+  text-align: left;
+}
+.sample {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 16px;
+  aspect-ratio: 16 / 9;
+  color: #fff;
+  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--cta) 22%, #14161b), #14161b);
+}
+.stream :global(.live-support) :global(.bbtn) {
+  background: var(--cta);
+  color: var(--on);
+  border-radius: var(--round);
+  white-space: normal;
+}

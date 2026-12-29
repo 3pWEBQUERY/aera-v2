@@ -1,0 +1,26 @@
+.room {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: clamp(8px, 1.5cqi, 16px);
+  align-items: center;
+  width: 100%;
+}
+.symbol {
+  display: grid;
+  place-items: center;
+  width: 2.25em;
+  aspect-ratio: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.copy {
+  overflow-wrap: anywhere;
+}
+.copy small {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.9em;
+}

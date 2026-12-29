@@ -365,6 +365,7 @@ const sectionIcons: Record<Kind, IconName> = {
   post: 'file',
   forum: 'comment',
   rooms: 'chat',
+  live: 'stream_tools',
   courses: 'education',
   shop: 'shop',
   club: 'memberships',

@@ -75,6 +75,37 @@ it('ersetzt ausgeblendete oder geschützte Bereiche nicht durch automatische Lis
   expect(member.pages[1]?.blocks).toMatchObject([{ kind: 'football', bookButton: 'Read' }]);
 });
 
+it('blendet den Stream und seine Ziele ohne passende Live-Übertragung oder Berechtigung aus', () => {
+  const translate = (text: string) => text;
+  const site: Website = {
+    ...doc,
+    nav: [{ id: 'show', label: 'Show', target: 'page:show' }],
+    foot: [{ id: 'watch', label: 'Zusehen', target: 'anchor:show:video' }],
+    pages: [
+      ...doc.pages,
+      {
+        id: 'show',
+        name: 'Show',
+        slug: 'show',
+        blocks: [
+          { id: 'video', kind: 'live', title: 'Konzert', visible: true, streamPlatform: 'kick', level: 1 },
+        ],
+      },
+    ],
+  };
+  for (const hidden of [
+    project(site, [], 2, translate),
+    project(site, [], 1, translate, [{ platform: 'twitch' }]),
+    project(site, [], 0, translate, [{ platform: 'kick' }]),
+  ]) {
+    expect(hidden).toMatchObject({ nav: [], foot: [], managedAreas: ['live'] });
+    expect(hidden.pages).toHaveLength(1);
+  }
+  const online = project(site, [], 1, translate, [{ platform: 'kick' }]);
+  expect(online).toMatchObject({ nav: site.nav, foot: site.foot });
+  expect(online.pages[1]?.blocks[0]).toMatchObject({ kind: 'live', streamPlatform: 'kick' });
+});
+
 async function setup(handle: string) {
   const client = await h.signIn(handle + '@example.test');
   const { request } = client;

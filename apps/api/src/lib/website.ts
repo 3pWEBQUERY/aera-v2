@@ -1,4 +1,5 @@
 import { formatLocale } from '@aera/core/translation';
+import type { Platform } from '@aera/core/channels';
 import {
   entriesFor,
   recommendationsFor,
@@ -255,6 +256,7 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
             name: true,
             slug: true,
             description: true,
+            icon: true,
             cover_media_id: true,
             kind: true,
             titles_public: true,
@@ -331,6 +333,11 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
         title: b.name,
         path: (chat ? '/chat/' : '/forum/') + b.slug,
         group: chat ? 'Chat' : 'Forum',
+        ...(chat && read && b.icon && { roomIcon: b.icon }),
+        ...(chat &&
+          !read && {
+            roomAccess: b.forum_access_rules.some((rule) => rule.kind === 'follower') ? 'follower' : 'member',
+          }),
         desc: read ? (b.description ?? undefined) : undefined,
         img: read ? (b.cover_media_id ?? undefined) : undefined,
         locked: !read,
@@ -411,13 +418,26 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
   return out;
 }
 
-export function project(site: Website, targets: Destination[], level: number, t: (v: string) => string) {
+export function project(
+  site: Website,
+  targets: Destination[],
+  level: number,
+  t: (v: string) => string,
+  live: { platform: Platform }[] = [],
+) {
   const managed = managedAreas(site);
   const pages = site.pages
     .map((p) => ({
       ...p,
       name: t(p.name),
-      blocks: p.blocks.filter((b) => b.visible && (b.level ?? 0) <= level),
+      // Ohne Stream oder sichtbare Chat-Kanäle entfallen auch die zugehörigen Sprungziele.
+      blocks: p.blocks.filter(
+        (b) =>
+          b.visible &&
+          (b.level ?? 0) <= level &&
+          (b.kind !== 'live' || live.some((c) => !b.streamPlatform || c.platform === b.streamPlatform)) &&
+          (b.kind !== 'rooms' || entriesFor(b, targets).length > 0),
+      ),
     }))
     .filter((p) => p.id === 'home' || p.blocks.length);
   const visible = new Set([...localTargets({ ...site, pages }), ...targets].map((d) => d.key));
@@ -463,6 +483,7 @@ export async function liveWebsite(
   c: creators,
   a: Audience,
   listed: () => Promise<Prisma.postsWhereInput | null>,
+  live: { platform: Platform }[],
 ): Promise<PublishedWebsite | undefined> {
   const row = await db.creator_websites.findUnique({
     where: { creator_id: c.id },
@@ -480,7 +501,7 @@ export async function liveWebsite(
     wanted.automatic.has('post:') ||
     [...wanted.keys].some((k) => k.startsWith('post:') || k.startsWith('collection:'));
   const targets = await destinations(db, c, { ...a, wanted, where: needPosts ? await listed() : null });
-  const site = project(parsed.data, targets, a.level, a.translate);
+  const site = project(parsed.data, targets, a.level, a.translate, live);
   const aliases = Object.fromEntries(
     Object.entries(row.aliases as Record<string, string>).filter(([, id]) =>
       site.pages.some((p) => p.id === id),

@@ -20,13 +20,16 @@ import { Icon } from '../icons';
 import { ChannelLinks } from '../live-now';
 import { PublicWishlist } from '../wishlist/public';
 import { FootballBooks } from './football';
+import { StreamBlock } from './stream';
 import { WebsiteFooter } from './footer';
 import { headerColors } from './header-style';
-import { CompactMenu, WebsiteHeader } from './header';
-import { ContentList, WebsiteOffersList, type WebsiteOffers } from './content';
+import { CompactMenu, NavigationLink, WebsiteHeader } from './header';
+import { ContentList, offerItems, WebsiteOffersList, type WebsiteOffers } from './content';
 import { SliderHeading, SliderSection } from './slider';
 import { PostDiscussionLink } from './post-discussion-link';
 import { PostCard } from './post-card';
+import { setupHint, SetupHint } from './setup-hint';
+import { RoomCardContent } from './room-card';
 import { inEditor, previewLink } from './preview-link';
 export { inEditor, previewLink } from './preview-link';
 
@@ -80,7 +83,7 @@ type Settings = {
   message?: string | null;
   navigate?: (key: string, tag?: string, comments?: boolean) => void;
 };
-function linksFor({ site, home, targets, message, navigate, resolve }: Settings) {
+function linksFor({ site, home, targets, message, navigate, resolve }: Settings, navigation = false) {
   const destinations = [...localTargets(site), ...targets];
   const index = new Map(destinations.map((d) => [d.key, d]));
   return (key: string | undefined, label: ReactNode, className?: string, id?: string) => {
@@ -92,6 +95,13 @@ function linksFor({ site, home, targets, message, navigate, resolve }: Settings)
       : index.get(key);
     const href = d ? (resolve?.(d) ?? hrefFor(d, home, message)) : external;
     if (!href) return null;
+    // Die Link-Seite braucht ihre eigene Einbettungsrichtlinie, Nachrichten liegen auf der Hauptdomain.
+    if (navigation && d && d.key !== 'hub:links' && d.key !== 'hub:message')
+      return (
+        <NavigationLink key={id ?? key} href={href} className={className}>
+          {label}
+        </NavigationLink>
+      );
     return (
       <a key={id ?? key} href={href} className={className} {...previewLink(d?.key ?? key, navigate)}>
         {label}
@@ -122,7 +132,7 @@ export function WebsiteFrame({
 }: Settings & { children: ReactNode; account?: ReactNode; publicMain?: boolean }) {
   const { site } = settings;
   const Body = publicMain ? 'main' : 'div';
-  const a = linksFor(settings);
+  const a = linksFor(settings, publicMain);
   const links = (list: SiteLink[]) =>
     list
       .filter((l) => !l.hidden)
@@ -146,7 +156,6 @@ export function WebsiteFrame({
           menuSize={site.headerMenuSize}
           colors={headerColors(site)}
           divider={site.headerDivider}
-          split={site.pages.some((p) => p.blocks.find((b) => b.visible)?.arrange === 'split')}
         >
           {a(
             'page:home',
@@ -168,7 +177,7 @@ export function WebsiteFrame({
           )}
           {account}
         </WebsiteHeader>
-        <Body className="ow-body" id={publicMain ? 'inhalt' : undefined}>
+        <Body className="ow-body" id={publicMain ? 'inhalt' : undefined} tabIndex={-1}>
           {children}
           <WebsiteFooter site={site} links={foot} />
         </Body>
@@ -191,6 +200,7 @@ export function Blocks({
   edit,
   selected,
   offers,
+  support,
   contact,
   source,
   football = [],
@@ -198,9 +208,10 @@ export function Blocks({
   ...settings
 }: Settings & {
   page: WebPage;
-  edit?: (id: string) => void;
+  edit?: (id: string, panel?: string) => void;
   selected?: string;
   offers?: WebsiteOffers;
+  support?: ReactNode;
   contact?: { follow: ReactNode; message: ReactNode };
   source?: PublicPage;
   football?: Book[];
@@ -210,6 +221,8 @@ export function Blocks({
   const a = linksFor(settings);
   const primary = page.id === 'home' ? homeHero(settings.site) : undefined;
   const wishlist = source?.wishlist;
+  const hasWishes = !!(wishlist?.enabled && (wishlist.items.length || wishlist.suggestions));
+  const keys = edit ? new Set([...localTargets(settings.site), ...targets].map((t) => t.key)) : undefined;
   const pageUrl = (slug: string) =>
     (source?.url || settings.home).replace(/\/$/, '') + (slug ? '/' + slug : '');
   const firstList = page.blocks.find((b) => b.visible && b.kind === 'wishlist');
@@ -232,15 +245,16 @@ export function Blocks({
             .slice(1)
             .find((p) => p.blocks.some((b) => b.visible && sectionKey(b) === kind));
           const moved = other?.blocks.find((b) => b.visible && sectionKey(b) === kind);
-          const hub = targets.find((d) => d.key === 'hub:' + (kind === 'offers' ? 'club' : kind));
-          const key = moved && other ? 'anchor:' + other.id + ':' + moved.id : hub?.key;
-          const jump = key ? (
+          // Alte Sprungmarken nur für tatsächlich verschobene Abschnitte erhalten.
+          // Eine verfügbare Bereichsseite allein ist kein vom Creator gesetzter Abschnitt.
+          if (!moved || !other) return null;
+          const jump = (
             <div className="ow-jump" id={'abschnitt-' + kind} key={kind}>
-              {a(key, (moved?.title || hub?.title || other?.name) + ' →')}
+              {a('anchor:' + other.id + ':' + moved.id, (moved.title || other.name) + ' →')}
             </div>
-          ) : null;
+          );
           // Auch ältere Freigaben aus der Wunschverwaltung verweisen auf die Startseite.
-          if (kind === 'wishlist' && other && moved && wishlist?.enabled && !preview) {
+          if (kind === 'wishlist' && wishlist?.enabled && !preview) {
             return [
               jump,
               ...wishlist.items.slice(0, moved.limit).map((wish) => (
@@ -260,19 +274,21 @@ export function Blocks({
         .filter((b) => b.visible)
         .map((b) => {
           const books = b.bookId ? football.filter((book) => book.id === b.bookId) : football;
+          const streams =
+            b.kind === 'live'
+              ? (source?.live ?? []).filter((c) => !b.streamPlatform || c.platform === b.streamPlatform)
+              : undefined;
+          if (streams && !streams.length && !edit) return null;
           const data = b.kind === 'club' ? [] : entriesFor(b, targets);
           const featurePost = b.kind === 'post';
           const magazine = featurePost || (b.kind === 'posts' && b.postStyle !== 'classic');
-          const empty =
-            featurePost && !data.length
-              ? 'Für diese Auswahl ist noch kein Beitrag verfügbar.'
-              : b.kind === 'football' && !books.length
-                ? 'Nur im Editor sichtbar. Sobald dein Heft veröffentlicht ist, ersetzt es das Beispiel.'
-                : b.kind === 'wishlist' &&
-                    !(wishlist?.enabled && (wishlist.items.length || wishlist.suggestions))
-                  ? 'Aktiviere die Wunschliste und füge Wünsche hinzu oder erlaube Vorschläge.'
-                  : null;
-          if (empty && !edit) return null;
+          if (
+            !edit &&
+            (((featurePost || b.kind === 'rooms') && !data.length) ||
+              (b.kind === 'football' && !books.length) ||
+              (b.kind === 'wishlist' && !hasWishes))
+          )
+            return null;
           const hero = b.kind === 'hero';
           const follow = b.showFollow !== false && contact?.follow;
           const message = b.showMessage !== false && contact?.message;
@@ -329,6 +345,15 @@ export function Blocks({
             <div style={{ textAlign: b.linkPosition === 'title' ? 'right' : b.linkPosition }}>{areaLink}</div>
           );
           const clubOffers = b.kind === 'club' && offers;
+          const hint =
+            keys &&
+            setupHint(b, {
+              keys,
+              targets,
+              hasWishes,
+              hasBooks: books.length > 0,
+              hasEntries: clubOffers ? offerItems(clubOffers, b).length > 0 : data.length > 0,
+            });
           const focus = `${b.focalX ?? 50}% ${b.focal ?? 50}%`;
           const zoom = (b.imageZoom ?? 100) / 100;
           const image = b.img && (
@@ -389,7 +414,9 @@ export function Blocks({
             <section
               key={b.id}
               id={sectionName(page, b)}
+              tabIndex={-1}
               data-block={b.id}
+              aria-label={streams ? b.title || 'Stream' : undefined}
               style={vars}
               className={[
                 'site-block',
@@ -445,7 +472,13 @@ export function Blocks({
                 <div
                   className={
                     'feature ' +
-                    (featurePost ? 'featured-post' : b.kind === 'bio' && !photo ? 'text' : b.kind) +
+                    (featurePost
+                      ? 'featured-post'
+                      : streams
+                        ? 'ow-live'
+                        : b.kind === 'bio' && !photo
+                          ? 'text'
+                          : b.kind) +
                     ' image-' +
                     b.side
                   }
@@ -471,7 +504,16 @@ export function Blocks({
                         {b.text && <p>{b.text}</p>}
                       </>
                     )}
-                    {empty && <p>{empty}</p>}
+                    {hint && <SetupHint {...hint} onEdit={() => edit?.(b.id, hint.panel)} />}
+                    {streams && (
+                      <StreamBlock
+                        block={b}
+                        streams={streams}
+                        channels={source?.channels ?? []}
+                        support={support}
+                        preview={preview}
+                      />
+                    )}
                     {b.kind === 'football' && (
                       <FootballBooks
                         books={books}
@@ -481,7 +523,7 @@ export function Blocks({
                         sampleColor={edit ? settings.site.style.color : undefined}
                       />
                     )}
-                    {b.kind === 'wishlist' && !empty && source && wishlist && (
+                    {b.kind === 'wishlist' && hasWishes && source && wishlist && (
                       <PublicWishlist
                         list={wishlist}
                         creatorId={source.creator.id}
@@ -535,16 +577,14 @@ export function Blocks({
                           )
                           .filter(Boolean),
                       )}
-                    {b.kind === 'forum' && !data.length && (
-                      <p>
-                        {edit
-                          ? 'Für diese Auswahl sind keine Foren oder Themen sichtbar.'
-                          : 'Hier sind noch keine Foren oder Themen sichtbar.'}
-                      </p>
+                    {b.kind === 'forum' && !data.length && !edit && (
+                      <p>Hier sind noch keine Foren oder Themen sichtbar.</p>
                     )}
                     {data.length > 0 &&
                       renderCards(
                         data.map((d) => {
+                          if (b.kind === 'rooms')
+                            return a(d.key, <RoomCardContent room={d} meta={b.meta} />, 'ow-card');
                           const discussion =
                             d.comments !== undefined && !d.locked && settings.site.article?.forum !== false;
                           if (magazine) {
@@ -596,12 +636,14 @@ export function Blocks({
               )}
               {clubOffers && (
                 <div className="ow-offers">
-                  <WebsiteOffersList
-                    offers={clubOffers}
-                    layout={b}
-                    label={b.title}
-                    preview={!!settings.navigate}
-                  />
+                  {!hint && (
+                    <WebsiteOffersList
+                      offers={clubOffers}
+                      layout={b}
+                      label={b.title}
+                      preview={!!settings.navigate}
+                    />
+                  )}
                   {belowCards}
                   {belowOffers && actions}
                 </div>
