@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { MEMBER_HOME } from '@/lib/paths';
 import { LanguageSwitch, useMessages } from '../i18n';
@@ -17,6 +18,7 @@ type View = ExampleId | 'menu';
 
 const ShellContext = createContext<{
   visitor: Visitor;
+  onRoadmap: boolean;
   dialogOpen: boolean;
   titleId: string;
   open: (view: View) => void;
@@ -50,6 +52,7 @@ export function Shell({
   children: React.ReactNode;
 }) {
   const t = useMessages().home;
+  const onRoadmap = usePathname() === '/roadmap';
   const reduced = useReducedMotion();
   const hydrated = useHydrated();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -62,10 +65,12 @@ export function Shell({
   const close = () => dialog.current?.close();
 
   return (
-    <ShellContext value={{ visitor, dialogOpen: view !== undefined, titleId, open: setView, close }}>
+    <ShellContext
+      value={{ visitor, onRoadmap, dialogOpen: view !== undefined, titleId, open: setView, close }}
+    >
       <div className={styles.root} data-motion={reduced ? undefined : 'on'} suppressHydrationWarning>
         {/* Nur im HTML vom Server: Skripte, die React selbst zeichnet, laufen nicht. */}
-        {!hydrated && (
+        {!onRoadmap && !hydrated && (
           <script
             nonce={nonce}
             suppressHydrationWarning
@@ -129,27 +134,41 @@ const Wordmark = ({ className }: { className?: string }) => (
   </Link>
 );
 
-/** Abschnitte der Seite, für Kopfleiste und Menü. */
+function RoadmapLink({ onClick }: { onClick?: () => void }) {
+  const { onRoadmap } = useShell();
+  const { label } = useMessages().home.roadmap;
+  return (
+    <Link href="/roadmap" aria-current={onRoadmap ? 'page' : undefined} onClick={onClick}>
+      {label}
+    </Link>
+  );
+}
+
+/** Auf der Startseite bleiben Sprungmarken lokal, damit die Sprachwahl in der URL erhalten bleibt. */
 export function SectionLinks({ onClick }: { onClick?: () => void }) {
   const t = useMessages().home.nav;
+  const home = useShell().onRoadmap ? '/' : '';
   return (
     <>
-      <a href="#fuer-creator" onClick={onClick}>
+      <a href={home + '#fuer-creator'} onClick={onClick}>
         {t.forCreators}
       </a>
-      <a href="#mitgliedschaft" onClick={onClick}>
+      <a href={home + '#mitgliedschaft'} onClick={onClick}>
         {t.membership}
       </a>
-      <a href="#fuer-fans" onClick={onClick}>
+      <a href={home + '#fuer-fans'} onClick={onClick}>
         {t.forFans}
       </a>
-      <a href="#preise" onClick={onClick}>
+      <a href={home + '#preise'} onClick={onClick}>
         {t.prices}
       </a>
-      <a href="#studio" onClick={onClick}>
+      <a href={home + '#studio'} onClick={onClick}>
         {t.studio}
       </a>
-      <Link href="/entdecken">{t.discover}</Link>
+      <Link href="/entdecken" onClick={onClick}>
+        {t.discover}
+      </Link>
+      <RoadmapLink onClick={onClick} />
     </>
   );
 }
@@ -209,25 +228,28 @@ function Masthead() {
 
 function Footer() {
   const { home: t, help } = useMessages();
+  const { onRoadmap } = useShell();
+  const home = onRoadmap ? '/' : '';
   return (
     <footer className={styles.footer}>
       <div className={styles.footerNav}>
         <Wordmark className={styles.footWord} />
         <div>
           <b>{t.footer.studio}</b>
-          <a href="#fuer-creator">{t.nav.forCreators}</a>
-          <a href="#mitgliedschaft">{t.nav.membership}</a>
-          <a href="#preise">{t.nav.prices}</a>
-          <a href="#studio">{t.nav.studio}</a>
+          <a href={home + '#fuer-creator'}>{t.nav.forCreators}</a>
+          <a href={home + '#mitgliedschaft'}>{t.nav.membership}</a>
+          <a href={home + '#preise'}>{t.nav.prices}</a>
+          <a href={home + '#studio'}>{t.nav.studio}</a>
         </div>
         <div>
           <b>{t.footer.fans}</b>
-          <a href="#fuer-fans">{t.nav.forFans}</a>
+          <a href={home + '#fuer-fans'}>{t.nav.forFans}</a>
           <Link href="/entdecken">{t.nav.discover}</Link>
           <AccountLink />
         </div>
         <div>
           <b>{t.footer.about}</b>
+          <RoadmapLink />
           <a href="/hilfe">{help.label}</a>
           <Link href="/impressum">{t.footer.imprint}</Link>
           <Link href="/datenschutz">{t.footer.privacy}</Link>
@@ -236,7 +258,7 @@ function Footer() {
         </div>
       </div>
       <div className={styles.footBottom}>
-        <small>{t.footer.examples}</small>
+        <small>{onRoadmap ? t.roadmap.note : t.footer.examples}</small>
         <LanguageSwitch className={styles.languages} />
       </div>
       <div className={styles.footMark} aria-hidden="true">

@@ -21,6 +21,46 @@ export const homeNl = {
       page: 'Mijn pagina',
       create: 'Studio openen',
     },
+    roadmap: {
+      label: 'Roadmap',
+      metaTitle: 'Ovateo-roadmap – Apps en nieuwe functies',
+      title: 'Wat komt',
+      accent: 'hierna?',
+      intro:
+        'Ovateo is al beschikbaar op het web. Bekijk aan welke apps we werken en wat we voor makers en fans van plan zijn.',
+      jump: 'Bekijk de roadmap',
+      heading: 'Onze roadmap',
+      filter: 'Filter op status',
+      all: 'Alles',
+      building: 'In ontwikkeling',
+      planned: 'Gepland',
+      available: 'Beschikbaar',
+      note: 'Onze plannen kunnen veranderen. We maken de releasedata bekend zodra ze vaststaan.',
+      ios: {
+        title: 'iOS-app',
+        text: 'Bewaar berichten op je iPhone of iPad om ze offline te lezen en krijg een melding bij nieuwe berichten.',
+      },
+      mac: {
+        title: 'Mac-app',
+        text: 'Ontwerp je pagina op de Mac door onderdelen te verslepen en werk in Studio verder aan je concepten.',
+      },
+      windows: {
+        title: 'Windows-app',
+        text: 'Schrijf en publiceer berichten op je pc. Met Ctrl + K ga je direct naar je tools in Studio.',
+      },
+      android: {
+        title: 'Android-app',
+        text: 'We hebben een eigen Android-app in de planning. Tot die tijd kun je Ovateo via je browser aan je startscherm toevoegen.',
+      },
+      live: {
+        title: 'Livestreams',
+        text: 'We willen het mogelijk maken om vanaf je Ovateo-pagina live te gaan en je fans mee te nemen in je studio.',
+      },
+      web: {
+        title: 'Webapp',
+        text: 'Ontdek makers, word lid en lees berichten in je browser. Op ondersteunde apparaten kun je de webapp installeren.',
+      },
+    },
     hero: {
       label: 'Voor onafhankelijke makers',
       pricing: 'Start zonder maandelijkse kosten',

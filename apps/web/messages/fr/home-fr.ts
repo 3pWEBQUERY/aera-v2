@@ -21,6 +21,46 @@ export const homeFr = {
       page: 'Ma page',
       create: 'Ouvrir un studio',
     },
+    roadmap: {
+      label: 'Feuille de route',
+      metaTitle: 'Feuille de route d’Ovateo – Applications et nouvelles fonctionnalités',
+      title: 'Et demain,',
+      accent: 'sur Ovateo ?',
+      intro:
+        'Ovateo est déjà disponible sur le web. Découvrez les applications en développement et nos projets pour les créateurs et leurs fans.',
+      jump: 'Voir la feuille de route',
+      heading: 'Notre feuille de route',
+      filter: 'Filtrer par statut',
+      all: 'Tout',
+      building: 'En développement',
+      planned: 'Prévu',
+      available: 'Disponible',
+      note: 'Nos projets peuvent évoluer. Nous annoncerons les dates de sortie dès qu’elles seront confirmées.',
+      ios: {
+        title: 'Application iOS',
+        text: 'Enregistrez des publications sur votre iPhone ou iPad pour les lire hors ligne et recevez une alerte à chaque nouveau message.',
+      },
+      mac: {
+        title: 'Application Mac',
+        text: 'Composez votre page par glisser-déposer sur Mac et reprenez vos brouillons dans le Studio.',
+      },
+      windows: {
+        title: 'Application Windows',
+        text: 'Rédigez et publiez vos posts sur PC. Appuyez sur Ctrl + K pour accéder directement aux outils du Studio.',
+      },
+      android: {
+        title: 'Application Android',
+        text: 'Nous prévoyons une application Android. En attendant, ajoutez Ovateo à votre écran d’accueil depuis votre navigateur.',
+      },
+      live: {
+        title: 'Diffusions en direct',
+        text: 'Nous souhaitons vous permettre de diffuser en direct depuis votre page Ovateo pour faire entrer vos fans dans votre studio.',
+      },
+      web: {
+        title: 'Application web',
+        text: 'Découvrez des créateurs, abonnez-vous et lisez leurs publications dans votre navigateur. Vous pouvez installer l’application web sur les appareils compatibles.',
+      },
+    },
     hero: {
       label: 'Pour les créateurs indépendants',
       pricing: 'Démarrez sans frais mensuels',

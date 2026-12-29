@@ -21,6 +21,46 @@ export const homeIt = {
       page: 'La mia pagina',
       create: 'Apri uno studio',
     },
+    roadmap: {
+      label: 'Roadmap',
+      metaTitle: 'Roadmap di Ovateo – App e nuove funzioni',
+      title: 'Cosa ci',
+      accent: 'aspetta?',
+      intro:
+        'Ovateo è già sul web. Scopri quali app stiamo sviluppando e cosa abbiamo in programma per creator e fan.',
+      jump: 'Vai alla roadmap',
+      heading: 'La nostra roadmap',
+      filter: 'Filtra per stato',
+      all: 'Tutto',
+      building: 'In sviluppo',
+      planned: 'In programma',
+      available: 'Disponibile',
+      note: 'I nostri piani possono cambiare. Annunceremo le date di uscita appena saranno confermate.',
+      ios: {
+        title: 'App per iOS',
+        text: 'Salva i post su iPhone o iPad per leggerli offline e ricevi una notifica quando arriva un nuovo messaggio.',
+      },
+      mac: {
+        title: 'App per Mac',
+        text: 'Crea la tua pagina trascinando gli elementi sul Mac e riprendi a lavorare sulle bozze in Studio.',
+      },
+      windows: {
+        title: 'App per Windows',
+        text: 'Scrivi e pubblica post dal PC. Premi Ctrl + K per accedere direttamente agli strumenti di Studio.',
+      },
+      android: {
+        title: 'App per Android',
+        text: 'Abbiamo in programma un’app per Android. Nel frattempo puoi aggiungere Ovateo alla schermata Home dal browser.',
+      },
+      live: {
+        title: 'Dirette streaming',
+        text: 'Vogliamo darti la possibilità di trasmettere in diretta dalla tua pagina Ovateo e far entrare i fan nel tuo studio.',
+      },
+      web: {
+        title: 'App web',
+        text: 'Scopri i creator, abbonati e leggi i post nel browser. Puoi installare l’app web sui dispositivi compatibili.',
+      },
+    },
     hero: {
       label: 'Per i creator indipendenti',
       pricing: 'Inizia senza canone mensile',

@@ -21,6 +21,46 @@ export const homeDe = {
       page: 'Meine Seite',
       create: 'Studio eröffnen',
     },
+    roadmap: {
+      label: 'Roadmap',
+      metaTitle: 'Ovateo Roadmap – Apps und neue Funktionen',
+      title: 'Was kommt',
+      accent: 'als Nächstes?',
+      intro:
+        'Ovateo gibt es schon im Web. Hier siehst du, an welchen Apps wir arbeiten und was wir für Creator und Fans planen.',
+      jump: 'Zur Roadmap',
+      heading: 'Unsere Roadmap',
+      filter: 'Nach Status filtern',
+      all: 'Alle',
+      building: 'In Entwicklung',
+      planned: 'Geplant',
+      available: 'Verfügbar',
+      note: 'Unsere Pläne können sich ändern. Veröffentlichungstermine geben wir bekannt, sobald sie feststehen.',
+      ios: {
+        title: 'iOS-App',
+        text: 'Speichere Beiträge auf dem iPhone oder iPad zum Offline-Lesen und lass dich über neue Nachrichten informieren.',
+      },
+      mac: {
+        title: 'Mac-App',
+        text: 'Gestalte deine Seite auf dem Mac per Drag-and-drop und arbeite im Studio an deinen Entwürfen weiter.',
+      },
+      windows: {
+        title: 'Windows-App',
+        text: 'Schreibe und veröffentliche Beiträge am PC. Mit Strg + K springst du direkt zu den Werkzeugen im Studio.',
+      },
+      android: {
+        title: 'Android-App',
+        text: 'Wir planen eine eigene App für Android. Bis dahin kannst du Ovateo über den Browser auf deinem Startbildschirm ablegen.',
+      },
+      live: {
+        title: 'Livestreams',
+        text: 'Wir möchten dir ermöglichen, direkt auf deiner Ovateo-Seite live zu gehen und deine Fans ins Studio mitzunehmen.',
+      },
+      web: {
+        title: 'Web-App',
+        text: 'Entdecke Creator, werde Mitglied und lies Beiträge im Browser. Auf unterstützten Geräten kannst du die Web-App installieren.',
+      },
+    },
     hero: {
       label: 'Für unabhängige Creator',
       pricing: 'Ohne monatliche Grundgebühr starten',

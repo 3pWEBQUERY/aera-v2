@@ -21,6 +21,46 @@ export const homeEs = {
       page: 'Mi página',
       create: 'Abrir un estudio',
     },
+    roadmap: {
+      label: 'Hoja de ruta',
+      metaTitle: 'Hoja de ruta de Ovateo – Apps y nuevas funciones',
+      title: '¿Qué viene',
+      accent: 'después?',
+      intro:
+        'Ovateo ya está en la web. Descubre qué apps estamos desarrollando y qué tenemos previsto para creadores y fans.',
+      jump: 'Ver la hoja de ruta',
+      heading: 'Nuestra hoja de ruta',
+      filter: 'Filtrar por estado',
+      all: 'Todo',
+      building: 'En desarrollo',
+      planned: 'En los planes',
+      available: 'Disponible',
+      note: 'Nuestros planes pueden cambiar. Anunciaremos las fechas de lanzamiento en cuanto estén confirmadas.',
+      ios: {
+        title: 'App para iOS',
+        text: 'Guarda publicaciones en tu iPhone o iPad para leerlas sin conexión y recibe avisos cuando te lleguen mensajes.',
+      },
+      mac: {
+        title: 'App para Mac',
+        text: 'Diseña tu página en el Mac arrastrando y soltando elementos y retoma tus borradores en Studio.',
+      },
+      windows: {
+        title: 'App para Windows',
+        text: 'Escribe y publica desde tu PC. Pulsa Ctrl + K para acceder directamente a las herramientas de Studio.',
+      },
+      android: {
+        title: 'App para Android',
+        text: 'Tenemos prevista una app para Android. Mientras tanto, puedes añadir Ovateo a tu pantalla de inicio desde el navegador.',
+      },
+      live: {
+        title: 'Emisiones en directo',
+        text: 'Queremos que puedas emitir en directo desde tu página de Ovateo y abrir las puertas de tu estudio a tus fans.',
+      },
+      web: {
+        title: 'App web',
+        text: 'Descubre creadores, hazte miembro y lee sus publicaciones en el navegador. Puedes instalar la app web en dispositivos compatibles.',
+      },
+    },
     hero: {
       label: 'Para creadores independientes',
       pricing: 'Empieza sin cuotas mensuales',

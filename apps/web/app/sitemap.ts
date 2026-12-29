@@ -12,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const url = new URL(sponsoringUrl(webOrigin()));
   if (url.pathname === '/' && (await headers()).get('host') === url.host)
     return [{ url: url.href }, { url: url.origin + '/pakete' }, { url: url.origin + '/kampagnen' }];
-  return ['', 'entdecken', 'registrieren', ...LEGAL_PAGES].flatMap((path) =>
+  return ['', 'roadmap', 'entdecken', 'registrieren', ...LEGAL_PAGES].flatMap((path) =>
     platformEntries(`${webOrigin()}/${path}`),
   );
 }

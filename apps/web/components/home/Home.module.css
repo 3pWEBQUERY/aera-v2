@@ -1,7 +1,6 @@
 /* Rahmen der Startseite: Kopfleiste, Rechner, Dialog und Fuss. Die Szenen stehen in Landing.module.css. */
 
 :global(html):has(.root) {
-  scroll-behavior: smooth;
   scroll-padding-top: 84px;
 }
 :global(body):has(.dialog[open]) {
@@ -234,8 +233,11 @@
   transform-origin: left;
   transition: transform 0.25s var(--ease);
 }
-.mastLinks :is(a, button):is(:hover, :focus-visible)::after {
+.mastLinks :is(a, button):is(:hover, :focus-visible, [aria-current='page'])::after {
   transform: scaleX(1);
+}
+.mast:not(.scrolled) .mastLinks [aria-current='page']::after {
+  background: var(--peach);
 }
 .wordmark {
   font-size: 32px;
@@ -679,6 +681,9 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  :global(html):has(.root) {
+    scroll-behavior: smooth;
+  }
   .dialog[open] {
     animation: sheet-in 0.28s var(--ease);
   }
@@ -706,6 +711,11 @@
 }
 
 /* Schmale Fenster */
+@media (max-width: 1420px) {
+  .mastLinks {
+    gap: 1.15vw;
+  }
+}
 @media (max-width: 1080px) {
   .mastInner {
     min-height: 72px;
@@ -771,5 +781,10 @@
 @media (max-width: 440px) {
   .headTools .languageIcon {
     display: none;
+  }
+}
+@media (max-width: 385px) {
+  .footerNav > :is(.footWord, div:last-child) {
+    grid-column: 1 / -1;
   }
 }
