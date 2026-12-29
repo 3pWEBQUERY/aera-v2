@@ -154,8 +154,27 @@ test('hält den geteilten Titelbereich mit Kanälen fest und übernimmt Menü, T
   await page.locator('.we-tabs').getByRole('button', { name: 'Stil' }).click();
   await page
     .locator('.we-group summary')
-    .filter({ hasText: /^Navigation$/ })
+    .filter({ hasText: /^Header & Navigation$/ })
     .click();
+  const height = page.getByRole('spinbutton', { name: 'Headerhöhe in px' });
+  const slider = page.getByRole('slider', { name: 'Headerhöhe in px' });
+  await height.fill('112');
+  await expect(slider).toHaveValue('112');
+  await slider.press('ArrowRight');
+  await expect(height).toHaveValue('113');
+  const header = page.locator('.ow-head');
+  await expect(header).toHaveCSS('min-height', '113px');
+  await page.getByRole('button', { name: 'Headerhöhe zurücksetzen' }).click();
+  await expect(height).toHaveValue('');
+  await height.fill('96');
+  await page.getByLabel('Header-Hintergrund').fill('#203448');
+  await page.getByLabel('Header-Textfarbe').fill('#f3faff');
+  await page.getByLabel('Trennlinie unter dem Header').check();
+  await page.getByRole('spinbutton', { name: 'Menüschrift in px' }).fill('19');
+  await expect(header).toHaveCSS('background-color', 'rgb(32, 52, 72)');
+  await expect(header).toHaveCSS('color', 'rgb(243, 250, 255)');
+  await expect(menu).toHaveCSS('font-size', '19px');
+  await expect(header).toHaveCSS('border-bottom-width', '1px');
   const direction = page.getByLabel('Ausrichtung im Kompaktmenü');
   await expect(direction).toHaveValue('vertical');
   await direction.selectOption('horizontal');
@@ -233,7 +252,12 @@ test('hält den geteilten Titelbereich mit Kanälen fest und übernimmt Menü, T
   await expect(foot.getByText('Im Atelier')).toHaveCSS('color', 'rgb(214, 237, 255)');
   await expect(foot.getByText('Jeden Freitag geöffnet')).toHaveCSS('font-size', '18px');
   await expect(foot.getByRole('link', { name: 'Zur Startseite' })).toBeVisible();
+  await expect(header).toHaveCSS('min-height', '96px');
+  await expect(header).toHaveCSS('background-color', 'rgb(32, 52, 72)');
+  await expect(header.locator('.word')).toHaveCSS('color', 'rgb(243, 250, 255)');
   await menu.click();
+  await expect(header.locator('.ow-menu nav')).toHaveCSS('background-color', 'rgb(32, 52, 72)');
+  await expect(entries.first()).toHaveCSS('font-size', '19px');
   await entries.first().click();
   await expect(entries.first()).toBeHidden();
   await expect(title).toBeInViewport();

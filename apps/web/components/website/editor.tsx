@@ -203,6 +203,8 @@ export function WebsiteEditor({
     const next = { ...site, ...v };
     if (v.pages && managed.length) next.managedAreas = managed;
     edit(next);
+    if (Object.keys(v).some((key) => key.startsWith('header') || key.startsWith('menu') || key === 'sticky'))
+      viewport.current?.scrollTo(0, 0);
     if (!v.pages && (v.foot || Object.keys(v).some((key) => key.startsWith('footer')))) {
       requestAnimationFrame(() => {
         const view = viewport.current;

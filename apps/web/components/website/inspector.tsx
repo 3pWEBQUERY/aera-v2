@@ -10,6 +10,7 @@ import { offerItems, type WebsiteOffers } from './content';
 import { defaultSliderSize } from './slider';
 import { GiftSettings, PostSource, PostAppearance } from './post-settings';
 import type { Tier } from '@/lib/types';
+import { headerColors } from './header-style';
 import { FooterInspector } from './footer-inspector';
 import { NETWORKS } from '@aera/core/link-page';
 import { contrast, textOn } from '@aera/core/theme';
@@ -208,24 +209,28 @@ function ActionPosition({
   );
 }
 
-function TitleSize({
+function PixelSize({
+  label = 'Titelgrösse',
+  min = 12,
+  max = 140,
   value,
   fallback = 36,
   on,
 }: {
+  label?: string;
+  min?: number;
+  max?: number;
   value?: number;
   fallback?: number;
   on: (value?: number) => void;
 }) {
   const id = useId();
-  const min = 12;
-  const max = 140;
   // Beim Tippen sind einstellige Zwischenwerte erlaubt, im Entwurf nur gültige Grössen.
   const [draft, setDraft] = useState<string>();
   return (
     <div className="we-field">
       <label id={id + '-label'} htmlFor={id}>
-        Titelgrösse in px
+        {label} in px
       </label>
       <div className="we-size">
         <input
@@ -257,7 +262,7 @@ function TitleSize({
         />
         <Tool
           icon="undo"
-          title="Titelgrösse zurücksetzen"
+          title={label + ' zurücksetzen'}
           disabled={value === undefined}
           run={() => on(undefined)}
         />
@@ -574,7 +579,7 @@ export function BlockInspector({
         />
       </Panel>
       <Panel icon="heading" title={b.kind === 'quote' ? 'Quelle gestalten' : 'Titel gestalten'}>
-        <TitleSize
+        <PixelSize
           value={b.titleSize}
           fallback={hero ? 56 : b.kind === 'quote' ? 14 : 36}
           on={(titleSize) => update({ titleSize })}
@@ -1008,6 +1013,7 @@ export function StyleInspector({
   update: (v: Partial<Website>) => void;
 }) {
   const s = site.style;
+  const header = headerColors(site);
   const managed = managedAreas(site);
   const style = (v: Partial<typeof s>) => update({ style: { ...s, ...v } });
   const article = (v: Website['article']) => update({ article: { ...site.article, ...v } });
@@ -1089,7 +1095,52 @@ export function StyleInspector({
           on={(buttons) => style({ buttons })}
         />
       </Panel>
-      <Panel icon="bullets" title="Navigation">
+      <Panel icon="bullets" title="Header & Navigation">
+        <PixelSize
+          label="Headerhöhe"
+          value={site.headerHeight}
+          fallback={80}
+          min={48}
+          max={200}
+          on={(headerHeight) => update({ headerHeight })}
+        />
+        <small>Bei langen Menüs wächst der Header mit. Ohne eigenen Wert gilt die Vorlage.</small>
+        <div className="we-row">
+          <Field
+            label="Header-Hintergrund"
+            type="color"
+            value={header.background}
+            on={(headerBackground) => update({ headerBackground })}
+          />
+          <Field
+            label="Header-Textfarbe"
+            type="color"
+            value={header.text}
+            on={(headerColor) => update({ headerColor })}
+          />
+          <Tool
+            icon="undo"
+            title="Headerfarben zurücksetzen"
+            disabled={!site.headerBackground && !site.headerColor}
+            run={() => update({ headerBackground: undefined, headerColor: undefined })}
+          />
+        </div>
+        {contrast(header.text, header.background) < 4.5 && (
+          <small role="alert">Bitte erhöhe den Kontrast zwischen Header-Text und Hintergrund.</small>
+        )}
+        <Toggle
+          label="Trennlinie unter dem Header"
+          value={site.headerDivider ?? s.sectionDivider ?? false}
+          on={(headerDivider) => update({ headerDivider })}
+        />
+        <PixelSize
+          label="Menüschrift"
+          min={12}
+          max={24}
+          fallback={16}
+          value={site.headerMenuSize}
+          on={(headerMenuSize) => update({ headerMenuSize })}
+        />
         <Choice
           label="Menü"
           value={site.menuStyle ?? 'normal'}
@@ -1133,7 +1184,7 @@ export function StyleInspector({
               return (
                 <fieldset className="we-item" key={key}>
                   <legend>{key === 'goal' ? 'Finanzierungsziel' : hubNames[key]}</legend>
-                  <TitleSize value={own?.titleSize} on={(titleSize) => change({ titleSize })} />
+                  <PixelSize value={own?.titleSize} on={(titleSize) => change({ titleSize })} />
                   <SectionBorders value={own} style={s} on={change} cards={key !== 'live'} />
                   {key !== 'live' && (
                     <Toggle

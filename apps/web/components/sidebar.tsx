@@ -244,38 +244,15 @@ export function Side({
 }) {
   const t = useMessages().sidebar;
   const { state, change } = useSidebar();
-  const [tip, setTip] = useState<{ text: string; top: number; beta: boolean } | null>(null);
   const nav = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const list = nav.current!;
     list.scrollTop = scrolled;
     list.querySelector('.nav-item.here, [aria-current]')?.scrollIntoView({ block: 'nearest' });
   }, [state.rail]);
-  const shown = tip !== null;
-  useEffect(() => {
-    if (!shown) return;
-    // Am Dokument, denn beim Darüberfahren liegt der Fokus anderswo.
-    const escape = ({ key }: KeyboardEvent) => key === 'Escape' && setTip(null);
-    document.addEventListener('keydown', escape);
-    return () => document.removeEventListener('keydown', escape);
-  }, [shown]);
-  const show = (target: EventTarget) => {
-    const owner = (target as Element).closest<HTMLElement>('[data-tip]');
-    // Neben einer offenen Liste steht der Name schon darin.
-    if (!state.rail || !owner || owner.querySelector('[aria-expanded="true"]')) return setTip(null);
-    const { top, height } = owner.getBoundingClientRect();
-    setTip({ text: owner.dataset.tip!, top: top + height / 2, beta: !!owner.dataset.beta });
-  };
   const toggle = state.rail ? t.expand : t.collapse;
   return (
-    <header
-      className="side"
-      onPointerOver={(event) => event.pointerType === 'mouse' && show(event.target)}
-      onPointerLeave={() => setTip(null)}
-      onFocus={({ target }) => target.matches(':focus-visible') && show(target)}
-      onBlur={() => setTip(null)}
-      onClick={() => setTip(null)}
-    >
+    <SidePanel rail={state.rail}>
       <div className="side-top">
         <Brand />
         <button
@@ -296,18 +273,66 @@ export function Side({
         aria-label={label}
         onScrollCapture={({ currentTarget, target }) => {
           if (currentTarget === target) scrolled = currentTarget.scrollTop;
-          setTip(null);
         }}
       >
         {children ?? <NavParts parts={parts} view={view} openAtFirst={openAtFirst} rail={state.rail} />}
       </nav>
       {foot}
+    </SidePanel>
+  );
+}
+
+/** Derselbe Hinweis für Symbole im Studio, in der Verwaltung und auf Creator-Seiten. */
+export function SidePanel({
+  as: Element = 'header',
+  rail,
+  label,
+  children,
+}: {
+  as?: 'header' | 'aside';
+  rail: boolean;
+  label?: string;
+  children: React.ReactNode;
+}) {
+  const [tip, setTip] = useState<{ text: string; top: number; beta: boolean } | null>(null);
+  const shown = tip !== null;
+  useEffect(() => {
+    if (!shown) return;
+    // Am Dokument, denn beim Darüberfahren liegt der Fokus anderswo.
+    const escape = ({ key }: KeyboardEvent) => key === 'Escape' && setTip(null);
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [shown]);
+  const show = (target: EventTarget) => {
+    const owner = (target as Element).closest<HTMLElement>('[data-tip]');
+    // Neben einer offenen Liste steht der Name schon darin.
+    if (
+      !owner ||
+      (!rail && !owner.hasAttribute('data-always-tip')) ||
+      owner.querySelector('[aria-expanded="true"]')
+    )
+      return setTip(null);
+    const { top, height } = owner.getBoundingClientRect();
+    setTip({ text: owner.dataset.tip!, top: top + height / 2, beta: !!owner.dataset.beta });
+  };
+  return (
+    <Element
+      className="side"
+      aria-label={label}
+      onScrollCapture={() => setTip(null)}
+      onPointerOver={(event) => event.pointerType === 'mouse' && show(event.target)}
+      onPointerLeave={() => setTip(null)}
+      onFocus={({ target }) => target.matches(':focus-visible') && show(target)}
+      onBlur={() => setTip(null)}
+      onClick={() => setTip(null)}
+    >
+      {children}
       {tip && (
-        <span className="side-tip" aria-hidden="true" style={{ top: tip.top }}>
+        <span role="tooltip" className="side-tip" aria-hidden="true" style={{ top: tip.top }}>
           {tip.text}
           {tip.beta && <BetaBadge decorative />}
         </span>
       )}
-    </header>
+    </Element>
   );
 }

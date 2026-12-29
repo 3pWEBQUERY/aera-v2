@@ -62,6 +62,7 @@ import { TierCard, trialLabel } from './tier-card';
 import { SectionTabs } from './section-tabs';
 import { menuTabs, savedMenu, type MenuTab } from '@/lib/page-menu';
 import { Tooltip } from './tooltip';
+import { ProfileMenuButton, ProfileSurface } from './profile-rail';
 
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
 export interface SiteLinks {
@@ -185,10 +186,13 @@ const MemberLinks = ({
   signedIn === undefined || !links.follow || !links.members ? null : (
     <div className="cp-member">
       {signedIn ? (
-        <a className="btn small" href={links.members}>
-          <Icon name="home" size={16} />
-          {t.member.area}
-        </a>
+        <>
+          <ProfileMenuButton />
+          <a className="btn small" href={links.members}>
+            <Icon name="home" size={16} />
+            {t.member.area}
+          </a>
+        </>
       ) : (
         <>
           <a className="btn small" href={links.enter?.(path)}>
@@ -532,9 +536,10 @@ export function SiteFrame({
         )}
       </div>
     );
+  const Surface = signedIn && !hideHeader ? ProfileSurface : 'div';
   if (page.website && !hideHeader) {
     return (
-      <div {...look} className={look.className + ' cp-public'}>
+      <Surface {...look} className={look.className + ' cp-public'}>
         <WebsiteFrame
           {...page.website}
           publicMain
@@ -557,11 +562,11 @@ export function SiteFrame({
             <Foot page={page} t={t} links={links} path={path} />
           </footer>
         )}
-      </div>
+      </Surface>
     );
   }
   return (
-    <div {...look} className={`${look.className} cp-public`}>
+    <Surface {...look} className={`${look.className} cp-public`}>
       {!hideHeader && (
         <header className="cp-header">
           <nav className="cp-nav" aria-label={t.home.nav.label}>
@@ -585,7 +590,7 @@ export function SiteFrame({
           <Foot page={page} t={t} links={links} path={path} />
         </footer>
       )}
-    </div>
+    </Surface>
   );
 }
 
@@ -1216,6 +1221,9 @@ export function Site({
               path: links.post(post.slug),
               locked: !post.has_access,
               img: post.has_access ? (firstImage(post.media) ?? undefined) : undefined,
+              blurredImg: post.has_access
+                ? undefined
+                : (behindGlass(post)?.media_id ?? firstImage(post.media)),
               desc: postDate(post.published_at, results.time_zone, locale),
             }))}
           >

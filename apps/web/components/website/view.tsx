@@ -13,7 +13,7 @@ import {
   type SiteLink,
 } from '@aera/core/website';
 import type { CSSProperties, ReactNode } from 'react';
-import { mediaPath } from '@/lib/images';
+import { cardImagePath, mediaPath } from '@/lib/images';
 import type { PublicPage } from '@/lib/types';
 import type { Book } from '@aera/core/fm';
 import { Icon } from '../icons';
@@ -21,6 +21,7 @@ import { ChannelLinks } from '../live-now';
 import { PublicWishlist } from '../wishlist/public';
 import { FootballBooks } from './football';
 import { WebsiteFooter } from './footer';
+import { headerColors } from './header-style';
 import { CompactMenu, WebsiteHeader } from './header';
 import { ContentList, WebsiteOffersList, type WebsiteOffers } from './content';
 import { SliderHeading, SliderSection } from './slider';
@@ -140,7 +141,13 @@ export function WebsiteFrame({
           'btn-' + site.style.buttons,
         ].join(' ')}
       >
-        <WebsiteHeader split={site.pages.some((p) => p.blocks.find((b) => b.visible)?.arrange === 'split')}>
+        <WebsiteHeader
+          height={site.headerHeight}
+          menuSize={site.headerMenuSize}
+          colors={headerColors(site)}
+          divider={site.headerDivider}
+          split={site.pages.some((p) => p.blocks.find((b) => b.visible)?.arrange === 'split')}
+        >
           {a(
             'page:home',
             <>
@@ -552,10 +559,11 @@ export function Blocks({
                               />
                             );
                           }
+                          const cardImage = cardImagePath(d);
                           const card = a(
                             d.key,
                             <>
-                              {d.img && <img src={mediaPath(d.img)} loading="lazy" alt="" />}
+                              {cardImage && <img src={cardImage} loading="lazy" alt="" />}
                               <span>
                                 {b.meta !== false && d.desc && <small>{d.desc}</small>}
                                 <strong>{d.title}</strong>

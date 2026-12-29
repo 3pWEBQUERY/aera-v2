@@ -36,6 +36,7 @@ import { PaymentMethods } from './payment-methods';
 import { Notifications } from './notifications';
 import { PersonalData } from './personal-data';
 import { useAction } from './use-action';
+import { useHydrated } from './use-hydrated';
 import { useUpload } from './use-upload';
 
 interface Props {
@@ -92,7 +93,8 @@ export function Account({
     account: t,
     admin: { title: admin },
   } = useMessages();
-  const { run, error } = useAction();
+  const ready = useHydrated();
+  const { run, error, pending } = useAction();
   const [toast, setToast] = useState('');
   const chosen = accountSection(usePathname().split('/')[2]);
   const current = chosen ?? 'profil';
@@ -164,6 +166,8 @@ export function Account({
           </Link>
           <button
             type="button"
+            id="abmelden"
+            disabled={!ready || pending === 'out'}
             className="btn account-sign-out"
             aria-label={t.signOut}
             title={t.signOut}

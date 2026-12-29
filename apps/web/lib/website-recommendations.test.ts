@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { recommendationsFor, type Destination } from '@aera/core/website';
 import { PostRecommendations } from '../components/website/post-recommendations';
 
-vi.mock('@/lib/images', () => ({ mediaPath: (id: string) => '/images/' + id }));
+vi.mock('@/lib/images', () => import('./images'));
 vi.mock('../components/i18n', async () => {
   const { de } = await import('../messages/de');
   return { useLocale: () => 'de', useMessages: () => de };
@@ -41,7 +41,13 @@ it('begrenzt die Reihen und lässt neuere Beiträge bei Gleichstand vorne', () =
 });
 
 it('zeigt auf der eigenen Domain zwei zugängliche Reihen, ohne geschützte Inhalte auszugeben', () => {
-  const locked = post('intern', { locked: true, comments: 22, img: 'privat', excerpt: 'Geheimnis' });
+  const locked = post('intern', {
+    locked: true,
+    comments: 22,
+    img: 'privat',
+    blurredImg: 'glas',
+    excerpt: 'Geheimnis',
+  });
   const image = post('bilder', { img: 'foto', dateLabel: '12. November' });
   const html = renderToStaticMarkup(
     createElement(PostRecommendations, {
@@ -55,7 +61,9 @@ it('zeigt auf der eigenen Domain zwei zugängliche Reihen, ohne geschützte Inha
   expect(html).toContain('aria-label="Ähnliche Posts"');
   expect(html).toContain('aria-label="Beliebte Posts"');
   expect(html.match(/role="group"/g)).toHaveLength(2);
-  expect(html).toContain('/images/foto');
+  expect(html).toContain('/v1/images/foto/display');
+  expect(html).toContain('/v1/images/glas/blur');
+  expect(html).not.toContain('/v1/images/glas/display');
   expect(html).toContain('12. November');
   expect(html).not.toMatch(/Geheimnis|privat|intern#kommentare|beitrag\/heute/);
 });

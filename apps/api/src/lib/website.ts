@@ -57,49 +57,67 @@ export function previewReadsForum(
   );
 }
 
-/** Auf der veröffentlichten Seite erst nach Sortierung und Begrenzung die lesbaren Karten laden. */
-async function postCards(db: DbLike, creator_id: string, targets: Destination[]) {
-  const cards = new Map(
-    targets.filter((d) => d.key.startsWith('post:') && !d.locked).map((d) => [d.key.slice(5), d]),
-  );
-  if (!cards.size) return;
-  const rows = await db.posts.findMany({
-    where: { creator_id, id: { in: [...cards.keys()] }, status: 'published', deleted_at: null },
+const cardMedia = {
+  id: true,
+  post_media: {
+    where: {
+      media_assets: { kind: { in: ['image', 'video', 'audio'] }, status: 'ready', deleted_at: null },
+    },
+    orderBy: { position: 'asc' },
     select: {
-      id: true,
-      excerpt: true,
-      post_blocks: {
-        where: { kind: { in: ['paragraph', 'heading', 'list', 'quote'] } },
-        select: { kind: true, content: true },
-        orderBy: { position: 'asc' },
-        take: 4,
-      },
-      post_media: {
-        where: {
-          media_assets: { kind: { in: ['image', 'video', 'audio'] }, status: 'ready', deleted_at: null },
-        },
-        orderBy: { position: 'asc' },
-        select: {
-          media_id: true,
-          media_assets: { select: { kind: true } },
-          media_assets_post_media_creator_id_cover_media_idTomedia_assets: {
-            select: { id: true, status: true, deleted_at: true },
-          },
-        },
+      media_id: true,
+      media_assets: { select: { kind: true } },
+      media_assets_post_media_creator_id_cover_media_idTomedia_assets: {
+        select: { id: true, status: true, deleted_at: true },
       },
     },
-  });
+  },
+} satisfies Prisma.postsSelect;
+
+/** Erst nach Sortierung und Begrenzung laden. Für Milchglas genügen die Medien-IDs, niemals der Text. */
+async function postCards(db: DbLike, creator_id: string, targets: Destination[]) {
+  const cards = new Map(targets.filter((d) => d.key.startsWith('post:')).map((d) => [d.key.slice(5), d]));
+  if (!cards.size) return;
+  const open: string[] = [];
+  const locked: string[] = [];
+  for (const [id, card] of cards) (card.locked ? locked : open).push(id);
+  const where = { creator_id, status: 'published', deleted_at: null };
+  const [rows, blurred] = await Promise.all([
+    open.length
+      ? db.posts.findMany({
+          where: { ...where, id: { in: open } },
+          select: {
+            ...cardMedia,
+            excerpt: true,
+            post_blocks: {
+              where: { kind: { in: ['paragraph', 'heading', 'list', 'quote'] } },
+              select: { kind: true, content: true },
+              orderBy: { position: 'asc' },
+              take: 4,
+            },
+          },
+        })
+      : [],
+    locked.length
+      ? db.posts.findMany({
+          where: { ...where, id: { in: locked }, locked_visibility: 'blurred' },
+          select: cardMedia,
+        })
+      : [],
+  ]);
   for (const row of rows) {
-    const card = cards.get(row.id)!;
     const text = row.excerpt?.trim();
-    card.excerpt =
+    cards.get(row.id)!.excerpt =
       excerptOf(text ? [{ kind: 'paragraph', content: { text } }] : row.post_blocks) || undefined;
+  }
+  for (const row of [...rows, ...blurred]) {
+    const card = cards.get(row.id)!;
     // Wie in der Beitragsübersicht haben Fotos Vorrang vor Covern und Video-Standbildern.
     const media = row.post_media;
     const cover = media
       .map((m) => m.media_assets_post_media_creator_id_cover_media_idTomedia_assets)
       .find((c) => c?.status === 'ready' && !c.deleted_at);
-    card.img =
+    card[card.locked ? 'blurredImg' : 'img'] =
       media.find((m) => m.media_assets.kind === 'image')?.media_id ??
       cover?.id ??
       media.find((m) => m.media_assets.kind === 'video')?.media_id;

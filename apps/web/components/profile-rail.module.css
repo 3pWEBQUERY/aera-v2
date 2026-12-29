@@ -1,0 +1,78 @@
+/* Die Breite geht vor der Berechnung des Creator-Layouts ab. Der Studio-Zustand bleibt unabhängig. */
+@media (min-width: 1021px) {
+  .frame {
+    --side: 240px;
+    padding-inline-start: var(--side);
+  }
+  .frame[data-rail] {
+    --side: 68px;
+  }
+  .frame :global(.side) {
+    gap: 14px;
+    overscroll-behavior: contain;
+  }
+  .frame :global(.side-nav) {
+    min-height: 88px;
+  }
+  .frame :global(.nav-item:is(:hover, :focus-visible)) {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+  .frame :global(.side-tip) {
+    z-index: 2;
+    padding: 7px 11px;
+    border-radius: 9px;
+    box-shadow: var(--shadow-l);
+    font-weight: 600;
+  }
+  .frame :global(.fan-page) {
+    min-height: 42px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .account {
+    min-width: 0;
+  }
+  .frame[data-rail] :global(.fan-profile) {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    margin-top: 0;
+  }
+  .frame[data-rail] :global(.fan-page) {
+    padding: 0;
+  }
+  .frame[data-rail] .account :global(.side-foot) {
+    width: 44px;
+  }
+  .frame[data-rail] .account :global(.side-foot .face) {
+    position: static;
+    width: 32px;
+    height: 32px;
+    clip-path: none;
+  }
+  .frame[data-rail] .account :global(.menu-list) {
+    position: fixed;
+    inset: auto auto 12px calc(var(--side) + 8px);
+    min-width: 188px;
+  }
+  .frame :global(.cp-member) button.trigger {
+    display: none;
+  }
+}
+
+@media (max-width: 1020px) {
+  .frame :global(.fan > .side) {
+    display: none;
+  }
+  .frame :global(.cp-member) button.trigger {
+    min-width: 40px;
+    padding-inline: 8px;
+  }
+  .frame :global(.fan-more-body) {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .frame :global(.fan-more .fan-page) {
+    margin-top: 8px;
+    width: 100%;
+  }
+}

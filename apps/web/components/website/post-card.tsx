@@ -4,7 +4,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { previewLink } from './preview-link';
 import { formatLocale } from '@aera/core/translation';
 import type { Block, Destination } from '@aera/core/website';
-import { mediaPath } from '@/lib/images';
+import { cardImagePath } from '@/lib/images';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import styles from './post-card.module.css';
@@ -31,7 +31,7 @@ export function PostCard({
   const featured = b.kind === 'post';
   const numeric = b.dateStyle === 'numeric' || (!featured && !b.postStyle && !b.dateStyle);
   const date = b.meta !== false && (numeric ? d.desc : (d.dateLabel ?? d.desc));
-  const image = !d.locked && b.showImage !== false && d.img;
+  const image = b.showImage !== false && cardImagePath(d);
   const excerpt = !d.locked && b.showExcerpt !== false && d.excerpt;
   const likes = !d.locked && b.showLikes !== false ? d.likes : undefined;
   const replies = !d.locked && discussion && b.showComments !== false ? d.comments : undefined;
@@ -54,7 +54,7 @@ export function PostCard({
       }
     >
       <div className={styles.surface}>
-        {image ? <img className={styles.image} src={mediaPath(image)} alt="" loading="lazy" /> : fallback}
+        {image ? <img className={styles.image} src={image} alt="" loading="lazy" /> : fallback}
         <div className={styles.copy}>
           <a className="ow-card" href={href} {...previewLink(d.key, navigate)}>
             <strong>{title}</strong>

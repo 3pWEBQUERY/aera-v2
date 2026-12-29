@@ -1,0 +1,34 @@
+.header:global(.ow-head) {
+  --hair: color-mix(in srgb, var(--ink) 17%, transparent);
+  --text: var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+}
+.header:global(.ow-head) :global(.ow-menu) nav {
+  padding-inline: var(--content-gutter);
+}
+.header:global(.ow-head) :is(nav, summary) {
+  font-size: var(--header-menu-size, 0.94em);
+}
+.header:global(.ow-head) :global(.cp-member) {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.header:global(.ow-head) :global(.cp-member) :global(.btn) {
+  background: color-mix(in srgb, var(--ink) 6%, var(--paper));
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+}
+.header:global(.ow-head) :global(.cp-member) :global(.btn):hover {
+  background: color-mix(in srgb, var(--ink) 14%, var(--paper));
+}
+.header:global(.ow-head)[data-sized] {
+  min-height: var(--header-height);
+  padding-block: clamp(3px, (var(--header-height) - 48px) / 2, 12px);
+  row-gap: 8px;
+}
+.header:global(.ow-head)[data-sized] :global(.word) :global(.ow-logo) img {
+  max-height: calc(var(--header-height) - 12px);
+}
+:global(.stickyhead) > .header[data-sized] ~ :global(.ow-body) :global(.site-block) {
+  scroll-margin-top: calc(var(--split-head, 100px) + 10px);
+}

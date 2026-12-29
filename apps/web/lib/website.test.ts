@@ -18,7 +18,7 @@ import { Blocks, WebsiteFrame, homeHero } from '../components/website/view';
 import type { AreaData } from './area';
 import type { PublicPage } from './types';
 
-vi.mock('@/lib/images', () => ({ mediaPath: (id: string) => '/v1/images/' + id + '/display' }));
+vi.mock('@/lib/images', () => import('./images'));
 vi.mock('../components/i18n', async () => {
   const { de } = await import('../messages/de');
   return { useLocale: () => 'de', useMessages: () => de };

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { recommendedPosts } from '../src/lib/website';
 import { creator, fan } from './fans';
 import { createHarness, type Harness } from './harness';
 
@@ -145,4 +146,47 @@ it('liefert Empfehlungen nur auf Wunsch für sichtbare Beiträge und schützt ge
     expect(JSON.stringify(cards)).not.toContain('Nur für Follower');
   }
   expect(await read(c, 'slug=verborgen&recommendations=1')).toEqual({ items: [], next_cursor: null });
+});
+
+it('zeigt bei Kaufbeiträgen nur das Milchglas-Cover und respektiert die Sichtbarkeit', async () => {
+  const c = await creator(h);
+  const creator_id = c.id;
+  const profile = await h.db.creators.findUniqueOrThrow({ where: { id: creator_id } });
+  const track = await post(c, 'studio', {
+    type: 'audio',
+    excerpt: 'Nur mit Zugriff',
+    locked_visibility: 'blurred',
+    post_access_rules: { create: { kind: 'purchase' } },
+  });
+  const asset = (kind: 'audio' | 'image') =>
+    h.db.media_assets.create({
+      data: {
+        creator_id,
+        uploaded_by: c.user.id,
+        kind,
+        purpose: 'content',
+        status: 'ready',
+        storage_key: randomUUID(),
+        file_name: kind,
+        mime_type: kind === 'image' ? 'image/png' : 'audio/mpeg',
+        size_bytes: 100,
+      },
+    });
+  const audio = await asset('audio');
+  const cover = await asset('image');
+  await h.db.post_media.create({
+    data: { creator_id, post_id: track.id, media_id: audio.id, cover_media_id: cover.id, position: 0 },
+  });
+  const cards = () => recommendedPosts(h.db, profile, { kind: 'visitor' }, { creator_id }, c.postId);
+  const results = await cards();
+  for (const list of [results.popular, results.similar]) {
+    expect(list).toMatchObject([{ title: 'studio', locked: true, blurredImg: cover.id }]);
+    for (const key of ['img', 'excerpt', 'likes', 'comments'] as const) expect(list[0]![key]).toBeUndefined();
+  }
+  await h.db.posts.update({ where: { id: track.id }, data: { locked_visibility: 'title_only' } });
+  const titleOnly = (await cards()).popular;
+  expect(titleOnly).toMatchObject([{ title: 'studio', locked: true }]);
+  expect(JSON.stringify(titleOnly)).not.toContain(cover.id);
+  await h.db.posts.update({ where: { id: track.id }, data: { locked_visibility: 'hidden' } });
+  expect(await cards()).toEqual({ similar: [], popular: [] });
 });

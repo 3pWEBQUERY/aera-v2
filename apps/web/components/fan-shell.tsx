@@ -8,7 +8,8 @@ import type { User } from '@/lib/types';
 import { BetaBadge } from './beta-badge';
 import { FanNavigation } from './fan-navigation';
 import { initials } from './creator-page';
-import { Icon, type IconName } from './icons';
+import { fanWorkspace } from './fan-links';
+import { Icon } from './icons';
 import { FanHero } from './fan-hero';
 import { NoticeBell } from './fan-notices';
 
@@ -66,14 +67,7 @@ export async function FanShell({
   );
   const bell = <NoticeBell initial={notices?.unread ?? 0} zone={user.time_zone} />;
   const name = user.display_name ?? user.email;
-  /** Dorthin, wo diese Person arbeitet. Wer eine Seite und ein Team hat, wechselt im Studio. */
-  const way: { href: string; icon: IconName; name: string } = user.team
-    ? { href: '/studio', icon: 'page', name: user.team.name }
-    : user.creator_id
-      ? { href: '/seite', icon: 'page', name: t.page }
-      : user.team_count > 0
-        ? { href: '/team', icon: 'community', name: messages.team.teams }
-        : { href: '/start', icon: 'page', name: t.createPage };
+  const way = fanWorkspace(user, messages);
   return (
     <FanNavigation
       view={view}

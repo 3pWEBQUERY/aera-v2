@@ -25,7 +25,10 @@ export type ArchiveResults = Page<PostView> & {
   time_zone: string;
 };
 export type ArchiveData = { selection: ArchiveSelection; results: ArchiveResults };
-export type ArchiveItem = Pick<Destination, 'title' | 'path' | 'img' | 'desc' | 'key' | 'locked'>;
+export type ArchiveItem = Pick<
+  Destination,
+  'title' | 'path' | 'img' | 'blurredImg' | 'desc' | 'key' | 'locked'
+>;
 
 export function archiveSelection(
   params: Awaited<SearchParams>,

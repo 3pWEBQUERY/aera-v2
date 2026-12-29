@@ -1,6 +1,6 @@
 import type { Destination, PublishedWebsite } from '@aera/core/website';
 import type { PublicPage } from '@/lib/types';
-import { mediaPath } from '@/lib/images';
+import { cardImagePath } from '@/lib/images';
 import { CommunityPreview } from './community-preview';
 import { OfferPreview } from './offer-preview';
 import { ArchivePreview } from './archive-preview';
@@ -100,6 +100,7 @@ export function DestinationPreview({
     return [d.title, ...(d.tags ?? [])].some((text) => text.toLowerCase().includes(query));
   });
   const entry = (d: Destination, row: boolean) => {
+    const image = !row && cardImagePath(d);
     const card = (
       <a
         key={d.key}
@@ -107,7 +108,7 @@ export function DestinationPreview({
         href={resolve(d)}
         {...previewLink(d.key, navigate)}
       >
-        {!row && d.img && <img src={mediaPath(d.img)} alt="" loading="lazy" />}
+        {image && <img src={image} alt="" loading="lazy" />}
         <span>
           {posts && d.desc && (
             <small>

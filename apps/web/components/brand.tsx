@@ -32,8 +32,8 @@ function Logo() {
   );
 }
 
-export const Brand = () => (
-  <Link className="brand" href="/">
+export const Brand = ({ href = '/' }: { href?: string }) => (
+  <Link className="brand" href={href} data-tip="Ovateo">
     <Logo />
   </Link>
 );

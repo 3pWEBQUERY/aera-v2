@@ -2,35 +2,16 @@
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
-import { MEMBER_HOME } from '@/lib/paths';
+import { creators, links, mineFor, primary, type Destination } from './fan-links';
 import { Menu } from './area/menu';
 import { BetaBadge } from './beta-badge';
 import { Brand } from './brand';
 import type { FanView } from './fan-shell';
 import { LanguageSwitch, useMessages } from './i18n';
-import { Icon, type IconName } from './icons';
+import { Icon } from './icons';
 import { useUnread } from './inbox/use-unread';
 import { useAction } from './use-action';
 import { useHydrated } from './use-hydrated';
-
-type Destination = Exclude<FanView, 'notices'>;
-const links: Record<Destination, [string, IconName]> = {
-  home: [MEMBER_HOME, 'home'],
-  discover: ['/entdecken', 'discover'],
-  library: ['/bibliothek', 'library'],
-  inbox: ['/postfach', 'inbox'],
-  memberships: ['/mitgliedschaften', 'memberships'],
-  purchases: ['/kaeufe', 'receipt'],
-  pass: ['/fan-pass', 'card'],
-  football: ['/mein-heft', 'target'],
-  requests: ['/anfragen', 'smile'],
-  calls: ['/calls', 'camera'],
-  partnerships: ['/kooperationen', 'community'],
-  refer: ['/empfehlen', 'share'],
-  account: ['/konto', 'person'],
-};
-const primary: Destination[] = ['home', 'discover', 'library', 'inbox'];
-const creators: Destination[] = ['requests', 'calls', 'partnerships', 'refer'];
 
 function SignOut() {
   const { account } = useMessages();
@@ -81,9 +62,7 @@ export function FanNavigation({
   const { library, fm, studio, area, inbox } = useMessages();
   const t = { ...library, pass: 'Fan-Pass', football: fm.mine };
   const hasMail = useUnread('fan', unread);
-  const mine: Destination[] = ['memberships', 'purchases', 'pass'];
-  if (football) mine.push('football');
-  const groups = { mine, withCreators: creators };
+  const groups = { mine: mineFor(football), withCreators: creators };
   type Group = keyof typeof groups;
   const [expanded, setExpanded] = useState<Group | null>(
     creators.some((key) => key === view) ? 'withCreators' : 'mine',

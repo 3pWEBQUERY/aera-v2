@@ -84,6 +84,26 @@ test('verbindet eine eigene Domain und zeigt die Seite darunter', async ({ page,
 
   const visitor = await (await browser.newContext()).newPage();
   const site = `http://${host}:${port}`;
+  // Die Testplattform hat nur ein Host-Cookie. Produktiv teilen sich alle Ovateo-Subdomains das Cookie.
+  const signed = process.env.COOKIE_DOMAIN ? `http://${handle}.localhost:${port}` : `${baseURL}/c/${handle}`;
+  await page.goto(`${site}/beitrag/hallo?utm_source=probe#kommentare`);
+  await expect(page).toHaveURL(`${signed}/beitrag/hallo?utm_source=probe#kommentare`);
+  await expect(page.getByRole('link', { name: 'Dein Bereich' }).first()).toBeVisible();
+  await page.goto(`http://www.${host}:${port}/`);
+  await expect(page).toHaveURL(signed + (process.env.COOKIE_DOMAIN ? '/' : ''));
+  expect((await page.context().cookies(site)).some((cookie) => cookie.name === 'session')).toBe(false);
+  for (const [domain, pfad] of [
+    [host, '//outside.test'],
+    [host, '/studio/website'],
+    ['outside.test', '/'],
+  ]) {
+    const invalid = await page.request.get('/profil/aufrufen', {
+      params: { domain: domain!, pfad: pfad! },
+      maxRedirects: 0,
+    });
+    expect(invalid.status()).toBe(404);
+  }
+  await page.goto('/studio/domain');
   await visitor.goto('/entdecken?suche=' + handle);
   await expect(visitor.locator('.creators a').first()).toHaveAttribute('href', site);
   // Die zweite Domain und alte Links führen auf die Hauptadresse.

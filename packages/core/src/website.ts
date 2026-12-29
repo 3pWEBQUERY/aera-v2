@@ -229,6 +229,11 @@ export const website = z
     logo: z.uuid().optional(),
     logoColor: color.optional(),
     sticky: z.boolean().optional(),
+    headerHeight: size(48, 200).optional(),
+    headerBackground: color.optional(),
+    headerColor: color.optional(),
+    headerDivider: z.boolean().optional(),
+    headerMenuSize: size(12, 24).optional(),
     menuStyle: z.enum(['normal', 'compact', 'center']).optional(),
     menuDirection: z.enum(['vertical', 'horizontal']).optional(),
     footerTitle: short.optional(),
@@ -293,6 +298,8 @@ export type Destination = {
   path: string;
   group: string;
   img?: string;
+  /** Nur für den Milchglas-Endpunkt, nie als freigegebenes Bild verwenden. */
+  blurredImg?: string;
   desc?: string;
   dateLabel?: string;
   excerpt?: string;

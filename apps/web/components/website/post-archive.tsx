@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState, type ReactNode } from 'react';
 import { archiveHref, type ArchiveSelection, type ArchiveFacets, type ArchiveItem } from '@/lib/post-archive';
-import { mediaPath } from '@/lib/images';
+import { cardImagePath } from '@/lib/images';
 import { Icon } from '../icons';
 import { useLocale, useMessages } from '../i18n';
 import { useHydrated } from '../use-hydrated';
@@ -10,6 +10,16 @@ import { previewLink } from './preview-link';
 import { archiveLabels } from './archive-labels';
 import { ArchiveTools } from './archive-tools';
 import s from './post-archive.module.css';
+
+function PopularImage({ post }: { post: ArchiveItem }) {
+  const src = cardImagePath(post, 'thumbnail');
+  return (
+    <span className={s.tile}>
+      {src && <img alt="" src={src} loading="lazy" />}
+      {(post.locked || !src) && <Icon name={post.locked ? 'lock' : 'posts'} size={22} />}
+    </span>
+  );
+}
 
 export function PostArchive({
   title,
@@ -135,13 +145,7 @@ export function PostArchive({
               {popular.map((p) => (
                 <li key={p.key}>
                   <a href={p.path} {...previewLink(p.key, navigate)}>
-                    {p.img && !p.locked ? (
-                      <img alt="" src={mediaPath(p.img, 'thumbnail')} loading="lazy" />
-                    ) : (
-                      <span className={s.tile}>
-                        <Icon name={p.locked ? 'lock' : 'posts'} size={22} />
-                      </span>
-                    )}
+                    <PopularImage post={p} />
                     <span>
                       <strong>{p.title}</strong>
                       {p.desc && <small>{p.desc}</small>}

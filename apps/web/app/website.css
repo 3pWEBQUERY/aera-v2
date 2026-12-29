@@ -864,7 +864,7 @@
   .hero.inset {
     min-height: clamp(270px, 48cqi, 600px);
   }
-  .hero:is(.circle, .record, .inset) .hero-content {
+  .hero.inset .hero-content {
     width: 55%;
     padding-right: 1.8cqi;
   }
@@ -872,15 +872,29 @@
     font-size: clamp(30px, 6.9cqi, 90px);
     word-break: normal;
   }
-  .hero:is(.circle, .record) .hero-photo {
+  /* Bild und Plattenmitte teilen sich eine Rasterzelle. Der Aussenring hat
+     auch bei kurzen Überschriften Platz zwischen Kopf und nächstem Abschnitt. */
+  .hero:is(.circle, .record) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 39% max(var(--g), 2.8cqi);
+  }
+  .hero:is(.circle, .record) .hero-content {
+    grid-area: 1 / 1;
+    width: 100%;
+    min-width: 0;
+  }
+  .hero:is(.circle, .record) .hero-photo,
+  .hero.record:before {
+    grid-area: 1 / 2;
+    place-self: center;
     border-radius: 50%;
-    width: 39%;
-    height: auto;
     aspect-ratio: 1;
-    right: var(--g);
-    top: 50%;
-    bottom: auto;
-    transform: translateY(-50%);
+  }
+  .hero:is(.circle, .record) .hero-photo {
+    position: static;
+    width: 100%;
+    height: auto;
+    margin-block: 2.8cqi;
   }
   .hero.record .hero-photo {
     border: 5cqi solid #191917;
@@ -890,14 +904,8 @@
   }
   .hero.record:before {
     content: '';
-    position: absolute;
     width: 2cqi;
-    aspect-ratio: 1;
-    border-radius: 50%;
     background: var(--paper);
-    top: 50%;
-    right: calc(18.5% + var(--g));
-    transform: translateY(-50%);
     box-shadow: 0 0 0 4px #13141599;
   }
   .hero.inset .hero-photo {
@@ -1048,30 +1056,31 @@
   @container (max-width:470px) {
     .hero:is(.circle, .record, .inset) {
       min-height: 0;
+      grid-template-columns: minmax(0, 1fr);
       flex-direction: column;
       align-items: center;
       gap: 20px;
       padding: 24px var(--g);
     }
     .hero:is(.circle, .record, .inset) .hero-content {
+      grid-row: 2;
       width: 100%;
       padding: 0;
       align-items: center;
       text-align: center;
     }
-    .hero:is(.circle, .record, .inset) .hero-photo {
-      position: static;
+    .hero:is(.circle, .record) .hero-photo,
+    .hero.record:before {
+      grid-column: 1;
+    }
+    .hero:is(.circle, .record) .hero-photo {
       width: 50%;
-      transform: none;
+      margin: 0;
     }
     .hero.inset .hero-photo {
+      position: static;
       width: 100%;
       height: 47cqi;
-    }
-    .hero.record:before {
-      left: 50%;
-      top: calc(24px + (100% - var(--g) * 2) / 4);
-      transform: translate(-50%, -50%);
     }
     .hero:is(.circle, .record, .inset, .cinema) h1 {
       font-size: 10cqi;
@@ -1371,9 +1380,11 @@
   --page-margin: max(0px, (100cqi - var(--page-width)) / 2);
   /* Freier Platz aussen deckt den Standardrand ab. Grössere Seitenränder bleiben einstellbar. */
   --outer-gutter: min(var(--page-margin), 5cqi);
-  &:is(footer) {
-    margin-inline: calc(var(--page-margin) + var(--content-gutter));
-  }
+}
+/* Inhaltsseiten aller Vorlagen folgen dem eingestellten Seitenrand.
+   Beitragsarchiv und Produkte behalten ihre eigene Lesebreite. */
+.cp-public > .ov-page:has(> .website > .ow-body > :is(.ow-blocks, .ow-areas)) + footer {
+  margin-inline: calc(var(--page-margin, 0px) + var(--content-gutter));
 }
 @container (min-width:850px) {
   .cp-public > .ov-page:has(.website .ow-blocks > .site-block:first-of-type > .hero.split) + footer {

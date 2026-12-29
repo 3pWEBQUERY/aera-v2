@@ -1,4 +1,4 @@
-import { validSlug, hubPaths } from '@aera/core/website';
+import { creatorPath, finishVisit, profileVisit, VISIT_PATH } from './lib/profile-visit';
 import { isLocale } from '@aera/core/translation';
 import { footballPath, sponsoringUrl } from '@aera/core/page';
 import { NextResponse, type NextRequest } from 'next/server';
@@ -16,9 +16,6 @@ import {
   stripeKey,
   webOrigin,
 } from './lib/config';
-
-/** Was ausser Startseite und Beiträgen auf der Domain eines Creators liegt. */
-const OWN = ['/links', '/forum', '/chat', '/vorschaubild', '/podcastbild', '/sitemap.xml', '/robots.txt'];
 
 /** Name der Seite, wenn die Anfrage an «mira.aera.example» geht. */
 function subdomain(host: string) {
@@ -47,20 +44,6 @@ async function ownDomain(host: string): Promise<OwnDomain | null> {
   if (known.size >= 1000) known.clear();
   known.set(name, { until: Date.now() + REMEMBER, domain });
   return domain;
-}
-
-/**
- * Pfad der Seite auf der Adresse eines Creators: «mira.aera.example/» zeigt «/c/mira». Alles andere, etwa die
- * Anmeldung, liegt auf der Hauptdomain; dafür ergibt sich null.
- */
-function creatorPath(handle: string, pathname: string) {
-  if (pathname === '/') return `/c/${handle}`;
-  const own =
-    /^\/(aktion|beitrag|produkt|bundle|kurs|links|forum|chat|kaufen|serie|vereinsheft)\//.test(pathname) ||
-    OWN.includes(pathname) ||
-    validSlug(pathname.slice(1)) ||
-    Object.values(hubPaths).includes(pathname.slice(1));
-  return own ? `/c/${handle}${pathname}` : null;
 }
 
 /** Kurze Domain: «kurz.example/mira» zeigt die Link-Seite, «/mira/tour» eine weitere. Alles andere liegt auf der Hauptdomain. */
@@ -146,8 +129,15 @@ export async function proxy(request: NextRequest) {
             : '';
   if (own && domainUrl(webOrigin(), own.primary) !== domainUrl(webOrigin(), host.replace(/:\d+$/, '')))
     return NextResponse.redirect(new URL(pathname + search, domainUrl(webOrigin(), own.primary)), 308);
+  // Next.js kann die Weiterleitung zur Serveradresse auf einen relativen Pfad kürzen.
+  // In diesem Fall stellt der Route Handler den Wechsel zur Hauptdomain sicher.
+  if (own && pathname === VISIT_PATH) return NextResponse.next();
   if (site === null) return NextResponse.redirect(new URL(pathname + search, webOrigin()));
 
+  if (own) {
+    const visit = profileVisit(request, own.primary);
+    if (visit) return visit;
+  }
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const dev = process.env.NODE_ENV === 'development';
   // Zahlungsfelder kommen in Rahmen von Stripe. Die Regel gilt überall, denn sie bleibt beim Wechsel der Seite ohne
@@ -193,6 +183,7 @@ export async function proxy(request: NextRequest) {
   const response = target
     ? NextResponse.rewrite(target, { request: { headers } })
     : NextResponse.next({ request: { headers } });
+  if (own) finishVisit(request, response);
   response.headers.set('content-security-policy', policy);
   // Auf der Adresse des Creators bleibt die Wahl. Auf der Hauptdomain gilt weiter die Sprache des Kontos.
   if (
