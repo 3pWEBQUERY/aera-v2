@@ -13,6 +13,21 @@ const money = z.int().min(1).max(99999999);
 const page = z.coerce.number().int().min(1).max(10000).default(1);
 export const listing = z.strictObject({
   brand: line(80),
+  months: z.int().min(1).max(12).default(1),
+  exclusive: z.boolean().default(false),
+  destination: z
+    .url({ protocol: /^https$/ })
+    .max(500)
+    .refine((value) => {
+      try {
+        const url = new URL(value);
+        return !url.username && !url.password && value.startsWith('https://') && !/\s/.test(value);
+      } catch {
+        return false;
+      }
+    })
+    .nullable()
+    .default(null),
   title: line(100),
   field: z.enum(CREATOR_TYPES),
   brief: text(20, 1600),
@@ -56,6 +71,7 @@ export const marketAction = z.discriminatedUnion('action', [
   z.strictObject({
     ...target,
     action: z.literal('apply'),
+    accept_terms: z.literal(true).optional(),
     package_id: id,
     amount: money,
     days: z.int().min(1).max(30),
@@ -96,6 +112,9 @@ export type Placement = {
         proposed: string;
         approved: string | null;
         totals: {
+          clicks: number | null;
+          impressions: number;
+          active: number;
           votes: number | null;
           saved: number | null;
           completed: number | null;
@@ -119,10 +138,15 @@ export type Proposal = Offer & {
   noteCount: number;
   lastByBrand: boolean | null;
   order: { id: string; state: string; due: string | null } | null;
+  followups: { period: number; id: string; state: string; due: string | null }[];
+  bookable: boolean;
+  next_period: string | null;
   candidates: { id: string; date: string; state: string }[];
   notes: { from_brand: boolean; body: string; date: string }[];
 };
 export type CampaignDetail = {
+  paid?: number;
+  results?: { episodes: number; impressions: number; clicks: number };
   row: CampaignRow;
   owner: boolean;
   canApply: boolean;
@@ -141,6 +165,16 @@ export type Workspace = {
 };
 export const canDiscuss = (state: string) => ['shortlisted', 'selected'].includes(state);
 export const canChoose = (state: string) => ['submitted', 'shortlisted'].includes(state);
+// Anchor each period independently so 31 January + two months remains 31 March.
+export function periodStart(start: Date, offset: number) {
+  const next = new Date(start);
+  next.setUTCDate(1);
+  next.setUTCMonth(next.getUTCMonth() + offset);
+  const last = new Date(next);
+  last.setUTCMonth(last.getUTCMonth() + 1, 0);
+  next.setUTCDate(Math.min(start.getUTCDate(), last.getUTCDate()));
+  return next;
+}
 export const marketDate = (date = new Date()) => date.toISOString().slice(0, 10);
 export function brandUrl(portal: string, id?: string) {
   const url = new URL(portal);

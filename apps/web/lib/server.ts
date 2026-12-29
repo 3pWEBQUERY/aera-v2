@@ -38,7 +38,14 @@ export async function serverApi<T>(
   for (const name of ['cookie', 'user-agent', 'x-forwarded-for', 'accept-language']) {
     if (viewer === 'public' && name === 'cookie') continue;
     const value = incoming.get(name);
-    if (value) forwarded[name] = value;
+    if (value)
+      forwarded[name] =
+        name === 'cookie'
+          ? value
+              .split(/;\s*/)
+              .filter((x) => !x.startsWith('ovateo-brief='))
+              .join('; ')
+          : value;
   }
   const response = await patientFetch(`${API_URL}/v1${path}`, { headers: forwarded, cache: 'no-store' });
   if (response.status === 401 || (response.status === 404 && missing === 'null')) return null;
@@ -61,7 +68,11 @@ export const getColorMode = cache(async (): Promise<ColorMode> => {
 /** Angemeldetes Konto; führt sonst zur Anmeldung oder zum zweiten Faktor und danach zurück. */
 export async function requireUser(path: string): Promise<User> {
   const user = await getUser();
-  const next = `?weiter=${encodeURIComponent(path)}`;
+  const language = /^\/(?:kooperationen|studio\/erweiterungen|anfragen\/neu\/)/.test(path)
+    ? (await headers()).get(LOCALE_HEADER)
+    : null;
+  const target = language ? path + (path.includes('?') ? '&' : '?') + 'sprache=' + language : path;
+  const next = `?weiter=${encodeURIComponent(target)}` + (language ? '&sprache=' + language : '');
   if (!user) redirect(`/anmelden${next}`);
   if (user.mfa_required) redirect(`/anmelden/bestaetigen${next}`);
   return user;

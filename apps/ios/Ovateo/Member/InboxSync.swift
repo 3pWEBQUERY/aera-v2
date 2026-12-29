@@ -229,7 +229,7 @@ struct InboxSyncPanel: View {
         case .anotherDevice:
             VStack(alignment: .leading, spacing: 10) {
                 Label("Zwei Geräte warten auf Freigabe", systemImage: "iphone.gen3").font(.headline)
-                Text("Dieses iPhone ist noch nicht verbunden. Öffne das Postfach dort, wo du verschlüsselte Nachrichten bisher lesen konntest. Die App prüft die Verbindung automatisch.").font(.subheadline)
+                Text("Dieses Gerät ist noch nicht verbunden. Öffne das Postfach dort, wo du verschlüsselte Nachrichten bisher lesen konntest. Die App prüft die Verbindung automatisch.").font(.subheadline)
                 ProgressView().controlSize(.small)
             }
         case .stopped(let reason):

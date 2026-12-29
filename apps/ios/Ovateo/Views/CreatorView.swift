@@ -31,9 +31,27 @@ struct CreatorProfile {
 
 struct CreatorView: View {
   let original: Creator
+  #if os(macOS)
+  var initialSection = "Startseite"
+  var websiteSlug = ""
+  var websiteSource: URL?
+  @State private var showClassic = false
+  private var opensWebsite: Bool {
+    guard let loaded, initialSection == "Startseite" else { return false }
+    return loaded.page["website"]["site"]["format"].number == 1 || !websiteSlug.isEmpty
+        || WebsiteArchiveFilter.hasFilters(websiteSource)
+  }
+  #else
   var initialSection = "Beiträge"
+  #endif
   @Environment(Session.self) private var session
   @Environment(Community.self) private var community
+  #if os(macOS)
+  @AppStorage(MacLanguage.preference) private var language = ""
+  private var profileLanguage: String? { MacLanguage.supported(language) ?? session.member?.locale }
+  #else
+  private var profileLanguage: String? { session.member?.locale }
+  #endif
   @State private var loaded: CreatorProfile?
   @State private var offer: OfferRoute?
   @State private var collections = MemberResource()
@@ -60,44 +78,31 @@ struct CreatorView: View {
       ])
   }
   var body: some View {
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: 16) {
-        CreatorHeader(profile: profile)
-        if profile.page["sponsoring"].bool {
-          NavigationLink {
-            PublicMediaKit(handle: profile.creator.handle, own: session.member?.creatorId == profile.creator.id)
-          } label: {
-            Label("Media-Kit & Sponsoring", systemImage: "briefcase").font(.subheadline.bold())
-          }.padding(.horizontal, 16)
-        }
-        if let error { Retry(error: error) { await loadProfile() } }
-        if loaded == nil && error == nil { ProgressView().frame(maxWidth: .infinity) }
-        Picker("Profilbereich", selection: $section) {
-          Text("Beiträge").tag("Beiträge")
-          if !episodes.rows.isEmpty { Text("Serien").tag("Serien") }
-          if profile.hasOffers { Text("Angebote").tag("Angebote") }
-          Text("Über").tag("Über")
-        }.pickerStyle(.segmented).accessibilityIdentifier("creator-sections").padding(
-          .horizontal, 16)
-        switch section {
-        case "Serien":
-          // Beiträge und Folgen dürfen dieselbe ID haben. Die Listen brauchen eigene Identitäten.
-          LazyVStack(alignment: .leading, spacing: 16) {
-            EpisodeLinks(handle: original.handle, items: episodes.rows)
-          }.padding(.horizontal, 16)
-        case "Angebote": ProfileOffers(profile: profile) { offer = $0 }
-        case "Über": ProfileInfo(profile: profile)
-        default: postList
-        }
+    Group {
+      #if os(macOS)
+      if opensWebsite && !showClassic, let loaded {
+        WebsiteLive(profile: loaded, slug: websiteSlug, source: websiteSource, episodes: episodes.rows,
+                    openOffer: { offer = $0 }, showProfile: { showClassic = true })
+          .creatorVisit(.profile(original.handle))
+      } else {
+        classic.modifier(CreatorSurface(theme: profile.page["theme"]))
       }
-      .padding(.bottom, 24).frame(maxWidth: .infinity)
+      #else
+      classic.canvas()
+      #endif
     }
-    .canvas()
     .navigationDestination(item: $offer) { $0.destination(in: profile) }
     .navigationTitle("@" + original.handle).navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItemGroup(placement: .topBarTrailing) {
+        #if os(macOS)
+        if opensWebsite && showClassic {
+          Button("Website", systemImage: "macwindow") { showClassic = false }
+        }
+        if let url = Routes.url(profile.creator.site + (websiteSlug.isEmpty ? "" : "/" + websiteSlug.segment)) { ShareLink(item:url).labelStyle(.iconOnly) }
+        #else
         if let url = Routes.url(profile.creator.site) { ShareLink(item: url).labelStyle(.iconOnly) }
+        #endif
         Menu {
           if !profile.creator.id.isEmpty && community.following(profile.creator) {
             Toggle(
@@ -120,21 +125,91 @@ struct CreatorView: View {
         }
       }
     }
-    .task(id: "\(session.revision)-\(community.feedRevision)") {
+    .task(id: "\(session.revision)-\(community.feedRevision)-\(profileLanguage ?? "")") {
       async let content: Void = loadProfile()
       async let index: Void = loadEpisodes()
+      #if !os(macOS)
       await collections.fetch(base + "/collections", session.api)
+      #endif
       _ = await (content, index)
     }
+    #if os(macOS)
+    .task(id: path + ".\(session.revision).\(community.feedRevision).\(loaded != nil)") {
+      guard let loaded, !loaded.page["theme"]["post_display"].exists else { return }
+      await collections.fetch(base + "/collections", session.api)
+      await posts.fetch(session.api, path: path, debounce: !search.isEmpty)
+    }
+    #else
     .task(id: path + ".\(session.revision).\(community.feedRevision)") {
       await posts.fetch(session.api, path: path, debounce: !search.isEmpty)
     }
+    #endif
     .refreshable { await refresh() }
+  }
+  private var classic: some View {
+    ScrollViewReader { scroll in
+      ScrollView {
+      LazyVStack(alignment: .leading, spacing: 16) {
+        CreatorHeader(profile: profile)
+          #if os(macOS)
+          .creatorVisit(.profile(original.handle))
+          .id(HomeKind.start)
+          #endif
+        if profile.page["sponsoring"].bool {
+          NavigationLink {
+            PublicMediaKit(handle: profile.creator.handle, own: session.member?.creatorId == profile.creator.id)
+          } label: {
+            Label("Media-Kit & Sponsoring", systemImage: "briefcase").font(.subheadline.bold())
+          }.padding(.horizontal, 16)
+        }
+        if let error { Retry(error: error) { await loadProfile() } }
+        if loaded == nil && error == nil { ProgressView().frame(maxWidth: .infinity) }
+        Picker("Profilbereich", selection: $section) {
+          #if os(macOS)
+          if !profile.sections.isEmpty { Text("Startseite").tag("Startseite") }
+          #endif
+          Text("Beiträge").tag("Beiträge")
+          if !episodes.rows.isEmpty { Text("Serien").tag("Serien") }
+          if profile.hasOffers { Text("Angebote").tag("Angebote") }
+          Text("Über").tag("Über")
+        }.pickerStyle(.segmented).accessibilityIdentifier("creator-sections").padding(
+          .horizontal, 16)
+        switch section {
+        #if os(macOS)
+        case "Startseite": CreatorHome(profile: profile, scroll: scroll) { offer = $0 }
+        #endif
+        case "Serien":
+          // Beiträge und Folgen dürfen dieselbe ID haben. Die Listen brauchen eigene Identitäten.
+          LazyVStack(alignment: .leading, spacing: 16) {
+            EpisodeLinks(handle: original.handle, items: episodes.rows)
+          }.padding(.horizontal, 16)
+        case "Angebote": ProfileOffers(profile: profile) { offer = $0 }
+        case "Über": ProfileInfo(profile: profile)
+        default:
+          #if os(macOS)
+          if let loaded {
+            if loaded.page["theme"]["post_display"].exists {
+              PublishedPosts(profile:loaded,display:PostAppearance(loaded.page["theme"]["post_display"]))
+            } else { postList }
+          }
+          #else
+          postList
+          #endif
+        }
+      }
+      .padding(.bottom, 24).frame(maxWidth: .infinity)
+      }
+    }
   }
   @ViewBuilder private var postList: some View {
     postFilters.padding(.horizontal, 16)
     ForEach(posts.items) { post in
+      #if os(macOS)
+      CreatorReadingPost(creator: profile.creator, post: post, accent: profile.accent) { tag = $0 }
+        .padding(.horizontal, 16)
+      #else
       PostCard(creator: profile.creator, post: post, showCreator: false, onTag: { tag = $0 })
+      #endif
     }
     PageEnd(page: posts, path: path)
   }
@@ -215,7 +290,7 @@ struct CreatorView: View {
   private func loadProfile() async {
     do {
       let source = try await session.api.record(
-        Routes.query(base, [("locale", session.member?.locale)]))
+        Routes.query(base, [("locale", profileLanguage)]))
       let value = try CreatorProfile.read(source, fallback: original)
       guard !Task.isCancelled else { return }
       if loaded == nil
@@ -223,6 +298,10 @@ struct CreatorView: View {
       {
         section = initialSection
       }
+      #if os(macOS)
+      if loaded == nil && initialSection == "Startseite" && !value.sections.isEmpty { section = "Startseite" }
+      if section == "Startseite" && value.sections.isEmpty { section = "Beiträge" }
+      #endif
       if !value.hasOffers && section == "Angebote" { section = "Beiträge" }
       loaded = value
       error = nil
@@ -249,8 +328,14 @@ private struct CreatorHeader: View {
           } else {
             Wordmark(size: 31).foregroundStyle(.white.opacity(0.85))
           }
-        }.frame(maxWidth: .infinity).aspectRatio(2.22, contentMode: .fit).clipped().padding(
-          .bottom, 45)
+        }
+        #if os(macOS)
+        .frame(maxWidth: .infinity)
+        .containerRelativeFrame(.vertical) { height, _ in min(300, max(168, height * 0.30)) }
+        #else
+        .frame(maxWidth: .infinity).aspectRatio(2.22, contentMode: .fit)
+        #endif
+        .clipped().padding(.bottom, 45)
         HStack(alignment: .bottom, spacing: 12) {
           Avatar(creator: creator, size: 92)
             .background(Color(uiColor: .systemBackground), in: Circle())
@@ -262,8 +347,16 @@ private struct CreatorHeader: View {
         }.padding(.horizontal, 18)
       }
       VStack(alignment: .leading, spacing: 8) {
+        #if os(macOS)
+        if let logo = data["theme"]["logo"]["media_id"].string.nonempty {
+          BrandImage(id: logo, tint: data["theme"]["logo_color"].string)
+        }
+        Text(creator.name).font(CreatorTypeface.font(data["theme"]["font"].string, title: true))
+          .fixedSize(horizontal: false, vertical: true)
+        #else
         Text(creator.name).font(.title.bold()).tracking(-0.6).fixedSize(
           horizontal: false, vertical: true)
+        #endif
         if creator.isMember || known?.isMember == true {
           Label(
             known?.membership ?? creator.membership ?? "Mitglied",
@@ -305,7 +398,11 @@ private struct CreatorHeader: View {
       }
       if data["forum_enabled"].bool {
         NavigationLink {
+          #if os(macOS)
+          ForumView(handle: creator.handle, path: ["forum"], profile: profile)
+          #else
           ForumView(handle: creator.handle, path: ["forum"])
+          #endif
         } label: {
           if compact {
             Label("Forum", systemImage: "person.2.fill").labelStyle(.iconOnly).frame(
@@ -370,7 +467,15 @@ struct ProfileInfo: View {
     {
       Text(bio).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
     }
-    Records(profile.sections) { section in
+    #if os(macOS)
+    let sections = HomeLayout(page["page"]).published(page).map { part in
+      Record(["kind":part.kind.rawValue, "content":["title":part.name, "text":part.text,
+          "items":part.entries.compactMap { try? $0.data(part.kind) }]])
+    }
+    #else
+    let sections = profile.sections
+    #endif
+    Records(sections) { section in
       let content = section["content"]
       switch section["kind"].string {
       case "about" where !content["text"].string.isEmpty:

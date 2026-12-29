@@ -15,6 +15,13 @@ struct InboxView: View {
     var body: some View {
         List {
             InboxSyncPanel()
+            #if os(macOS)
+            if session.member?.team?.roles.contains("inbox") ?? (session.member?.creatorId != nil) {
+                NavigationLink { CreatorMail() } label: {
+                    Label("Creator-Postfach", systemImage: "tray.full").font(.headline)
+                }
+            }
+            #endif
             Section {
                 Picker("Nachrichten anzeigen", selection: $onlyUnread) {
                     Text("Alle").tag(false)
@@ -148,6 +155,7 @@ private struct NewMessageView: View {
     }
 }
 
+#if os(iOS)
 struct NoticesView: View {
     @Environment(Session.self) private var session
     @Environment(Community.self) private var community
@@ -213,3 +221,4 @@ struct NoticesView: View {
         } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
     }
 }
+#endif

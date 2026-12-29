@@ -1,6 +1,10 @@
 import Foundation
 import CryptoKit
+#if os(iOS)
 import UIKit
+#else
+import AppKit
+#endif
 
 enum APIError: LocalizedError, Equatable {
     case expired, secondFactor, rejected, unexpected, service(Int, String?)
@@ -26,6 +30,8 @@ enum APIError: LocalizedError, Equatable {
         case .service(_, "page_offline"): "Veröffentliche zuerst deine Creator-Seite."
         case .service(_, "account_ineligible"): "Du brauchst ein bestätigtes, volljähriges Konto ohne laufende Löschung."
         case .service(_, "offer_changed"): "Dieses Paket hat sich geändert. Lade die aktuellen Konditionen neu."
+        case .service(_, "terms_required"): "Bitte bestätige zuerst die Buchungsbedingungen."
+        case .service(_, "category_reserved"): "Für diese Branche besteht bereits eine exklusive Vereinbarung."
         case .service(_, "insufficient_budget"): "Das verfügbare Budget reicht für dieses Paket nicht mehr."
         case .service(_, "already_applied"): "Du hast dich bereits beworben. Deine Bewerbung findest du unter Bewerbungen."
         case .service(_, "already_reported"): "Du hast diese Kampagne schon gemeldet."
@@ -33,6 +39,12 @@ enum APIError: LocalizedError, Equatable {
         case .service(_, "invalid_deadline"): "Wähle eine Frist zwischen heute und 366 Tagen ab heute."
         case .service(_, "pending_orders"): "Schliesse offene Aufträge ab oder löse die Auswahl auf, bevor du archivierst."
         case .service(_, "campaign_closed"): "Diese Kampagne ist nicht mehr bearbeitbar."
+        case .service(_, "price_changed"): "Der Preis hat sich geändert. Prüfe bitte nochmals die Bestellung."
+        case .service(_, "checkout_in_progress"): "Für diese Bestellung läuft bereits eine Zahlung. Prüfe den Stand in deinen Käufen."
+        case .service(_, "plan_required"): "Dein aktueller Creator-Tarif enthält diese Funktion nicht."
+        case .service(_, "not_for_sale"): "Dieses Angebot ist derzeit nicht erhältlich."
+        case .service(_, "out_of_stock"): "Die gewünschte Menge ist nicht mehr verfügbar."
+        case .service(_, "team_role_required"): "Für diese Aktion benötigst du zusätzliche Teamrechte."
         case .service(422, _): "Prüfe deine Eingabe und versuche es nochmals."
         case .service(_, "reading_list_full"): "Die Leseliste ist voll. Entferne zuerst einen Beitrag."
         case .service(_, "own_page"): "Du kannst deiner eigenen Seite nicht folgen."
@@ -54,7 +66,7 @@ enum HTTPMethod: String { case get = "GET", post = "POST", patch = "PATCH", put 
 }
 
 // Keine Weiterleitung einer Anfrage mit Sitzung oder CSRF-Header an andere Adressen.
-private final class DirectOnly: NSObject, URLSessionTaskDelegate {
+final class DirectOnly: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest,
@@ -71,6 +83,9 @@ private final class DirectOnly: NSObject, URLSessionTaskDelegate {
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieStorage = nil
         config.httpShouldSetCookies = false
+        #if os(macOS)
+        config.httpAdditionalHeaders = ["User-Agent": "OvateoMac/1.0 (Macintosh)"]
+        #endif
         config.urlCache = nil
         config.timeoutIntervalForRequest = 25
         session = URLSession(configuration: config, delegate: DirectOnly(), delegateQueue: nil)
@@ -98,6 +113,11 @@ private final class DirectOnly: NSObject, URLSessionTaskDelegate {
         request.httpBody = body
         let cookies = siteCookies(cookies)
         request.allHTTPHeaderFields = HTTPCookie.requestHeaderFields(with: cookies)
+        #if os(macOS)
+        if let language = MacLanguage.supported(UserDefaults.standard.string(forKey: MacLanguage.preference)) {
+            request.setValue(language, forHTTPHeaderField: "Accept-Language")
+        }
+        #endif
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         if method != .get {
             guard let csrf = cookies.first(where: { $0.name == "csrf" }) else { throw APIError.expired }
@@ -130,6 +150,9 @@ private final class DirectOnly: NSObject, URLSessionTaskDelegate {
     func authenticate(_ action: AuthAction) async throws -> Data {
         let request = try await action.makeRequest()
         let config = URLSessionConfiguration.ephemeral
+        #if os(macOS)
+        config.httpAdditionalHeaders = ["User-Agent": "OvateoMac/1.0 (Macintosh)"]
+        #endif
         config.urlCache = nil
         config.timeoutIntervalForRequest = 25
         let cookies = config.httpCookieStorage
@@ -151,6 +174,14 @@ private final class DirectOnly: NSObject, URLSessionTaskDelegate {
         self.cookies = credentials.cookies
         return data
     }
+
+    #if os(macOS)
+    func adoptGuest(_ credentials: NativeSession) throws {
+        guard Self.siteCookies(cookies).isEmpty, NativeSession.load().isEmpty, !credentials.cookies.isEmpty else { throw APIError.rejected }
+        try SecureStorage.save(JSONEncoder().encode(credentials), as: NativeSession.key)
+        self.cookies = credentials.cookies
+    }
+    #endif
 
     func erase() async {
         cookies = []
@@ -214,8 +245,22 @@ private final class DirectOnly: NSObject, URLSessionTaskDelegate {
     func image(_ path: String) async throws -> UIImage {
         if let image = images.object(forKey: path as NSString) { return image }
         let bytes = try await data(path)
+        #if os(macOS)
+        let thumbnail = await Task.detached(priority: .userInitiated) {
+            guard let source = CGImageSourceCreateWithData(bytes as CFData, nil) else { return nil as CGImage? }
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 1800,
+                kCGImageSourceShouldCacheImmediately: true
+            ] as CFDictionary)
+        }.value
+        guard let thumbnail else { throw APIError.unexpected }
+        let small = NSImage(cgImage: thumbnail, size: .zero)
+        #else
         guard let image = UIImage(data: bytes) else { throw APIError.unexpected }
         let small = await image.byPreparingThumbnail(ofSize: CGSize(width: 1200, height: 1200)) ?? image
+        #endif
         try Task.checkCancellation()
         images.setObject(small, forKey: path as NSString, cost: Int(small.size.width * small.size.height * 4))
         return small

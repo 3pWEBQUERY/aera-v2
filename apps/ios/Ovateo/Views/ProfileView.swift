@@ -80,6 +80,15 @@ struct ProfileView: View {
     @State private var insertLink = false
     @State private var address = ""
     var body: some View {
+        profile
+        .navigationTitle("Profil")
+        .refreshable { await session.verify() }
+        .profileDialogs(session: session, confirm: $confirm, insertLink: $insertLink, address: $address)
+    }
+    @ViewBuilder private var profile: some View {
+        #if os(macOS)
+        MacMemberProfile(user: user, confirm: $confirm, insertLink: $insertLink)
+        #else
         List {
             Section {
                 HStack(spacing: 15) {
@@ -159,22 +168,7 @@ struct ProfileView: View {
                     .disabled(session.signingOut)
             }
         }
-        .navigationTitle("Profil")
-        .refreshable { await session.verify() }
-        .alert("Ovateo-Link öffnen", isPresented: $insertLink) {
-            TextField("https://ovateo.com/…", text: $address)
-                .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-            Button("Abbrechen", role: .cancel) { address = "" }
-            Button("Öffnen") {
-                defer { address = "" }
-                if let link = Routes.memberLink(address) ?? Routes.marketLink(address) { session.present(link, "Ovateo") }
-                else { session.issue = "Füge einen gültigen Link aus dem Ovateo-Mitgliederbereich ein." }
-            }
-        } message: { Text("Füge einen Link zu einer Kampagne, einem Media-Kit, einem Budgetplan, einem Beitrag, einem Geschenk oder einer Einladung ein.") }
-        .confirmationDialog("Von Ovateo abmelden?", isPresented: $confirm, titleVisibility: .visible) {
-            Button("Abmelden", role: .destructive) { Task { await session.logout() } }
-            Button("Abbrechen", role: .cancel) {}
-        }
+        #endif
     }
     private var settingsLinks: some View {
         ForEach(MemberLink.settings) { item in AccountLink(item:item) }
@@ -182,10 +176,30 @@ struct ProfileView: View {
     private func link(_ item: MemberLink) -> some View {
         Button { session.open(item.path, item.name) } label: {
             HStack {
-                Label { Text(item.name) } icon: { MemberIcon(symbol: item.icon) }
+                Label { Text(LocalizedStringKey(item.name)) } icon: { MemberIcon(symbol: item.icon) }
                 Spacer()
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
             }.contentShape(Rectangle())
         }.buttonStyle(.plain)
+    }
+}
+
+private extension View {
+    func profileDialogs(session: Session, confirm: Binding<Bool>, insertLink: Binding<Bool>, address: Binding<String>) -> some View {
+        self
+        .alert("Ovateo-Link öffnen", isPresented: insertLink) {
+            TextField("https://ovateo.com/…", text: address)
+                .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+            Button("Abbrechen", role: .cancel) { address.wrappedValue = "" }
+            Button("Öffnen") {
+                defer { address.wrappedValue = "" }
+                if let link = Routes.memberLink(address.wrappedValue) ?? Routes.marketLink(address.wrappedValue) { session.present(link, "Ovateo") }
+                else { session.issue = "Füge einen gültigen Link aus dem Ovateo-Mitgliederbereich ein." }
+            }
+        } message: { Text("Füge einen Link zu einer Kampagne, einem Media-Kit, einem Budgetplan, einem Beitrag, einem Geschenk oder einer Einladung ein.") }
+        .confirmationDialog("Von Ovateo abmelden?", isPresented: confirm, titleVisibility: .visible) {
+            Button("Abmelden", role: .destructive) { Task { await session.logout() } }
+            Button("Abbrechen", role: .cancel) {}
+        }
     }
 }

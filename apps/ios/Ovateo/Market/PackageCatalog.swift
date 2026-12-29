@@ -13,6 +13,9 @@ struct CatalogPackage: Decodable, Identifiable {
 
 struct PackagePlan {
     private(set) var entries: [CatalogPackage] = []
+    #if os(macOS)
+    var budget: SponsorBudget?
+    #endif
     static let limit = 8
 
     static func validQuery(_ value: String) -> Bool {
@@ -46,9 +49,11 @@ struct PackagePlan {
 }
 
 struct PackageCatalog: View {
+    var initialFilter: MarketFilter = .packages
+    var initialPage = 1
     @Environment(Session.self) private var session
     var body: some View {
-        MarketBrowser(CatalogPackage.self, packages: true) {
+        MarketBrowser(CatalogPackage.self, packages: true, initialFilter: initialFilter, initialPage: initialPage) {
             NavigationLink {
                 PackageBudget()
             } label: {
@@ -83,7 +88,7 @@ struct PackageCatalog: View {
     }
 }
 
-private struct CatalogRow: View {
+struct CatalogRow: View {
     @Environment(Session.self) private var session
     let item: CatalogPackage
     var body: some View {
@@ -123,6 +128,12 @@ struct PackageBudget: View {
     }
     var body: some View {
         List {
+            #if os(macOS)
+            if plan.entries.isEmpty || (loader.value != nil && !loader.loading && loader.errorText == nil) {
+                SponsorCalculator(plan: checked)
+                NavigationLink("Briefing vorbereiten") { SponsorBriefEditor() }
+            }
+            #endif
             if plan.entries.isEmpty {
                 ContentUnavailableView("Dein Plan ist leer", systemImage: "list.bullet.clipboard",
                                        description: Text("Wähle bis zu acht Pakete im Katalog.")).listRowBackground(Color.clear)
@@ -186,6 +197,9 @@ struct SharedBudget: View {
                     }
                     NavigationLink("Mein Budgetplan") { PackageBudget() }
                 }
+                #if os(macOS)
+                SponsorCalculator(plan: verified(data.items))
+                #endif
                 ForEach(data.items) { item in CatalogRow(item: item) }
             }
         }
@@ -193,10 +207,11 @@ struct SharedBudget: View {
         .overlay { if loader.loading { ProgressView() } }
         .task(id: query) { await load() }.refreshable { await load() }
     }
-    private func totals(_ items: [CatalogPackage]) -> [KitPrice] {
+    private func totals(_ items: [CatalogPackage]) -> [KitPrice] { verified(items).totals }
+    private func verified(_ items: [CatalogPackage]) -> PackagePlan {
         var plan = PackagePlan()
         for item in items { plan.add(item) }
-        return plan.totals
+        return plan
     }
     private func load() async {
         await loader.fetch(Routes.query("/sponsoring/packages", [("plan", query)]), api: session.api)

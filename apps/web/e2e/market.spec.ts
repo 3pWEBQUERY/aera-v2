@@ -61,7 +61,9 @@ test('Eine Marke veröffentlicht ein Briefing und reserviert das ausgewählte Pa
     await brand.getByLabel('Ziel und Zielgruppe').fill('Wir suchen begeisterte Wanderer aus der Region.');
     await brand.getByLabel('Inhalte und Termine').fill('Ein Kurzvideo im Frühling');
     await brand.getByLabel('Nutzungsrechte').fill('Organisch auf dem Creator-Kanal');
-    await brand.getByLabel('Gesamtbudget').fill('350,50');
+    await brand.getByLabel('Gesamtbudget').fill('600,50');
+    await brand.getByRole('combobox', { name: 'Laufzeit ab Auswahl' }).selectOption('2');
+    await brand.getByLabel(/Branchenexklusivität/).check();
     await brand
       .getByLabel(/Bewerbungsfrist/)
       .fill(new Date(Date.now() + 864000000).toISOString().slice(0, 10));
@@ -75,7 +77,7 @@ test('Eine Marke veröffentlicht ein Briefing und reserviert das ausgewählte Pa
     await page.getByRole('link', { name: 'Marktplatz', exact: true }).click();
     await expect(page).toHaveURL(/sponsoring.localhost:3100\/kampagnen/);
     await page.getByRole('searchbox').fill(handle);
-    await page.getByLabel('Verfügbar ab').fill('350,50');
+    await page.getByLabel('Mindestbudget').fill('350,50');
     await page.getByRole('combobox', { name: 'Währung' }).selectOption('CHF');
     await page.getByRole('button', { name: 'Suchen', exact: true }).click();
     await expect(page.getByRole('link', { name: title })).toBeVisible();
@@ -85,6 +87,7 @@ test('Eine Marke veröffentlicht ein Briefing und reserviert das ausgewählte Pa
     await expectAccessible(page);
     await page.getByRole('link', { name: /Jetzt bewerben/ }).click();
     await page.getByLabel('Deine Idee').fill('Ich filme drei einfache Wanderwege am See.');
+    await page.getByLabel(/Ich akzeptiere die angezeigten Kampagnenbedingungen/).check();
     await page.getByRole('button', { name: /Bewerbung senden/ }).click();
     await expect(page.getByText('Eingereicht', { exact: true })).toBeVisible();
     await brand.goto(path);
@@ -148,6 +151,7 @@ test('Eine bezahlte Folge braucht beide Freigaben und ein Widerruf sperrt den Be
         deliverables: 'Ein Kurzfilm',
         rights: 'Nur auf dem Kanal',
         budget: 35050,
+        destination: 'https://lago.example/aktion',
         currency: 'CHF',
         deadline: new Date(Date.now() + 864000000).toISOString().slice(0, 10),
       },
@@ -156,6 +160,7 @@ test('Eine bezahlte Folge braucht beide Freigaben und ein Widerruf sperrt den Be
     await manage(page, {
       action: 'apply',
       campaign,
+      accept_terms: true,
       package_id: offer.id,
       amount: 25000,
       days: 5,
@@ -216,6 +221,19 @@ test('Eine bezahlte Folge braucht beide Freigaben und ein Widerruf sperrt den Be
       (await (await page.request.get('/v1/episodes/read?handle=' + handle + '&id=' + episode.id)).json())
         .episode;
     expect((await read()).sponsor).toBe('Studio Lago');
+    const counted = page.waitForResponse((r) => r.url().endsWith('/v1/episodes/credit'));
+    await page.goto('http://' + handle + '.localhost:3100/serie/' + episode.id);
+    const sponsor = page.getByRole('link', { name: /lago.example/ });
+    await expect(sponsor).toHaveAttribute('href', 'https://lago.example/aktion');
+    expect((await counted).status()).toBe(204);
+    await page.context().route('https://lago.example/**', (r) => r.fulfill({ body: 'Test' }));
+    const click = page.waitForResponse((r) => r.url().endsWith('/v1/episodes/credit'));
+    const tab = page.waitForEvent('popup');
+    await sponsor.click();
+    await (await tab).close();
+    expect((await click).status()).toBe(204);
+    await brand.reload();
+    await expect(brand.getByText(/Kosten je Klick/)).toBeVisible();
     brand.once('dialog', (d) => d.accept());
     await brand.getByRole('button', { name: 'Freigabe beenden' }).click();
     await expect(pdf).toHaveCount(0);

@@ -12,7 +12,7 @@ export default defineConfig({
       include: [
         'apps/api/src/lib/{access,checkout,library}.ts',
         'apps/api/src/routes/{checkout,payment-methods,payments,stripe-webhook,subscriptions}.ts',
-        'apps/worker/src/{settlement,stripe-event}.ts',
+        'apps/worker/src/{payment-notifications,settlement,stripe-event}.ts',
         'packages/core/src/{fees,money,vat}.ts',
         'packages/db/src/{deletion,dunning,inbox,license-keys,memberships,purchases,referrals,refunds,statements}.ts',
       ],

@@ -4,6 +4,9 @@ struct CreatorLinks: View {
     let handle: String
     let slug: String
     var body: some View {
+        #if os(macOS)
+        PublicLinkDirectory(handle: handle, slug: slug)
+        #else
         MemberList(Routes.query("/creators/" + handle.segment, [("page","links"), ("slug",slug)])) { data, _, _ in
             if let creator = try? data["creator"].decode(Creator.self) {
                 let page = data["page"]
@@ -26,7 +29,7 @@ struct CreatorLinks: View {
                     switch kind {
                     case "header", "follow": EmptyView()
                     case "socials":
-                        CreatorChannels(channels: CreatorChannel.links(content["items"].array))
+                        CreatorChannels(channels: CreatorChannel.links(content["items"].array),blockID:block.id)
                             .listRowSeparator(.hidden)
                     case "posts": NavigationLink(content.name.nonempty ?? "Beiträge", value: creator)
                     case "offers":
@@ -44,26 +47,29 @@ struct CreatorLinks: View {
                     case "link":
                         if content["lock"].exists && content.mediaURL == nil {
                             LockedLink(block: block)
-                        } else { LinkContent(item: content) }
+                        } else { LinkContent(item: content,blockID:block.id) }
                     default:
                         Section {
-                            LinkContent(item: content)
-                            Records(content["items"].array) { LinkContent(item: $0) }
+                            LinkContent(item: content,blockID:block.id)
+                            Records(content["items"].array) { LinkContent(item: $0,blockID:block.id) }
                         }
                     }
                 }
             }
         }
+        #endif
     }
 }
 
-private struct LinkContent: View {
+struct LinkContent: View {
     let item: Record
+    var blockID = ""
     var body: some View {
         if let photo = try? item["image"].decode(Photo.self) {
             ContentPhoto(photo: photo).fullWidthMediaRow()
         }
         if let url = item.mediaURL {
+            Group {
             if let market = Routes.marketLink(url.absoluteString) {
                 NavigationLink(item.name.nonempty ?? "Marken-Marktplatz") { PartnershipDestination(url: market) }
             } else if Routes.allowed(url) {
@@ -73,6 +79,10 @@ private struct LinkContent: View {
                     MemberRow(title: item.name.nonempty ?? url.host ?? "Link öffnen", subtitle: item["note"].string, icon: "arrow.up.right.square")
                 }
             }
+            }
+            #if os(macOS)
+            .creatorClick(blockID)
+            #endif
         } else {
             if !item.name.isEmpty { Text(item.name).font(.headline) }
             ForEach(["text", "author", "note", "answer", "code", "phone", "address", "email"], id: \.self) { key in
@@ -82,7 +92,7 @@ private struct LinkContent: View {
     }
 }
 
-private struct LockedLink: View {
+struct LockedLink: View {
     let block: Record
     @Environment(Session.self) private var session
     @State private var code = ""

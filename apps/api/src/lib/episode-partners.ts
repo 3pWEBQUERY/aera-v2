@@ -12,9 +12,18 @@ function summary(row: creator_episodes): PartnerEpisode {
   return { id, version, title: content.title, live, ended };
 }
 
-async function totals(db: DbLike, row: creator_episodes) {
+async function totals(
+  db: DbLike,
+  link: {
+    creator_episodes: creator_episodes;
+    clicks: number;
+    impressions: number;
+    brand_proposals: { brand_campaigns: { destination: string | null } };
+  },
+) {
+  const row = link.creator_episodes;
   const { content } = view(row);
-  const [votes, progress, config] = await Promise.all([
+  const [votes, progress, config, active] = await Promise.all([
     content.question ? db.episode_votes.count({ where: { episode_id: row.id } }) : null,
     content.steps.length
       ? db.episode_progress.aggregate({
@@ -28,8 +37,15 @@ async function totals(db: DbLike, row: creator_episodes) {
           select: { challenge_goal: true },
         })
       : null,
+    db.$queryRaw<{ n: number }[]>`select count(*)::int as n from (
+      select user_id from episode_votes where episode_id=${row.id}::uuid and ${!!content.question}
+      union select user_id from episode_progress where episode_id=${row.id}::uuid and ${!!content.steps.length} and guide=${guideId(content)}
+    ) interactions`,
   ]);
   return {
+    active: active[0]?.n ?? 0,
+    clicks: link.brand_proposals.brand_campaigns.destination ? link.clicks : null,
+    impressions: link.impressions,
     votes,
     saved: progress?._count._all ?? null,
     completed: progress?._count.completed_at ?? null,
@@ -41,7 +57,13 @@ async function totals(db: DbLike, row: creator_episodes) {
 export async function placement(db: DbLike, p: brand_proposals, owner: boolean): Promise<Placement> {
   const [allowed, link] = await Promise.all([
     db.brand_proposals.count({ where: { ...eligible, id: p.id } }),
-    db.episode_partners.findUnique({ where: { proposal_id: p.id }, include: { creator_episodes: true } }),
+    db.episode_partners.findUnique({
+      where: { proposal_id: p.id },
+      include: {
+        creator_episodes: true,
+        brand_proposals: { select: { brand_campaigns: { select: { destination: true } } } },
+      },
+    }),
   ]);
   const options =
     !owner && allowed && !link
@@ -64,7 +86,7 @@ export async function placement(db: DbLike, p: brand_proposals, owner: boolean):
         : { id: link.episode_id, title: '', version: 0, live: false, ended: false }),
       proposed: link.proposed_at.toISOString(),
       approved: link.approved_at?.toISOString() ?? null,
-      totals: allowed && link.approved_at ? await totals(db, link.creator_episodes) : null,
+      totals: allowed && link.approved_at ? await totals(db, link) : null,
     },
   };
 }
@@ -150,7 +172,8 @@ export async function reportData(db: DbLike, user: string, proposal: string, epi
         select: {
           creator_id: true,
           creators: { select: { handle: true } },
-          brand_campaigns: { select: { brand: true, title: true } },
+          amount: true,
+          brand_campaigns: { select: { brand: true, title: true, currency: true, destination: true } },
         },
       },
     },
@@ -163,6 +186,8 @@ export async function reportData(db: DbLike, user: string, proposal: string, epi
     brand: link.brand_proposals.brand_campaigns.brand,
     campaign: link.brand_proposals.brand_campaigns.title,
     approved: link.approved_at,
-    totals: await totals(db, link.creator_episodes),
+    amount: link.brand_proposals.amount,
+    currency: link.brand_proposals.brand_campaigns.currency,
+    totals: await totals(db, link),
   };
 }

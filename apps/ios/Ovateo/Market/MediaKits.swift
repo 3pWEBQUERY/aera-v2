@@ -19,6 +19,7 @@ struct KitSettings: Codable, Equatable {
     var listed: Bool
     var pitch: String
     var showStats, showChannels: Bool
+    var showAudience: Bool?
     var packageIds: [String]
     let challengeGoal: Int
 
@@ -48,6 +49,9 @@ struct SponsoringStudio: View {
         List {
             if let issue = loader.errorText { Retry(error: issue) { await load() } }
             if let data = loader.value {
+                #if os(macOS)
+                StudioSponsoringLinks(data: data)
+                #endif
                 Section {
                     let live = data.setup.listed && data.online
                     MemberRow(title: "@\(data.handle)", subtitle: live ? "Öffentlich" : "Nicht öffentlich",
@@ -125,6 +129,8 @@ struct KitEditor: View {
                         .disabled(!data.online && !data.setup.listed)
                     Toggle("Follower, Beiträge und Folgen zeigen", isOn: $settings.showStats)
                     Toggle("Verknüpfte Kanäle zeigen", isOn: $settings.showChannels)
+                    Toggle("Besuche und aktive Mitglieder der letzten 30 vollständigen Tage im Media-Kit und PDF zeigen",
+                           isOn: Binding(get: { settings.showAudience == true }, set: { settings.showAudience = $0 }))
                 } footer: {
                     Text("Das öffentliche Media-Kit zeigt deinen Namen, das Kurzprofil und alle ausgewählten buchbaren Pakete mit Preisen.")
                 }
@@ -143,7 +149,12 @@ struct KitEditor: View {
                              confirm: settings.listed ? "Diese Angaben öffentlich im Sponsoring-Portal anzeigen?" : nil) {
                     busy = true
                     defer { busy = false }
-                    _ = try await session.api.data("/v1/ecosystem/setup", method: .put, body: settings.data())
+                    var update = settings
+                    #if os(macOS)
+                    let available = Set(data.available.map(\.id))
+                    update.packageIds.removeAll { !available.contains($0) }
+                    #endif
+                    _ = try await session.api.data("/v1/ecosystem/setup", method: .put, body: update.data())
                     dismiss()
                 }.disabled(!canSave)
             }
@@ -212,6 +223,11 @@ private struct DisclosureEditor: View {
 }
 
 struct PublishedKit: Decodable {
+    struct Audience: Decodable {
+        let from, to: String
+        let visits, members: Int
+    }
+    let audience: Audience?
     struct Stats: Decodable { let followers, posts, episodes: Int }
     struct Channel: Decodable { let platform, title: String }
     let name, handle, pitch: String
@@ -221,7 +237,20 @@ struct PublishedKit: Decodable {
     let packages: [KitOffer]
 }
 
+struct AudienceMetrics: View {
+    let reach: PublishedKit.Audience
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("\(Market.deadline(reach.from)) – \(Market.deadline(reach.to))")
+                .font(.caption).foregroundStyle(.secondary)
+            LabeledContent("Besuche", value: reach.visits.formatted())
+            LabeledContent("Aktive Mitglieder", value: reach.members.formatted())
+        }.monospacedDigit()
+    }
+}
+
 struct PublicMediaKit: View {
+    @Environment(\.locale) private var locale
     let handle: String
     var own = false
     @Environment(Session.self) private var session
@@ -233,11 +262,18 @@ struct PublicMediaKit: View {
                 Section {
                     MemberRow(title: kit.name, subtitle: "@\(kit.handle)", detail: kit.fields.map(Market.field).joined(separator: " · "))
                     Text(kit.pitch).textSelection(.enabled)
+                    #if os(macOS)
+                    if !own {
+                        SponsorFavourite(handle: kit.handle)
+                        Button("Creator-Profil") { session.open("/c/" + kit.handle.segment, kit.name) }
+                    }
+                    #endif
                     if let stats = kit.stats {
                         LabeledContent("Follower", value: stats.followers.formatted())
                         LabeledContent("Beiträge", value: stats.posts.formatted())
                         LabeledContent("Folgen", value: stats.episodes.formatted())
                     }
+                    if let reach = kit.audience { AudienceMetrics(reach: reach) }
                     ForEach(kit.channels.indices, id: \.self) { n in
                         LabeledContent(kit.channels[n].platform, value: kit.channels[n].title)
                     }
@@ -250,17 +286,21 @@ struct PublicMediaKit: View {
                         ForEach(package.prices, id: \.currency) { price in
                             if own { Text(price.label) }
                             else {
+                                #if os(macOS)
+                                SponsorKitPrice(kit: kit, package: package, price: price)
+                                #else
                                 NavigationLink {
                                     PackageBookingView(booking: MarketBooking(handle: kit.handle, package: package.id,
                                         title: package.title, currency: price.currency, amount: price.amountMinor, days: package.deliveryDays))
                                 } label: { Label(price.label, systemImage: "bag") }
+                                #endif
                             }
                         }
                     }
                 }
                 Section("Teilen") {
                     ShareLink("Öffentlichen Link teilen", item: Routes.sponsoring.appending(path: "kit").appending(path: kit.handle))
-                    FileButton(path: Routes.query("/sponsoring/kit.pdf", [("handle", handle), ("lang", "de")]), title: "Ovateo-Media-Kit.pdf")
+                    FileButton(path: Routes.query("/sponsoring/kit.pdf", [("handle", handle), ("lang", locale.language.languageCode?.identifier == "de" ? "de" : "en")]), title: "Ovateo-Media-Kit.pdf")
                 }
             }
         }

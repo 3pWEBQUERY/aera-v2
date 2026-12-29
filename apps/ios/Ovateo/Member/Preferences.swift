@@ -140,6 +140,9 @@ private struct ChoiceRow: View {
         Label(title, systemImage: icon)
       }
     }
+    #if os(macOS)
+    .buttonStyle(.plain).foregroundStyle(Color.ovateo)
+    #endif
   }
 }
 
@@ -222,27 +225,12 @@ struct ProfileForm: View {
     draft.theme == "dark" ? .dark : draft.theme == "light" ? .light : nil
   }
   var body: some View {
-    List {
-      if appearance {
-        appearanceSections
-      } else {
-        pictureSection
-        personalSection
-      }
-      if saved && !dirty {
-        Label("Änderungen gespeichert", systemImage: "checkmark.circle.fill").foregroundStyle(
-          .green
-        )
-        .accessibilityIdentifier("settings-saved")
-      }
-      if dirty {
-        Button("Änderungen verwerfen", role: .destructive) { reset() }
-      }
-    }
+    preferences
     .interactiveDismissDisabled(saving)
     .navigationTitle(appearance ? "Darstellung & Sprache" : "Profil bearbeiten")
     .navigationBarTitleDisplayMode(.inline)
     .scrollDismissesKeyboard(.interactively).disabled(saving)
+    #if os(iOS)
     .toolbar {
       ToolbarItem(placement: .confirmationAction) {
         if saving {
@@ -256,10 +244,81 @@ struct ProfileForm: View {
         }
       }
     }
+    #endif
     .preferredColorScheme(scheme)
     .onChange(of: draft) { _, _ in if dirty { saved = false } }
     .task(id: photo) { if let photo { await show(photo) } }
     .problem($issue)
+  }
+
+  @ViewBuilder private var preferences: some View {
+    #if os(macOS)
+    GeometryReader { proxy in
+      let wide = proxy.size.width >= 685 && !appearance
+      let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 22)) :
+        AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
+      ScrollView {
+        layout {
+          if !appearance {
+            VStack(spacing: 12) { pictureSection }
+              .frame(width: wide ? 216 : nil)
+              .padding(16).background(Color.ovateo.opacity(0.045), in: .rect(cornerRadius: 16))
+          }
+          VStack(alignment: .leading, spacing: 18) {
+            if appearance {
+              Text("Erscheinungsbild").font(.title3.bold())
+              HStack(spacing: 12) {
+                mode("auto", "System", "circle.lefthalf.filled")
+                mode("light", "Hell", "sun.max.fill")
+                mode("dark", "Dunkel", "moon.fill")
+              }
+              Divider()
+              Picker("Sprache", selection: $draft.language) {
+                ForEach(Choice.languages) { choice in Text(choice.title).tag(choice.id) }
+              }.frame(maxWidth: 380)
+              HStack {
+                Text("Sprache der App")
+                LanguageMenu()
+              }
+            } else {
+              personalSection
+            }
+            feedback
+            HStack {
+              Spacer()
+              Button("Speichern") {
+                editing = false
+                Task { await save() }
+              }.disabled(disabled).buttonStyle(.borderedProminent).keyboardShortcut("s")
+                .accessibilityIdentifier("save-profile")
+            }
+          }.frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(18)
+      }
+    }
+    #else
+    List {
+      if appearance {
+        appearanceSections
+      } else {
+        pictureSection
+        personalSection
+      }
+      feedback
+    }
+    #endif
+  }
+  @ViewBuilder private var feedback: some View {
+      if saved && !dirty {
+        Label("Änderungen gespeichert", systemImage: "checkmark.circle.fill").foregroundStyle(
+          .green
+        )
+        .accessibilityIdentifier("settings-saved")
+      }
+      if dirty {
+        Button("Änderungen verwerfen", role: .destructive) { reset() }
+      }
+
   }
   @ViewBuilder private var appearanceSections: some View {
     Section("Erscheinungsbild") {
@@ -285,7 +344,11 @@ struct ProfileForm: View {
       draft.theme = key
     } label: {
       VStack(spacing: 8) {
+        #if os(macOS)
+        AppearanceSample(mode: key)
+        #else
         Image(systemName: icon).font(.title2)
+        #endif
         Text(name).font(.subheadline.weight(.medium))
         Image(systemName: selected ? "checkmark.circle.fill" : "circle").foregroundStyle(
           selected ? Color.ovateo : .secondary)
@@ -349,7 +412,18 @@ struct ProfileForm: View {
     }
   }
   @ViewBuilder private var personalSection: some View {
-    Section("Persönliche Angaben") {
+    #if os(macOS)
+    Text("Persönliche Angaben").font(.title3.bold())
+    personalFields
+    Divider()
+    Text("Region").font(.title3.bold())
+    regionFields
+    #else
+    Section("Persönliche Angaben") { personalFields }
+    Section("Region") { regionFields }
+    #endif
+  }
+  @ViewBuilder private var personalFields: some View {
       LabeledContent("E-Mail", value: source["email"].string).privacySensitive().textSelection(
         .enabled)
       if source["email_verified"].exists {
@@ -386,15 +460,14 @@ struct ProfileForm: View {
         }
         .sheet(isPresented: $showingBirthday) { birthdayPicker }
       }
-    }
-    Section("Region") {
+  }
+  @ViewBuilder private var regionFields: some View {
       ChoiceRow(
         title: "Land", icon: "globe.europe.africa", options: Choice.countries,
         value: $draft.country, suggested: Locale.current.region?.identifier)
       ChoiceRow(
         title: "Zeitzone", icon: "clock", options: Choice.zones, value: $draft.zone,
         suggested: TimeZone.current.identifier)
-    }
   }
   @State private var showingBirthday = false
   @State private var possibleDate =
@@ -408,7 +481,10 @@ struct ProfileForm: View {
       DatePicker(
         "Geburtsdatum", selection: $possibleDate, in: dateRange, displayedComponents: .date
       )
-      .datePickerStyle(.wheel).labelsHidden().privacySensitive()
+      #if os(iOS)
+      .datePickerStyle(.wheel)
+      #endif
+      .labelsHidden().privacySensitive()
       .environment(\.timeZone, ProfileDate.calendar.timeZone).environment(
         \.calendar, ProfileDate.calendar
       )
@@ -499,7 +575,11 @@ struct ProfileForm: View {
       source = try await session.savePreferences(fields)
       reset()
       saved = true
+      #if os(iOS)
       UINotificationFeedbackGenerator().notificationOccurred(.success)
+      #else
+      NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+      #endif
     } catch { issue = error.localizedDescription }
   }
 }
@@ -531,6 +611,9 @@ struct AccountLink: View {
       AccountView(section: section).navigationTitle(item.name).navigationBarTitleDisplayMode(
         .inline)
     } label: {
+      #if os(macOS)
+      AccountTile(item: item, detail: detail)
+      #else
       Label {
         VStack(alignment: .leading, spacing: 4) {
           Text(item.name)
@@ -539,7 +622,11 @@ struct AccountLink: View {
       } icon: {
         MemberIcon(symbol: item.icon)
       }
+      #endif
     }
+    #if os(macOS)
+    .buttonStyle(.plain)
+    #endif
     .accessibilityIdentifier("settings-" + section)
     .task(id: session.revision) { await readSummary() }
   }

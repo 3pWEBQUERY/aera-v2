@@ -8,6 +8,7 @@ struct CampaignView: View {
     @State private var loader = MarketLoader<MarketDetail>()
     @State private var editing: BrandCampaign?
     @State private var authorized = false
+    @State private var accepted = false
     @State private var busy = false
     @State private var selectedOffer = ""
     @State private var pitch = ""
@@ -21,6 +22,7 @@ struct CampaignView: View {
                 CampaignBrief(row: detail.row)
                 if detail.owner {
                     controls(detail)
+                    if !detail.proposals.isEmpty { overview(detail) }
                     if detail.row.state != "draft" { applications(detail) }
                 } else {
                     if detail.proposals.isEmpty {
@@ -86,6 +88,31 @@ struct CampaignView: View {
         default: EmptyView()
         }
     }
+    private func overview(_ detail: MarketDetail) -> some View {
+        let orders = detail.orders
+        return Section("Kampagnenübersicht") {
+            LabeledContent("Zur Auswahl", value: detail.proposals.filter(\.pending).count.formatted())
+            LabeledContent("Geliefert", value: "\(orders.filter { $0.state == "delivered" }.count) / \(orders.count)")
+            if let paid = detail.paid {
+                LabeledContent("Bezahlt", value: Market.money(paid, detail.row.listing.currency))
+            }
+            if let results = detail.results, results.episodes > 0 {
+                LabeledContent("Folgen", value: results.episodes.formatted())
+                LabeledContent("Einblendungen", value: results.impressions.formatted())
+                if detail.row.listing.destination != nil {
+                    LabeledContent("Klicks", value: results.clicks.formatted())
+                }
+            }
+            ForEach(detail.proposals.filter { $0.canBook(detail.row) }) { proposal in
+                NavigationLink {
+                    ProposalView(id: id, thread: proposal.id)
+                } label: {
+                    Label("Buchung prüfen", systemImage: "bag")
+                    Text("\(proposal.name) · \(proposal.nextMonth)/\(detail.row.listing.duration)")
+                }
+            }
+        }
+    }
     @ViewBuilder private func applications(_ detail: MarketDetail) -> some View {
         let proposals = detail.proposals
         let items = proposals.filter { filter == "all" || (filter == "unread" ? $0.unread : $0.state == filter) }
@@ -109,6 +136,7 @@ struct CampaignView: View {
             if detail.canApply && !detail.offers.isEmpty {
                 ForEach(detail.offers) { offer in
                     Button {
+                        if selectedOffer != offer.id { accepted = false }
                         selectedOffer = offer.id
                     } label: {
                         HStack {
@@ -121,14 +149,19 @@ struct CampaignView: View {
                 }
                 MarketTextField(title: "Dein Vorschlag", text: $pitch, min: 20, max: 1200, hint: "Wie würdest du die Kampagne umsetzen?")
                 let offer = detail.offers.first { $0.id == selectedOffer }
+                if let offer, row.listing.requiresTerms {
+                    LabeledContent("Gesamtpreis", value: row.listing.charge(offer.amount))
+                    Toggle("Ich akzeptiere die Buchungsbedingungen dieser Kampagne.", isOn: $accepted)
+                }
                 ActionButton("Bewerbung senden", system: "paperplane", confirm: "Profilname, Paket und Vorschlag an \(row.listing.brand) senden? Du kannst dich nur einmal bewerben.") {
                     guard let offer else { return }
-                    try await perform(.apply(id, offer, pitch))
-                }.disabled(offer == nil || !pitch.marketLength(20, 1200))
-            } else if row.available == 0 {
+                    guard !row.listing.requiresTerms || accepted else { return }
+                    try await perform(.apply(id, offer, pitch, accepted: accepted && row.listing.requiresTerms))
+                }.disabled(offer == nil || !pitch.marketLength(20, 1200) || (row.listing.requiresTerms && !accepted))
+            } else if row.available < row.listing.duration {
                 Text("Das Budget ist bereits vergeben.")
             } else if detail.creator {
-                Text("Wähle im öffentlichen Media-Kit ein buchbares Paket bis \(row.remaining).")
+                Text("Wähle im öffentlichen Media-Kit ein buchbares Paket bis \(Market.money(row.available / row.listing.duration, row.listing.currency)).")
                 NavigationLink("Media-Kit einrichten") { SponsoringStudio() }
             } else {
                 Text("Für Bewerbungen brauchst du eine veröffentlichte Creator-Seite und ein buchbares Paket im öffentlichen Media-Kit.")
@@ -156,15 +189,15 @@ struct CampaignView: View {
         let previous = loader.value?.row.revision
         let offer = loader.value?.offers.first { $0.id == selectedOffer }
         await loader.fetch(Market.detail(id), api: session.api)
-        if previous != loader.value?.row.revision { authorized = false }
-        if let offer, loader.value?.offers.contains(offer) != true { selectedOffer = "" }
+        if previous != loader.value?.row.revision { authorized = false; accepted = false }
+        if let offer, loader.value?.offers.contains(offer) != true { selectedOffer = ""; accepted = false }
     }
     private func perform(_ action: MarketAction, leaving: Bool = false) async throws {
         guard !busy else { return }
         busy = true
         defer { busy = false }
         try await session.api.manage(action)
-        if case .apply = action { selectedOffer = ""; pitch = "" }
+        if case .apply = action { selectedOffer = ""; pitch = ""; accepted = false }
         if case .report = action { reason = "" }
         if leaving { dismiss() } else { await load() }
         await community.refreshPartnerships()

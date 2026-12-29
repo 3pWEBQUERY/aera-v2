@@ -1156,6 +1156,7 @@ export interface AdminCreator {
   created_at: string;
 }
 export interface AdminCreatorDetail {
+  sent_transfers?: Money[];
   creator: AdminCreator;
   owner_user_id: string;
   own: boolean;
@@ -2196,6 +2197,7 @@ export interface ServerStatus {
   report: ServerReport | null;
   workers: number;
   queues: { name: QueueName; waiting: number; active: number; failed: number }[];
+  payment_issues?: { reference: string; kind: string; since: string }[];
   failed_jobs: { queue: QueueName; name: string; failed_at: string }[];
 }
 

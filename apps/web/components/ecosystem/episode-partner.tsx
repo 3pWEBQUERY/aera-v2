@@ -3,6 +3,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Proposal, CampaignDetail, MarketAction } from '@aera/core/market';
 import { creatorUrl } from '@aera/core/page';
+import { formatPrice } from '@/lib/money';
 import { when } from './market-shared';
 import s from './ecosystem.module.css';
 import m from './market.module.css';
@@ -36,6 +37,9 @@ export function EpisodePartner({
   const url = creatorUrl(origin, p.handle) + '/serie/';
   const metrics: [string, number | null][] = totals
     ? [
+        [de ? 'Einblendungen' : 'Impressions', totals.impressions],
+        [de ? 'Klicks' : 'Clicks', totals.clicks],
+        [de ? 'Aktive Konten' : 'Active accounts', totals.active],
         [de ? 'Stimmen' : 'Votes', totals.votes],
         [de ? 'Gespeichert' : 'Saves', totals.saved],
         [de ? 'Abschlüsse' : 'Completions', totals.completed],
@@ -154,6 +158,18 @@ export function EpisodePartner({
                     </div>
                   ))}
               </dl>
+              {!!totals.clicks && (
+                <p>
+                  {de ? 'Kosten je Klick' : 'Cost per click'} ·{' '}
+                  {formatPrice(Math.round(p.amount / totals.clicks), row.currency)} (
+                  {de ? 'erster Paketpreis geteilt durch Klicks' : 'first package price divided by clicks'})
+                </p>
+              )}
+              <small>
+                {de
+                  ? 'Einblendungen und Linkklicks ab Freigabe werden im Browser gezählt. Mehrfachaufrufe sind möglich. Aktive Konten haben abgestimmt oder die aktuelle Anleitung gespeichert und zählen pro Folge einmal.'
+                  : 'Impressions and link clicks are counted in the browser from approval and can include repeat visits. Accounts voting or saving the current guide count once per episode.'}
+              </small>
               {totals.goal !== null && totals.completed !== null && (
                 <label className={m.target}>
                   {de ? 'Community-Ziel' : 'Community goal'} · {totals.completed} / {totals.goal}

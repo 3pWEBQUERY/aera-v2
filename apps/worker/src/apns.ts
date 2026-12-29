@@ -1,7 +1,7 @@
 import { createHash, createPrivateKey, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { connect, type ClientHttp2Session } from 'node:http2';
-import { appleHost, parseIosEndpoint, type IosPush } from '@aera/core/push';
+import { appleHost, parseAppleDevice, type IosPush } from '@aera/core/push';
 import type { PushText, SendPush } from './push';
 
 type Environment = IosPush['environment'];
@@ -13,15 +13,26 @@ export interface ApplePushConfig {
 }
 
 export const appleTopic = 'com.ovateo.members';
+export const macTopic = 'com.ovateo.mac';
+type Topic = typeof appleTopic | typeof macTopic;
+export function appleDelivery(endpoint: string) {
+  const device = parseAppleDevice(endpoint);
+  if (!device) throw new Error('APNs: ungültiges Gerät');
+  return { ...device, topic: device.platform === 'mac' ? macTopic : appleTopic } as const;
+}
 const lifetime = 24 * 3600;
 const now = () => Math.floor(Date.now() / 1000);
 const invalid = new Set(['BadDeviceToken', 'DeviceTokenNotForTopic', 'Unregistered']);
 
-export function applePayload(text: PushText) {
+export function applePayload(text: PushText, topic: Topic = appleTopic) {
   // Auf dem Sperrbildschirm keine privaten Nachrichten und keine Gesprächsinhalte.
-  const message = text.path.startsWith('/postfach/');
-  const title = message ? 'Ovateo' : text.title;
-  const body = message ? 'Du hast eine neue Nachricht.' : text.body;
+  const message = /^\/(?:studio\/)?postfach(?:\/|$)/.test(text.path);
+  const title = message || topic === macTopic ? 'Ovateo' : text.title;
+  const body = message
+    ? 'Du hast eine neue Nachricht.'
+    : topic === macTopic
+      ? 'Du hast eine neue Mitteilung.'
+      : text.body;
   const payload = JSON.stringify({ aps: { alert: { title, body }, sound: 'default' }, path: text.path });
   if (Buffer.byteLength(payload) <= 4096) return payload;
   return JSON.stringify({ aps: { alert: 'Ovateo', sound: 'default' }, path: '/uebersicht' });
@@ -59,13 +70,13 @@ function channel(environment: Environment, team: string, keyId: string, folder: 
     connection = session;
     return session;
   }
-  return async (token: string, text: PushText) => {
+  return async (token: string, text: PushText, topic: Topic) => {
     const result = await new Promise<{ status: number; reason: string }>((resolve, reject) => {
       const stream = client().request({
         ':method': 'POST',
         ':path': '/3/device/' + token,
         authorization: authorization(),
-        'apns-topic': appleTopic,
+        'apns-topic': topic,
         'apns-push-type': 'alert',
         'apns-priority': '10',
         'apns-expiration': String(now() + lifetime),
@@ -96,7 +107,7 @@ function channel(environment: Environment, team: string, keyId: string, folder: 
         fail();
         stream.close();
       });
-      stream.end(applePayload(text));
+      stream.end(applePayload(text, topic));
     });
     if (result.reason === 'ExpiredProviderToken') cached = undefined;
     return appleResult(result.status, result.reason);
@@ -117,8 +128,7 @@ export function createApplePush(env: ApplePushConfig): SendPush | null {
     production: channel('production', team, production, dir),
   };
   return async ({ endpoint }, text) => {
-    const device = parseIosEndpoint(endpoint);
-    if (!device) throw new Error('APNs: ungültiges Gerät');
-    return channels[device.environment](device.token, text);
+    const device = appleDelivery(endpoint);
+    return channels[device.environment](device.token, text, device.topic);
   };
 }

@@ -106,7 +106,7 @@
 /* Begin PBXFileReference section */
 		0001F3BF4E63561B8581F3BF /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
 		031D8DD60C1542ED1A0D23C7 /* CreatorLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreatorLinks.swift; sourceTree = "<group>"; };
-		11D62900F139556213F65546 /* OvateoTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OvateoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		11D62900F139556213F65546 /* OvateoTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OvateoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1CEB7F45EE1B8D931A0ECFF7 /* SocialLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialLogin.swift; sourceTree = "<group>"; };
 		21B5283E57EDBB576573227A /* Conversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Conversation.swift; sourceTree = "<group>"; };
 		275C7006AC545268010A44D7 /* LoginAndPushTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginAndPushTests.swift; sourceTree = "<group>"; };
@@ -118,7 +118,7 @@
 		3AEA3697DA3FD3EDD0E1C20B /* MemberSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberSheet.swift; sourceTree = "<group>"; };
 		3E9B19CFCA6057B87D9B9E14 /* MemberNavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberNavigationTests.swift; sourceTree = "<group>"; };
 		3FEF20C2C730D31485B2E4D6 /* Learning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Learning.swift; sourceTree = "<group>"; };
-		41A57EEFEEEBF0D1A96B7A02 /* team.webp */ = {isa = PBXFileReference; path = team.webp; sourceTree = "<group>"; };
+		41A57EEFEEEBF0D1A96B7A02 /* team.webp */ = {isa = PBXFileReference; lastKnownFileType = file; path = team.webp; sourceTree = "<group>"; };
 		4AAFE6DA65A69CE3684C732E /* CallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallView.swift; sourceTree = "<group>"; };
 		51A1580D9643719224AC2578 /* API.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = API.swift; sourceTree = "<group>"; };
 		53159BA88898A6BB18672DE8 /* FanPass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FanPass.swift; sourceTree = "<group>"; };
@@ -130,7 +130,7 @@
 		5DB0837FA559B07631C6E24F /* Routes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Routes.swift; sourceTree = "<group>"; };
 		624CB35ECEB597DC6A1436CF /* OfflineShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineShelf.swift; sourceTree = "<group>"; };
 		6331517A923B7C84960351F0 /* MemberTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberTests.swift; sourceTree = "<group>"; };
-		7109B29A72866DA056D56DB3 /* OvateoDeviceTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OvateoDeviceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7109B29A72866DA056D56DB3 /* OvateoDeviceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OvateoDeviceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		740D53AA087E230BEF70CD0C /* ContentViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentViews.swift; sourceTree = "<group>"; };
 		748E5322D3CBD119EEF1DC7D /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
 		788A3532BACF58DE778EA58E /* ProposalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProposalView.swift; sourceTree = "<group>"; };
@@ -158,7 +158,7 @@
 		BBC5DE70E558A8F117227EF1 /* LiveDirector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveDirector.swift; sourceTree = "<group>"; };
 		BDC0986CC93F2B47221DB376 /* FootballAlbum.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FootballAlbum.swift; sourceTree = "<group>"; };
 		BE0DD3D0ADE73D5018630233 /* Account.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Account.swift; sourceTree = "<group>"; };
-		C1132B4AA4138416F8BD6AC1 /* auenpark.webp */ = {isa = PBXFileReference; path = auenpark.webp; sourceTree = "<group>"; };
+		C1132B4AA4138416F8BD6AC1 /* auenpark.webp */ = {isa = PBXFileReference; lastKnownFileType = file; path = auenpark.webp; sourceTree = "<group>"; };
 		C2A5DC22589EF896FE2EBFCB /* CreatorChannels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreatorChannels.swift; sourceTree = "<group>"; };
 		C4B86D58A319B83AD25B1A07 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		CA3CADC81E34D795118E3811 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -173,7 +173,7 @@
 		E5EEF0C3480754B36B2AB027 /* OfflineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineView.swift; sourceTree = "<group>"; };
 		E5FDBEBE621C198F82E66668 /* MarketData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketData.swift; sourceTree = "<group>"; };
 		EB6257DE7A3CF53C46CE36A7 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
-		ECC4F89932C35389453A7EB4 /* Ovateo.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Ovateo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		ECC4F89932C35389453A7EB4 /* Ovateo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Ovateo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F124F5649AD744BB02067206 /* FootballIssue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FootballIssue.swift; sourceTree = "<group>"; };
 		F1B2FD9CA0935EC37B277AA1 /* FootballReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FootballReader.swift; sourceTree = "<group>"; };
 		F2A876F6229E0F5C564F2FC4 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
@@ -463,7 +463,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1600;
+				LastUpgradeCheck = 2730;
 				TargetAttributes = {
 					073056F1EA08DCF3DECA2AC3 = {
 						DevelopmentTeam = CY2659G6Q3;
@@ -692,6 +692,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -728,6 +729,7 @@
 				DEVELOPMENT_TEAM = CY2659G6Q3;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -743,6 +745,7 @@
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
@@ -771,6 +774,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -807,6 +811,7 @@
 				DEVELOPMENT_TEAM = CY2659G6Q3;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -829,6 +834,7 @@
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";

@@ -14,7 +14,10 @@ interface CheckoutBase {
   currency: Currency;
   methods: ChargeMethod[];
   returnUrl: string;
+  /** true ist die ursprüngliche Mac-Kasse. Keine frei wählbaren Weiterleitungen. */
+  hosted?: HostedClient;
 }
+export type HostedClient = true | 'ios' | 'windows';
 export type CheckoutRequest = CheckoutBase &
   (
     | { kind: 'once'; label: string; amount: number }
@@ -54,7 +57,16 @@ export interface Billing {
   /** Gutschein für die ersten Monate einer Mitgliedschaft. */
   createCoupon(input: { offerId: string; percent: number; months: number }): Promise<string>;
   /** Beginnt eine Zahlung im Browser. */
-  startCheckout(input: CheckoutRequest): Promise<{ id: string; clientSecret: string }>;
+  startCheckout(input: CheckoutRequest): Promise<{ id: string; clientSecret: string | null; url?: string }>;
+  hostedURL(id: string, client?: HostedClient): Promise<string | null>;
+  hostedSetup(input: {
+    client?: HostedClient;
+    userId: string;
+    customer: string;
+    currency: Currency;
+    type: ChargeMethod;
+    key: string;
+  }): Promise<string>;
   /** Liest das Geheimnis einer begonnenen Zahlung nochmals, etwa nach einer verlorenen Antwort. */
   clientSecret(id: string): Promise<string | null>;
   /** Schliesst eine offene Zahlung. Ergibt false, wenn sie schon abgeschlossen ist. */
@@ -128,6 +140,25 @@ export function createBilling(env: Env): Billing | null {
     maxNetworkRetries: 2,
   });
   const { sessions } = stripe.checkout;
+  // Die Rückkehr aktiviert nur die App. Erst der Webhook schaltet den Kauf frei.
+  const hosted = (client: HostedClient = true) => {
+    const back = new URL('/v1/desktop/payment-return', env.WEB_ORIGIN);
+    if (client !== true) back.searchParams.set('platform', client);
+    return { ui_mode: 'hosted_page', success_url: back.href, cancel_url: back.href } as const;
+  };
+  const checkoutURL = (url: string | null) => {
+    const target = url && new URL(url);
+    if (
+      !url ||
+      !target ||
+      target.origin !== 'https://checkout.stripe.com' ||
+      target.username ||
+      target.password ||
+      !/^\/c\/pay\/cs_[a-zA-Z0-9_]+$/.test(target.pathname)
+    )
+      throw new Error('Stripe checkout unavailable');
+    return url;
+  };
   const seconds = (at: Date) => Math.floor(at.getTime() / 1000);
   /** Eine Mitgliedschaft hat bei Stripe genau eine Position; sie bekommt den neuen Preis. */
   const itemsWith = async (id: string, price: string) => {
@@ -178,9 +209,8 @@ export function createBilling(env: Env): Billing | null {
       const { reference, key, customer, currency, methods, returnUrl } = input;
       const session = await sessions.create(
         {
-          ui_mode: 'elements',
+          ...(input.hosted ? hosted(input.hosted) : { ui_mode: 'elements' as const, return_url: returnUrl }),
           customer,
-          return_url: returnUrl,
           allowed_payment_method_types: methods,
           metadata: reference,
           adaptive_pricing: { enabled: false },
@@ -214,11 +244,41 @@ export function createBilling(env: Env): Billing | null {
         },
         { idempotencyKey: ['checkout', Object.values(reference)[0], key].filter(Boolean).join('/') },
       );
-      return { id: session.id, clientSecret: session.client_secret! };
+      if (input.hosted) return { id: session.id, clientSecret: null, url: checkoutURL(session.url) };
+      if (!session.client_secret) throw new Error('Missing checkout secret');
+      return { id: session.id, clientSecret: session.client_secret };
+    },
+    async hostedURL(id, client) {
+      const session = await sessions.retrieve(id);
+      // Tarifwechsel können auf einem anderen Gerät fortgesetzt werden. Dann braucht es den passenden Rücksprung.
+      const back = hosted(client);
+      if (
+        session.status !== 'open' ||
+        session.ui_mode !== 'hosted_page' ||
+        session.success_url !== back.success_url ||
+        session.cancel_url !== back.cancel_url
+      )
+        return null;
+      return checkoutURL(session.url);
+    },
+    async hostedSetup({ userId, customer, currency, type, key, client }) {
+      const session = await sessions.create(
+        {
+          ...hosted(client),
+          customer,
+          mode: 'setup',
+          currency: currency.toLowerCase(),
+          allowed_payment_method_types: [type],
+          setup_intent_data: { metadata: { user_id: userId, currency } },
+          expires_at: Math.floor(Date.now() / 1000) + OPEN_SECONDS,
+        },
+        { idempotencyKey: `desktop-setup/${userId}/${key}` },
+      );
+      return checkoutURL(session.url);
     },
     async clientSecret(id) {
       const session = await sessions.retrieve(id);
-      return session.status === 'open' ? session.client_secret : null;
+      return session.status === 'open' && session.ui_mode === 'elements' ? session.client_secret : null;
     },
     async closeCheckout(id) {
       const session = await sessions.retrieve(id);

@@ -42,9 +42,11 @@ const answers: Record<string, object> = {
 
 let server: Server;
 let payments: Payments;
+const cancellations: string[] = [];
 beforeAll(async () => {
   server = createServer((request, response) => {
     const url = new URL(request.url!, 'http://stripe');
+    if (request.method === 'DELETE') cancellations.push(url.pathname);
     const deep = [...url.searchParams].find(
       ([key, path]) => key.startsWith('expand') && path.split('.').length > MAX_LEVELS,
     );
@@ -74,4 +76,33 @@ it('liest zu einer bezahlten Rechnung die Belastung samt Gebühr von Stripe', as
       costs: { processingFee: 313, settlementCurrency: 'CHF', settlementRate: 1 },
     },
   });
+});
+
+it('beendet im Mahnlauf nur ein überfälliges Abo mit genau der weiterhin offenen Rechnung', async () => {
+  const invoice = { id: 'in_due', status: 'open', amount_remaining: 1000 };
+  for (const [id, status, bill] of [
+    ['active', 'active', invoice],
+    ['paid', 'past_due', { ...invoice, status: 'paid' }],
+    ['zero', 'past_due', { ...invoice, amount_remaining: 0 }],
+    ['new', 'past_due', { ...invoice, id: 'in_next' }],
+    ['void', 'past_due', { ...invoice, status: 'void' }],
+    ['canceled', 'canceled', invoice],
+    ['due', 'past_due', invoice],
+    ['unpaid', 'unpaid', invoice],
+  ] as const) {
+    const subscription = 'sub_' + id;
+    answers['/v1/subscriptions/' + subscription] = { id: subscription, status, latest_invoice: bill };
+    await payments.endOverdue({ subscription, invoice: invoice.id });
+  }
+  expect(cancellations.splice(0)).toEqual(['/v1/subscriptions/sub_due', '/v1/subscriptions/sub_unpaid']);
+});
+
+it('meldet eine nicht prüfbare Rechnung und lässt absichtliche Kündigungen aktiver Abos zu', async () => {
+  answers['/v1/subscriptions/sub_unknown'] = { id: 'sub_unknown', status: 'past_due', latest_invoice: null };
+  await expect(payments.endOverdue({ subscription: 'sub_unknown', invoice: 'in_missing' })).rejects.toThrow(
+    'Rechnung',
+  );
+  answers['/v1/subscriptions/sub_end'] = { id: 'sub_end', status: 'active' };
+  await payments.endMembership('sub_end');
+  expect(cancellations.splice(0)).toEqual(['/v1/subscriptions/sub_end']);
 });

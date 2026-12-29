@@ -6,11 +6,16 @@ Die optionale [Football-Manager-Integration](docs/fm/README.md) enthält Studio,
 
 Die [Anleitung für Fan-Pass, Sponsoring und Erweiterungen](docs/erweiterungen.md) beschreibt die Einrichtung, die Leserechte der API und den Live-Titel für OBS.
 
+Der [Leitfaden zum Zahlungsbetrieb](docs/zahlungsbetrieb.md) beschreibt Auslieferung, offene Vorgänge, Altfälle und Wiederherstellung. Die [nativen Prüfungen](docs/native-ci.md) laufen auf macOS und Windows.
+
 ## Aufbau
 
 | Ordner          | Inhalt                                                                                   |
 | --------------- | ---------------------------------------------------------------------------------------- |
 | `apps/web`      | Next.js: alle Seiten; leitet `/v1` an die API weiter                                     |
+| [`apps/ios`](apps/ios/README.md) | Native Mitglieder-App für iPhone und iPad |
+| [`apps/macos`](apps/macos/README.md) | Native SwiftUI-App für Intel und Apple Silicon mit direkter API-Anbindung und DMG-Installer |
+| [`apps/windows`](apps/windows/README.md) | Native Windows-App mit WPF, direkter API-Anbindung, Creator-Studio und EXE-Installer |
 | `apps/api`      | Fastify: REST-API, Sitzungen, Zugriffsprüfung                                            |
 | `apps/worker`   | BullMQ: E-Mails, Bilder, Meldungen von Stripe und alles, was nicht sofort antworten muss |
 | `apps/cron`     | Aufräumarbeiten nach Zeitplan                                                            |

@@ -155,12 +155,23 @@ export async function deliver(
   const message = await db.email_messages.create({ data: { ...record, to_email: mail.to } });
   try {
     const provider_message_id = await sendMail(mail);
-    await db.email_messages.update({
-      where: { id: message.id },
-      data: { status: 'sent', sent_at: new Date(), provider_message_id },
-    });
+    // Ein schneller Webhook kann die Zeile schon vor der Versandbestätigung aktualisieren.
+    await db.$transaction([
+      db.email_messages.update({
+        where: { id: message.id },
+        data: { sent_at: new Date(), provider_message_id },
+      }),
+      db.email_messages.updateMany({
+        where: { id: message.id, status: 'queued' },
+        data: { status: 'sent' },
+      }),
+    ]);
+    return message.id;
   } catch (err) {
-    await db.email_messages.update({ where: { id: message.id }, data: { status: 'failed' } });
+    await db.email_messages.updateMany({
+      where: { id: message.id, status: 'queued' },
+      data: { status: 'failed' },
+    });
     throw err;
   }
 }

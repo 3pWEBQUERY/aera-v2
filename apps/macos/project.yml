@@ -1,0 +1,99 @@
+name: Ovateo
+options:
+  deploymentTarget:
+    macOS: '14.0'
+  developmentLanguage: de
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    CODE_SIGN_IDENTITY: '-'
+    CODE_SIGN_STYLE: Manual
+    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: 17
+    ENABLE_HARDENED_RUNTIME: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+packages:
+  WebRTC:
+    url: https://github.com/stasel/WebRTC.git
+    exactVersion: 159.0.0
+targets:
+  Ovateo:
+    type: application
+    platform: macOS
+    sources:
+      - Sources
+      - path: Config/CreatorFonts
+        type: folder
+        buildPhase: resources
+      - path: Config/Languages
+        buildPhase: resources
+      - path: ../ios/Ovateo
+        excludes:
+          - App/OvateoApp.swift
+          - App/MemberTabs.swift
+          - Views/WelcomeView.swift
+          - Ovateo.entitlements
+      - path: ../web/public/fm-reader/atlas.json
+        buildPhase: resources
+      - path: ../../packages/core/src/fm-stadiums.json
+        buildPhase: resources
+      - path: ../web/public/fm-reader/stadia
+        type: folder
+        buildPhase: resources
+      - path: ../web/public/fm-reader/flussstadt/auenpark.webp
+        buildPhase: resources
+      - path: ../web/public/fm-reader/flussstadt/team.webp
+        buildPhase: resources
+      - path: ../web/public/fan/discover.webp
+        buildPhase: resources
+      - path: ../web/public/fan/memberships.webp
+        buildPhase: resources
+      - path: Config/Help.json
+        buildPhase: resources
+      - path: ../web/public/erweiterungen/ovateo-live.mjs
+        buildPhase: resources
+      - path: ../web/public/erweiterungen/ovateo-check.mjs
+        buildPhase: resources
+      - path: Config/PlatformHome.json
+        buildPhase: resources
+      - path: ../web/public/beispiele
+        type: folder
+        buildPhase: resources
+      - path: Config/Website.json
+        buildPhase: resources
+      - path: Config/StudioForms.json
+        buildPhase: resources
+      - path: Config/Ovateo.icns
+        buildPhase: resources
+    dependencies:
+      - package: WebRTC
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ovateo.mac
+        INFOPLIST_FILE: Config/Info.plist
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/MacCallAudio.h
+        CODE_SIGN_ENTITLEMENTS: Config/Ovateo.entitlements
+        LD_RUNPATH_SEARCH_PATHS: $(inherited) @executable_path/../Frameworks
+  OvateoTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests
+      - path: ../ios/Tests/MemberTests.swift
+      - path: ../ios/Tests/EpisodeTests.swift
+      - path: ../ios/Tests/LiveDirectorTests.swift
+    dependencies:
+      - target: Ovateo
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.ovateo.mac.tests
+schemes:
+  Ovateo:
+    build:
+      targets:
+        Ovateo: all
+        OvateoTests: [test]
+    test:
+      targets: [OvateoTests]

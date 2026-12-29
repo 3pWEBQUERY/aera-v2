@@ -86,9 +86,16 @@ export function createFakeBilling() {
     async startCheckout(input) {
       const id = `cs_${checkouts.size + 1}`;
       checkouts.set(id, { ...input, status: 'open' });
+      if (input.hosted) return { id, clientSecret: null, url: `https://checkout.stripe.com/c/pay/${id}` };
       return { id, clientSecret: `${id}_secret` };
     },
-    clientSecret: async (id) => (checkouts.get(id)?.status === 'open' ? `${id}_secret` : null),
+    hostedURL: async (id, client = true) =>
+      checkouts.get(id)?.hosted === client && checkouts.get(id)?.status === 'open'
+        ? `https://checkout.stripe.com/c/pay/${id}`
+        : null,
+    hostedSetup: async ({ type }) => `https://checkout.stripe.com/c/pay/cs_test_${type}`,
+    clientSecret: async (id) =>
+      !checkouts.get(id)?.hosted && checkouts.get(id)?.status === 'open' ? `${id}_secret` : null,
     async closeCheckout(id) {
       const session = checkouts.get(id)!;
       if (session.status === 'open') session.status = 'expired';

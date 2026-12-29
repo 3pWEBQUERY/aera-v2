@@ -1,15 +1,31 @@
 'use client';
+import { DesktopTransfer } from './desktop-transfer';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import { CREATOR_TYPES } from '@aera/core/onboarding';
+import { sponsoringUrl } from '@aera/core/page';
+import { findMatches } from '@/app/sponsoring/matches';
+import {
+  fields,
+  type Draft,
+  readDraft,
+  rankMatches,
+  campaignInputs,
+  importLimit,
+  budgetKey,
+  restoreBudget,
+} from '@/lib/sponsoring';
+import { formatPrice } from '@/lib/money';
 import { useHydrated } from '../use-hydrated';
 import styles from './ecosystem.module.css';
 import portal from './sponsoring.module.css';
 
 const storageKey = 'ovateo.sponsoring.brief.v1';
-const fields = ['brand', 'goal', 'audience', 'deliverables', 'timing', 'budget', 'rights'] as const;
-type Draft = Partial<Record<(typeof fields)[number], string>>;
-
-export function Brief({ de }: { de: boolean }) {
+export function Brief({ de, origin, types }: { de: boolean; origin: string; types: Record<string, string> }) {
+  const [matches, setMatches] = useState<ReturnType<typeof rankMatches> | null>(null);
+  const [loading, setLoading] = useState(false);
+  const sequence = useRef(0);
+  const [consent, confirm] = useState(false);
   const ready = useHydrated();
   const [draft, setDraft] = useState<Draft>({});
   const [notice, setNotice] = useState('');
@@ -24,6 +40,7 @@ export function Brief({ de }: { de: boolean }) {
         'Zeitraum',
         'Budget mit Währung',
         'Nutzungsrechte und Freigabe',
+        'Branche für Vorschläge',
       ]
     : [
         'Brand or product',
@@ -33,6 +50,7 @@ export function Brief({ de }: { de: boolean }) {
         'Timing',
         'Budget and currency',
         'Usage rights and approval',
+        'Category for suggestions',
       ];
   const hints = de
     ? [
@@ -50,7 +68,7 @@ export function Brief({ de }: { de: boolean }) {
         'Who would you like to reach?',
         'For example, one live stream and two short videos',
         'Publishing date and deadline',
-        'For example, CHF 1,500',
+        'For example, CHF 1500',
         'Where and for how long will you use the content?',
       ];
   useEffect(() => {
@@ -58,19 +76,50 @@ export function Brief({ de }: { de: boolean }) {
       const saved = sessionStorage.getItem(storageKey);
       if (!saved) return;
       const parsed = JSON.parse(saved);
-      const restored: Draft = {};
-      for (const key of fields)
-        if (typeof parsed?.[key] === 'string') restored[key] = parsed[key].slice(0, 1200);
-      setDraft(restored);
+      setDraft(readDraft(parsed));
       setStored(true);
     } catch {
       /* Auch ohne Browserspeicher nutzbar. */
     }
   }, []);
   const lines = fields.flatMap((key, i) =>
-    draft[key]?.trim() ? [labels[i] + '\n' + draft[key]!.trim()] : [],
+    draft[key]?.trim()
+      ? [labels[i] + '\n' + (key === 'field' ? types[draft[key]!] : draft[key]!.trim())]
+      : [],
   );
   const text = [de ? 'Kampagnenbriefing' : 'Campaign brief', ...lines].join('\n\n');
+  const values = campaignInputs(draft);
+  const invalidBudget = !!draft.budget?.trim() && !values.budget;
+  const size = new TextEncoder().encode(JSON.stringify(draft)).length;
+  const tooLong =
+    values.brand.length > 80 ||
+    values.brief.length > 1600 ||
+    values.deliverables.length > 650 ||
+    values.rights.length > 450 ||
+    size > importLimit;
+  function edit(next: Draft) {
+    sequence.current++;
+    setMatches(null);
+    setLoading(false);
+    confirm(false);
+    setDraft(next);
+    setNotice(stored ? (de ? 'Ungespeicherte Änderungen' : 'Unsaved changes') : '');
+    setFallback(false);
+  }
+  async function search() {
+    const id = ++sequence.current;
+    setLoading(true);
+    setNotice('');
+    try {
+      const items = await findMatches(values.field ?? '', values.currency, values.budget);
+      if (id === sequence.current) setMatches(rankMatches(items, draft));
+    } catch {
+      if (id === sequence.current)
+        setNotice(de ? 'Suche fehlgeschlagen. Bitte erneut versuchen.' : 'Search unavailable. Try again.');
+    } finally {
+      if (id === sequence.current) setLoading(false);
+    }
+  }
   function save(clear: boolean) {
     try {
       if (clear) sessionStorage.removeItem(storageKey);
@@ -89,6 +138,10 @@ export function Brief({ de }: { de: boolean }) {
       setNotice(de ? 'Der Browserspeicher ist nicht verfügbar.' : 'Browser storage is unavailable.');
     }
     if (clear) {
+      sequence.current++;
+      setMatches(null);
+      setLoading(false);
+      confirm(false);
       setDraft({});
       setFallback(false);
     }
@@ -104,11 +157,29 @@ export function Brief({ de }: { de: boolean }) {
       <div className={styles.stack}>
         <p>
           {de
-            ? 'Plane die Kampagne und kopiere den Text in deine Anfrage. Nur wenn du speicherst, bleibt der Entwurf in diesem Browser-Tab erhalten. Ovateo verschickt ihn nicht.'
-            : 'Plan your campaign and copy the text into your request. Only saved drafts stay in this browser tab. Nothing is sent to a creator.'}
+            ? 'Entwirf dein Briefing ohne Konto. Speichere es in diesem Tab oder übernimm es nach deiner Bestätigung ins Kampagnenformular. Du entscheidest später, ob du es veröffentlichst.'
+            : 'Prepare your brief without an account. Save it in this tab or confirm to transfer it to your campaign form. You decide when to publish.'}
         </p>
         <div className={portal.form}>
           {fields.map((key, i) => {
+            if (key === 'field')
+              return (
+                <label key={key} className={styles.field}>
+                  {labels[i]}
+                  <select
+                    disabled={!ready}
+                    value={draft.field ?? ''}
+                    onChange={(e) => edit({ ...draft, field: e.target.value })}
+                  >
+                    <option value="">{de ? 'Alle Branchen' : 'All categories'}</option>
+                    {CREATOR_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {types[type]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
             const props = {
               disabled: !ready,
               value: draft[key] ?? '',
@@ -116,9 +187,7 @@ export function Brief({ de }: { de: boolean }) {
               maxLength: 1200,
               autoComplete: 'off',
               onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-                setDraft({ ...draft, [key]: e.target.value });
-                setNotice(stored ? (de ? 'Ungespeicherte Änderungen' : 'Unsaved changes') : '');
-                setFallback(false);
+                edit({ ...draft, [key]: e.target.value });
               },
             };
             return (
@@ -135,7 +204,113 @@ export function Brief({ de }: { de: boolean }) {
         </div>
         <div className={styles.actions}>
           <button
+            className="btn"
+            disabled={!ready}
+            onClick={() => {
+              try {
+                const { currency, limits } = restoreBudget(sessionStorage.getItem(budgetKey));
+                if (limits[currency]) {
+                  edit({ ...draft, budget: limits[currency] + ' ' + currency });
+                  return;
+                }
+                setNotice(
+                  de
+                    ? 'Speichere zuerst dein Budget im Kampagnenplan.'
+                    : 'Save your budget in the campaign plan first.',
+                );
+              } catch {
+                setNotice(de ? 'Speicher nicht verfügbar.' : 'Storage unavailable.');
+              }
+            }}
+          >
+            {de ? 'Gespeichertes Budget übernehmen' : 'Use saved budget'}
+          </button>
+          <button
             className="btn primary"
+            disabled={loading || !lines.length || invalidBudget}
+            onClick={search}
+          >
+            {loading ? '…' : de ? 'Passende Creator finden' : 'Find matching creators'}
+          </button>
+        </div>
+        <small>
+          {de
+            ? 'Die Suche nutzt nur Branche, Währung und Budget. Stichwörter werden in diesem Tab abgeglichen. Ohne Währung gilt CHF.'
+            : 'Search sends only category, currency and budget. Keywords are matched in this tab. Currency defaults to CHF.'}
+        </small>
+        {invalidBudget && (
+          <p role="alert">
+            {de ? 'Gib das Budget z. B. als 1’500 CHF ein.' : 'Enter a budget such as CHF 1500.'}
+          </p>
+        )}
+        {matches && (
+          <section className={styles.stack} aria-live="polite">
+            <h3>{de ? 'Passende Pakete' : 'Matching packages'}</h3>
+            {!matches.length && (
+              <p>
+                {de
+                  ? 'Keine passenden Pakete. Du kannst deine Kampagne unten ausschreiben.'
+                  : 'No matching packages. You can still post your campaign below.'}
+              </p>
+            )}
+            {matches.map(({ item, terms }) => (
+              <div key={item.id} className={styles.row}>
+                <a href={sponsoringUrl(origin, item.handle)}>
+                  {item.name} · {item.title} ↗
+                </a>
+                <strong>{formatPrice(item.amount_minor, item.currency)}</strong>
+                <small>
+                  {[
+                    values.field && types[values.field],
+                    ...terms.slice(0, 3),
+                    item.delivery_days + (de ? ' Tage' : ' days'),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
+              </div>
+            ))}
+          </section>
+        )}
+        <form className={styles.stack} action={origin + '/kooperationen/briefing'} method="post">
+          <input type="hidden" name="brief" value={JSON.stringify(draft)} />
+          <input type="hidden" name="lang" value={de ? 'de' : 'en'} />
+          {tooLong && (
+            <p role="alert">
+              {size > importLimit && (
+                <>
+                  {de ? 'Gesamtgrösse' : 'Total size'} · {size} / {importLimit} Bytes.{' '}
+                </>
+              )}
+              {de
+                ? 'Bitte kürze den Text für den Import. Marke bis 80, Ziel und Zielgruppe zusammen bis 1600, Inhalte und Termine zusammen bis 650, Rechte bis 450 Zeichen. Alternativ den Text kopieren.'
+                : 'Shorten the brief to import it. Brand up to 80, goal and audience together up to 1600, deliverables and dates up to 650, rights up to 450 characters. Or copy the text.'}
+            </p>
+          )}
+          <label className={styles.check}>
+            <input
+              type="checkbox"
+              name="consent"
+              value="yes"
+              checked={consent}
+              required
+              disabled={!lines.length}
+              onChange={(e) => confirm(e.target.checked)}
+            />
+            {de
+              ? 'Briefing an ovateo.com übergeben und für die Anmeldung 15 Minuten in diesem Browser vorhalten. Es wird noch nichts veröffentlicht.'
+              : 'Transfer my brief to ovateo.com and keep it in this browser for 15 minutes for sign-in. Nothing will be published yet.'}
+          </label>
+          <div>
+            <button className="btn primary" disabled={!consent || !lines.length || invalidBudget || tooLong}>
+              {de ? 'Als Kampagnenentwurf übernehmen' : 'Use as campaign draft'} ↗
+            </button>
+          </div>
+        </form>
+        <DesktopTransfer de={de} draft={draft} edit={edit} />
+        <div className={styles.actions}>
+          <button
+            className="btn"
             disabled={!lines.length}
             onClick={async () => {
               try {

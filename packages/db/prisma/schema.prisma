@@ -2342,19 +2342,21 @@ model video_usage_monthly {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model webhook_events {
-  id           String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  provider     String
-  event_id     String
-  type         String
-  payload      Json
-  status       String    @default("received")
-  attempts     Int       @default(0) @db.SmallInt
-  last_error   String?
-  received_at  DateTime  @default(now()) @db.Timestamptz(6)
-  processed_at DateTime? @db.Timestamptz(6)
+  id                String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  provider          String
+  event_id          String
+  type              String
+  payload           Json
+  status            String    @default("received")
+  attempts          Int       @default(0) @db.SmallInt
+  last_error        String?
+  received_at       DateTime  @default(now()) @db.Timestamptz(6)
+  processed_at      DateTime? @db.Timestamptz(6)
+  waiting_charge_id String?
 
   @@unique([provider, event_id])
   @@index([status, received_at], where: raw("(status <> 'processed'::text)"))
+  @@index([waiting_charge_id], where: raw("(waiting_charge_id IS NOT NULL)"))
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -3502,6 +3504,7 @@ model requests {
   reminded_at          DateTime?        @db.Timestamptz(6)
   closed_at            DateTime?        @db.Timestamptz(6)
   created_at           DateTime         @default(now()) @db.Timestamptz(6)
+  brand_followups      brand_followups?
   brand_proposals      brand_proposals?
   conversations        conversations    @relation(fields: [conversation_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   creators             creators         @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -4860,6 +4863,7 @@ model creator_ecosystems {
   package_ids    String[] @default([]) @db.Uuid
   challenge_goal Int      @default(0)
   updated_at     DateTime @default(now()) @db.Timestamptz(6)
+  show_audience  Boolean  @default(false)
   creators       creators @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 }
 
@@ -4899,12 +4903,25 @@ model brand_campaigns {
   revision        Int               @default(1)
   created_at      DateTime          @default(now()) @db.Timestamptz(6)
   updated_at      DateTime          @default(now()) @db.Timestamptz(6)
+  months          Int               @default(1)
+  exclusive       Boolean           @default(false)
+  destination     String?
   users           users             @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   brand_proposals brand_proposals[]
   brand_reports   brand_reports[]
 
   @@index([user_id, updated_at])
   @@index([state, deadline, id])
+}
+
+model brand_followups {
+  proposal_id     String          @db.Uuid
+  period          Int
+  request_id      String          @unique @db.Uuid
+  brand_proposals brand_proposals @relation(fields: [proposal_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  requests        requests        @relation(fields: [request_id], references: [id], onUpdate: NoAction)
+
+  @@id([proposal_id, period])
 }
 
 model brand_proposals {
@@ -4924,6 +4941,7 @@ model brand_proposals {
   request_id       String?           @unique @db.Uuid
   created_at       DateTime          @default(now()) @db.Timestamptz(6)
   updated_at       DateTime          @default(now()) @db.Timestamptz(6)
+  brand_followups  brand_followups[]
   brand_notes      brand_notes[]
   brand_campaigns  brand_campaigns   @relation(fields: [campaign_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   creators         creators          @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -4962,6 +4980,18 @@ model episode_partners {
   episode_id       String           @unique @db.Uuid
   proposed_at      DateTime         @default(now()) @db.Timestamptz(6)
   approved_at      DateTime?        @db.Timestamptz(6)
+  impressions      Int              @default(0)
+  clicks           Int              @default(0)
   creator_episodes creator_episodes @relation(fields: [episode_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   brand_proposals  brand_proposals  @relation(fields: [proposal_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model payment_notifications {
+  id              String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  payload         Json
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  next_attempt_at DateTime @default(now()) @db.Timestamptz(6)
+  attempts        Int      @default(0)
+
+  @@index([next_attempt_at])
 }

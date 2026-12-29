@@ -13,7 +13,11 @@ struct PartnershipDesk: View {
     @State private var creator = false
     @State private var busy = false
 
-    init(tab: String) { _tab = State(initialValue: tab) }
+    init(tab: String, page: Int = 1, create: Bool = false) {
+        _tab = State(initialValue: tab)
+        _page = State(initialValue: (1...10000).contains(page) ? page : 1)
+        _showNew = State(initialValue: create)
+    }
     private var path: String { "/me/partnerships?tab=\(tab)&page=\(page)" }
     var body: some View {
         List {
@@ -29,6 +33,11 @@ struct PartnershipDesk: View {
             if let issue = loader.errorText { Retry(error: issue) { await reload() } }
             if tab == "brand" {
                 Button("Kampagne erstellen", systemImage: "plus") { showNew = true }
+                #if os(macOS)
+                NavigationLink { ImportedSponsorBrief() } label: {
+                    Label("Briefing importieren", systemImage: "square.and.arrow.down")
+                }
+                #endif
             } else if tab == "creator", creator {
                 NavigationLink("Media-Kit verwalten") { SponsoringStudio() }
             }
@@ -115,6 +124,18 @@ struct CampaignBrief: View {
             briefLine("Briefing", terms.brief)
             briefLine("Leistungen", terms.deliverables)
             briefLine("Nutzungsrechte", terms.rights)
+            LabeledContent("Laufzeit", value: terms.durationText)
+            if terms.duration > 1 {
+                Text("Ab Auswahl jeden Monat separat buchen und bezahlen.").font(.callout).foregroundStyle(.secondary)
+            }
+            if terms.exclusive == true {
+                Label("Exklusiv für diese Branche auf Ovateo ab Auswahl.", systemImage: "lock.shield")
+            }
+            if let url = terms.destinationURL {
+                Link(destination: url) {
+                    Label(url.absoluteString, systemImage: "arrow.up.right.square")
+                }.accessibilityLabel(Text("Werbelink") + Text(" · " + url.absoluteString))
+            }
         }
     }
     private func briefLine(_ title: String, _ text: String) -> some View {
@@ -167,10 +188,10 @@ struct CampaignEditor: View {
     @State private var discard = false
     private let initial: MarketListing
 
-    init(row: BrandCampaign? = nil, saved: @escaping (String) -> Void) {
+    init(row: BrandCampaign? = nil, imported: MarketListing? = nil, saved: @escaping (String) -> Void) {
         self.row = row
         self.saved = saved
-        let data = row?.listing ?? MarketListing()
+        let data = row?.listing ?? imported ?? MarketListing()
         initial = data
         _draft = State(initialValue: data)
         _amount = State(initialValue: data.budget == 0 ? "" : Market.input(data.budget))
@@ -192,13 +213,36 @@ struct CampaignEditor: View {
                     MarketTextField(title: "Nutzungsrechte", text: $draft.rights, min: 3, max: 450, hint: "Kanäle, Länder und Dauer")
                 }
                 Section {
+                    Picker("Laufzeit", selection: Binding(get: { draft.duration }, set: { draft.months = $0 })) {
+                        ForEach(1...12, id: \.self) { month in
+                            Text(Market.months(month))
+                                .tag(month)
+                        }
+                    }.pickerStyle(.menu)
+                    Toggle("Branchenexklusivität", isOn: Binding(
+                        get: { draft.exclusive == true }, set: { draft.exclusive = $0 }))
+                    TextField("Werbelink", text: Binding(
+                        get: { draft.destination ?? "" }, set: { draft.destination = $0.trimmedMarketText.nonempty }),
+                        prompt: Text("https://…"))
+                        .autocorrectionDisabled()
+                    if draft.destination != nil && draft.destinationURL == nil {
+                        Text("Bitte eine HTTPS-Adresse ohne Zugangsdaten eingeben (max. 500 Zeichen).")
+                            .font(.footnote).foregroundStyle(.red)
+                    }
+                } header: {
+                    Text("Buchungsbedingungen")
+                } footer: {
+                    if draft.duration > 1 { Text("Ab Auswahl jeden Monat separat buchen und bezahlen.") }
+                    if draft.exclusive == true { Text("Exklusiv für diese Branche auf Ovateo ab Auswahl.") }
+                }
+                Section {
                     Picker("Währung", selection: $draft.currency) {
                         ForEach(Market.currencies, id: \.self) { Text($0) }
                     }.pickerStyle(.segmented)
                     TextField("Gesamtbudget", text: $amount).keyboardType(.decimalPad)
-                        .onChange(of: amount) { draft.budget = Market.minor(amount) ?? 0 }
+                        .onChange(of: amount) { draft.budget = Market.sponsorMinor(amount) ?? 0 }
                     if !amount.isEmpty && draft.budget == 0 {
-                        Text("Betrag von 0,01 bis 999999,99 ohne Tausendertrennzeichen eingeben.").font(.footnote).foregroundStyle(.red)
+                        Text("Gib einen Betrag von 0,01 bis 999999,99 ein.").font(.footnote).foregroundStyle(.red)
                     }
                     DatePicker("Bewerbung bis", selection: $date, in: Market.dates(), displayedComponents: .date)
                         .environment(\.timeZone, .gmt)
@@ -206,7 +250,19 @@ struct CampaignEditor: View {
                 } footer: {
                     Text("Die Frist endet um Mitternacht UTC. Der Entwurf bleibt bis zur Veröffentlichung privat.")
                 }
+                #if os(macOS)
+                Section {
+                    SponsorFileExport(document: .campaign(draft))
+                        .disabled(!amount.isEmpty && draft.budget == 0)
+                } footer: {
+                    Text("Du erstellst eine neue Kopie. Die ursprüngliche Kampagne bleibt unverändert.")
+                }
+                #endif
             }
+            #if os(macOS)
+            .formStyle(.grouped)
+            .frame(minWidth: 540, idealWidth: 640, minHeight: 470, idealHeight: 622)
+            #endif
             .disabled(busy)
             .scrollDismissesKeyboard(.immediately)
             .navigationTitle(row == nil ? "Neue Kampagne" : "Entwurf bearbeiten").navigationBarTitleDisplayMode(.inline)

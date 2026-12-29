@@ -1,3 +1,5 @@
+import { cookies } from 'next/headers';
+import { campaignInputs, readDraft } from '@/lib/sponsoring';
 import { notFound } from 'next/navigation';
 import { brandUrl, deskQuery, type Workspace, type CampaignDetail } from '@aera/core/market';
 import { sponsoringUrl } from '@aera/core/page';
@@ -23,13 +25,29 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   if (!parse.success) notFound();
   const { campaign, thread, page, tab } = parse.data;
   const create = !campaign && params.neu === '1';
+  const ticket =
+    create && typeof params.entwurf === 'string' && /^[0-9a-f-]{36}$/.test(params.entwurf)
+      ? params.entwurf
+      : null;
   const url = new URL(desk, webOrigin());
   if (campaign) url.searchParams.set('kampagne', campaign);
   if (thread) url.searchParams.set('beitrag', thread);
   if (create) url.searchParams.set('neu', '1');
+  if (ticket) url.searchParams.set('entwurf', ticket);
   if (tab !== 'brand') url.searchParams.set('tab', tab);
   if (page !== 1) url.searchParams.set('seite', String(page));
   const [user, lang, t] = await Promise.all([requireUser(desk + url.search), getLocale(), getMessages()]);
+  let imported;
+  if (ticket) {
+    const [id, encoded] = ((await cookies()).get('ovateo-brief')?.value ?? '').split('.');
+    if (ticket === id && encoded) {
+      try {
+        imported = campaignInputs(readDraft(JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'))));
+      } catch {
+        /* Invalid or expired handoff. */
+      }
+    }
+  }
   const de = lang === 'de';
   const portal = sponsoringUrl(webOrigin());
   const path = '/me/partnerships?';
@@ -61,6 +79,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         </p>
       ) : (
         <Partnerships
+          imported={ticket ? (imported ?? null) : undefined}
           activity={await marketActivity()}
           de={de}
           types={t.onboarding.types}

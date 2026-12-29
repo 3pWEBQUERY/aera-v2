@@ -3,6 +3,7 @@ import {
   canChoose,
   canDiscuss,
   marketDate,
+  periodStart,
   type CampaignRow,
   type CampaignDetail,
   type MarketAction,
@@ -18,6 +19,7 @@ import type { z } from 'zod';
 import { isStaff, type Auth } from '../plugins/sessions';
 import { Problem, notFound } from './problem';
 import { findPackages } from './sponsoring-packages';
+import { eligible } from './sponsors';
 import { managePlacement, placement } from './episode-partners';
 import { isMinor } from './birth-date';
 
@@ -36,6 +38,9 @@ function view(c: Funded): CampaignRow {
     id,
     brand,
     title,
+    months: c.months,
+    exclusive: c.exclusive,
+    destination: c.destination,
     field: field as Listing['field'],
     brief,
     deliverables,
@@ -45,7 +50,7 @@ function view(c: Funded): CampaignRow {
     revision,
     deadline: marketDate(c.deadline),
     state: c.state === 'open' && c.deadline < today() ? 'expired' : c.state,
-    available: budget - c.brand_proposals.reduce((sum, p) => sum + p.amount, 0),
+    available: budget - c.brand_proposals.reduce((sum, p) => sum + p.amount * c.months, 0),
   };
 }
 
@@ -68,13 +73,13 @@ export async function publicBoard(db: DbLike, query: z.infer<typeof boardQuery>)
         ? sql`c.id desc`
         : sql`c.deadline,c.id`;
   const rows = await db.$queryRaw<(brand_campaigns & { available: number })[]>(sql`
- select c.*, (c.budget-r.used)::int as available from brand_campaigns c
+ select c.*, (c.budget-r.used*c.months)::int as available from brand_campaigns c
  join users u on u.id=c.user_id and u.status='active'
  cross join lateral (select coalesce(sum(p.amount),0) as used from brand_proposals p
      where p.campaign_id=c.id and p.state in ('selected','ordered')) r
  where c.state='open' and c.deadline>=${today()}::date
  and not exists(select from deletion_requests d where d.user_id=u.id and d.status='scheduled')
- and c.budget-r.used>=${minimum ?? 1}
+ and c.budget-r.used*c.months>=${minimum ?? 1}
  ${currency ? sql`and c.currency=${currency}` : Prisma.empty}
  ${field ? sql`and c.field=${field}` : Prisma.empty}
  ${q ? sql`and strpos(lower(concat_ws(' ',c.brand,c.title,c.deliverables,c.brief)), lower(${q}))>0` : Prisma.empty}
@@ -104,13 +109,19 @@ const same = (a: Offer, b: Offer) =>
   a.amount === b.amount &&
   a.package_title === b.package_title &&
   a.days === b.days;
-const eligibleOrder = (c: brand_campaigns, p: brand_proposals): Prisma.requestsWhereInput => ({
+function nextPeriod(c: brand_campaigns, p: brand_proposals, followups: number) {
+  const offset = p.state === 'selected' ? 0 : p.state === 'ordered' ? followups + 1 : c.months;
+  return p.selected_at && offset < c.months ? periodStart(p.selected_at, offset) : null;
+}
+
+const eligibleOrder = (c: brand_campaigns, p: brand_proposals, start: Date): Prisma.requestsWhereInput => ({
   user_id: c.user_id,
   creator_id: p.creator_id,
   request_type_id: p.package_id,
   title: p.package_title,
   delivery_days: p.days,
-  created_at: { gte: p.selected_at! },
+  created_at: { gte: start },
+  brand_followups: null,
   status: { in: ['open', 'accepted', 'delivering', 'delivered'] },
   orders: { status: 'paid', paid_at: { not: null }, currency: c.currency, total_minor: BigInt(p.amount) },
   brand_proposals: null,
@@ -211,6 +222,10 @@ export async function detail(db: DbLike, auth: Auth, id: string, thread?: string
           include: {
             creators: { select: { handle: true, name: true } },
             requests: { select: { status: true, id: true, due_at: true } },
+            brand_followups: {
+              orderBy: { period: 'asc' },
+              include: { requests: { select: { id: true, status: true, due_at: true } } },
+            },
             brand_notes: { orderBy: { id: 'desc' }, select: { from_brand: true }, take: 1 },
             _count: { select: { brand_notes: true } },
           },
@@ -220,7 +235,9 @@ export async function detail(db: DbLike, auth: Auth, id: string, thread?: string
   if (!owner && !rows.length && !published) throw notFound();
   const canApply = published && !owner && !rows.length && !!auth.creatorId && row.available > 0;
   const personal = canApply
-    ? (await offers(db, auth.creatorId!, row)).map(terms).filter((p) => p.amount <= row.available)
+    ? (await offers(db, auth.creatorId!, row))
+        .map(terms)
+        .filter((p) => p.amount * row.months <= row.available)
     : [];
   const current = new Map<string, ReturnType<typeof terms> & { handle: string }>();
   // Pro Kampagne bis 100 Bewerbungen. Das Kataloglimit gilt auch bei der erneuten Prüfung.
@@ -236,10 +253,12 @@ export async function detail(db: DbLike, auth: Auth, id: string, thread?: string
     const messages = expanded
       ? await db.brand_notes.findMany({ where: { proposal_id: p.id }, orderBy: { id: 'asc' } })
       : [];
+    const next = nextPeriod(c, p, p.brand_followups.length);
+    const bookable = !!next && next <= new Date() && !['hidden', 'archived'].includes(c.state);
     const candidates =
-      owner && expanded && p.state === 'selected'
+      owner && expanded && bookable && next
         ? await db.requests.findMany({
-            where: eligibleOrder(c, p),
+            where: eligibleOrder(c, p, next),
             select: { id: true, created_at: true, status: true },
             orderBy: { created_at: 'desc' },
             take: 20,
@@ -260,6 +279,14 @@ export async function detail(db: DbLike, auth: Auth, id: string, thread?: string
       current: !!match && match.handle === p.creators.handle && same(match, p),
       created: p.created_at.toISOString(),
       updated: p.updated_at.toISOString(),
+      bookable,
+      next_period: next?.toISOString() ?? null,
+      followups: p.brand_followups.map(({ period, requests: r }) => ({
+        period,
+        id: r.id,
+        state: r.status,
+        due: r.due_at?.toISOString() ?? null,
+      })),
       order: p.requests
         ? { id: p.requests.id, state: p.requests.status, due: p.requests.due_at?.toISOString() ?? null }
         : null,
@@ -275,7 +302,46 @@ export async function detail(db: DbLike, auth: Auth, id: string, thread?: string
     });
   }
   const reported = !!(await db.brand_reports.count({ where: { campaign_id: id, user_id: auth.userId } }));
-  return { row, owner, creator: !!auth.creatorId, canApply, offers: personal, proposals, reported };
+  const base = { row, owner, creator: !!auth.creatorId, canApply, offers: personal, proposals, reported };
+  if (!owner) return base;
+  const [paid, links] = await Promise.all([
+    db.orders.aggregate({
+      where: {
+        user_id: c.user_id,
+        status: 'paid',
+        paid_at: { not: null },
+        currency: c.currency,
+        requests: {
+          OR: [
+            { brand_proposals: { campaign_id: id } },
+            { brand_followups: { brand_proposals: { campaign_id: id } } },
+          ],
+        },
+      },
+      _sum: { total_minor: true },
+    }),
+    db.episode_partners.findMany({
+      where: {
+        approved_at: { not: null },
+        creator_episodes: { published_at: { not: null } },
+        brand_proposals: { ...eligible, campaign_id: id },
+      },
+      select: {
+        clicks: true,
+        impressions: true,
+        creator_episodes: { select: { creator_id: true } },
+        brand_proposals: { select: { creator_id: true } },
+      },
+    }),
+  ]);
+  const results = { episodes: 0, clicks: 0, impressions: 0 };
+  for (const link of links) {
+    if (link.creator_episodes.creator_id !== link.brand_proposals.creator_id) continue;
+    results.episodes++;
+    results.clicks += link.clicks;
+    results.impressions += link.impressions;
+  }
+  return { ...base, paid: Number(paid._sum.total_minor ?? 0), results };
 }
 
 // Alle Entscheidungen über dasselbe Budget laufen unter derselben Zeilensperre.
@@ -338,10 +404,12 @@ export async function change(db: DbLike, auth: Auth, input: MarketAction) {
   }
   if (input.action === 'apply') {
     if (!live || owner || !auth.creatorId) throw notFound();
+    if ((row.months > 1 || row.exclusive || row.destination) && !input.accept_terms)
+      throw conflict('terms_required');
     const creator_id = auth.creatorId;
     const valid = (await offers(db, creator_id, row)).find((o) => o.id === input.package_id);
     if (!valid || !same(terms(valid), input)) throw conflict('offer_changed');
-    if (valid.amount_minor > row.available) throw conflict('insufficient_budget');
+    if (valid.amount_minor * row.months > row.available) throw conflict('insufficient_budget');
     if ((await db.brand_proposals.count({ where: { campaign_id: id } })) >= 100)
       throw conflict('market_limit');
     const inserted = await db.brand_proposals.createMany({
@@ -380,7 +448,13 @@ export async function change(db: DbLike, auth: Auth, input: MarketAction) {
       const pending = await db.brand_proposals.count({
         where: {
           campaign_id: id,
-          OR: [{ state: 'selected' }, { requests: { status: { in: ['open', 'accepted', 'delivering'] } } }],
+          OR: [
+            { state: 'selected' },
+            { requests: { status: { in: ['open', 'accepted', 'delivering'] } } },
+            {
+              brand_followups: { some: { requests: { status: { in: ['open', 'accepted', 'delivering'] } } } },
+            },
+          ],
         },
       });
       if (pending) throw conflict('pending_orders');
@@ -437,10 +511,20 @@ export async function change(db: DbLike, auth: Auth, input: MarketAction) {
   }
   if (!owner) throw notFound();
   if (input.action === 'link') {
-    if (p.state !== 'selected') throw conflict();
+    const count = await db.brand_followups.count({ where: { proposal_id: p.id } });
+    const next = nextPeriod(c, p, count);
+    if (!next || next > now) throw conflict();
     await db.$queryRaw`select id from requests where id=${input.request}::uuid for update`;
-    const request = await db.requests.findFirst({ where: { ...eligibleOrder(c, p), id: input.request } });
+    const request = await db.requests.findFirst({
+      where: { ...eligibleOrder(c, p, next), id: input.request },
+    });
     if (!request) throw notFound();
+    if (p.state === 'ordered') {
+      await db.brand_followups.create({
+        data: { proposal_id: p.id, period: count + 2, request_id: request.id },
+      });
+      return update('ordered');
+    }
     return update('ordered', { request_id: request.id });
   }
   if (input.action === 'decline' && (canChoose(p.state) || p.state === 'selected')) return update('declined');
@@ -450,7 +534,24 @@ export async function change(db: DbLike, auth: Auth, input: MarketAction) {
     const valid = (await offers(db, p.creator_id, row)).find((o) => o.id === p.package_id);
     if (!valid || valid.handle !== p.creators.handle || !same(terms(valid), p))
       throw conflict('offer_changed');
-    if (p.amount > row.available) throw conflict('insufficient_budget');
+    if (p.amount * row.months > row.available) throw conflict('insufficient_budget');
+    // Different brands lock different campaigns. Serialize allocations for one creator as well.
+    await db.$queryRaw`select id from creators where id=${p.creator_id}::uuid for update`;
+    const prior = await db.brand_proposals.findMany({
+      where: {
+        creator_id: p.creator_id,
+        state: { in: reserved },
+        selected_at: { not: null },
+        brand_campaigns: {
+          field: c.field,
+          state: { not: 'hidden' },
+          ...(!c.exclusive && { exclusive: true }),
+        },
+      },
+      select: { selected_at: true, brand_campaigns: { select: { months: true } } },
+    });
+    if (prior.some((x) => x.selected_at && periodStart(x.selected_at, x.brand_campaigns.months) > now))
+      throw conflict('category_reserved');
     return update('selected', { selected_at: new Date() });
   }
   throw conflict();

@@ -70,6 +70,36 @@ Für die Signalisierung muss nginx WebSocket-Upgrades für `/v1/bookings/<id>/li
 
 Aus den Logs gehen nur Art und erste Zeile eines Fehlers in den Bericht. E-Mail-Adressen, Links, IP-Adressen, lange Zahlen, Schlüssel, Kennungen von Stripe und alles in Anführungszeichen schwärzt das Skript vorher.
 
+# Alte Ovateo-Versionen aufräumen
+
+`ausrollen.sh` ruft nach einer erfolgreichen Veröffentlichung `/opt/aera/aufraeumen.sh` auf.
+Für Veröffentlichungen mit einem eigenen Aktivierungsskript läuft dieselbe Prüfung zusätzlich
+alle vier Stunden per systemd. Beide Wege benutzen die Sperre `/var/lock/aera-ausrollen`.
+Der Timer überspringt einen belegten Termin. Die nächste Prüfung erfolgt regulär.
+
+Installation als root auf dem VPS aus dem Projektverzeichnis mit Bash und Docker Buildx
+
+```sh
+install -m 0700 deploy/vps/aufraeumen.sh /opt/aera/aufraeumen.sh
+install -m 0644 deploy/vps/aera-aufraeumen.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+/opt/aera/aufraeumen.sh --dry-run
+systemctl enable --now aera-aufraeumen.timer
+systemctl list-timers aera-aufraeumen.timer
+journalctl -u aera-aufraeumen.service -n 30
+```
+
+- Web, API und Worker müssen auf `aera-app:current` laufen. Die markierte Vorversion
+  `aera-app:davor` muss existieren und eine eigene Image-ID haben. Alle Namen beider
+  Images und die Images aller Container bleiben erhalten, auch bei gestoppten Containern.
+- Entfernt werden ältere Releases von `aera-app` mit Commit-Kennung, einschliesslich
+  der Varianten `macN-` und `fm-`. Namenlose Images werden nur berücksichtigt, wenn ihre
+  ID in `/var/lib/aera/ausgerollte-images` als ehemalige aktive oder vorherige Fassung belegt ist.
+- Von abgeschlossenen Rollouts ohne verbleibendes Image wird nach 24 Stunden nur die
+  Arbeitskopie `rollout-*/source` entfernt. Patches, Protokolle und Prüfsummen bleiben liegen.
+- Der gemeinsame Standard-Builder gibt ungenutzten Cache nach einer Stunde mit einer
+  Reserve von 6 GB frei. Volumes, Datenbanksicherungen und `aera-rueckweg` bleiben erhalten.
+
 # Highlights (HL-1)
 
 Der Worker schreibt bei langen Videos mit, was gesprochen wird, und braucht dafür ein Sprachmodell (rund 670 MB). Es liegt neben dem Image auf dem Server, damit nicht jede neue Fassung es mitträgt.

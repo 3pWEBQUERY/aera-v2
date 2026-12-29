@@ -1,17 +1,11 @@
 import { CURRENCIES, CREATOR_TYPES } from '@aera/core/onboarding';
 import { sponsoringUrl } from '@aera/core/page';
-import {
-  PLAN_MAX,
-  planText,
-  type Selection,
-  type PackageResult,
-  type KitOffer,
-  type CampaignCurrency,
-} from '@aera/core/ecosystem';
+import { PLAN_MAX, planText, type Selection, type PackageResult, type KitOffer } from '@aera/core/ecosystem';
 import type { SearchParams } from '@/lib/paths';
 import { webOrigin } from '@/lib/config';
 import { serverApi } from '@/lib/server';
-import { formatPrice, parsePrice } from '@/lib/money';
+import { formatPrice } from '@/lib/money';
+import { inLanguage, sponsorPrice } from '@/lib/sponsoring';
 import { Budget } from './budget';
 import styles from './ecosystem.module.css';
 import portal from './sponsoring.module.css';
@@ -88,7 +82,7 @@ export async function Catalogue({
   const currency = CURRENCIES.find((x) => x === params.waehrung) ?? 'CHF';
   const field = CREATOR_TYPES.find((x) => x === params.branche);
   const max = read('preis');
-  const minor = parsePrice(max);
+  const minor = sponsorPrice(max);
   const days = read('tage');
   const order = params.sortierung === 'time' ? 'time' : 'price';
   const page = /^(?:[1-9]\d{0,3}|10000)$/.test(read('seite')) ? Number(params.seite) : 1;
@@ -98,7 +92,27 @@ export async function Catalogue({
   if (minor) query.set('max_minor', String(minor));
   if (days) query.set('days', days);
   const result = invalid ? null : await load(query);
+  const filtered = !!(q || field || max || days || page > 1);
+  const available =
+    result && !result.items.length
+      ? (
+          await Promise.all(
+            CURRENCIES.map(async (code) => {
+              if (code === currency && !filtered) return null;
+              const other = await load(new URLSearchParams({ currency: code }));
+              return other?.items.length ? code : null;
+            }),
+          )
+        ).filter((code) => code !== null)
+      : [];
+  const empty = !available.length;
+  const alternatives = available.filter((code) => code !== currency);
   const base = marketLink('pakete', plan, compared);
+  const reset = (code: string) => {
+    const target = new URL(base);
+    target.searchParams.set('waehrung', code);
+    return target.href;
+  };
   const link = (n: number) => {
     const target = new URL(base);
     for (const [key, value] of Object.entries({
@@ -169,7 +183,8 @@ export async function Catalogue({
             <input
               inputMode="decimal"
               name="preis"
-              maxLength={9}
+              maxLength={16}
+              aria-invalid={!!max && !minor}
               defaultValue={max}
               placeholder={de ? 'Offen' : 'Any'}
             />
@@ -183,9 +198,13 @@ export async function Catalogue({
       </form>
       {invalid ? (
         <div role="alert">
-          {de
-            ? 'Gib einen positiven Preis mit bis zu zwei Nachkommastellen und eine Lieferfrist von 1 bis 30 Tagen an.'
-            : 'Use a positive price with up to two decimals and a delivery time of 1 to 30 days.'}
+          {max && !minor
+            ? de
+              ? 'Gib beim Höchstpreis einen positiven Betrag ein, z. B. 1’500.50.'
+              : 'Enter a positive maximum price, e.g. 1500.50.'
+            : de
+              ? 'Die Lieferfrist muss zwischen 1 und 30 Tagen liegen.'
+              : 'Delivery must take 1 to 30 days.'}
         </div>
       ) : result?.items.length ? (
         <div className={styles.grid}>
@@ -216,18 +235,49 @@ export async function Catalogue({
       ) : (
         <section className={portal.empty}>
           <div>
-            <h2>{de ? 'Keine passenden Pakete' : 'No matching packages'}</h2>
+            <h2>
+              {empty
+                ? de
+                  ? 'Zurzeit sind keine Pakete veröffentlicht'
+                  : 'No packages are currently listed'
+                : de
+                  ? 'Keine passenden Pakete'
+                  : 'No matching packages'}
+            </h2>
             <p>
-              {de
-                ? 'Probiere eine andere Währung oder plane vorab, wie viel du pro Platzierung ausgeben kannst.'
-                : 'Try another currency or calculate your budget per placement.'}
+              {empty
+                ? de
+                  ? 'Schreibe deine Kampagne aus, damit Creator dir ein Angebot machen können.'
+                  : 'Post a campaign so creators can pitch their offers.'
+                : filtered
+                  ? de
+                    ? 'Erweitere die Suche oder passe dein Budget an.'
+                    : 'Broaden your search or adjust the budget.'
+                  : de
+                    ? 'In diesen Währungen gibt es Angebote.'
+                    : 'Packages are available in these currencies.'}
             </p>
           </div>
           <div className={styles.actions}>
-            <a href={base.href}>{de ? 'Filter zurücksetzen' : 'Clear filters'}</a>
-            <a className="btn" href={marketLink('plan', plan, compared).href}>
-              {de ? 'Budget planen' : 'Plan budget'} →
-            </a>
+            {filtered && !empty && (
+              <a href={reset(currency)}>{de ? 'Filter zurücksetzen' : 'Clear filters'}</a>
+            )}
+            {alternatives.map((code) => (
+              <a key={code} href={reset(code)}>
+                {de ? 'Pakete in ' : 'Packages in '}
+                {code}
+              </a>
+            ))}
+            {empty && (
+              <a className="btn primary" href={inLanguage(webOrigin() + '/kooperationen?neu=1', de)}>
+                {de ? 'Kampagne ausschreiben' : 'Post campaign'} ↗
+              </a>
+            )}
+            {!empty && (
+              <a className="btn" href={marketLink('plan', plan, compared).href}>
+                {de ? 'Budget planen' : 'Plan budget'} →
+              </a>
+            )}
           </div>
         </section>
       )}
@@ -250,11 +300,6 @@ export async function Campaign({
 }: { detail: (name: string) => string; badPlan: boolean } & Common) {
   const response = plan.length ? await load(new URLSearchParams({ plan: planText(plan) })) : null;
   const items = response?.items ?? [];
-  const pick = (currency?: CampaignCurrency) => {
-    const target = marketLink('pakete', plan, compared);
-    if (currency) target.searchParams.set('waehrung', currency);
-    return target.href;
-  };
   return (
     <>
       <div className={portal.title}>
@@ -301,15 +346,16 @@ export async function Campaign({
                     <div>
                       <a
                         className="btn primary"
-                        href={
+                        href={inLanguage(
                           webOrigin() +
-                          '/anfragen/neu/' +
-                          item.handle +
-                          '/' +
-                          item.id +
-                          '?waehrung=' +
-                          item.currency
-                        }
+                            '/anfragen/neu/' +
+                            item.handle +
+                            '/' +
+                            item.id +
+                            '?waehrung=' +
+                            item.currency,
+                          de,
+                        )}
                       >
                         {de ? 'Briefing erstellen' : 'Start brief'} ↗
                       </a>
@@ -345,15 +391,13 @@ export async function Campaign({
                 : 'Set a budget or choose packages from the catalogue.'}
             </p>
           )}
-          {plan.length < PLAN_MAX && (
-            <div>
-              <a className="btn" href={pick(items.at(-1)?.currency)}>
-                {de ? '+ Pakete auswählen' : '+ Choose packages'}
-              </a>
-            </div>
-          )}
         </div>
-        <Budget de={de} items={items} share={marketLink('plan', plan).href} />
+        <Budget
+          de={de}
+          items={items}
+          share={marketLink('plan', plan).href}
+          catalogue={plan.length < PLAN_MAX ? marketLink('pakete', plan, compared).href : undefined}
+        />
       </div>
     </>
   );

@@ -272,11 +272,11 @@ export const helpDe = {
       intro:
         'Im Marken-Marktplatz finden sich Marken und Creator. Im Konto verwaltest du deine Kooperationen.',
       steps: [
-        'Öffne «Kooperationen» und wähle «Kampagne erstellen». Beschreibe Zielgruppe, Inhalte, Termine und Nutzungsrechte. Wähle Gesamtbudget, Währung und Bewerbungsfrist. Speichere den Entwurf.',
+        'Öffne «Kooperationen» und wähle «Kampagne erstellen». Beschreibe Zielgruppe, Inhalte, Termine und Nutzungsrechte. Wähle Gesamtbudget, Währung und Bewerbungsfrist. Ein vorbereitetes Briefing kannst du nach Bestätigung im selben Browser übernehmen. Speichere den Entwurf.',
         'Prüfe die Vorschau. Bestätige, dass du die Marke vertreten darfst, und veröffentliche die Kampagne. Ihr Briefing bleibt danach unverändert. Teile den Link oder beende die Bewerbungsphase vorzeitig.',
         'Als Creator öffnest du im Marktplatz ein Briefing und wählst «Jetzt bewerben». Nutze ein buchbares Paket aus deinem öffentlichen Media-Kit in der passenden Währung. Die Marke sieht deine Idee und den Paketpreis.',
-        'Als Marke kannst du Bewerbungen in die engere Auswahl nehmen und privat Rückfragen stellen. «Auswählen» reserviert Budget. Öffne «Buchung und Rückfragen», prüfe das Paket an der Kasse und verknüpfe nach der Zahlung den passenden Auftrag.',
-        'Nach der Zahlung und Annahme öffnest du als Creator die Bewerbung und schlägst eine veröffentlichte Folge vor. Sobald die Marke zustimmt, erscheint die Werbekennzeichnung. Beide können den Folgenbericht als PDF laden und die Freigabe jederzeit beenden.',
+        'Als Marke kannst du Bewerbungen in die engere Auswahl nehmen und privat Rückfragen stellen. «Auswählen» reserviert den Paketpreis für die gesamte Laufzeit. Bei Branchenexklusivität sind parallele Auswahlen dieses Creators in derselben Branche auf dem Marktplatz gesperrt. Buche jeden Monat einzeln. Öffne «Buchung und Rückfragen», prüfe das Paket an der Kasse und verknüpfe nach der Zahlung den passenden Auftrag.',
+        'Nach der Zahlung und Annahme öffnest du als Creator die Bewerbung und schlägst eine veröffentlichte Folge vor. Sobald die Marke zustimmt, erscheint die Werbekennzeichnung. Beide können den Folgenbericht als PDF laden und die Freigabe jederzeit beenden. Einblendungen und Klicks zählen ab Freigabe. Die übrigen Interaktionen gelten für die gesamte Folge.',
         'Die Lieferung läuft über «Anfragen». Sobald die Aufträge erledigt sind, kannst du die geschlossene Kampagne archivieren. Offene Bewerbungen werden dabei abgelehnt.',
       ],
       hint: 'Eine Zusage allein ist keine Zahlung. Prüfe den Auftrag im Studio, bevor du loslegst. Verdächtige Ausschreibungen kannst du direkt im Briefing melden.',

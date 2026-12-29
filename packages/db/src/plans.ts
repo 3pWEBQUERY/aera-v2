@@ -62,6 +62,7 @@ export async function syncPlan(
   creator_id: string,
   now: SubscriptionState,
   payment_method_id?: string,
+  paidInvoice = false,
 ): Promise<{ id: string; change: PlanChange | null } | null> {
   await tx.$queryRaw`select id from creators where id = ${creator_id}::uuid for update`;
   const { stripeId: stripe_subscription_id, status } = now;
@@ -73,7 +74,7 @@ export async function syncPlan(
       data: { plan_checkout_session_id: null, plan_checkout_code: null },
     });
     // Ein nie bezahlter Anlauf; danach darf ein neuer beginnen.
-    if (status === 'canceled') return null;
+    if (status === 'canceled' && !paidInvoice) return null;
   }
   const data = {
     status,
@@ -94,7 +95,8 @@ export async function syncPlan(
         ...data,
       },
     });
-    return { id, change: 'started' };
+    // Eine nachträglich gemeldete Rechnung braucht auch nach der Kündigung eine historische Zuordnung.
+    return { id, change: status === 'canceled' ? null : 'started' };
   }
   // Ein Wechsel nach unten gilt ab der neuen Zeit; bei Stripe steht der tiefere Preis schon vorher.
   const renewed = before.current_period_end && now.periodEnd > before.current_period_end;
@@ -206,7 +208,7 @@ export async function bookPlanRefund(
   },
 ) {
   const paid = await bookedPlan(tx, now.charge);
-  if (!paid) return;
+  if (!paid) return false;
   const { currency } = paid;
   const key = `plan/refund/${now.stripeId}`;
   let refunded = 0;
@@ -220,6 +222,7 @@ export async function bookPlanRefund(
     where: { id: paid.id },
     data: { refunded_minor: { increment: refunded } },
   });
+  return true;
 }
 
 /** Rückbuchung einer Zahlung für Pro. */
@@ -228,7 +231,7 @@ export async function bookPlanDispute(
   now: Pick<DisputeState, 'stripeId' | 'amount' | 'status' | 'withdrawn'> & { charge: string | null },
 ) {
   const paid = await bookedPlan(tx, now.charge);
-  if (!paid) return;
+  if (!paid) return false;
   const { currency } = paid;
   const key = `plan/dispute/${now.stripeId}`;
   let disputed = 0;
@@ -242,4 +245,5 @@ export async function bookPlanDispute(
     where: { id: paid.id },
     data: { disputed_minor: { increment: disputed } },
   });
+  return true;
 }

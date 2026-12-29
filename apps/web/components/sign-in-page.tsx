@@ -18,7 +18,7 @@ export async function SignInPage({
   const [user, providers] = await Promise.all([getUser(), serverApi<Providers>('/auth/providers')]);
   if (user) redirect(user.mfa_required ? confirmPath(next) : next);
   return (
-    <Gate>
+    <Gate campaign={next.startsWith('/kooperationen?neu=1')}>
       <SignIn
         mode={mode}
         providers={providers ?? { apple: false, google: false }}

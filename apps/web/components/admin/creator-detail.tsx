@@ -126,6 +126,12 @@ export function CreatorDetail({ user, detail }: { user: User; detail: AdminCreat
               )}
               <dt>{t.money}</dt>
               <dd>{creator.waiting.length ? moneyList(creator.waiting) : t.nothing}</dd>
+              {detail.sent_transfers && (
+                <>
+                  <dt>{t.sentTransfers}</dt>
+                  <dd>{detail.sent_transfers.length ? moneyList(detail.sent_transfers) : t.nothing}</dd>
+                </>
+              )}
             </dl>
           </section>
           {actions.length > 0 && (

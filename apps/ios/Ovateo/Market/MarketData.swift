@@ -15,6 +15,9 @@ enum Market {
          "selected": "Ausgewählt", "ordered": "Beauftragt", "withdrawn": "Zurückgezogen"][key]
             ?? Record(["status": key]).status
     }
+    static func months(_ amount: Int) -> String {
+        DateComponentsFormatter.localizedString(from: DateComponents(month: amount), unitsStyle: .full) ?? String(amount)
+    }
     static func delivery(_ days: Int) -> String { days == 1 ? "1 Tag" : "\(days) Tage" }
     static func money(_ amount: Int, _ currency: String) -> String {
         (Decimal(amount) / 100).formatted(.currency(code: currency).presentation(.isoCode).locale(Locale(identifier: "de_CH")))
@@ -27,6 +30,14 @@ enum Market {
         let cents = parts.count == 2 ? Int((String(parts[1]) + "0").prefix(2)) ?? 0 : 0
         let amount = units * 100 + cents
         return amount > 0 ? amount : nil
+    }
+    // Grouped Swiss amounts are accepted only in the sponsoring workflow.
+    static func sponsorMinor(_ value: String) -> Int? {
+        let raw = value.trimmedMarketText
+        let normalized = raw.replacingOccurrences(
+            of: #"^([0-9]{1,3})['’ \u00a0\u202f]([0-9]{3})(?=$|[.,][0-9]{1,2}$)"#,
+            with: "$1$2", options: .regularExpression)
+        return minor(normalized)
     }
     static func input(_ amount: Int) -> String { String(format: "%d.%02d", amount / 100, amount % 100) }
     static var calendar: Calendar {
@@ -70,12 +81,12 @@ struct MarketFilter: Equatable {
     var sort = "deadline"
     static var packages: Self { Self(currency: "CHF", sort: "price") }
     var valid: Bool {
-        text.marketLength(0, 80) && (limit.isEmpty || (!currency.isEmpty && Market.minor(limit) != nil))
+        text.marketLength(0, 80) && (limit.isEmpty || (!currency.isEmpty && Market.sponsorMinor(limit) != nil))
     }
     func path(packages: Bool) -> String {
         var query: [(String, String?)] = [
             ("q", text.trimmedMarketText), ("field", field), ("currency", currency),
-            (packages ? "max_minor" : "minimum", Market.minor(limit).map(String.init)),
+            (packages ? "max_minor" : "minimum", Market.sponsorMinor(limit).map(String.init)),
             (packages ? "order" : "sort", sort)
         ]
         if packages && days > 0 { query.append(("days", String(days))) }
@@ -93,6 +104,24 @@ struct MarketListing: Codable, Equatable {
     var budget = 0
     var currency = "CHF"
     var deadline = Market.day(Date.now.addingTimeInterval(14 * 86_400))
+    var months: Int?
+    var exclusive: Bool?
+    var destination: String?
+
+    var duration: Int { months ?? 1 }
+    var durationText: String { Market.months(duration) }
+    var requiresTerms: Bool { duration > 1 || exclusive == true || destination != nil }
+    var destinationURL: URL? {
+        guard let destination, destination.hasPrefix("https://"), destination.utf16.count <= 500,
+              !destination.contains("\\"), !destination.contains(where: \.isWhitespace),
+              let url = URL(string: destination), url.host?.isEmpty == false,
+              url.user == nil, url.password == nil else { return nil }
+        return url
+    }
+    func charge(_ amount: Int) -> String {
+        let unit = Market.money(amount, currency)
+        return duration == 1 ? unit : "\(duration) × \(unit) = \(Market.money(amount * duration, currency))"
+    }
 
     var valid: Bool {
         brand.marketLength(2, 80) && title.marketLength(2, 100)
@@ -100,6 +129,7 @@ struct MarketListing: Codable, Equatable {
             && brief.marketLength(20, 1600) && deliverables.marketLength(5, 650) && rights.marketLength(3, 450)
             && Market.fields.contains { $0.0 == field } && Market.currencies.contains(currency)
             && (1...99_999_999).contains(budget) && validDeadline
+            && (1...12).contains(duration) && (destination == nil || destinationURL != nil)
     }
     var validDeadline: Bool { Market.date(deadline).map { Market.dates().contains($0) } ?? false }
 }
@@ -157,6 +187,11 @@ struct PitchOffer: Decodable, Identifiable, Equatable {
 struct EpisodePlacement: Decodable {
     struct Totals: Decodable {
         let votes, saved, completed, goal: Int?
+        let impressions, clicks, active: Int?
+        func costPerClick(amount: Int) -> Int? {
+            guard let clicks, clicks > 0 else { return nil }
+            return Int((Double(amount) / Double(clicks)).rounded())
+        }
     }
     struct Episode: Decodable, Identifiable {
         let id, title: String
@@ -171,7 +206,13 @@ struct EpisodePlacement: Decodable {
 }
 
 struct BrandProposal: Decodable, Identifiable {
-    struct Order: Decodable { let id, state: String; let due: String? }
+    struct Order: Decodable, Identifiable {
+        let id, state: String
+        let due: String?
+        let period: Int?
+        var active: Bool { ["open", "accepted", "delivering"].contains(state) }
+        var status: String { state == "open" ? "Auftrag offen" : Market.status(state) }
+    }
     struct Candidate: Decodable, Identifiable { let id, date, state: String }
     struct Note: Decodable { let fromBrand: Bool; let body, date: String }
     let id, name, handle, state, pitch, created, updated: String
@@ -180,26 +221,40 @@ struct BrandProposal: Decodable, Identifiable {
     let current, unread: Bool
     let lastByBrand: Bool?
     let order: Order?
+    let followups: [Order]?
+    let bookable: Bool?
+    let nextPeriod: String?
+    var orders: [Order] { [order].compactMap { $0 } + (followups ?? []) }
+    var nextMonth: Int { orders.count + 1 }
+    func canBook(_ row: BrandCampaign) -> Bool {
+        guard row.writable, nextMonth <= row.listing.duration else { return false }
+        if state == "selected", order == nil { return bookable ?? true }
+        return state == "ordered" && order != nil && bookable == true
+    }
     let placement: EpisodePlacement?
     let notes: [Note]
     let candidates: [Candidate]
     var status: String {
-        if let order { return order.state == "open" ? "Auftrag offen" : Market.status(order.state) }
+        if let order { return order.status }
         return Market.status(state)
     }
     var pending: Bool { ["submitted", "shortlisted"].contains(state) }
     var active: Bool { pending || state == "selected" }
     var discussion: Bool { ["shortlisted", "selected"].contains(state) }
-    func canSelect(_ row: BrandCampaign) -> Bool { row.writable && pending && current && amount <= row.available }
-    func price(_ row: BrandCampaign) -> String { Market.money(amount, row.listing.currency) }
+    func canSelect(_ row: BrandCampaign) -> Bool { row.writable && pending && current && amount * row.listing.duration <= row.available }
+    func price(_ row: BrandCampaign) -> String { row.listing.charge(amount) }
 }
 struct MarketDetail: Decodable {
     let row: BrandCampaign
     let owner, canApply, creator, reported: Bool
     let offers: [PitchOffer]
+    struct Results: Decodable { let episodes, impressions, clicks: Int }
+    let paid: Int?
+    let results: Results?
     let proposals: [BrandProposal]
+    var orders: [BrandProposal.Order] { proposals.flatMap(\.orders) }
     var archiveBlocked: Bool {
-        proposals.contains { $0.state == "selected" || ["open", "accepted", "delivering"].contains($0.order?.state ?? "") }
+        proposals.contains { $0.state == "selected" } || orders.contains(where: \.active)
     }
 }
 
@@ -208,7 +263,7 @@ enum MarketAction {
     enum Decision: String { case shortlist, select, decline, withdraw, read }
     case save(MarketListing, prior: BrandCampaign?)
     case campaign(Campaign, BrandCampaign)
-    case apply(String, PitchOffer, String)
+    case apply(String, PitchOffer, String, accepted: Bool = false)
     case decide(Decision, String, BrandProposal)
     enum Credit: String { case suggestEpisode, approveEpisode, removeEpisode }
     case credit(Credit, String, BrandProposal, EpisodePlacement.Episode)
@@ -230,9 +285,12 @@ enum MarketAction {
             var body: [String: Any] = ["action": action.rawValue, "campaign": row.id, "revision": row.revision]
             if action == .publish { body["authorized"] = true }
             return body
-        case let .apply(id, offer, pitch):
-            return ["action": "apply", "campaign": id, "package_id": offer.id, "package_title": offer.packageTitle,
-                    "amount": offer.amount, "days": offer.days, "pitch": pitch.trimmedMarketText]
+        case let .apply(id, offer, pitch, accepted):
+            var body: [String: Any] = ["action": "apply", "campaign": id, "package_id": offer.id,
+                                      "package_title": offer.packageTitle, "amount": offer.amount,
+                                      "days": offer.days, "pitch": pitch.trimmedMarketText]
+            if accepted { body["accept_terms"] = true }
+            return body
         case let .decide(action, id, p):
             return proposal(action.rawValue, id, p)
         case let .credit(action, id, p, episode):

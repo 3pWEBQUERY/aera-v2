@@ -428,8 +428,8 @@ const listing = (title: string) => ({
   field: 'video',
   deadline: new Date(Date.now() + 86400000 * 7).toISOString().slice(0, 10),
 });
-async function launch(f: Client, title: string) {
-  const draft = await manage(f, { action: 'save', prior: null, data: listing(title) });
+async function launch(f: Client, title: string, extra: object = {}) {
+  const draft = await manage(f, { action: 'save', prior: null, data: { ...listing(title), ...extra } });
   expect(draft.statusCode, draft.body).toBe(200);
   const campaign = draft.json().id;
   expect((await board(f, '?id=' + campaign)).statusCode).toBe(404);
@@ -498,6 +498,57 @@ it('trennt Bewerbungen und Rückfragen, sperrt Fristen und reserviert bei zwei g
   expect((await manage(f, { campaign, action: 'archive', revision: 2 })).statusCode).toBe(200);
   expect((await desk(a, campaign)).json().proposals[0].state).toBe('declined');
 });
+it('reserviert ganze Laufzeiten, verhindert Überschneidungen und verknüpft jeden Monat separat', async () => {
+  const f = await fan(),
+    other = await fan(),
+    c = await creator();
+  const campaign = await launch(f, 'Saison', { months: 2, exclusive: true, budget: 9000 });
+  const input = await candidate(c, campaign);
+  expect((await manage(c, input)).json().code).toBe('terms_required');
+  expect((await manage(c, { ...input, accept_terms: true })).statusCode).toBe(200);
+  const proposal = (await desk(c, campaign)).json().proposals[0].id;
+  const pair = { campaign, proposal };
+  expect((await manage(f, { ...pair, action: 'select', revision: 1 })).statusCode).toBe(200);
+  expect((await board(f, '?id=' + campaign)).json().items[0].available).toBe(1000);
+  expect((await board(f, '?q=Saison&minimum=1100&currency=CHF')).json().items).toEqual([]);
+  const second = await launch(other, 'Neue Saison');
+  expect((await manage(c, { ...input, campaign: second })).statusCode).toBe(200);
+  const overlapping = (await desk(c, second)).json().proposals[0].id;
+  const select = () =>
+    manage(other, { action: 'select', campaign: second, proposal: overlapping, revision: 1 });
+  expect((await select()).json().code).toBe('category_reserved');
+  const book = async () => {
+    const order_id = (await buy(f, c, input.package_id)).json().order_id;
+    await pay(order_id);
+    return (await h.db.requests.findUniqueOrThrow({ where: { order_id } })).id;
+  };
+  const first = await book();
+  const link = (request: string, revision: number) =>
+    manage(f, { ...pair, action: 'link', request, revision });
+  expect((await link(first, 2)).statusCode).toBe(200);
+  expect((await link(first, 3)).statusCode).toBe(409);
+  expect((await desk(f, campaign, proposal)).json().proposals[0].bookable).toBe(false);
+  const offset = async (days: number) =>
+    h.db.brand_proposals.update({
+      where: { id: proposal },
+      data: { selected_at: new Date(Date.now() - days * 86400000) },
+    });
+  await offset(33);
+  expect((await link(first, 3)).statusCode).toBe(404);
+  const followup = await book();
+  expect((await link(followup, 3)).statusCode).toBe(200);
+  const view = (await desk(f, campaign, proposal)).json();
+  expect(view.paid).toBe(8000);
+  expect(view.proposals[0]).toMatchObject({
+    next_period: null,
+    bookable: false,
+    followups: [{ id: followup, period: 2 }],
+  });
+  expect((await link(followup, 4)).statusCode).toBe(409);
+  await offset(64);
+  expect((await select()).statusCode).toBe(200);
+});
+
 it('ordnet nur eine passende bezahlte Anfrage zu und folgt dem tatsächlichen Auftrag', async () => {
   const f = await fan(),
     c = await creator(),
@@ -577,8 +628,8 @@ it('gibt nur eigene angenommene Aufträge beidseitig frei, trennt Fan-Daten und 
     c = await creator(),
     other = await creator(),
     viewer = await fan();
-  const campaign = await launch(owner, 'Werkstattwochen');
-  const input = await candidate(c, campaign);
+  const campaign = await launch(owner, 'Werkstattwochen', { destination: 'https://lago.example/sommer' });
+  const input = { ...(await candidate(c, campaign)), accept_terms: true };
   expect((await manage(c, input)).statusCode).toBe(200);
   const proposal = (await desk(c, campaign)).json().proposals[0].id;
   const target = { campaign, proposal };
@@ -639,6 +690,22 @@ it('gibt nur eigene angenommene Aufträge beidseitig frei, trennt Fan-Daten und 
   const attempts = await Promise.all([manage(owner, approve), manage(owner, approve)]);
   expect(attempts.map((r) => r.statusCode).sort()).toEqual([200, 409]);
   expect((await read()).sponsor).toBe('Lago');
+  const { since, destination } = (await read()).credit;
+  expect(destination).toBe('https://lago.example/sommer');
+  const event = (event: string, stamp = since) =>
+    viewer.request('POST', '/v1/episodes/credit', { episode, since: stamp, event });
+  expect((await event('view', '2026-01-01T00:00:00.000Z')).statusCode).toBe(404);
+  expect((await c.request('POST', '/v1/episodes/credit', { episode, since, event: 'view' })).statusCode).toBe(
+    204,
+  );
+  expect(
+    (await viewer.request('POST', '/v1/episodes/credit', { episode, since, event: 'view' }, { dnt: '1' }))
+      .statusCode,
+  ).toBe(204);
+  expect((await event('view')).statusCode).toBe(204);
+  expect((await event('click')).statusCode).toBe(204);
+  expect((await desk(owner, campaign)).json().results).toEqual({ episodes: 1, impressions: 1, clicks: 1 });
+  expect((await desk(viewer, campaign)).json()).not.toHaveProperty('results');
   expect(
     (await viewer.request('POST', '/v1/episodes/vote', { id: episode, choice: 1, version: 1 })).statusCode,
   ).toBe(200);
@@ -656,6 +723,9 @@ it('gibt nur eigene angenommene Aufträge beidseitig frei, trennt Fan-Daten und 
     ).statusCode,
   ).toBe(200);
   expect((await detail(owner)).placement.linked.totals).toEqual({
+    impressions: 1,
+    clicks: 1,
+    active: 1,
     completed: 1,
     saved: 1,
     goal: null,
@@ -672,6 +742,7 @@ it('gibt nur eigene angenommene Aufträge beidseitig frei, trennt Fan-Daten und 
   expect((await report(viewer)).statusCode).toBe(404);
   expect((await manage(other, remove)).statusCode).toBe(404);
   expect((await manage(owner, remove)).statusCode).toBe(200);
+  expect((await event('click')).statusCode).toBe(404);
   expect((await report(owner)).statusCode).toBe(404);
   expect((await read()).sponsor).toBeUndefined();
   expect((await manage(c, { ...suggest, revision: 6 })).statusCode).toBe(200);

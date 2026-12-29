@@ -1,3 +1,5 @@
+import { addDays, toLocal } from '@aera/core/time';
+import { STATS_ZONE } from './daily';
 import { sponsoringUrl } from '@aera/core/page';
 import { defaults, type Kit, type StudioKit } from '@aera/core/ecosystem';
 import type { DbLike, creators } from '@aera/db';
@@ -22,12 +24,37 @@ export async function mediaKit(db: DbLike, handle: string): Promise<Kit> {
   return kit;
 }
 
+// Use complete calendar days so the media kit and Studio totals refer to the same period.
+async function audience(db: DbLike, creator_id: string) {
+  const today = toLocal(new Date(), STATS_ZONE).day;
+  const from = addDays(today, -30),
+    to = addDays(today, -1);
+  const [visits, members] = await Promise.all([
+    db.analytics_daily.aggregate({
+      where: { creator_id, metric: 'visits', day: { gte: new Date(from), lte: new Date(to) } },
+      _sum: { value: true },
+    }),
+    db.$queryRaw<{ n: number }[]>`select count(distinct user_id)::int as n from member_activity
+       where creator_id=${creator_id}::uuid and day between ${from}::date and ${to}::date`,
+  ]);
+  return { from, to, visits: Number(visits._sum.value ?? 0), members: members[0]?.n ?? 0 };
+}
 export async function publicKit(db: DbLike, handle: string, creatorId?: string): Promise<Kit | null> {
-  const c = await db.creators.findUnique({ where: { handle }, include: { creator_ecosystems: true } });
+  const c = await db.creators.findUnique({
+    where: {
+      handle,
+      users_creators_owner_user_idTousers: {
+        status: 'active',
+        deletion_requests: { isNot: { status: 'scheduled' } },
+      },
+    },
+    include: { creator_ecosystems: true },
+  });
   const setup = c?.creator_ecosystems;
   if (!c || (creatorId && c.id !== creatorId) || c.status !== 'published' || !setup?.listed) return null;
   const creator_id = c.id;
-  const [stats, channels, offers] = await Promise.all([
+  const [reach, stats, channels, offers] = await Promise.all([
+    setup.show_audience ? audience(db, c.id) : null,
     setup.show_stats ? statistics(db, c.id) : null,
     setup.show_channels
       ? db.integration_accounts.findMany({
@@ -44,6 +71,7 @@ export async function publicKit(db: DbLike, handle: string, creatorId?: string):
     pitch: setup.pitch,
     fields: c.creator_types,
     stats,
+    ...(reach && { audience: reach }),
     channels,
     packages: offers
       .filter((x) => setup.package_ids.includes(x.id))
@@ -80,6 +108,24 @@ export function kitPDF(kit: Kit, origin: string, de: boolean) {
         kit.stats.episodes + (de ? ' Folgen' : ' episodes'),
       ].join('     /     '),
     );
+  if (kit.audience) {
+    const { from, to, visits, members } = kit.audience;
+    pdf
+      .moveDown()
+      .font(FONT)
+      .fontSize(11)
+      .text(
+        'Ovateo · ' +
+          from +
+          ' – ' +
+          to +
+          ' · ' +
+          visits +
+          (de ? ' Besuche · ' : ' visits · ') +
+          members +
+          (de ? ' aktive Mitglieder' : ' active members'),
+      );
+  }
   if (kit.channels.length)
     pdf
       .moveDown()
@@ -131,6 +177,7 @@ export async function studioKit(db: DbLike, c: creators): Promise<StudioKit> {
         pitch: true,
         listed: true,
         show_stats: true,
+        show_audience: true,
         show_channels: true,
         package_ids: true,
         challenge_goal: true,

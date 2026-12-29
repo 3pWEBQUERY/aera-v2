@@ -124,12 +124,12 @@ export async function sendTransfers(db: Db, payments: Payments, report: Report) 
       await db.$transaction(async (tx) => {
         // Eine Erstattung ändert den Betrag; sie wartet, bis die Überweisung steht, und umgekehrt.
         if (payment_id) await lock(tx, payment_id);
-        else await tx.$queryRaw`select id from transfers where id = ${id}::uuid for update`;
-        const transfer = await tx.transfers.findUniqueOrThrow({
-          where: { id },
-          include: { payments: true, creators: { include: { payout_accounts: true } } },
+        await tx.$queryRaw`select id from transfers where id = ${id}::uuid for update`;
+        const transfer = await tx.transfers.findFirst({
+          where: { id, status: 'scheduled', release_at: { lte: new Date() } },
+          include: { payments: true },
         });
-        if (transfer.status !== 'scheduled') return;
+        if (!transfer) return;
         const { creator_id, currency } = transfer;
         const payment = transfer.payments;
         const rate = payment ?? (await referralRate(tx, transfer));
@@ -139,11 +139,19 @@ export async function sendTransfers(db: Db, payments: Payments, report: Report) 
           (await tx.transfers.count({
             where: { payment_id, creator_id, stripe_transfer_id: { not: null } },
           }));
+        // Die Vorauswahl kann veraltet sein. Jede Freigabe gilt für genau einen Auftrag. Ändert sich die
+        // Sperre oder das Auszahlungskonto gerade, bleibt die Überweisung für den nächsten Lauf vorgemerkt.
+        const [destination] = await tx.$queryRaw<{ stripe_account_id: string }[]>`
+          select a.stripe_account_id from creators c join payout_accounts a on a.creator_id = c.id
+          where c.id = ${creator_id}::uuid and c.status not in ('suspended', 'deleted')
+            and c.review_status = 'approved' and c.payouts_held_at is null and a.payouts_enabled
+          for share of c, a skip locked`;
+        if (!destination) return;
         const stripeId = await payments.transfer({
           transferId: id,
           amount: Math.max(1, settled(amount, rate)),
           currency: rate.settlement_currency!,
-          account: transfer.creators.payout_accounts!.stripe_account_id,
+          account: destination.stripe_account_id,
           // Ein Werbeanteil gehört zu keiner einzelnen Zahlung und braucht verfügbares Guthaben der Plattform.
           charge: !payment || again ? undefined : payment.stripe_charge_id!,
         });

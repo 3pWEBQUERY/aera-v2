@@ -47,6 +47,10 @@ struct EpisodeReading: Decodable {
         let sponsor: String?
         let content: Content
         let votes: [Int]
+        #if os(macOS)
+        var credit: EpisodeCreditInfo? = nil
+        var moments: [EpisodeMoment]? = nil
+        #endif
     }
     struct Content: Decodable {
         let title, intro, field, replay, question: String
@@ -61,6 +65,11 @@ struct EpisodeReading: Decodable {
         let image: String?
         let amount: Double
         let seconds: Int
+        #if os(macOS)
+        var product: String? = nil
+        var location: [Double]? = nil
+        var phase: String? = nil
+        #endif
 
         func quantity(for servings: Int, base: Int) -> String? {
             guard amount > 0, base > 0 else { return nil }
@@ -73,6 +82,14 @@ struct EpisodeReading: Decodable {
     struct Offer: Decodable, Identifiable {
         let id, name, kind: String
         let left: Int?
+        #if os(macOS)
+        var price: Int? = nil
+        var currency: String? = nil
+        var restricted: Bool? = nil
+        var from: Bool? = nil
+        var image: String? = nil
+        var renewal: EpisodeRenewal? = nil
+        #endif
         var route: OfferRoute? {
             guard let type = [OfferKind.tiers, .products, .bundles].first(where: { $0.payment == kind })
             else {
@@ -185,6 +202,9 @@ struct EpisodeView: View {
     @Environment(Session.self) private var session
     @Environment(\.scenePhase) private var phase
     @State private var reader: EpisodeReader
+    #if os(macOS)
+    @State private var impressions = Set<String>()
+    #endif
 
     init(handle: String, id: String) {
         _reader = State(initialValue: EpisodeReader(handle: handle, id: id))
@@ -205,8 +225,13 @@ struct EpisodeView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         if item.live && reader.problem == nil { LiveLabel() }
                         if let sponsor = item.sponsor {
+                            #if os(macOS)
+                            EpisodeSponsorTag(episode: item.id, brand: sponsor, credit: item.credit,
+                                impressions: $impressions).id(item.credit?.since)
+                            #else
                             Label("Bezahlte Partnerschaft mit " + sponsor, systemImage: "briefcase")
                                 .font(.subheadline.weight(.semibold))
+                            #endif
                         }
                         Text(content.title).font(.title.bold()).accessibilityAddTraits(.isHeader)
                         Text(data.creator).font(.subheadline).foregroundStyle(.secondary)
@@ -216,6 +241,11 @@ struct EpisodeView: View {
                         Link(destination: url) { Label("Aufzeichnung ansehen", systemImage: "play.circle") }
                     }
                 }
+                #if os(macOS)
+                if item.live && reader.problem == nil {
+                    EpisodeSpotlight(handle: reader.handle, episode: item.id)
+                }
+                #endif
                 if !content.question.isEmpty {
                     EpisodePoll(item: item, choice: data.choice, sending: reader.voting) { index in
                         await reader.vote(index, version: item.version, api: session.api)
@@ -231,8 +261,14 @@ struct EpisodeView: View {
                 }
                 if !data.offers.isEmpty {
                     Section("In dieser Folge") {
+                        #if os(macOS)
+                        EpisodeReplayLinks(data: data)
+                        #endif
                         ForEach(content.offers, id: \.self) { id in
                             if let offer = data.offers.first(where: { $0.id == id }), let route = offer.route {
+                                #if os(macOS)
+                                EpisodeOfferLink(handle: reader.handle, episode: item.id, live: item.live, offer: offer, route: route)
+                                #else
                                 NavigationLink {
                                     EpisodeOffer(handle: reader.handle, route: route)
                                 } label: {
@@ -241,6 +277,7 @@ struct EpisodeView: View {
                                         subtitle: offer.left == 0 ? "Ausverkauft" : route.kind.title,
                                         icon: route.kind.symbol)
                                 }
+                                #endif
                             }
                         }
                     }
@@ -272,10 +309,14 @@ struct EpisodeView: View {
     }
 }
 
-private struct EpisodeOffer: View {
+struct EpisodeOffer: View {
     let handle: String
     let route: OfferRoute
     @Environment(Session.self) private var session
+    #if os(macOS)
+    var campaign: EpisodeCampaign? = nil
+    @Environment(\.purchaseOrigin) private var origin
+    #endif
     @State private var profile: CreatorProfile?
     @State private var problem: String?
 
@@ -283,6 +324,9 @@ private struct EpisodeOffer: View {
         Group {
             if let profile {
                 route.destination(in: profile)
+                    #if os(macOS)
+                    .environment(\.purchaseOrigin, campaign?.origin(for: profile.creator.id, previous: origin) ?? origin)
+                    #endif
             } else if let problem {
                 Retry(error: problem, action: load)
             } else {
@@ -340,6 +384,19 @@ private struct EpisodeSteps: View {
     @Binding var portions: Int
     @Binding var checked: Set<Int>
     private var recipe: Bool { content.field == "cooking" }
+    #if os(macOS)
+    let data: EpisodeReading
+    let handle: String
+    @State private var phase = ""
+    @State private var hideDone = false
+    private var indices: [Int] {
+        content.steps.indices.filter { index in
+            (!hideDone || !checked.contains(index)) && (phase.isEmpty || (content.steps[index].phase ?? "planned") == phase)
+        }
+    }
+    #else
+    private var indices: [Int] { Array(content.steps.indices) }
+    #endif
 
     var body: some View {
         Section(recipe ? "Einkaufsliste" : "Schritt für Schritt") {
@@ -351,12 +408,28 @@ private struct EpisodeSteps: View {
             ProgressView(value: Double(checked.count), total: Double(content.steps.count)) {
                 Text("\(checked.count) von \(content.steps.count) erledigt").font(.subheadline)
             }
-            ForEach(content.steps.indices, id: \.self) { index in
+            #if os(macOS)
+            Toggle("Erledigte ausblenden", isOn: $hideDone)
+            if content.field == "dev" {
+                Picker("Status", selection: $phase) {
+                    Text("Alle").tag("")
+                    ForEach(EpisodeFormat.phases.indices, id: \.self) { i in
+                        Text(LocalizedStringKey(EpisodeFormat.phaseNames[i])).tag(EpisodeFormat.phases[i])
+                    }
+                }.pickerStyle(.segmented)
+            }
+            EpisodeGuideOverview(content: content, checked: checked, portions: portions, indices: indices)
+            #endif
+            ForEach(indices, id: \.self) { index in
                 let step = content.steps[index]
                 VStack(alignment: .leading, spacing: 9) {
                     if let image = episodePhoto(step.image) {
+                        #if os(macOS)
+                        EpisodeStepPhoto(photo: image, title: step.title)
+                        #else
                         Picture(photo: image).aspectRatio(16 / 9, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
+                        #endif
                     }
                     Button {
                         if !checked.insert(index).inserted { checked.remove(index) }
@@ -375,10 +448,17 @@ private struct EpisodeSteps: View {
                         }.frame(minHeight: 44).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityValue(checked.contains(index) ? "Erledigt" : "Offen")
                     if !step.note.isEmpty { Text(step.note).font(.callout) }
+                    #if os(macOS)
+                    EpisodeStepDetails(data: data, handle: handle, step: step)
+                    #endif
                     if step.seconds > 0 {
                         let duration = String(format: "%02d:%02d", step.seconds / 60, step.seconds % 60)
                         if content.field == "fitness" {
+                            #if os(macOS)
+                            EpisodeTimer(seconds: step.seconds)
+                            #else
                             Label(duration, systemImage: "timer").monospacedDigit()
+                            #endif
                         } else if let replay = EpisodeReading.link(content.replay, second: step.seconds) {
                             Link(destination: replay) {
                                 Label("Ab \(duration) ansehen", systemImage: "play.circle")
@@ -457,7 +537,12 @@ private struct EpisodePlanner: View {
     var body: some View {
         let item = data.episode
         if !item.content.steps.isEmpty {
+            #if os(macOS)
+            EpisodeSteps(content: item.content, portions: $portions, checked: $checked, data: data, handle: reader.handle)
+                .disabled(busy)
+            #else
             EpisodeSteps(content: item.content, portions: $portions, checked: $checked).disabled(busy)
+            #endif
         }
         if let challenge = data.challenge, challenge.goal > 0 {
             Section("Community-Ziel") {

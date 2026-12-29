@@ -340,6 +340,16 @@ export function Ecosystem({
               <label className={styles.check}>
                 <input
                   type="checkbox"
+                  checked={form.show_audience ?? false}
+                  onChange={(e) => setForm({ ...form, show_audience: e.target.checked })}
+                />
+                {de
+                  ? 'Besuche und aktive Mitglieder der letzten 30 abgeschlossenen Tage im öffentlichen Media-Kit und PDF anzeigen'
+                  : 'Show visits and active members over the last 30 complete days in the public media kit and PDF'}
+              </label>
+              <label className={styles.check}>
+                <input
+                  type="checkbox"
                   checked={form.show_channels}
                   onChange={(e) => setForm({ ...form, show_channels: e.target.checked })}
                 />

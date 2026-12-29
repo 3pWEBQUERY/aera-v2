@@ -1,7 +1,7 @@
 import { isLocale, type PageLocale } from '@aera/core/translation';
 import { signInEmailJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
-import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
+import { deliver, escapeHtml, isSuppressed, type EmailDeps, type EmailText } from './email';
 
 const VALID_MINUTES = 15;
 
@@ -59,11 +59,18 @@ const texts: Record<PageLocale, EmailText> = {
 };
 
 /** Erzeugt den Einmal-Link und verschickt ihn. In der Datenbank steht nur der Hash des Tokens. */
-export async function sendSignInEmail(deps: EmailDeps, data: unknown) {
+export async function sendSignInEmail(
+  deps: EmailDeps,
+  data: unknown,
+  report?: (receipt: string, id: string) => Promise<void>,
+) {
   const { db, webOrigin } = deps;
   const job = signInEmailJob.parse(data);
   // Wer eine unserer E-Mails als Spam gemeldet hat, darf sich trotzdem anmelden. Den Link hat die Person selbst verlangt.
-  if (await isSuppressed(db, job.email, ['bounce'])) return 'suppressed';
+  if (await isSuppressed(db, job.email, ['bounce'])) {
+    if (job.receipt) await report?.(job.receipt, 'failed');
+    return 'suppressed';
+  }
 
   const token = createToken();
   const user = await db.users.findUnique({ where: { email: job.email }, select: { id: true, locale: true } });
@@ -85,10 +92,20 @@ export async function sendSignInEmail(deps: EmailDeps, data: unknown) {
   url.hash = token;
 
   const locale = isLocale(user?.locale) ? user.locale : job.locale;
-  await deliver(
+  // A single destination, no remote images or tracking. Keep the complete URL
+  // in the text part for users who paste their link into the native app.
+  const { subject, intro, button, note } = texts[locale];
+  const text = [intro.join(''), url.href, note].join('\n\n');
+  const html = `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><title>${escapeHtml(subject)}</title></head>
+<body style="font:16px/1.5 -apple-system,Arial,sans-serif;margin:32px">
+<h1 style="font-size:22px">Ovateo</h1><p>${escapeHtml(intro.join(''))}</p>
+<p><a style="display:inline-block;background:#192469;color:white;padding:12px 20px;border-radius:10px;text-decoration:none" href="${escapeHtml(url.href)}">${escapeHtml(button)}</a></p>
+<p style="font-size:14px">${escapeHtml(note)}</p></body></html>`;
+  const id = await deliver(
     deps,
-    { to: job.email, ...renderEmail(locale, url.href, texts[locale]) },
+    { to: job.email, subject, html, text },
     { kind: 'sign_in', user_id: user?.id ?? null },
   );
+  if (job.receipt) await report?.(job.receipt, id);
   return 'sent';
 }

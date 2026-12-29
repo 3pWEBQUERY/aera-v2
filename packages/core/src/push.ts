@@ -49,3 +49,19 @@ export function parseIosEndpoint(endpoint: string): IosPush | null {
   }
   return null;
 }
+
+/** Mac and iPhone may register identical bytes. The platform is assigned by the route. */
+export const macEndpoint = ({ environment, token }: IosPush) =>
+  'apns://' + appleHost(environment) + '/mac/' + token;
+
+export function parseAppleDevice(endpoint: string) {
+  const ios = parseIosEndpoint(endpoint);
+  if (ios) return { ...ios, platform: 'ios' as const };
+  const token = endpoint.split('/').at(-1);
+  for (const environment of ['sandbox', 'production'] as const) {
+    const result = iosPush.safeParse({ environment, token });
+    if (result.success && macEndpoint(result.data) === endpoint)
+      return { ...result.data, platform: 'mac' as const };
+  }
+  return null;
+}

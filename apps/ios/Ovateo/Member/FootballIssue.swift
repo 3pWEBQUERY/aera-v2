@@ -152,14 +152,34 @@ struct FootballPreferences: Equatable {
     private var revision = 0
     private var account: String?
     private var route = ""
+    #if os(macOS)
+    var source: URL?
+    private(set) var context = Record()
+    #endif
 
     func load(_ session: Session, handle: String, slug: String, stand: String?) async {
         if writing, account == session.member?.id { return }
+        #if os(macOS)
+        let link = ClubReadLink(source)
+        guard let path = try? link.path(handle: handle, slug: slug, stand: stand) else {
+            revision += 1
+            loading = false
+            issue = nil
+            locked = []
+            context = Record()
+            error = APIError.rejected.localizedDescription
+            return
+        }
+        #else
         let path = Routes.query("/fm/read", [("handle", handle), ("slug", slug), ("stand", stand)])
+        #endif
         revision += 1
         let token = revision
         let user = session.member?.id
         if path != route || user != account {
+            #if os(macOS)
+            context = Record()
+            #endif
             issue = nil
             locked = []
         }
@@ -178,6 +198,9 @@ struct FootballPreferences: Equatable {
                 return
             }
             issue = try FootballIssue(response, requested: stand)
+            #if os(macOS)
+            context = response
+            #endif
             locked = []
         } catch {
             guard token == revision, !Task.isCancelled, session.member?.id == user else { return }
@@ -188,6 +211,9 @@ struct FootballPreferences: Equatable {
     }
 
     func save(_ body: [String: Any], session: Session) async throws {
+        #if os(macOS)
+        guard !ClubReadLink(source).readOnly, issue?.retained != true else { throw APIError.rejected }
+        #endif
         guard let account, account == session.member?.id, !session.signingOut,
               let issue, body["book"] as? String == issue.book.id,
               (!body.keys.contains("stand") || body["stand"] as? String == issue.frame.id), !loading, !writing else {

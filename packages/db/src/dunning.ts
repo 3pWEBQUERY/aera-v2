@@ -76,18 +76,43 @@ export async function queueDunning(
 /** Beendet Mitgliedschaften, deren Abbuchung auch nach allen Versuchen offen ist. */
 export async function endUnpaid(
   db: Db,
-  end: (stripeId: string) => Promise<unknown>,
+  end: (due: { subscription: string; invoice: string }) => Promise<void>,
   report: (err: unknown, id: string) => void,
   now = new Date(),
 ) {
+  const cutoff = new Date(now.getTime() - RETRY_MS);
   const due = await db.dunning_cases.findMany({
-    where: { status: 'open', opened_at: { lte: new Date(now.getTime() - RETRY_MS) } },
-    include: { subscriptions: true },
+    where: {
+      status: 'open',
+      opened_at: { lte: cutoff },
+      subscriptions: { status: 'past_due', stripe_subscription_id: { not: null } },
+    },
+    select: { id: true, subscriptions: { select: { stripe_subscription_id: true } } },
     orderBy: { opened_at: 'asc' },
     take: BATCH,
   });
   for (const { id, subscriptions: row } of due) {
-    // Den neuen Stand meldet Stripe mit einem Ereignis; bis dahin schadet ein zweiter Anlauf nicht.
-    await end(row.stripe_subscription_id!).catch((err) => report(err, id));
+    const subscription = row.stripe_subscription_id;
+    if (!subscription) continue;
+    try {
+      await db.$transaction(
+        async (tx) => {
+          // Dieselbe Sperre wie beim Webhook. Hat schon jemand die Zahlung in Arbeit, wartet der Fall bis zum nächsten Lauf.
+          const [lock] = await tx.$queryRaw<{ acquired: boolean }[]>`
+          select pg_try_advisory_xact_lock(hashtextextended(${subscription}, 0)) as acquired`;
+          if (!lock?.acquired) return;
+          const [latest] = await tx.$queryRaw<{ invoice: string }[]>`
+          select d.stripe_invoice_id as invoice
+          from subscriptions s join dunning_cases d on d.subscription_id = s.id
+          where d.id = ${id}::uuid and d.status = 'open' and d.opened_at <= ${cutoff}
+            and s.stripe_subscription_id = ${subscription} and s.status = 'past_due'
+          for update of s, d skip locked`;
+          if (latest) await end({ subscription, invoice: latest.invoice });
+        },
+        { timeout: 45_000 },
+      );
+    } catch (err) {
+      report(err, id);
+    }
   }
 }

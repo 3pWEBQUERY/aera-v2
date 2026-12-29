@@ -1,5 +1,9 @@
 import SwiftUI
+#if os(iOS)
 import UIKit
+#else
+import AppKit
+#endif
 
 struct RemoteDesk: Decodable {
     static let path = "/episodes/studio?view=remote"
@@ -129,8 +133,18 @@ struct LiveDirector: View {
                     if let item = desk.current {
                         live(desk, item)
                     } else if desk.items.isEmpty {
+                        #if os(macOS)
+                        ContentUnavailableView {
+                            Label("Keine Folge bereit", systemImage: "play.rectangle")
+                        } description: {
+                            Text("Erstelle und veröffentliche eine Folge. Danach kannst du sie hier starten.")
+                        } actions: {
+                            EpisodeStudioLink()
+                        }
+                        #else
                         ContentUnavailableView("Keine Folge bereit", systemImage: "play.rectangle",
                             description: Text("Erstelle und veröffentliche eine Folge unter Serien im Web-Studio. Danach kannst du sie hier starten."))
+                        #endif
                     } else {
                         Section {
                             ForEach(desk.items) { item in
@@ -151,6 +165,9 @@ struct LiveDirector: View {
                         }
                     }
                 }.disabled(sending || loader.errorText != nil)
+                #if os(macOS)
+                if desk.current != nil || !desk.items.isEmpty { EpisodeStudioLink() }
+                #endif
                 RemoteSource(desk: desk)
             } else if loader.errorText == nil {
                 ProgressView("Live-Regie laden …")
@@ -287,9 +304,17 @@ private struct RemoteSource: View {
             if let url = desk.source(english: english, light: light) {
                 Button(copied == url ? "Adresse kopiert" : "Community-Quelle kopieren",
                        systemImage: copied == url ? "checkmark" : "doc.on.doc") {
+                    #if os(macOS)
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.writeObjects([url as NSURL])
+                    #else
                     UIPasteboard.general.url = url
+                    #endif
                     copied = url
                 }
+                #if os(macOS)
+                if let stream = StreamSource(url) { StreamButton(source:stream) }
+                #endif
                 ShareLink(item: url) { Label("Adresse teilen", systemImage: "square.and.arrow.up") }
             }
         } header: { Text("OBS und Streamlabs") } footer: {

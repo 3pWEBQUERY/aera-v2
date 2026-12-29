@@ -8,7 +8,7 @@ import { signInWithPasskey } from '@/lib/passkeys';
 import { JOIN_PATH, REQUESTED_KEY } from '@/lib/paths';
 import type { Providers } from '@/lib/types';
 import { errorText } from '@/messages';
-import { useMessages } from './i18n';
+import { useLocale, useMessages } from './i18n';
 import { Trap } from './trap';
 import { AppleIcon, GoogleIcon, KeyIcon } from './icons';
 import { MeasureConsent } from './measure-consent';
@@ -25,6 +25,16 @@ interface Props {
 
 export function SignIn({ mode, providers, next, failure, sentByProvider }: Props) {
   const t = useMessages();
+  const de = useLocale() === 'de';
+  const context = next.startsWith('/kooperationen?neu=1')
+    ? de
+      ? 'Melde dich an, um deine Kampagne als privaten Entwurf zu bearbeiten.'
+      : 'Sign in to work on your private campaign draft.'
+    : next.startsWith('/studio/erweiterungen?bereich=sponsoring')
+      ? de
+        ? 'Melde dich an, um dein Media-Kit einzurichten.'
+        : 'Sign in to set up your media kit.'
+      : null;
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [invalid, setInvalid] = useState(false);
@@ -111,7 +121,7 @@ export function SignIn({ mode, providers, next, failure, sentByProvider }: Props
         </nav>
       )}
       <h1>{title}</h1>
-      <p className="lead">{lead}</p>
+      <p className="lead">{context ?? lead}</p>
       {failure && (
         <p className="notice" role="alert">
           {errorText(t, failure)}

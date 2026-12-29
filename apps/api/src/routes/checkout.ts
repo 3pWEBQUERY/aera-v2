@@ -129,9 +129,33 @@ export async function checkoutRoutes(app: App) {
       ? creditBalance(tx, { creator_id: creator.id, user_id, currency })
       : 0;
 
+  const requiresAccount = (kind: CheckoutInput['item']['kind']) =>
+    ['paid_message', 'message_unlock', 'request', 'booking', 'group_session', 'question'].includes(kind);
+
   /** Eine gespeicherte Zahlungsart lässt sich nur für Mitgliedschaften verwenden. */
   const savedFor = async (userId: string, { what, currency, methods }: Purchase) =>
     what.kind === 'tier' ? savedMethods(db, userId, { currency, types: methods }) : [];
+
+  app.get(
+    '/desktop/payment-return',
+    { schema: { querystring: z.object({ platform: z.enum(['windows', 'ios']).optional() }) } },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { platform } = request.query;
+      if (platform === 'windows') {
+        return reply
+          .type('text/plain; charset=utf-8')
+          .send(
+            'Du kannst dieses Fenster schliessen. Kehre in die Ovateo-App zurück und prüfe dort den Status.',
+          );
+      }
+      return reply.redirect(
+        platform === 'ios'
+          ? 'com.ovateo.members.payment://checkout/return'
+          : 'com.ovateo.mac://payment/return',
+      );
+    },
+  );
 
   app.post(
     '/checkout/quote',
@@ -170,6 +194,8 @@ export async function checkoutRoutes(app: App) {
           ? purchase.what.line.parcel
           : undefined;
       return {
+        ...(buyer && { desktop_checkout: true }),
+        ...(!buyer && !requiresAccount(kind) && { desktop_guest_checkout: true }),
         item_label: purchase.label,
         ...(parcel && {
           delivery: {
@@ -218,13 +244,7 @@ export async function checkoutRoutes(app: App) {
   async function findBuyer(request: FastifyRequest, { email, age_confirmed, item }: CheckoutInput) {
     const current = await currentBuyer(request);
     // Das alles steht im Postfach oder im Forum und braucht ein Konto.
-    if (
-      ['paid_message', 'message_unlock', 'request', 'booking', 'group_session', 'question'].includes(
-        item.kind,
-      ) &&
-      (!current || current.is_guest)
-    )
-      throw unauthorized();
+    if (requiresAccount(item.kind) && (!current || current.is_guest)) throw unauthorized();
     if (current) {
       if (!current.age_confirmed_at) {
         if (!age_confirmed) throw invalidField('age_confirmed', 'required', 'Das Mindestalter ist 16 Jahre');
@@ -271,7 +291,16 @@ export async function checkoutRoutes(app: App) {
     {
       config: { fromPages: true, perMinute: 20 },
       schema: {
-        body: checkoutInput,
+        body: checkoutInput.extend({
+          desktop: z
+            .strictObject({
+              guest: z.literal(true).optional(),
+              platform: z.enum(['windows', 'ios']).optional(),
+              amount_minor: z.int().nonnegative(),
+              currency: z.enum(['CHF', 'EUR', 'USD']),
+            })
+            .optional(),
+        }),
         headers: z.object({ 'idempotency-key': z.string().min(16).max(128) }),
       },
     },
@@ -279,12 +308,27 @@ export async function checkoutRoutes(app: App) {
       await requireFlag(db, 'checkout');
       const input = request.body;
       if (input.item.kind === 'wish' && wishMode(env) === 'off') throw unavailableWish();
-      const token = checkoutToken(env, request.headers['idempotency-key'], input);
+      const desktop = input.desktop;
+      const account = desktop && (await currentBuyer(request));
+      if (desktop?.guest) {
+        if (account || !input.email || requiresAccount(input.item.kind) || input.payment_method_id)
+          throw new Problem(401, 'sign_in_first', 'Bitte anmelden');
+      } else if (desktop && !account) throw new Problem(401, 'sign_in_first', 'Bitte anmelden');
+      const token = checkoutToken(
+        env,
+        request.headers['idempotency-key'],
+        account ? { user: account.id, input } : input,
+      );
+      const checkTotal = (amount: number, currency: string) => {
+        if (desktop && (desktop.amount_minor !== amount || desktop.currency !== currency))
+          throw new Problem(409, 'price_changed', 'Der Preis hat sich geändert');
+      };
       const hash = hashToken(token);
       const answer = (
         row: { kind: 'order' | 'tier'; id: string },
         total: { amount_minor: number; currency: string },
         clientSecret: string | null,
+        hostedURL?: string | null,
       ) => {
         reply.code(201);
         return {
@@ -292,9 +336,10 @@ export async function checkoutRoutes(app: App) {
           order_id: row.kind === 'order' ? row.id : null,
           subscription_id: row.kind === 'tier' ? row.id : null,
           client_secret: clientSecret,
-          requires_payment: clientSecret !== null,
+          ...(hostedURL && { checkout_url: hostedURL }),
+          requires_payment: clientSecret !== null || !!hostedURL,
           // Eine Bestellung ohne Zahlung deckt das Guthaben oder ein Geschenkcode; eine Mitgliedschaft braucht auch in der Probezeit eine Karte.
-          uses_saved_method: clientSecret === null && row.kind === 'tier',
+          uses_saved_method: !hostedURL && clientSecret === null && row.kind === 'tier',
           total,
         };
       };
@@ -302,12 +347,19 @@ export async function checkoutRoutes(app: App) {
       // Die Antwort ging verloren und der Browser fragt nochmals.
       const { order, subscription } = await byToken(hash);
       const known = order ?? subscription;
+      // New guest orders validate in findBuyer. A retry needs its own single-use proof.
+      if (known && desktop?.guest) await requireProof(request, '/checkout');
       if (order?.status === 'paid' && !order.total_minor)
         return answer({ kind: 'order', id: order.id }, { amount_minor: 0, currency: order.currency }, null);
       if (known) {
         const session = known.stripe_checkout_session_id;
-        const secret = session ? await stripe().clientSecret(session) : null;
-        if (!secret && !(subscription?.payment_method_id && subscription.stripe_subscription_id)) {
+        const hostedURL = session && desktop ? await stripe().hostedURL(session, desktop.platform) : null;
+        const secret = session && !desktop ? await stripe().clientSecret(session) : null;
+        if (
+          !hostedURL &&
+          !secret &&
+          !(subscription?.payment_method_id && subscription.stripe_subscription_id)
+        ) {
           throw inProgress();
         }
         const price = subscription?.prices_subscriptions_creator_id_price_idToprices;
@@ -320,6 +372,7 @@ export async function checkoutRoutes(app: App) {
             currency: known.currency,
           },
           secret,
+          hostedURL,
         );
       }
 
@@ -363,6 +416,7 @@ export async function checkoutRoutes(app: App) {
       const trialDays = offered && (await trialFor(db, purchase, user.id, discount));
       // Die Kasse zeigte eine Probezeit, und dieses Konto hatte schon eine Mitgliedschaft.
       if (offered && !trialDays && !here) throw new Problem(409, 'sign_in_first', 'Bitte zuerst anmelden');
+      if (what.kind === 'tier') checkTotal(trialDays ? 0 : amount, currency);
       const method =
         input.payment_method_id && here
           ? (await savedFor(user.id, purchase)).find((m) => m.id === input.payment_method_id)
@@ -402,6 +456,7 @@ export async function checkoutRoutes(app: App) {
         if (what.kind === 'order') {
           // Erst hier, denn die Sperre auf dem Konto verhindert, dass zwei Käufe dasselbe Guthaben verbrauchen.
           const credit = here ? usableCredit(amount, await creditOf(tx, user.id, purchase)) : 0;
+          checkTotal(amount - credit, currency);
           const { line } = what;
           if (line.kind === 'question')
             await requireName(
@@ -497,6 +552,7 @@ export async function checkoutRoutes(app: App) {
       if (!rest.amount_minor) return answer({ kind: what.kind, id: row.id }, rest, null);
 
       let secret: string | null = null;
+      let hostedURL: string | undefined;
       try {
         const customer = await customerFor(db, stripe(), user, currency);
         const price =
@@ -518,6 +574,7 @@ export async function checkoutRoutes(app: App) {
             customer,
             currency,
             methods: purchase.methods,
+            ...(desktop && { hosted: desktop.platform ?? (true as const) }),
             returnUrl: input.football
               ? (() => {
                   const { slug, seat: _, ...fields } = input.football;
@@ -547,6 +604,7 @@ export async function checkoutRoutes(app: App) {
                 },
           );
           secret = session.clientSecret;
+          hostedURL = session.url;
           const data = { stripe_checkout_session_id: session.id };
           if (what.kind === 'order') await db.orders.update({ where: { id: row.id }, data });
           else await db.subscriptions.update({ where: { id: row.id }, data });
@@ -559,7 +617,12 @@ export async function checkoutRoutes(app: App) {
         throw err;
       }
       if (created) await startSession(request, reply, user.id, { secondFactor: false });
-      return answer({ kind: what.kind, id: row.id }, trialDays ? { ...rest, amount_minor: 0 } : rest, secret);
+      return answer(
+        { kind: what.kind, id: row.id },
+        trialDays ? { ...rest, amount_minor: 0 } : rest,
+        secret,
+        hostedURL,
+      );
     },
   );
 
@@ -577,16 +640,51 @@ export async function checkoutRoutes(app: App) {
       const row = order ?? subscription;
       if (!row) throw notFound();
       const { status } = row;
-      const creator = await db.creators.findUniqueOrThrow({ where: { id: row.creator_id } });
-      const paid = order
-        ? !['pending', 'failed', 'expired'].includes(status)
-        : ['active', 'past_due', 'paused'].includes(status);
+      const mine = request.auth?.userId === row.user_id && !needsSecondFactor(request.auth);
+      const settled = order
+        ? ['paid', 'partially_refunded'].includes(status)
+        : ['active', 'past_due'].includes(status);
+      // Lieferungen, Geschenke und Dienstleistungen haben keinen eigenen digitalen Zugang am Käuferkonto.
+      const needsGrant =
+        !!subscription ||
+        order?.order_items.some((item) =>
+          item.kind === 'product'
+            ? !item.products?.goods
+            : ['post', 'pass', 'message_unlock', 'course', 'bundle'].includes(item.kind),
+        );
+      const now = new Date();
+      const [creator, lastPayment, grant] = await Promise.all([
+        db.creators.findUniqueOrThrow({ where: { id: row.creator_id }, select: { handle: true } }),
+        // Eine vollständig erstattete laufende Periode kann bei Stripe noch auf die Kündigung warten.
+        settled && subscription
+          ? db.payments.findFirst({
+              where: { subscription_id: subscription.id, paid_at: { not: null } },
+              orderBy: [{ paid_at: 'desc' }, { id: 'desc' }],
+              select: { status: true },
+            })
+          : null,
+        settled && mine && needsGrant
+          ? db.entitlements.findFirst({
+              where: {
+                source_type: order ? 'order' : 'subscription',
+                source_id: row.id,
+                user_id: row.user_id,
+                ...(subscription && { resource_type: 'tier', resource_id: subscription.tier_id }),
+                revoked_at: null,
+                starts_at: { lte: now },
+                OR: [{ ends_at: null }, { ends_at: { gt: now } }],
+              },
+              select: { id: true },
+            })
+          : null,
+      ]);
+      const paid =
+        settled && (!lastPayment || ['succeeded', 'partially_refunded'].includes(lastPayment.status));
       const pending = status === 'pending' || status === 'incomplete';
       const session = row.stripe_checkout_session_id;
       // Zurück aus TWINT oder der Bank und bei Stripe noch offen: Die Zahlung wurde abgebrochen.
       const canceled =
         pending && request.query.returned && session && (await stripe().clientSecret(session)) !== null;
-      const mine = request.auth?.userId === row.user_id;
       const question = order?.forum_paid_questions;
       return {
         status: paid
@@ -598,7 +696,7 @@ export async function checkoutRoutes(app: App) {
               : 'expired',
         kind: order ? order.order_items[0]!.kind : 'tier',
         ...(order?.order_items.some((i) => i.products?.goods) && { shipping: true }),
-        has_access: paid && mine,
+        has_access: paid && mine && (!needsGrant || !!grant),
         access_by_email: !mine,
         target_path: order?.order_items.some((i) => i.products?.goods)
           ? '/bestellungen'

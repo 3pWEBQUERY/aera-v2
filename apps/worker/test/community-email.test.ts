@@ -69,6 +69,24 @@ afterAll(async () => {
   await database?.drop();
 });
 
+it('fordert nach einer Erstattung keine Antwort auf die weiterhin sichtbare Frage an', async () => {
+  const { id: comment_id } = await answer(lea);
+  const { id: order_id } = await db.orders.create({
+    data: { creator_id, user_id: lea, currency: 'CHF', total_minor: 1000, status: 'paid' },
+  });
+  await db.forum_paid_questions.create({
+    data: { creator_id, order_id, thread_id, comment_id, status: 'open', answer_due_at: new Date() },
+  });
+  const { id } = await db.community_notices.create({
+    data: { creator_id, user_id: mira, kind: 'question', thread_id, comment_id, actor_user_id: lea },
+  });
+  expect(await send(id)).toBe('sent');
+  await db.orders.update({ where: { id: order_id }, data: { status: 'refunded' } });
+  await db.forum_paid_questions.update({ where: { order_id }, data: { status: 'refunded' } });
+  expect(await send(id)).toBe('obsolete');
+  expect(sent).toHaveLength(1);
+});
+
 it('führt aus einem Kanal zur Nachricht im Chat', async () => {
   await db.forums.update({ where: { id: forum_id }, data: { kind: 'chat' } });
   const { id } = await answer();

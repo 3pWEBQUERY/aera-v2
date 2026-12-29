@@ -244,7 +244,14 @@ async function settle(tx: DbLike, paymentId: string) {
   const later = await tx.payments.count({
     where: { subscription_id: membership.id, paid_at: { gt: payment.paid_at! } },
   });
-  return later ? null : membership.stripe_subscription_id;
+  if (later || !membership.stripe_subscription_id) return null;
+  // Der Aufrufer kündigt die Mitgliedschaft in derselben Transaktion. Der Zugang
+  // darf nicht bis zur Zustellung des separaten Kündigungsereignisses bestehen bleiben.
+  await tx.entitlements.updateMany({
+    where: { source_type: 'subscription', source_id: membership.id, revoked_at: null },
+    data: { revoked_at: new Date(), revoke_reason: disputed ? 'dispute' : 'refund' },
+  });
+  return membership.stripe_subscription_id;
 }
 
 /** Übernimmt den Stand einer Erstattung bei Stripe. Auch eine wartende bucht sofort, denn Stripe hat das Geld belastet. */
