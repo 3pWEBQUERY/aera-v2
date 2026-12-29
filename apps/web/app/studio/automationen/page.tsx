@@ -1,3 +1,4 @@
+import { textParam, type SearchParams } from '@/lib/paths';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AreaProvider } from '@/components/area/area';
@@ -10,7 +11,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getMessages()).studio.automations };
 }
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: SearchParams }) {
+  const initial = textParam((await searchParams).anlass);
   const data = await loadArea('/studio/automationen');
   const list = await serverApi<{ items: Automation[]; limit: number; targets?: StudioChoice[] }>(
     '/automations',
@@ -18,7 +20,7 @@ export default async function Page() {
   if (!list) notFound();
   return (
     <AreaProvider data={data}>
-      <Automations items={list.items} limit={list.limit} targets={list.targets} />
+      <Automations initial={initial} items={list.items} limit={list.limit} targets={list.targets} />
     </AreaProvider>
   );
 }

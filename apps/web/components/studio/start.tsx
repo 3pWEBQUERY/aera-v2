@@ -61,12 +61,20 @@ export function Start({
         )
       }
       actions={
-        creator.status === 'published' && (
-          <a className="btn quiet" href={creator.url}>
-            {t.openPage}
-            <Icon name="external" size={16} />
-          </a>
-        )
+        <>
+          {!user.team && (
+            <Link href="/studio/assistent" className="btn quiet">
+              <Icon name="star" size={16} />
+              {t.assistant}
+            </Link>
+          )}
+          {creator.status === 'published' && (
+            <a className="btn quiet" href={creator.url}>
+              {t.openPage}
+              <Icon name="external" size={16} />
+            </a>
+          )}
+        </>
       }
     >
       {home?.first_sale && <FirstSale />}

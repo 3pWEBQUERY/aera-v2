@@ -151,6 +151,7 @@ export async function createHarness(
     discord?: Context['discord'];
     queues?: Context['queues'];
     reportFile?: string;
+    draftAI?: boolean;
     billing?: Context['billing'];
     payouts?: (env: Context['env']) => Context['payouts'];
   } = {},
@@ -166,6 +167,11 @@ export async function createHarness(
     LINK_ORIGIN: 'https://kurz.example',
     DOMAINS_TOKEN,
     SERVER_REPORT_FILE: options.reportFile,
+    ...(options.draftAI && {
+      OPENAI_API_KEY: 'dummy',
+      OPENAI_BASE_URL: 'http://127.0.0.1:1/v1',
+      CREATOR_AI_MODEL: 'test',
+    }),
     APP_SECRET: Buffer.alloc(32, 7).toString('base64'),
     GOOGLE_CLIENT_ID: 'google-client',
     GOOGLE_CLIENT_SECRET: 'google-secret',

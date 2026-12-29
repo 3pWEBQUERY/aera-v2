@@ -83,11 +83,35 @@ export function rankMatches(items: import('@aera/core/ecosystem').SponsoringPack
   );
   const ranked = items
     .map((item) => {
-      const text = [item.title, item.description].join(' ').toLowerCase();
+      const text = [item.title, item.description, item.name, ...item.fields].join(' ').toLowerCase();
       return { item, terms: [...words].filter((w) => text.includes(w)) };
     })
-    .sort((a, b) => b.terms.length - a.terms.length || a.item.amount_minor - b.item.amount_minor);
+    .sort(
+      (a, b) =>
+        b.terms.length - a.terms.length ||
+        a.item.amount_minor - b.item.amount_minor ||
+        a.item.delivery_days - b.item.delivery_days ||
+        a.item.id.localeCompare(b.item.id),
+    );
   return ranked
     .filter(({ item }, i) => ranked.findIndex((x) => x.item.handle === item.handle) === i)
     .slice(0, 3);
+}
+
+// Keep just the best three distinct creators between pages. This is equivalent to
+// ranking the whole catalogue at once but avoids retaining every public listing.
+export async function rankCatalogue(
+  draft: Draft,
+  load: (page: number) => Promise<import('@aera/core/ecosystem').PackageResult>,
+  progress?: (count: number) => void,
+) {
+  let best: ReturnType<typeof rankMatches> = [];
+  let count = 0;
+  for (let page = 1; ; page++) {
+    const result = await load(page);
+    count += result.items.length;
+    best = rankMatches([...best.map((x) => x.item), ...result.items], draft);
+    progress?.(count);
+    if (!result.more || !result.items.length) return best;
+  }
 }

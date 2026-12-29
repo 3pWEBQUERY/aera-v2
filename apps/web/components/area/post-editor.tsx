@@ -76,7 +76,15 @@ const startsLocked = (post: PostDraft, media: PostDraft['media'][number]) =>
   media.is_locked || post.access.some((rule) => rule.kind === 'public');
 
 /** Beitrag aus Text, Bildern, Audio, Dateien, Link und Umfrage, sofort oder zu einem Zeitpunkt. `day` belegt den Zeitpunkt vor. */
-export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
+export function PostEditor({
+  post,
+  day,
+  initialText,
+}: {
+  post?: PostDraft;
+  day?: string;
+  initialText?: string;
+}) {
   const messages = useMessages();
   const t = messages.area;
   const e = t.editor;
@@ -90,7 +98,14 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   const published = Boolean(post?.published_at);
 
   const [title, setTitle] = useState(post?.title ?? '');
-  const [parts, setParts] = useState(() => toParts(post?.blocks ?? []));
+  const [parts, setParts] = useState(() =>
+    toParts(
+      post?.blocks ??
+        (initialText
+          ? initialText.split(/\n+/).map((text) => ({ kind: 'paragraph' as const, content: { text } }))
+          : []),
+    ),
+  );
   const [images, setImages] = useState(
     () =>
       post?.media
@@ -167,7 +182,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   );
   const [email, setEmail] = useState(post?.send_as_email ?? false);
   const [comments, setComments] = useState(post?.comments_enabled ?? true);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(!!initialText);
   const [errors, setErrors] = useState<Errors>({});
   const { run, pending, error } = useAction();
   const picture = useUpload('content');

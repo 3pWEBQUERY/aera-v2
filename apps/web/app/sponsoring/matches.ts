@@ -1,14 +1,17 @@
-'use server';
-import { packageQuery, type PackageResult } from '@aera/core/ecosystem';
-import { serverApi } from '@/lib/server';
+import type { PackageResult } from '@aera/core/ecosystem';
 
-// The text of the brief stays in the browser. Only explicit search criteria leave it.
-export async function findMatches(field: string, currency: string, max: number) {
-  const parsed = packageQuery.safeParse({ field: field || undefined, currency, max_minor: max || undefined });
-  if (!parsed.success || 'plan' in parsed.data) return [];
-  const query = new URLSearchParams({ currency: parsed.data.currency });
-  if (parsed.data.field) query.set('field', parsed.data.field);
-  if (parsed.data.max_minor) query.set('max_minor', String(parsed.data.max_minor));
-  const result = await serverApi<PackageResult>('/sponsoring/packages?' + query, 'null', 'public');
-  return result?.items ?? [];
+// Read only public packages without cookies. Briefing text never leaves the tab.
+export async function findMatches(
+  field: string,
+  currency: string,
+  max: number,
+  page: number,
+  signal: AbortSignal,
+) {
+  const query = new URLSearchParams({ currency, page: String(page) });
+  if (field) query.set('field', field);
+  if (max) query.set('max_minor', String(max));
+  const response = await fetch('/v1/sponsoring/packages?' + query, { credentials: 'omit', signal });
+  if (!response.ok) throw new Error('package_search_failed');
+  return response.json() as Promise<PackageResult>;
 }

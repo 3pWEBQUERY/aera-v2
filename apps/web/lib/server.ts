@@ -20,7 +20,7 @@ const request = cache(async (path: string, viewer: 'session' | 'public', optiona
         name === 'cookie'
           ? value
               .split(/;\s*/)
-              .filter((x) => !x.startsWith('ovateo-brief='))
+              .filter((x) => !x.startsWith('ovateo-brief=') && !x.startsWith('ovateo-plan='))
               .join('; ')
           : value;
   }

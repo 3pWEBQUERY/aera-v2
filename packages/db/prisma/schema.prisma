@@ -428,6 +428,7 @@ model creators {
   message_templates                                                    message_templates[]
   moderation_actions                                                   moderation_actions[]
   notification_prefs                                                   notification_prefs[]
+  offer_tests                                                          offer_tests[]
   offers                                                               offers[]
   onboarding_events                                                    onboarding_events[]
   orders                                                               orders[]
@@ -1260,6 +1261,7 @@ model orders {
   fm_seats                   fm_seats?
   forum_paid_questions       forum_paid_questions?
   group_seats                group_seats?
+  offer_test_checkouts       offer_test_checkouts?
   order_items                order_items[]
   fan_referral_links         fan_referral_links?   @relation(fields: [creator_id, fan_referral_link_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   creators                   creators              @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -1702,6 +1704,8 @@ model prices {
   bundle_id                                                       String?         @db.Uuid
   pass_id                                                         String?         @db.Uuid
   course_id                                                       String?         @db.Uuid
+  offer_tests_offer_tests_creator_id_price_aToprices              offer_tests[]   @relation("offer_tests_creator_id_price_aToprices")
+  offer_tests_offer_tests_creator_id_price_bToprices              offer_tests[]   @relation("offer_tests_creator_id_price_bToprices")
   order_items                                                     order_items[]
   users                                                           users?          @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   bundles                                                         bundles?        @relation(fields: [creator_id, bundle_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1995,6 +1999,7 @@ model subscriptions {
   fm_joins                                                 fm_joins?
   fm_seats                                                 fm_seats?
   import_members                                           import_members[]
+  offer_test_checkouts                                     offer_test_checkouts?
   offers                                                   offers[]
   offers_offers_creator_id_won_back_fromTosubscriptions    offers[]                @relation("offers_creator_id_won_back_fromTosubscriptions")
   payments                                                 payments[]
@@ -2315,6 +2320,7 @@ model users {
   shop_boxes                                                             shop_boxes[]
   shop_watches                                                           shop_watches[]
   splits                                                                 splits[]
+  sponsor_plans                                                          sponsor_plans?
   stripe_customers                                                       stripe_customers[]
   subscriptions                                                          subscriptions[]
   support_access_sessions_support_access_sessions_admin_user_idTousers   support_access_sessions[] @relation("support_access_sessions_admin_user_idTousers")
@@ -3489,32 +3495,33 @@ model request_types {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model requests {
-  id                   String           @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id           String           @db.Uuid
-  user_id              String           @db.Uuid
-  order_id             String           @unique @db.Uuid
-  request_type_id      String           @db.Uuid
-  conversation_id      String           @db.Uuid
+  id                   String            @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id           String            @db.Uuid
+  user_id              String            @db.Uuid
+  order_id             String            @unique @db.Uuid
+  request_type_id      String            @db.Uuid
+  conversation_id      String            @db.Uuid
   kind                 String
   title                String
-  answers              Json             @default("[]")
-  delivery_days        Int              @db.SmallInt
-  status               String           @default("awaiting_payment")
-  decide_by            DateTime?        @db.Timestamptz(6)
-  due_at               DateTime?        @db.Timestamptz(6)
+  answers              Json              @default("[]")
+  delivery_days        Int               @db.SmallInt
+  status               String            @default("awaiting_payment")
+  decide_by            DateTime?         @db.Timestamptz(6)
+  due_at               DateTime?         @db.Timestamptz(6)
   note                 String?
-  delivered_message_id String?          @unique @db.Uuid
-  reminded_at          DateTime?        @db.Timestamptz(6)
-  closed_at            DateTime?        @db.Timestamptz(6)
-  created_at           DateTime         @default(now()) @db.Timestamptz(6)
+  delivered_message_id String?           @unique @db.Uuid
+  reminded_at          DateTime?         @db.Timestamptz(6)
+  closed_at            DateTime?         @db.Timestamptz(6)
+  created_at           DateTime          @default(now()) @db.Timestamptz(6)
   brand_followups      brand_followups?
   brand_proposals      brand_proposals?
-  conversations        conversations    @relation(fields: [conversation_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  creators             creators         @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  orders               orders           @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
-  request_types        request_types    @relation(fields: [creator_id, request_type_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
-  messages             messages?        @relation(fields: [delivered_message_id], references: [id], onUpdate: NoAction)
-  users                users            @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  conversations        conversations     @relation(fields: [conversation_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators             creators          @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders               orders            @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  request_types        request_types     @relation(fields: [creator_id, request_type_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  messages             messages?         @relation(fields: [delivered_message_id], references: [id], onUpdate: NoAction)
+  users                users             @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sponsor_bookings     sponsor_bookings?
 
   @@unique([creator_id, order_id], map: "requests_creator_id_order_id_idx")
   @@index([conversation_id])
@@ -4928,28 +4935,30 @@ model brand_followups {
 }
 
 model brand_proposals {
-  id               String            @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  campaign_id      String            @db.Uuid
-  creator_id       String            @db.Uuid
-  package_id       String            @db.Uuid
-  package_title    String
-  days             Int
-  amount           Int
-  pitch            String
-  state            String            @default("submitted")
-  revision         Int               @default(1)
-  new_for_brand    Boolean           @default(true)
-  new_for_creator  Boolean           @default(false)
-  selected_at      DateTime?         @db.Timestamptz(6)
-  request_id       String?           @unique @db.Uuid
-  created_at       DateTime          @default(now()) @db.Timestamptz(6)
-  updated_at       DateTime          @default(now()) @db.Timestamptz(6)
-  brand_followups  brand_followups[]
-  brand_notes      brand_notes[]
-  brand_campaigns  brand_campaigns   @relation(fields: [campaign_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  creators         creators          @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  requests         requests?         @relation(fields: [request_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  episode_partners episode_partners?
+  id                 String               @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  campaign_id        String               @db.Uuid
+  creator_id         String               @db.Uuid
+  package_id         String               @db.Uuid
+  package_title      String
+  days               Int
+  amount             Int
+  pitch              String
+  state              String               @default("submitted")
+  revision           Int                  @default(1)
+  new_for_brand      Boolean              @default(true)
+  new_for_creator    Boolean              @default(false)
+  selected_at        DateTime?            @db.Timestamptz(6)
+  request_id         String?              @unique @db.Uuid
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime             @default(now()) @db.Timestamptz(6)
+  brand_followups    brand_followups[]
+  brand_notes        brand_notes[]
+  brand_campaigns    brand_campaigns      @relation(fields: [campaign_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  creators           creators             @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  requests           requests?            @relation(fields: [request_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  episode_partners   episode_partners?
+  sponsor_bookings   sponsor_bookings[]
+  sponsor_milestones sponsor_milestones[]
 
   @@unique([campaign_id, creator_id])
   @@index([creator_id, updated_at])
@@ -4985,6 +4994,7 @@ model episode_partners {
   approved_at      DateTime?        @db.Timestamptz(6)
   impressions      Int              @default(0)
   clicks           Int              @default(0)
+  share_sales      Boolean          @default(false)
   creator_episodes creator_episodes @relation(fields: [episode_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   brand_proposals  brand_proposals  @relation(fields: [proposal_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 }
@@ -5028,4 +5038,93 @@ model pilot_checkins {
   creator_pilot creator_pilot @relation(fields: [pilot_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([pilot_id, created_at(sort: Desc)])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model offer_test_checkouts {
+  id                String            @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id        String            @db.Uuid
+  visit_id          String            @db.Uuid
+  order_id          String?           @db.Uuid
+  subscription_id   String?           @db.Uuid
+  orders            orders?           @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  subscriptions     subscriptions?    @relation(fields: [creator_id, subscription_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  offer_test_visits offer_test_visits @relation(fields: [creator_id, visit_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([creator_id, order_id])
+  @@unique([creator_id, subscription_id])
+  @@index([creator_id, visit_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model offer_test_visits {
+  id                   String                 @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id           String                 @db.Uuid
+  test_id              String                 @db.Uuid
+  token_hash           Bytes
+  variant              String
+  consented_at         DateTime               @default(now()) @db.Timestamptz(6)
+  offer_test_checkouts offer_test_checkouts[]
+  offer_tests          offer_tests            @relation(fields: [creator_id, test_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+  @@unique([test_id, token_hash])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model offer_tests {
+  id                                            String              @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                    String              @db.Uuid
+  live                                          Boolean
+  name                                          String
+  price_a                                       String              @db.Uuid
+  title_a                                       String
+  text_a                                        String
+  price_b                                       String              @db.Uuid
+  title_b                                       String
+  text_b                                        String
+  created_at                                    DateTime            @default(now()) @db.Timestamptz(6)
+  ended_at                                      DateTime?           @db.Timestamptz(6)
+  winner                                        String?
+  offer_test_visits                             offer_test_visits[]
+  creators                                      creators            @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  prices_offer_tests_creator_id_price_aToprices prices              @relation("offer_tests_creator_id_price_aToprices", fields: [creator_id, price_a], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  prices_offer_tests_creator_id_price_bToprices prices              @relation("offer_tests_creator_id_price_bToprices", fields: [creator_id, price_b], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+  @@index([creator_id, created_at(sort: Desc)])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model sponsor_bookings {
+  request_id      String          @id @db.Uuid
+  proposal_id     String          @db.Uuid
+  period          Int
+  brand_proposals brand_proposals @relation(fields: [proposal_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  requests        requests        @relation(fields: [request_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([proposal_id, period])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model sponsor_milestones {
+  id              String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  proposal_id     String          @db.Uuid
+  creator_side    Boolean
+  day             DateTime        @db.Date
+  title           String
+  done            Boolean         @default(false)
+  revision        Int             @default(1)
+  brand_proposals brand_proposals @relation(fields: [proposal_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([proposal_id, day])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model sponsor_plans {
+  user_id    String   @id @db.Uuid
+  revision   Int      @default(1)
+  plan       Json?
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 }

@@ -6,6 +6,7 @@ import { statuses, transitions, type Shipment, type Stage, type Parcel } from '@
 import { api, ApiError } from '@/lib/api';
 import { formatPrice } from '@/lib/money';
 import { Amount, Field, useSettings } from './fields';
+import { shipmentLabels } from './shipment-labels';
 type Page = { items: Shipment[]; next: string | null };
 function printDocument(id: string) {
   const element = document.getElementById(id)!;
@@ -62,26 +63,15 @@ function Boxes() {
   );
 }
 function useStage() {
-  const t = useMessages().shop;
-  const label: Record<Stage, string> = {
-    new: t.new,
-    making: t.inProduction,
-    ready: t.ready,
-    sent: t.dispatched,
-    done: t.completed,
-    return_requested: t.returnRequested,
-    return_approved: t.returnApproved,
-    returned: t.returned,
-    review: t.reviewNeeded,
-  };
+  const label = shipmentLabels(useMessages().shop);
   return (stage: Stage) => label[stage];
 }
-export function Orders({ seller }: { seller: boolean }) {
+export function Orders({ seller, before }: { seller: boolean; before?: string }) {
   const t = useMessages().shop,
     stage = useStage(),
     { value } = useSettings(seller);
   const [list, show] = useState<Page>(),
-    [cursor, set] = useState<string[]>([]),
+    [cursor, set] = useState<string[]>(before ? [before] : []),
     [filter, select] = useState(''),
     [failed, fail] = useState(false),
     [refresh, again] = useState(0);

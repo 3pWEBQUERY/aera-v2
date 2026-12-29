@@ -263,6 +263,12 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     from orders o where o.id=s.order_id and o.user_id=${user_id}::uuid
      and (o.status in ('expired','failed','refunded') or s.status in ('done','returned','sent'))`;
   await tx.waitlist_entries.deleteMany({ where: { user_id } });
+  await tx.$executeRaw`
+    delete from offer_test_visits where id in (
+      select visit_id from offer_test_checkouts
+      where order_id in (select id from orders where user_id = ${user_id}::uuid)
+         or subscription_id in (select id from subscriptions where user_id = ${user_id}::uuid)
+    )`;
   await tx.push_subscriptions.deleteMany({ where: { user_id } });
   await tx.sessions.deleteMany({ where: { user_id } });
   await tx.oauth_accounts.deleteMany({ where: { user_id } });
@@ -481,6 +487,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.link_bookings.deleteMany({ where: { creator_id: creator.id } });
     await tx.waitlist_entries.deleteMany({ where: { creator_id: creator.id } });
     await tx.campaign_pages.deleteMany({ where: { creator_id: creator.id } });
+    await tx.$executeRaw`delete from offer_tests where creator_id = ${creator.id}::uuid`;
     await tx.fan_referral_programs.deleteMany({ where: { creator_id: creator.id } });
     await tx.creator_recommendations.deleteMany({
       where: { OR: [{ creator_id: creator.id }, { partner_id: creator.id }] },
@@ -570,6 +577,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   });
   // Mit dem neuen Status zählen die Stimmen nicht mehr; erst danach dürfen die Zeilen weg.
   await tx.brand_reports.deleteMany({ where: { user_id } });
+  await tx.$executeRaw`delete from sponsor_plans where user_id=${user_id}::uuid`;
   await tx.brand_campaigns.deleteMany({ where: { user_id } });
   await tx.episode_progress.deleteMany({ where: { user_id } });
   await tx.episode_votes.deleteMany({ where: { user_id } });

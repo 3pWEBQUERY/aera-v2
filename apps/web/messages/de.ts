@@ -22,6 +22,7 @@ import { chatDe } from './chat-de';
 import { forumDe } from './forum-de';
 import { linksDe } from './links-de';
 import { membersDe } from './members-de';
+import { assistantDe } from './assistant-de';
 import { automationsDe } from './automations-de';
 import { keepDe } from './keep-de';
 import { inboxDe } from './inbox-de';
@@ -69,6 +70,7 @@ export const de = {
   ...linksDe,
   ...membersDe,
   ...statsDe,
+  ...assistantDe,
   ...automationsDe,
   ...teamDe,
   ...postDisplayDe,

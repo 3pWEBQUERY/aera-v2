@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PLAN_MAX } from './ecosystem';
 import { CURRENCIES, CREATOR_TYPES } from './onboarding';
 
 const text = (min: number, max: number) =>
@@ -82,7 +83,14 @@ export const marketAction = z.discriminatedUnion('action', [
   z.strictObject({ ...proposal, action: z.literal('link'), request: id }),
   z.strictObject({
     ...proposal,
-    action: z.enum(['suggestEpisode', 'approveEpisode']),
+    action: z.literal('suggestEpisode'),
+    share_sales: z.boolean().optional(),
+    episode: z.uuid(),
+    version: revision,
+  }),
+  z.strictObject({
+    ...proposal,
+    action: z.literal('approveEpisode'),
     episode: id,
     version: revision,
   }),
@@ -109,6 +117,7 @@ export type Placement = {
   options: PartnerEpisode[];
   linked:
     | (PartnerEpisode & {
+        share_sales: boolean;
         proposed: string;
         approved: string | null;
         totals: {
@@ -125,6 +134,9 @@ export type Placement = {
 };
 export type Proposal = Offer & {
   placement?: Placement;
+  milestones?: Milestone[];
+  invoices?: SponsorInvoice[];
+  sales?: SponsorSales;
   id: string;
   name: string;
   handle: string;
@@ -183,3 +195,58 @@ export function brandUrl(portal: string, id?: string) {
   if (id) url.searchParams.set('id', id);
   return url;
 }
+
+export const sponsorBooking = z.strictObject({
+  proposal: id,
+  period: z.int().min(1).max(12),
+});
+export type SponsorBooking = z.infer<typeof sponsorBooking>;
+
+export const sponsorPlan = z
+  .strictObject({
+    limits: z.strictObject({ CHF: money.optional(), EUR: money.optional(), USD: money.optional() }),
+    currency: z.enum(CURRENCIES),
+    parts: z.int().min(1).max(99),
+    packages: z
+      .array(z.strictObject({ id: id.toLowerCase(), currency: z.enum(CURRENCIES) }))
+      .max(PLAN_MAX)
+      .refine((rows) => new Set(rows.map((x) => x.id)).size === rows.length),
+  })
+  .refine((x) => x.packages.length > 0 || Object.keys(x.limits).length > 0);
+export const planChange = z.strictObject({
+  revision: z.int().min(0).max(2147483646),
+  plan: sponsorPlan.nullable(),
+});
+export type SponsorPlan = z.infer<typeof sponsorPlan>;
+export type PlanSnapshot = z.infer<typeof planChange>;
+
+export const milestoneChange = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('add'),
+    proposal: id,
+    day: z.iso.date().refine((s) => s >= '2000-01-01' && s < '2200-01-01'),
+    title: text(1, 120).refine((t) => !/[\r\n]/.test(t)),
+  }),
+  z.strictObject({ action: z.literal('set'), proposal: id, id, revision, done: z.boolean() }),
+  z.strictObject({ action: z.literal('remove'), proposal: id, id, revision }),
+]);
+export type MilestoneChange = z.infer<typeof milestoneChange>;
+export type Milestone = {
+  id: string;
+  day: string;
+  title: string;
+  creator_side: boolean;
+  done: boolean;
+  revision: number;
+};
+export type SponsorInvoice = {
+  period: number;
+  start: string;
+  paid: number;
+  refunded: number;
+  paid_at: string | null;
+  status: 'paid' | 'refund' | 'partial' | 'unpaid' | 'disputed';
+  request: string | null;
+  due: string | null;
+};
+export type SponsorSales = { currency: string; count: number; amount: number }[];

@@ -1,6 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { type Selection } from '@aera/core/ecosystem';
+import { sponsorCopy } from '@/lib/sponsor-copy';
+import { useLocale } from '../i18n';
 import { CURRENCIES } from '@aera/core/onboarding';
 import { planTotals, type SponsoringPackage, type CampaignCurrency } from '@aera/core/ecosystem';
 import { formatPrice } from '@/lib/money';
@@ -13,16 +16,22 @@ type Limits = Partial<Record<CampaignCurrency, string>>;
 
 export function Budget({
   items,
+  plan,
+  origin,
   de,
   share,
   catalogue,
 }: {
   items: SponsoringPackage[];
+  plan: Selection[];
+  origin: string;
   de: boolean;
   share: string;
   catalogue?: string;
 }) {
   const ready = useHydrated();
+  const locale = useLocale();
+  const t = sponsorCopy(locale);
   const [limits, setLimits] = useState<Limits>({});
   const [currency, choose] = useState<CampaignCurrency>(items.at(-1)?.currency ?? 'CHF');
   const [parts, divide] = useState('1');
@@ -228,6 +237,37 @@ export function Budget({
           {de ? 'Budgets löschen' : 'Clear budgets'}
         </button>
       </div>
+      <form className={styles.stack} action={origin + '/kooperationen/planung'} method="post">
+        <small>{t('privacy')}</small>
+        <input type="hidden" name="lang" value={locale} />
+        <input
+          type="hidden"
+          name="plan"
+          value={JSON.stringify({
+            currency,
+            parts: Number(parts),
+            packages: plan,
+            limits: Object.fromEntries(
+              CURRENCIES.flatMap((c) => (limits[c] ? [[c, sponsorPrice(limits[c])]] : [])),
+            ),
+          })}
+        />
+        <div className={styles.actions}>
+          <button
+            type="submit"
+            className="btn"
+            disabled={
+              !ready ||
+              invalid ||
+              !/^[1-9]\d?$/.test(parts) ||
+              (!plan.length && !Object.values(limits).some(Boolean))
+            }
+          >
+            {t('transfer')} →
+          </button>
+          <a href={origin + '/kooperationen?planung=1&sprache=' + locale}>{t('plan')} ↗</a>
+        </div>
+      </form>
       {!!items.length && (
         <>
           <div className={styles.actions}>

@@ -23,6 +23,7 @@ import { chatPt } from './chat-pt';
 import { forumPt } from './forum-pt';
 import { linksPt } from './links-pt';
 import { membersPt } from './members-pt';
+import { assistantPt } from './assistant-pt';
 import { automationsPt } from './automations-pt';
 import { keepPt } from './keep-pt';
 import { inboxPt } from './inbox-pt';
@@ -70,6 +71,7 @@ export const pt: Messages = {
   ...linksPt,
   ...membersPt,
   ...statsPt,
+  ...assistantPt,
   ...automationsPt,
   ...teamPt,
   ...postDisplayPt,

@@ -68,5 +68,11 @@ test('legt Automationen an, führt sie aus und schaltet sie ab', async ({ page, 
   );
   await editor.getByRole('button', { name: 'Löschen' }).click();
   await expect(page.getByText('Automation gelöscht')).toBeVisible();
-  await expect(page.getByText('Jemand folgt dir')).toBeHidden();
+  // Der Auslöser bleibt als Vorlage sichtbar, die gespeicherte Regel muss auch nach dem Laden weg sein.
+  await page.reload();
+  const saved = page.getByRole('region', { name: 'Automationen', exact: true });
+  await expect(saved.getByRole('switch', { name: 'Für Trinkgeld danken einschalten' })).toBeVisible();
+  await expect(saved.getByText('Jemand folgt dir')).toHaveCount(0);
+  await expect(saved.getByRole('switch', { name: 'Neuer Follower einschalten' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Workflow-Vorlagen' })).toBeVisible();
 });

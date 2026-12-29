@@ -40,6 +40,7 @@ import {
   stripeCoupon,
 } from '../lib/discount';
 import { methodView } from '../lib/fan-views';
+import { attributeOfferTest } from '../lib/offer-tests';
 import { customerFor, registerWallets, savedMethods } from '../lib/payment-methods';
 import { currentPrices, priceView } from '../lib/prices';
 import { claimPost } from '../lib/post-rules';
@@ -485,6 +486,9 @@ export async function checkoutRoutes(app: App) {
             throw err instanceof SlotTaken ? slotTaken() : err instanceof SessionFull ? soldOut() : err;
           });
           if (line.kind === 'product' && !line.parcel) {
+            await attributeOfferTest(tx, request, creator.id, input.offer_test_id, line.priceId, {
+              order_id: order.id,
+            });
             try {
               await bindSeat(tx, creator.id, user.id, line.productId, order.id, input.football?.seat);
             } catch (e) {
@@ -519,6 +523,9 @@ export async function checkoutRoutes(app: App) {
             fan_referral_link_id: friend?.id,
             utm: input.utm,
           },
+        });
+        await attributeOfferTest(tx, request, creator.id, input.offer_test_id, what.price.id, {
+          subscription_id: made.id,
         });
         if (input.football?.seat) {
           if (!here || trialDays || !amount) throw soldOut();

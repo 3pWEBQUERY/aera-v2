@@ -20,6 +20,7 @@ import { isStaff, type Auth } from '../plugins/sessions';
 import { Problem, notFound } from './problem';
 import { findPackages } from './sponsoring-packages';
 import { eligible } from './sponsors';
+import { invoices, milestones, orderSummary, sponsorSales } from './sponsor-center';
 import { managePlacement, placement } from './episode-partners';
 import { isMinor } from './birth-date';
 
@@ -221,10 +222,10 @@ export async function detail(db: DbLike, auth: Auth, id: string, thread?: string
           where: { campaign_id: id, ...(!owner && { creator_id: auth.creatorId! }) },
           include: {
             creators: { select: { handle: true, name: true } },
-            requests: { select: { status: true, id: true, due_at: true } },
+            requests: { select: orderSummary },
             brand_followups: {
               orderBy: { period: 'asc' },
-              include: { requests: { select: { id: true, status: true, due_at: true } } },
+              include: { requests: { select: orderSummary } },
             },
             brand_notes: { orderBy: { id: 'desc' }, select: { from_brand: true }, take: 1 },
             _count: { select: { brand_notes: true } },
@@ -246,6 +247,11 @@ export async function detail(db: DbLike, auth: Auth, id: string, thread?: string
     const result = await findPackages(db, { plan: group });
     for (const p of result.items) current.set(p.id, { ...terms(p), handle: p.handle });
   }
+  const activeIds = rows.filter((p) => reserved.includes(p.state)).map((p) => p.id);
+  const [calendar, sales] = await Promise.all([
+    milestones(db, activeIds),
+    sponsorSales(db, activeIds, owner),
+  ]);
   const proposals: Proposal[] = [];
   for (const p of rows) {
     const match = current.get(p.package_id);
@@ -269,6 +275,12 @@ export async function detail(db: DbLike, auth: Auth, id: string, thread?: string
       name: p.creators.name,
       handle: p.creators.handle,
       state: p.state,
+      ...(reserved.includes(p.state) &&
+        p.selected_at && {
+          milestones: calendar.get(p.id) ?? [],
+          invoices: invoices(p.selected_at, c.months, p.requests, p.brand_followups),
+          sales: sales.get(p.id),
+        }),
       revision: p.revision,
       pitch: p.pitch,
       ...(expanded && p.state === 'ordered' && { placement: await placement(db, p, owner) }),
@@ -304,36 +316,20 @@ export async function detail(db: DbLike, auth: Auth, id: string, thread?: string
   const reported = !!(await db.brand_reports.count({ where: { campaign_id: id, user_id: auth.userId } }));
   const base = { row, owner, creator: !!auth.creatorId, canApply, offers: personal, proposals, reported };
   if (!owner) return base;
-  const [paid, links] = await Promise.all([
-    db.orders.aggregate({
-      where: {
-        user_id: c.user_id,
-        status: 'paid',
-        paid_at: { not: null },
-        currency: c.currency,
-        requests: {
-          OR: [
-            { brand_proposals: { campaign_id: id } },
-            { brand_followups: { brand_proposals: { campaign_id: id } } },
-          ],
-        },
-      },
-      _sum: { total_minor: true },
-    }),
-    db.episode_partners.findMany({
-      where: {
-        approved_at: { not: null },
-        creator_episodes: { published_at: { not: null } },
-        brand_proposals: { ...eligible, campaign_id: id },
-      },
-      select: {
-        clicks: true,
-        impressions: true,
-        creator_episodes: { select: { creator_id: true } },
-        brand_proposals: { select: { creator_id: true } },
-      },
-    }),
-  ]);
+  const paid = proposals.flatMap((p) => p.invoices ?? []).reduce((sum, r) => sum + r.paid, 0);
+  const links = await db.episode_partners.findMany({
+    where: {
+      approved_at: { not: null },
+      creator_episodes: { published_at: { not: null } },
+      brand_proposals: { ...eligible, campaign_id: id },
+    },
+    select: {
+      clicks: true,
+      impressions: true,
+      creator_episodes: { select: { creator_id: true } },
+      brand_proposals: { select: { creator_id: true } },
+    },
+  });
   const results = { episodes: 0, clicks: 0, impressions: 0 };
   for (const link of links) {
     if (link.creator_episodes.creator_id !== link.brand_proposals.creator_id) continue;
@@ -341,7 +337,7 @@ export async function detail(db: DbLike, auth: Auth, id: string, thread?: string
     results.clicks += link.clicks;
     results.impressions += link.impressions;
   }
-  return { ...base, paid: Number(paid._sum.total_minor ?? 0), results };
+  return { ...base, paid, results };
 }
 
 // Alle Entscheidungen über dasselbe Budget laufen unter derselben Zeilensperre.
@@ -514,7 +510,7 @@ export async function change(db: DbLike, auth: Auth, input: MarketAction) {
     const count = await db.brand_followups.count({ where: { proposal_id: p.id } });
     const next = nextPeriod(c, p, count);
     if (!next || next > now) throw conflict();
-    await db.$queryRaw`select id from requests where id=${input.request}::uuid for update`;
+    await db.$queryRaw`select id from requests where id=${input.request}::uuid and status <> 'awaiting_payment' for update`;
     const request = await db.requests.findFirst({
       where: { ...eligibleOrder(c, p, next), id: input.request },
     });

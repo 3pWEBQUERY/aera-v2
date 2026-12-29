@@ -69,6 +69,7 @@ const payoutViews = new Set([
   '/seite/ansicht',
   '/studio',
   '/studio/angebote',
+  '/studio/assistent',
   '/studio/einnahmen',
   '/studio/einstellungen',
   '/studio/kooperationen',
@@ -97,7 +98,8 @@ export async function loadArea(target: string): Promise<AreaData> {
   const payout = needsPayout ? await load<PayoutAccount>('/payout-account') : null;
   const creator = await load<Creator>('/creators/me');
   if (!allowsStudioPath(creator, path)) redirect(user.team ? '/studio' : '/studio/tarif');
-  const needsHome = creator.status === 'published' && (path === '/studio' || path === '/seite');
+  const needsHome =
+    creator.status === 'published' && ['/studio', '/seite', '/studio/assistent'].includes(path);
   const football = user.team ? '/fm/studio?status=1' : '/fm/index?status=1';
   const [theme, state, features, page, lists, home, unread, notices, fm, help] = await Promise.all([
     load<Theme>('/creators/me/theme'),

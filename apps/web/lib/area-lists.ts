@@ -32,6 +32,7 @@ const views: Record<string, AreaList[]> = {
   '/studio': ['tiers', 'posts'],
   '/studio/aktionsseiten': ['tiers', 'products'],
   '/studio/angebote': ['tiers', 'products', 'bundles', 'courses', 'passes'],
+  '/studio/assistent': ['tiers', 'posts'],
   '/studio/automationen': ['tiers'],
   '/studio/beitragsansicht': ['tiers'],
   '/studio/bindung': ['products'],

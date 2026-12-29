@@ -65,7 +65,7 @@ export function Guide({ de, help }: { de: boolean; help: string }) {
         ],
         [
           'Wann bezahle ich?',
-          'Das Ausschreiben und Bewerben ist kostenlos. Eine Auswahl reserviert Budget. Prüfe den Gesamtpreis vor der Zahlung an der Kasse und verknüpfe danach den Auftrag mit der Bewerbung. Den Zahlungsbeleg findest du unter «Käufe». Kläre besondere Rechnungsanforderungen vorab.',
+          'Das Ausschreiben und Bewerben ist kostenlos. Eine Auswahl reserviert Budget. Buche aus der Bewerbung heraus. Nach der Zahlung ordnet Ovateo den Auftrag automatisch zu. Ein separat bezahltes Paket kannst du manuell verknüpfen. Den Zahlungsbeleg findest du unter «Käufe». Kläre besondere Rechnungsanforderungen vorab.',
         ],
         [
           'Was passiert bei ausbleibender Lieferung?',
@@ -77,7 +77,7 @@ export function Guide({ de, help }: { de: boolean; help: string }) {
         ],
         [
           'Wie messe ich das Ergebnis?',
-          'Nach der beidseitigen Freigabe einer bezahlten Folgenpartnerschaft gibt es einen PDF-Bericht. Einblendungen und Linkklicks zählen ab Freigabe, auch mehrfach. Stimmen, Speicherungen und Abschlüsse beziehen sich auf die ganze Folge, auch vor der Freigabe.',
+          'Nach der beidseitigen Freigabe einer bezahlten Folgenpartnerschaft gibt es einen PDF-Bericht. Einblendungen und Linkklicks zählen ab Freigabe, auch mehrfach. Stimmen, Speicherungen und Abschlüsse beziehen sich auf die ganze Folge. Bei zusätzlicher Zustimmung des Creators siehst du im Sponsoring Center die über Folgenlinks erzielten Ovateo-Verkäufe ab Freigabe, abzüglich Erstattungen.',
         ],
       ]
     : [
@@ -87,7 +87,7 @@ export function Guide({ de, help }: { de: boolean; help: string }) {
         ],
         [
           'When do I pay?',
-          'Listing and applying are free. Selection reserves budget. Check the total at checkout, pay and link your order to the pitch. Receipts are under Purchases. Discuss specific invoicing needs in advance.',
+          'Listing and applying are free. Selection reserves budget. Book from the pitch to link your order automatically after payment. You can also link a matching order paid separately. Receipts are under Purchases. Discuss specific invoicing needs in advance.',
         ],
         [
           'What if the creator cannot deliver?',
@@ -99,7 +99,7 @@ export function Guide({ de, help }: { de: boolean; help: string }) {
         ],
         [
           'How do I measure results?',
-          'After both partners approve a paid episode credit, a PDF report is available. Impressions and clicks count from approval and include repeat visits. Votes, saves and completions cover the whole episode including activity before approval.',
+          'After both partners approve a paid episode credit, a PDF report is available. Impressions and clicks count from approval and include repeat visits. Votes, saves and completions cover the whole episode. With the creator’s additional consent, the Sponsoring Center shows Ovateo sales through episode links since approval, minus refunds.',
         ],
       ];
   return (

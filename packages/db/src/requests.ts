@@ -1,5 +1,8 @@
 import { REMIND_HOURS, REQUEST_DECISION_DAYS } from '@aera/core/requests';
 import type { Db, DbLike, Prisma } from './index';
+import type { SponsorBooking } from '@aera/core/market';
+import { attachSponsorBooking } from './sponsor-booking';
+export { bookingTarget } from './sponsor-booking';
 import { RefundError, requestRefund, type RefundReason } from './refunds';
 
 /*
@@ -17,20 +20,21 @@ export interface RequestDraft {
   title: string;
   deliveryDays: number;
   answers: Prisma.InputJsonArray;
+  partnership?: SponsorBooking;
 }
 
 /** Hält die Anfrage zu einer neuen Bestellung fest. */
 export async function draftRequest(
   tx: DbLike,
   { id: order_id, creator_id, user_id }: { id: string; creator_id: string; user_id: string },
-  { typeId, type, title, deliveryDays, answers }: RequestDraft,
+  { typeId, type, title, deliveryDays, answers, partnership }: RequestDraft,
 ) {
   const conversation = await tx.conversations.upsert({
     where: { creator_id_user_id: { creator_id, user_id } },
     create: { creator_id, user_id },
     update: {},
   });
-  await tx.requests.create({
+  const request = await tx.requests.create({
     data: {
       creator_id,
       user_id,
@@ -43,6 +47,9 @@ export async function draftRequest(
       answers,
     },
   });
+  if (partnership)
+    await tx.$executeRaw`insert into sponsor_bookings(request_id,proposal_id,period)
+      values (${request.id}::uuid,${partnership.proposal}::uuid,${partnership.period})`;
 }
 
 /** Die Zahlung ist da: Beide Fristen beginnen. */
@@ -57,6 +64,7 @@ export async function openRequest(tx: DbLike, orderId: string, paidAt: Date) {
       decide_by: after(Math.min(delivery_days, REQUEST_DECISION_DAYS)),
     },
   });
+  await attachSponsorBooking(tx, id);
 }
 
 /** Lieferung und Erstattung sperren dieselbe Zahlung. So entscheidet genau eine Seite über das Geld. */

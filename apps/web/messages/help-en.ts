@@ -267,11 +267,14 @@ export const helpEn = {
       intro:
         'Find partners on the brand marketplace and manage your campaigns and applications from your account.',
       steps: [
+        'Compare packages in the sponsorship portal and plan a budget per currency. Review in my account transfers the selection for 15 minutes. Save it in the Sponsoring Center to continue on other devices.',
         'Open Partnerships and choose Create campaign. Add your audience, deliverables, dates, usage rights, budget, currency and deadline. You can import a prepared brief in the same browser after confirming. Save a draft.',
         'Check your brief, confirm you can represent the brand and publish. Published terms are fixed. You can share the link or close applications early.',
         'As a creator, open a brief and select Apply now. Choose a bookable package in the matching currency from your public media kit. The brand sees your pitch and price.',
-        'As a brand, shortlist pitches and ask questions privately. Selection reserves the package price for the whole term. Category exclusivity blocks overlapping selections of this creator in the same marketplace category. Book separately each month. Open Booking and messages, check the package at checkout and link the matching order after payment.',
+        'As a brand, shortlist pitches and ask questions privately. Selection reserves the price for all months. Category exclusivity blocks overlapping selections of this creator in the same category.',
+        'Open Booking and messages and pay separately each month. Ovateo links the order automatically after payment. You can also link a matching order paid separately. Plan milestones in the shared calendar and review payments and refunds in monthly billing.',
         'Once the order is paid for and accepted, open the application as the creator and suggest a published episode. The ad label appears when the brand approves. Both partners can download the episode report as a PDF and end the credit at any time. Impressions and clicks count from approval. Other interactions cover the whole episode.',
+        'When suggesting an episode, creators may share counts and revenue from paid Ovateo offers bought via episode links after approval. Refunds are deducted. Only the first subscription payment counts. External shops are excluded.',
         'Deliver through Requests. Archive the closed campaign after outstanding orders are resolved. This declines remaining applications.',
       ],
       hint: 'Selection alone is not payment. Check your studio for a paid order before starting. Report suspicious campaigns from the brief.',

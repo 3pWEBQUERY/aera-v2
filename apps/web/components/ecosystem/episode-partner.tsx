@@ -1,5 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
+import { useLocale } from '../i18n';
+import { sponsorCopy } from '@/lib/sponsor-copy';
 import { useRouter } from 'next/navigation';
 import type { Proposal, CampaignDetail, MarketAction } from '@aera/core/market';
 import { creatorUrl } from '@aera/core/page';
@@ -23,6 +25,8 @@ export function EpisodePartner({
   busy: boolean;
   run: (input: MarketAction) => Promise<void>;
 }) {
+  const t = sponsorCopy(useLocale());
+  const [shareSales, share] = useState(false);
   const [selected, choose] = useState('');
   const [pending, transition] = useTransition();
   const router = useRouter();
@@ -119,7 +123,10 @@ export function EpisodePartner({
               <select
                 value={candidate?.id ?? ''}
                 disabled={disabled}
-                onChange={(e) => choose(e.target.value)}
+                onChange={(e) => {
+                  choose(e.target.value);
+                  share(false);
+                }}
               >
                 <option value="">{de ? 'Folge wählen' : 'Select an episode'}</option>
                 {options.map((ep) => (
@@ -129,6 +136,17 @@ export function EpisodePartner({
                   </option>
                 ))}
               </select>
+            </label>
+          )}
+          {!linked && !owner && (
+            <label className={s.check}>
+              <input
+                type="checkbox"
+                checked={shareSales}
+                disabled={!candidate || disabled}
+                onChange={(e) => share(e.target.checked)}
+              />
+              {t('consent')}
             </label>
           )}
           {preview && (
@@ -205,6 +223,7 @@ export function EpisodePartner({
                 void run({
                   ...pair,
                   action: 'suggestEpisode',
+                  share_sales: shareSales,
                   episode: candidate.id,
                   version: candidate.version,
                 });

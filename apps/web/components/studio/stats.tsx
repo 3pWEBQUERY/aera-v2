@@ -42,7 +42,7 @@ export function Stats({
   before: AnalyticsSummary;
   cohorts: Cohort[];
 }) {
-  const { payments, wishes, stats: t } = useMessages();
+  const { payments, wishes, stats: t, assistant } = useMessages();
   const numbers = useNumbers();
   const sum = useSum();
   const source = useSource();
@@ -83,7 +83,21 @@ export function Stats({
   const kinds = payments.kind as Record<string, string>;
   const reasons = t.reason as Record<string, string>;
   return (
-    <Shell view="stats">
+    <Shell
+      view="stats"
+      actions={
+        !data.user.team && (
+          <>
+            <Link className="btn small" href="/studio/assistent#prognose">
+              {assistant.forecast}
+            </Link>
+            <Link className="btn small" href="/studio/angebote/tests">
+              {assistant.test}
+            </Link>
+          </>
+        )
+      }
+    >
       <AnalyticsBoard
         key={data.user.id + data.creator.id}
         numbers={numbers}

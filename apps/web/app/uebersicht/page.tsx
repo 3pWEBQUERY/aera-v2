@@ -1,3 +1,4 @@
+import type { FanHub } from '@aera/core/fan-hub';
 import type { Metadata } from 'next';
 import { creatorUrl } from '@aera/core/page';
 import Link from 'next/link';
@@ -8,8 +9,9 @@ import { Icon } from '@/components/icons';
 import { People } from '@/components/library';
 import { webOrigin } from '@/lib/config';
 import { MEMBER_HOME, type SearchParams } from '@/lib/paths';
-import { getLocale, getMessages, requireUser, serverApi } from '@/lib/server';
+import { getLocale, getMessages, optionalApi, requireUser, serverApi } from '@/lib/server';
 import type { CreatorRef, FeedItem, LibraryCreator, Page as ApiPage } from '@/lib/types';
+import { PersonalHub } from './fan-hub';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getMessages()).member.area };
@@ -20,12 +22,13 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const { cursor: given } = await searchParams;
   const cursor = typeof given === 'string' ? given : undefined;
   const user = await requireUser(MEMBER_HOME);
-  const [messages, locale, creators, feed, suggested] = await Promise.all([
+  const [messages, locale, creators, feed, suggested, hub] = await Promise.all([
     getMessages(),
     getLocale(),
     serverApi<{ items: LibraryCreator[] }>('/library/creators'),
     serverApi<ApiPage<FeedItem>>(`/feed?${new URLSearchParams({ limit: '10', ...(cursor && { cursor }) })}`),
     serverApi<{ newest: CreatorRef[]; popular: CreatorRef[] }>('/feed/creators', 'null'),
+    cursor ? null : optionalApi<FanHub>('/me/fan-hub'),
   ]);
   const t = messages.member;
   const page = (handle: string) => creatorUrl(webOrigin(), handle);
@@ -68,6 +71,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     ) : null;
   return (
     <FanShell view="home" user={user} title={user.display_name ? t.hello(user.display_name) : t.welcome}>
+      {!cursor && <PersonalHub data={hub} messages={messages} locale={locale} timeZone={user.time_zone} />}
       <div className="feed-layout">
         <div className="feed-stream">
           {known.length ? (

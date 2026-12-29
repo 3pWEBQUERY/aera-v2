@@ -15,6 +15,7 @@ import { useAction } from '../use-action';
 import { Bundles } from './bundles';
 import { DiscountFields, readDiscount } from './discount-fields';
 import { OfferRow } from './offer-row';
+import { OfferTestsLink } from './offer-tests';
 import { Passes } from './passes';
 import { Shell } from './shell';
 
@@ -249,7 +250,7 @@ export function Offers() {
   const [memberships, shop, tips, courses] = ['memberships', 'shop', 'tips', 'courses'].map(on);
   const bundles = (shop && data.products.length > 0) || (courses && data.courses.length > 0);
   return (
-    <Shell view="offers">
+    <Shell view="offers" actions={<OfferTestsLink />}>
       {!memberships && !shop && !tips && !courses && (
         <Blank text={t.offersOff} onClick={() => open({ kind: 'features' })} />
       )}

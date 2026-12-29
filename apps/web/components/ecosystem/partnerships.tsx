@@ -2,6 +2,9 @@
 import { DesktopTransfer } from './desktop-transfer';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { EpisodePartner } from './episode-partner';
+import { SponsorCenter } from './sponsor-center';
+import { sponsorCopy } from '@/lib/sponsor-copy';
+import { useLocale } from '../i18n';
 import { useRouter } from 'next/navigation';
 import { CREATOR_TYPES, CURRENCIES } from '@aera/core/onboarding';
 import { sponsoringUrl } from '@aera/core/page';
@@ -91,6 +94,7 @@ export function Partnerships({
   thread,
 }: Props) {
   const ready = useHydrated();
+  const t = sponsorCopy(useLocale());
   const router = useRouter();
   const [pending, start] = useTransition();
   const [sending, setSending] = useState(false);
@@ -164,6 +168,7 @@ export function Partnerships({
                 {de ? 'Meine Bewerbungen' : 'My applications'}{' '}
                 {activity?.creator && <span className={m.new}>{de ? 'Neu' : 'New'}</span>}
               </a>
+              <a href={desk + '?planung=1'}>{t('plan')}</a>
               {list.staff && (
                 <a aria-current={tab === 'review' ? 'page' : undefined} href={desk + '?tab=review'}>
                   {de ? 'Meldungen' : 'Reports'}
@@ -680,6 +685,7 @@ function Manage(props: Management) {
           </div>
         )}
       </article>
+      <SponsorCenter data={data} disabled={busy} />
       {row.state === 'draft' && owner && <Editor {...props} row={row} />}
       {!owner && !proposals.length && <Apply {...props} />}
       {owner && row.state !== 'draft' && (
@@ -902,6 +908,7 @@ function Review({
   expanded,
 }: Management & { p: Proposal; expanded: boolean }) {
   const { owner, row } = data;
+  const t = sponsorCopy(useLocale());
   const writable = !['hidden', 'archived'].includes(row.state);
   const pair = { campaign: row.id, proposal: p.id, revision: p.revision };
   const selected = p.state === 'selected';
@@ -1087,9 +1094,7 @@ function Review({
       {selected && (
         <p>
           {owner
-            ? de
-              ? 'Das Budget ist reserviert. Buche das Paket über die Kasse und verknüpfe anschliessend den bezahlten Auftrag.'
-              : 'Budget reserved. Book the package through checkout and then link the paid order.'
+            ? t('auto')
             : de
               ? 'Du wurdest ausgewählt. Beginne erst, wenn die bezahlte Anfrage im Studio vorliegt.'
               : 'You were selected. Wait for the paid request in your studio before starting.'}
@@ -1115,6 +1120,7 @@ function Review({
       {expanded && owner && writable && p.bookable && (
         <div className={s.stack}>
           <h3>{de ? 'Auftrag zuordnen' : 'Link order'}</h3>
+          {!selected && <small>{t('auto')}</small>}
           {p.candidates.length ? (
             <>
               {p.candidates.map((r) => (
@@ -1148,29 +1154,41 @@ function Review({
                   ? 'Noch keine passende Zahlung gefunden. Es zählen nur neue Buchungen dieses Pakets zum ausgewählten Preis.'
                   : 'No matching payment yet. Only new orders for this package at the selected price qualify.'}
               </small>
-              <div className={s.actions}>
-                {p.current && (
-                  <a
-                    className="btn primary"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    href={'/anfragen/neu/' + p.handle + '/' + p.package_id + '?waehrung=' + row.currency}
-                  >
-                    {de ? 'Zum Briefing und zur Kasse' : 'Brief and checkout'} ↗
-                  </a>
-                )}
-                <a
-                  href={openDesk(row.id, p.id)}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    window.location.reload();
-                  }}
-                >
-                  {de ? 'Zahlung erneut prüfen' : 'Refresh payment status'}
-                </a>
-              </div>
             </>
           )}
+          <div className={s.actions}>
+            {p.current && (
+              <a
+                className="btn primary"
+                target="_blank"
+                rel="noopener noreferrer"
+                href={
+                  '/anfragen/neu/' +
+                  p.handle +
+                  '/' +
+                  p.package_id +
+                  '?' +
+                  new URLSearchParams({
+                    waehrung: row.currency,
+                    kampagne: row.id,
+                    beitrag: p.id,
+                    monat: String(p.order ? 2 + p.followups.length : 1),
+                  })
+                }
+              >
+                {de ? 'Zum Briefing und zur Kasse' : 'Brief and checkout'} ↗
+              </a>
+            )}
+            <a
+              href={openDesk(row.id, p.id)}
+              onClick={(event) => {
+                event.preventDefault();
+                window.location.reload();
+              }}
+            >
+              {de ? 'Zahlung erneut prüfen' : 'Refresh payment status'}
+            </a>
+          </div>
         </div>
       )}
       {expanded && (canDiscuss(p.state) || p.notes.length > 0) && (

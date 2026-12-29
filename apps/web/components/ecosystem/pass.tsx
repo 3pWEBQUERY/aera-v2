@@ -2,13 +2,14 @@
 import { useState } from 'react';
 import type { FanPass, PassEntry, PassItem } from '@aera/core/ecosystem';
 import { api } from '@/lib/api';
-import { formats } from '../episodes/formats';
-import { useLocale } from '../i18n';
+import { formatLocale } from '@aera/core/translation';
+import type { PassCopy } from '@/messages/fan-pass';
+import { useLocale, useMessages } from '../i18n';
 import { useHydrated } from '../use-hydrated';
 import styles from './ecosystem.module.css';
 
-function Shopping({ recipes }: { recipes: PassEntry[] }) {
-  const de = useLocale() === 'de';
+function Shopping({ recipes, copy }: { recipes: PassEntry[]; copy: PassCopy }) {
+  const locale = formatLocale(useLocale());
   const [excluded, exclude] = useState<string[]>([]);
   const amounts = new Map<string, { title: string; unit: string; amount: number }>();
   for (const r of recipes) {
@@ -21,16 +22,12 @@ function Shopping({ recipes }: { recipes: PassEntry[] }) {
   return (
     <section className={styles.box}>
       <div className={styles.row}>
-        <h2>{de ? 'Einkaufsliste' : 'Shopping list'}</h2>
+        <h2>{copy.shopping}</h2>
         <button className="btn" onClick={() => window.print()}>
-          {de ? 'Drucken' : 'Print'}
+          {copy.print}
         </button>
       </div>
-      <p>
-        {de
-          ? 'Wähle Rezepte aus. Die Liste addiert offene Zutaten für deine gespeicherten Portionen.'
-          : 'Select recipes to combine remaining ingredients for your saved serving sizes.'}
-      </p>
+      <p>{copy.select}</p>
       {recipes.map((r) => (
         <label key={r.id} className={styles.check}>
           <input
@@ -40,7 +37,7 @@ function Shopping({ recipes }: { recipes: PassEntry[] }) {
               exclude(e.target.checked ? excluded.filter((x) => x !== r.id) : [...excluded, r.id])
             }
           />
-          {r.title} · {r.servings} {de ? 'Portionen' : 'servings'}
+          {r.title} · {r.servings} {copy.servings}
         </label>
       ))}
       <ul className={styles.rows}>
@@ -48,8 +45,7 @@ function Shopping({ recipes }: { recipes: PassEntry[] }) {
           <li key={key}>
             <span>{s.title}</span>
             <b>
-              {s.amount > 0 ? Number(s.amount.toFixed(2)).toLocaleString(de ? 'de-DE' : 'en-US') : ''}{' '}
-              {s.unit}
+              {s.amount > 0 ? Number(s.amount.toFixed(2)).toLocaleString(locale) : ''} {s.unit}
             </b>
           </li>
         ))}
@@ -60,22 +56,30 @@ function Shopping({ recipes }: { recipes: PassEntry[] }) {
 
 export function PersonalPass({
   initial,
+  copy,
   name,
   timeZone,
 }: {
   initial: FanPass;
+  copy: PassCopy;
   name: string | null;
   timeZone: string;
 }) {
-  const de = useLocale() === 'de';
+  const locale = formatLocale(useLocale());
+  const messages = useMessages();
   const ready = useHydrated();
   const [saved, setSaved] = useState(initial.saved);
-  const [tab, select] = useState('plan');
+  const [tab, select] = useState(() => {
+    if (initial.saved.length) return 'plan';
+    if (initial.memberships.length || initial.tickets.length || initial.library.length) return 'access';
+    if (initial.rewards.length || initial.streaks.length) return 'rewards';
+    return initial.history.length ? 'history' : 'plan';
+  });
   const [busy, pending] = useState(false);
   const [error, fail] = useState(false);
   const { memberships, library, tickets, rewards, history, streaks } = initial;
   const date = (value: string) =>
-    new Intl.DateTimeFormat(de ? 'de-CH' : 'en-GB', {
+    new Intl.DateTimeFormat(locale, {
       dateStyle: 'medium',
       timeZone: value.length === 10 ? 'UTC' : timeZone,
     }).format(new Date(value));
@@ -87,31 +91,31 @@ export function PersonalPass({
   const completed = saved.filter((x) => x.completed_at);
   const recipes = planned.filter((r) => r.ingredients?.length);
   const tabs = [
-    ['plan', de ? 'Mein Plan' : 'Planner'],
-    ['access', de ? 'Zugänge & Tickets' : 'Access & tickets'],
-    ['rewards', de ? 'Erfolge' : 'Milestones'],
-    ['history', de ? 'Aktivität' : 'Activity'],
+    ['plan', copy.plan],
+    ['access', copy.access],
+    ['rewards', copy.milestones],
+    ['history', copy.activity],
   ] as const;
-  const labels = formats(de);
+  const labels = {
+    ...messages.onboarding.types,
+    photo: messages.onboarding.types.photography,
+    cooking: copy.cooking,
+    beauty: copy.beauty,
+    travel: copy.travel,
+    dev: copy.dev,
+  };
   const empty = (title: string) => (
     <div className={styles.box}>
       <p>{title}</p>
       <div>
         <a className="btn" href="/entdecken">
-          {de ? 'Creator entdecken' : 'Discover creators'} ↗
+          {messages.member.discover} ↗
         </a>
       </div>
     </div>
   );
   async function remove(item: PassEntry) {
-    if (
-      !window.confirm(
-        de
-          ? 'Diese Folge samt Fortschritt, Datum und Notiz aus dem Fan-Pass entfernen?'
-          : 'Remove this episode, progress, date and note from your Fan Pass?',
-      )
-    )
-      return;
+    if (!window.confirm(copy.forget)) return;
     pending(true);
     fail(false);
     try {
@@ -136,34 +140,28 @@ export function PersonalPass({
                   {item.creator}
                   {kind === 'history'
                     ? item.detail
-                      ? (de ? ' · Meine Stimme · ' : ' · My vote · ') + item.detail
-                      : de
-                        ? ' · Warteliste'
-                        : ' · Waitlist'
+                      ? ' · ' + copy.vote + ' · ' + item.detail
+                      : ' · ' + copy.waitlist
                     : ''}
                 </small>
                 <strong>
                   {kind === 'reward' && item.detail === 'post'
-                    ? de
-                      ? 'Exklusiver Beitrag'
-                      : 'Exclusive post'
+                    ? copy.post
                     : kind === 'reward' && item.detail === 'product'
-                      ? de
-                        ? 'Produkt freigeschaltet'
-                        : 'Product unlocked'
+                      ? copy.unlocked
                       : item.title}
                 </strong>
               </a>
               <small>
                 {item.months
-                  ? new Intl.NumberFormat(de ? 'de' : 'en', {
+                  ? new Intl.NumberFormat(locale, {
                       style: 'unit',
                       unit: 'month',
                       unitDisplay: 'long',
                     }).format(item.months) + ' · '
                   : ''}
                 {kind === 'ticket'
-                  ? new Intl.DateTimeFormat(de ? 'de-CH' : 'en-GB', {
+                  ? new Intl.DateTimeFormat(locale, {
                       dateStyle: 'medium',
                       timeStyle: 'short',
                       timeZone,
@@ -185,12 +183,12 @@ export function PersonalPass({
           <strong>Ovateo</strong>
           <span>FAN PASS</span>
         </div>
-        <h2>{name || (de ? 'Mein Fan-Pass' : 'My Fan Pass')}</h2>
+        <h2>{name || copy.mine}</h2>
         <div className={styles.counts}>
           {[
-            [memberships.length, de ? 'Mitgliedschaften' : 'Memberships'],
-            [saved.length, de ? 'Gespeichert' : 'Saved'],
-            [completed.length, de ? 'Abgeschlossen' : 'Completed'],
+            [memberships.length, messages.library.memberships],
+            [saved.length, copy.saved],
+            [completed.length, messages.shop.completed],
           ].map(([n, label]) => (
             <div key={label}>
               <b>{n}</b>
@@ -208,30 +206,19 @@ export function PersonalPass({
       </nav>
       {tab === 'plan' && (
         <>
-          {!planned.length &&
-            empty(
-              de
-                ? 'Speichere eine Folge auf einer Creator-Seite. Hier findest du dann deine Termine, privaten Notizen und offenen Schritte.'
-                : 'Save an episode on a creator page to see your dates, private notes and remaining steps here.',
-            )}
-          {error && (
-            <p role="alert">
-              {de ? 'Entfernen fehlgeschlagen. Bitte neu laden.' : 'Could not remove. Please reload.'}
-            </p>
-          )}
+          {!planned.length && empty(copy.first)}
+          {error && <p role="alert">{copy.failed}</p>}
           {planned.map((item) => (
             <article className={styles.box} key={item.id}>
               <div className={styles.row}>
                 <small>
-                  {item.creator} · {labels[item.field].name}
+                  {item.creator} · {labels[item.field]}
                 </small>
                 <b>
                   {item.live
-                    ? '● LIVE'
+                    ? '● ' + copy.live
                     : item.completed_at
-                      ? de
-                        ? 'Abgeschlossen'
-                        : 'Completed'
+                      ? messages.shop.completed
                       : item.planned_on
                         ? date(item.planned_on)
                         : ''}
@@ -242,16 +229,12 @@ export function PersonalPass({
               </h2>
               {item.sponsor && (
                 <small>
-                  {de ? 'Bezahlte Partnerschaft mit ' : 'Paid partnership with '}
+                  {copy.sponsor + ' '}
                   <bdi>{item.sponsor}</bdi>
                 </small>
               )}
               {item.changed ? (
-                <p>
-                  {de
-                    ? 'Anleitung geändert. Prüfe die neuen Schritte.'
-                    : 'Guide updated. Review the new steps.'}
-                </p>
+                <p>{copy.changed}</p>
               ) : (
                 item.steps > 0 && (
                   <div className={styles.row}>
@@ -265,86 +248,61 @@ export function PersonalPass({
               {item.note && <p className={styles.copy}>{item.note}</p>}
               <div className={styles.row}>
                 <a className="btn" href={item.url}>
-                  {item.done.length && !item.completed_at
-                    ? de
-                      ? 'Fortsetzen'
-                      : 'Continue'
-                    : de
-                      ? 'Folge öffnen'
-                      : 'Open episode'}{' '}
-                  ↗
+                  {item.done.length && !item.completed_at ? copy.resume : copy.episode} ↗
                 </a>
                 <button className="btn quiet" disabled={busy} onClick={() => remove(item)}>
-                  {de ? 'Entfernen' : 'Remove'}
+                  {messages.shop.remove}
                 </button>
               </div>
             </article>
           ))}
-          {!!recipes.length && <Shopping recipes={recipes} />}
+          {!!recipes.length && <Shopping recipes={recipes} copy={copy} />}
         </>
       )}
       {tab === 'access' && (
         <>
-          {list(de ? 'Mitgliedschaften' : 'Memberships', memberships)}
-          {list(de ? 'Termine & Tickets' : 'Bookings & tickets', tickets, 'ticket')}
-          {list(de ? 'Produkte & Kurse' : 'Products & courses', library)}
-          {!(tickets.length + library.length + memberships.length) &&
-            empty(
-              de
-                ? 'Hier erscheinen deine Mitgliedschaften, Buchungen und freigeschalteten Produkte und Kurse.'
-                : 'Your memberships, bookings, products and courses will appear here.',
-            )}
+          {list(messages.library.memberships, memberships)}
+          {list(copy.tickets, tickets, 'ticket')}
+          {list(copy.products, library)}
+          {!(tickets.length + library.length + memberships.length) && empty(copy.noAccess)}
         </>
       )}
       {tab === 'rewards' && (
         <>
           {streaks.length > 0 && (
             <section className={styles.box}>
-              <h2>{de ? 'Mitgliedsdauer' : 'Membership length'}</h2>
+              <h2>{copy.length}</h2>
               <ul className={styles.rows}>
                 {streaks.map((row) => (
                   <li key={row.id}>
                     <strong>{row.creator}</strong>
                     <span>
                       {row.months === 0
-                        ? de
-                          ? 'Unter einem Monat'
-                          : 'Less than a month'
-                        : new Intl.NumberFormat(de ? 'de' : 'en', {
+                        ? copy.recent
+                        : new Intl.NumberFormat(locale, {
                             style: 'unit',
                             unit: 'month',
                             unitDisplay: 'long',
                           }).format(row.months)}
-                      {row.paused ? (de ? ' · Pausiert' : ' · Paused') : ''}
+                      {row.paused ? ' · ' + copy.paused : ''}
                     </span>
                   </li>
                 ))}
               </ul>
-              <small>{de ? 'Pausen zählen nicht zur Mitgliedsdauer.' : 'Time on pause is excluded.'}</small>
+              <small>{copy.exclude}</small>
             </section>
           )}
-          {list(de ? 'Treueprämien' : 'Loyalty rewards', rewards, 'reward')}
+          {list(copy.rewards, rewards, 'reward')}
           {list(
-            de ? 'Abgeschlossene Folgen' : 'Completed guides',
+            copy.finished,
             completed
               .map((x) => ({ ...x, date: x.completed_at! }))
               .sort((a, b) => b.date.localeCompare(a.date)),
           )}
-          {!(completed.length + rewards.length + streaks.length) &&
-            empty(
-              de
-                ? 'Schliesse eine Anleitung ab oder sammle Treueprämien bei deinen Creatorn.'
-                : 'Complete a guide or earn loyalty rewards from your creators.',
-            )}
+          {!(completed.length + rewards.length + streaks.length) && empty(copy.noRewards)}
         </>
       )}
-      {tab === 'history' &&
-        (list(de ? 'Abstimmungen & Wartelisten' : 'Polls & waitlists', history, 'history') ??
-          empty(
-            de
-              ? 'Deine Stimmen bei Folgen und bestätigte Wartelisten erscheinen hier.'
-              : 'Episode votes and confirmed waitlists will appear here.',
-          ))}
+      {tab === 'history' && (list(copy.votes, history, 'history') ?? empty(copy.noVotes))}
     </div>
   );
 }

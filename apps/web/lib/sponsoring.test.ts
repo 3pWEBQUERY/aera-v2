@@ -1,13 +1,14 @@
 import { expect, it } from 'vitest';
 import { CREATOR_TYPES } from '@aera/core/onboarding';
 import { PAGE_LOCALES } from '@aera/core/translation';
-import { listing, periodStart } from '@aera/core/market';
+import { listing, periodStart, sponsorPlan } from '@aera/core/market';
 import { loadMessages } from '../messages';
 import {
   sponsorPrice,
   restoreBudget,
   catalogueLink,
   rankMatches,
+  rankCatalogue,
   campaignInputs,
   readDraft,
 } from './sponsoring';
@@ -97,4 +98,46 @@ it('hält Monatsenden stabil und lässt nur gültige Bedingungen zu', () => {
     expect(listing.shape.destination.safeParse(url).success).toBe(false);
   expect(listing.shape.months.safeParse(13).success).toBe(false);
   expect(listing.shape.months.parse(undefined)).toBe(1);
+});
+
+it('bewertet alle Katalogseiten lokal und zählt pro Creator nur das beste Paket', async () => {
+  const packages = Array.from({ length: 40 }, (_, index) => ({
+    id: String(index),
+    name: 'Studio',
+    handle: index === 39 ? 'creator1' : 'creator' + index,
+    delivery_days: 3,
+    fields: [],
+    currency: 'CHF' as const,
+    title: index === 39 ? 'Podcast Tessin' : index === 25 ? 'Tessin' : 'Studio',
+    description: 'Video',
+    amount_minor: 1000 + index,
+  }));
+  const draft = { goal: 'Podcast im Tessin', audience: 'Video' };
+  const progress: number[] = [];
+  const matches = await rankCatalogue(
+    draft,
+    async (page) => ({
+      items: packages.slice((page - 1) * 18, page * 18),
+      more: page * 18 < packages.length,
+    }),
+    (count) => progress.push(count),
+  );
+  expect(progress).toEqual([18, 36, 40]);
+  expect(matches).toEqual(rankMatches(packages, draft));
+  expect(matches.map((x) => x.item.id)).toEqual(['39', '25', '0']);
+});
+
+it('übernimmt weder Briefingtexte noch fremde Daten in einen privaten Budgetplan', () => {
+  const plan = { limits: { CHF: 24000 }, parts: 2, currency: 'CHF', packages: [] };
+  expect(sponsorPlan.parse(plan)).toEqual(plan);
+  for (const change of [
+    { brand: 'Vertraulich' },
+    { user_id: 'fremd' },
+    { parts: 0 },
+    { parts: 100 },
+    { limits: {} },
+    { limits: { GBP: 120 } },
+  ]) {
+    expect(sponsorPlan.safeParse({ ...plan, ...change }).success).toBe(false);
+  }
 });

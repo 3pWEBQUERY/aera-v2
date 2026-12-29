@@ -35,7 +35,7 @@ const ProductEditor = dynamic(() => import('./product-editor').then((m) => m.Pro
 
 export type Task =
   /** `post`: ein Beitrag, der nicht in AreaData steht. `day`: Tag, für den ein neuer Beitrag geplant wird. */
-  | { kind: 'post'; id?: string; post?: PostDraft; day?: string }
+  | { kind: 'post'; id?: string; post?: PostDraft; day?: string; initialText?: string }
   | { kind: 'tier'; id?: string; tier?: Tier }
   | { kind: 'product'; id?: string; product?: Product }
   | { kind: 'bundle'; id?: string; bundle?: Bundle }
@@ -142,6 +142,7 @@ export function AreaProvider({
               key={task.id}
               post={task.post ?? data.posts.find((p) => p.id === task.id)}
               day={task.day}
+              initialText={task.initialText}
             />
           )}
           {task.kind === 'tier' && <TierEditor key={task.id} id={task.id} first={task.tier} />}

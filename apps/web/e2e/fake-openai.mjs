@@ -7,6 +7,31 @@ createServer(async (req, res) => {
   const { input, model } = JSON.parse(Buffer.concat(chunks).toString() || '{}');
   res.setHeader('content-type', 'application/json');
   if (!input) return res.end('{}');
+  if (model === 'creator-draft-e2e') {
+    return res.end(
+      JSON.stringify({
+        id: 'resp_draft',
+        object: 'response',
+        status: 'completed',
+        model,
+        output: [
+          {
+            id: 'msg_draft',
+            type: 'message',
+            role: 'assistant',
+            status: 'completed',
+            content: [
+              {
+                type: 'output_text',
+                text: 'Hallo {name}, hier ist dein Entwurf für ' + input,
+                annotations: [],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+  }
   const count = input.match(/^\d+ \[/gm).length;
   const clips = Array.from({ length: Math.min(2, Math.floor(count / 3)) }, (_, i) => ({
     first: i * 3 + 1,

@@ -84,6 +84,7 @@ export async function placement(db: DbLike, p: brand_proposals, owner: boolean):
       ...(allowed
         ? summary(link.creator_episodes)
         : { id: link.episode_id, title: '', version: 0, live: false, ended: false }),
+      share_sales: link.share_sales,
       proposed: link.proposed_at.toISOString(),
       approved: link.approved_at?.toISOString() ?? null,
       totals: allowed && link.approved_at ? await totals(db, link) : null,
@@ -120,7 +121,14 @@ export async function managePlacement(
   if (!row) throw notFound();
   if (row.version !== input.version) throw changed();
   if (input.action === 'suggestEpisode') {
-    if (!(await db.episode_partners.createMany({ data: [where], skipDuplicates: true })).count)
+    if (
+      !(
+        await db.episode_partners.createMany({
+          data: [{ ...where, share_sales: input.share_sales ?? false }],
+          skipDuplicates: true,
+        })
+      ).count
+    )
       throw changed();
   } else {
     if (

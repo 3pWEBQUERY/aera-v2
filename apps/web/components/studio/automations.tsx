@@ -7,6 +7,7 @@ import { Confirm } from '../area/sheet';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
+import { Workflows } from './workflows';
 import { Shell } from './shell';
 
 /** Was die API zum Ändern erwartet. */
@@ -48,10 +49,12 @@ export function Automations({
   items,
   limit,
   targets = [],
+  initial,
 }: {
   items: Automation[];
   limit: number;
   targets?: StudioChoice[];
+  initial?: string;
 }) {
   const { automations: t, area } = useMessages();
   const { data, open, say, refresh } = useArea();
@@ -84,7 +87,7 @@ export function Automations({
     <Shell view="automations" actions={add}>
       <p className="sub">{t.lead}</p>
       {writes && !inbox && <p className="note">{t.inboxOff}</p>}
-      {items.length ? (
+      {items.length > 0 && (
         <section className="panel" aria-label={t.title}>
           <ul>
             {items.map((item) => (
@@ -117,48 +120,8 @@ export function Automations({
             ))}
           </ul>
         </section>
-      ) : (
-        <section className="panel" aria-labelledby="automation-ideas">
-          <header>
-            <h2 id="automation-ideas">{t.ideas}</h2>
-            <p className="sub">{t.ideasText}</p>
-          </header>
-          <ul className="rows inner-rows">
-            {t.templates.map(({ name, trigger, delay_hours, text }) => (
-              <li className="between" key={trigger}>
-                <span>
-                  <strong>{name}</strong>
-                  <br />
-                  <small className="sub">
-                    {t.when(t.triggers[trigger], [])} → {t.then(delay_hours, t.messageStep)}
-                  </small>
-                </span>
-                <button
-                  type="button"
-                  className="btn small"
-                  aria-label={t.useIdea(name)}
-                  onClick={() =>
-                    open({
-                      kind: 'automation',
-                      first: {
-                        name,
-                        trigger,
-                        tier_ids: [],
-                        item_ids: [],
-                        once: true,
-                        enabled: true,
-                        steps: [{ type: 'message', delay_hours, text }],
-                      },
-                    })
-                  }
-                >
-                  {t.use}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
       )}
+      <Workflows key={initial} items={items} limit={limit} initial={initial} />
       {items.length >= limit && <p className="sub">{t.full(limit)}</p>}
       <p className="err" role="alert">
         {error}

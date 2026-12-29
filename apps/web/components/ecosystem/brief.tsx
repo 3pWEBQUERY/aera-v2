@@ -9,7 +9,8 @@ import {
   fields,
   type Draft,
   readDraft,
-  rankMatches,
+  type rankMatches,
+  rankCatalogue,
   campaignInputs,
   importLimit,
   budgetKey,
@@ -17,6 +18,8 @@ import {
 } from '@/lib/sponsoring';
 import { formatPrice } from '@/lib/money';
 import { useHydrated } from '../use-hydrated';
+import { useLocale } from '../i18n';
+import { sponsorCopy } from '@/lib/sponsor-copy';
 import styles from './ecosystem.module.css';
 import portal from './sponsoring.module.css';
 
@@ -25,8 +28,12 @@ export function Brief({ de, origin, types }: { de: boolean; origin: string; type
   const [matches, setMatches] = useState<ReturnType<typeof rankMatches> | null>(null);
   const [loading, setLoading] = useState(false);
   const sequence = useRef(0);
+  const active = useRef<AbortController | null>(null);
+  const [count, setCount] = useState(0);
+  useEffect(() => () => active.current?.abort(), []);
   const [consent, confirm] = useState(false);
   const ready = useHydrated();
+  const t = sponsorCopy(useLocale());
   const [draft, setDraft] = useState<Draft>({});
   const [notice, setNotice] = useState('');
   const [stored, setStored] = useState(false);
@@ -98,6 +105,7 @@ export function Brief({ de, origin, types }: { de: boolean; origin: string; type
     values.rights.length > 450 ||
     size > importLimit;
   function edit(next: Draft) {
+    active.current?.abort();
     sequence.current++;
     setMatches(null);
     setLoading(false);
@@ -107,12 +115,23 @@ export function Brief({ de, origin, types }: { de: boolean; origin: string; type
     setFallback(false);
   }
   async function search() {
+    active.current?.abort();
+    const task = new AbortController();
+    active.current = task;
     const id = ++sequence.current;
+    setCount(0);
+    setMatches(null);
     setLoading(true);
     setNotice('');
     try {
-      const items = await findMatches(values.field ?? '', values.currency, values.budget);
-      if (id === sequence.current) setMatches(rankMatches(items, draft));
+      const ranked = await rankCatalogue(
+        draft,
+        (page) => findMatches(values.field ?? '', values.currency, values.budget, page, task.signal),
+        (n) => {
+          if (id === sequence.current) setCount(n);
+        },
+      );
+      if (id === sequence.current) setMatches(ranked);
     } catch {
       if (id === sequence.current)
         setNotice(de ? 'Suche fehlgeschlagen. Bitte erneut versuchen.' : 'Search unavailable. Try again.');
@@ -138,6 +157,7 @@ export function Brief({ de, origin, types }: { de: boolean; origin: string; type
       setNotice(de ? 'Der Browserspeicher ist nicht verfügbar.' : 'Browser storage is unavailable.');
     }
     if (clear) {
+      active.current?.abort();
       sequence.current++;
       setMatches(null);
       setLoading(false);
@@ -230,7 +250,7 @@ export function Brief({ de, origin, types }: { de: boolean; origin: string; type
             disabled={loading || !lines.length || invalidBudget}
             onClick={search}
           >
-            {loading ? '…' : de ? 'Passende Creator finden' : 'Find matching creators'}
+            {loading ? '… ' + count : de ? 'Passende Creator finden' : 'Find matching creators'}
           </button>
         </div>
         <small>
@@ -246,6 +266,9 @@ export function Brief({ de, origin, types }: { de: boolean; origin: string; type
         {matches && (
           <section className={styles.stack} aria-live="polite">
             <h3>{de ? 'Passende Pakete' : 'Matching packages'}</h3>
+            <small>
+              {count} {t('searched')}
+            </small>
             {!matches.length && (
               <p>
                 {de

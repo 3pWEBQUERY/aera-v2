@@ -45,6 +45,7 @@ export const studioIt: typeof studioDe = {
     switchTeam: 'Pagina di commutazione',
     teamDraft: 'Questa pagina non è ancora pubblicata.',
     keep: 'Tenere i membri',
+    assistant: 'Assistente creator',
     automations: 'Automazioni',
     income: 'Entrate',
     stats: 'Statistiche',

@@ -45,6 +45,7 @@ export const studioFr: typeof studioDe = {
     switchTeam: 'Changer de page',
     teamDraft: "Cette page n'est pas encore publiée.",
     keep: 'Conservez les membres',
+    assistant: 'Assistant créateur',
     automations: 'Automatisations',
     income: 'Revenus',
     stats: 'Statistiques',
