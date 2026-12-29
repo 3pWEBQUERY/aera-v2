@@ -13,6 +13,7 @@ const ITEMS = [
   { key: 'actions', href: '/admin/massnahmen', group: 'review', icon: 'lock' },
   { key: 'creators', href: '/admin/creator', group: 'users', icon: 'community' },
   { key: 'accounts', href: '/admin/konten', group: 'users', icon: 'person', admin: true },
+  { key: 'pilot', href: '/admin/pilot', group: 'users', icon: 'target', admin: true },
   { key: 'support', href: '/admin/support', group: 'users', icon: 'help', admin: true },
   { key: 'payments', href: '/admin/zahlungen', group: 'operations', icon: 'tips', admin: true },
   { key: 'metrics', href: '/admin/kennzahlen', group: 'operations', icon: 'poll', admin: true },

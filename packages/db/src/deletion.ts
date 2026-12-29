@@ -533,6 +533,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       where: { fm_books: fm, share_hash: { not: null } },
       data: { share_hash: null },
     });
+    await tx.creator_pilot.deleteMany({ where: { creator_id: creator.id } });
     await tx.creator_websites.deleteMany({ where: { creator_id: creator.id } });
     await tx.creators.update({
       where: { id: creator.id },

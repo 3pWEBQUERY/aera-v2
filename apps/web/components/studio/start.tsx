@@ -34,7 +34,10 @@ export function Start({
   /** Was im gezeigten Zeitraum erschienen ist. */
   posts: DayPost[];
 }) {
-  const t = useMessages().studio;
+  const {
+    studio: t,
+    area: { pilot },
+  } = useMessages();
   const { data } = useArea();
   const { home, creator, features, user } = data;
   const posts = may(user, 'editorial') && features.some((f) => f.key === 'posts' && f.enabled);
@@ -81,6 +84,19 @@ export function Start({
         <p className="panel nothing">{t.teamDraft}</p>
       ) : (
         <Checklist />
+      )}
+      {creator.pilot_available && !user.team && (
+        <section className="panel" aria-labelledby="pilot-title">
+          <div className="inner between">
+            <div>
+              <h2 id="pilot-title">{pilot.title}</h2>
+              <p className="sub">{pilot.invitation}</p>
+            </div>
+            <Link className="btn small" href="/studio/pilot">
+              {pilot.manage}
+            </Link>
+          </div>
+        </section>
       )}
       {posts && <Recent scheduled={scheduled} />}
     </Shell>

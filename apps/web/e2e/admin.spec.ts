@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { rename, writeFile } from 'node:fs/promises';
 import type { ServerReport } from '@aera/core/server-report';
 import type { Page } from '@playwright/test';
+import { openShop, visitor } from './shop';
 import { REPORT_FILE } from '../playwright.config';
 import {
   addAuthenticator,
@@ -15,6 +16,7 @@ import {
   linkFor,
   newEmail,
   openArea,
+  openCheckout,
   payingFan,
   openVisitor,
   payPlan,
@@ -708,4 +710,84 @@ test('Konten verwalten: anlegen, ändern, Rechte, sperren und löschen', async (
   await expect(staff.getByText('Rechte vergeben').first()).toBeVisible();
   await expectAccessible(staff);
   await shot(staff, 'admin-konten-protokoll');
+});
+
+test('begleitet einen freiwillig angemeldeten Creator und löscht beim Widerruf auch die Notizen', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const { handle, home, slug } = await openShop(page);
+  await page.goto('/studio');
+  await page.getByRole('link', { name: 'Teilnahme ansehen' }).click();
+  await expect(page).toHaveURL('/studio/pilot');
+  await expect(page.getByText(/Übung mit Testkonto/)).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('checkbox', { name: /Ich möchte teilnehmen/ }).check();
+  await page.getByRole('button', { name: 'Freiwillig anmelden' }).click();
+  await expect(page.getByText(/Deine Anmeldung liegt uns vor/)).toBeVisible();
+  const staff = await openVisitor(browser, baseURL);
+  await staff.setViewportSize(page.viewportSize()!);
+  try {
+    await openAdmin(staff);
+    await staff.goto('/admin/pilot');
+    const applicant = staff.getByRole('listitem').filter({ hasText: '@' + handle });
+    await applicant.getByRole('link', { name: 'Anmeldung prüfen' }).click();
+    await staff.getByRole('checkbox', { name: /Ich habe die Einwilligung/ }).check();
+    await staff.getByRole('checkbox', { name: /Ich habe geprüft/ }).check();
+    await staff.getByRole('button', { name: 'Aufnehmen', exact: true }).click();
+    const item = staff.getByRole('article').filter({ hasText: '@' + handle });
+    await expect(item).toBeVisible();
+    await expectAccessible(staff);
+    await item.getByRole('button', { name: 'Gespräch erfassen' }).click();
+    const modal = staff.getByRole('dialog');
+    await modal.getByLabel('Gesprächsnotiz').fill('Seite gemeinsam angesehen.');
+    await modal.getByLabel('Hindernis').fill('Erster Kauf noch offen');
+    await expect(modal.getByLabel('Bestätigter Eingang der Auszahlung')).toHaveCount(0);
+    await expectAccessible(staff);
+    await modal.getByRole('button', { name: 'Speichern' }).click();
+    await expect(item.getByText(/Erster Kauf noch offen/)).toBeVisible();
+    await item.getByText(/Details und Gespräche/).click();
+    await expect(item.getByText('Seite gemeinsam angesehen.')).toBeVisible();
+
+    // Ein Testkauf schaltet den Beitrag frei. Den Geldeingang bestätigt die Person separat.
+    const fan = await visitor(page);
+    try {
+      await fan.page.goto(home + '/beitrag/' + slug);
+      const checkout = await openCheckout(fan.page, 'Freischalten');
+      await checkout.getByLabel('E-Mail').fill(newEmail());
+      await checkout.getByLabel('Ich bin mindestens 16 Jahre alt.').check();
+      await checkout.getByLabel(/Ich möchte sofort Zugang/).check();
+      await checkout.getByRole('button', { name: 'Weiter zur Zahlung' }).click();
+      await checkout.getByRole('button', { name: 'CHF 4.50 bezahlen' }).click();
+      await expect(checkout.getByRole('heading', { name: 'Freigeschaltet' })).toBeVisible({ timeout: 5000 });
+    } finally {
+      await fan.context.close();
+    }
+    await staff.reload();
+    const stages = item.locator('.pilot-stages > div');
+    await expect(stages.nth(0)).toHaveAttribute('data-achieved', 'true');
+    await expect(stages.nth(1)).toHaveAttribute('data-achieved', 'true');
+    await expect(stages.nth(2)).toHaveAttribute('data-achieved', 'false');
+    await item.getByRole('button', { name: 'Gespräch erfassen' }).click();
+    await modal.getByLabel('Gesprächsnotiz').fill('Gutschrift im Testgespräch bestätigt.');
+    await modal.getByLabel('Hindernis').fill('');
+    const receipt = modal.getByLabel('Bestätigter Eingang der Auszahlung');
+    await expect(receipt).toHaveValue('');
+    await receipt.fill((await receipt.getAttribute('max'))!);
+    await modal.getByRole('button', { name: 'Speichern' }).click();
+    await expect(stages.nth(2)).toHaveAttribute('data-achieved', 'true');
+    await expect(item.getByText(/Details und Gespräche · 2/)).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(/Du bist in der Gruppe/)).toBeVisible();
+    await page.getByRole('button', { name: 'Einwilligung widerrufen' }).click();
+    await page.getByRole('button', { name: 'Widerrufen und löschen' }).click();
+    await expect(page.getByRole('button', { name: 'Freiwillig anmelden' })).toBeVisible();
+    await staff.goto('/admin/pilot');
+    await expect(staff.getByRole('heading', { name: /Belegte Plätze/ })).toBeVisible();
+    await expect(item).toHaveCount(0);
+  } finally {
+    await staff.context().close();
+  }
 });

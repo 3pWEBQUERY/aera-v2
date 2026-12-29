@@ -9,6 +9,7 @@ import { z } from 'zod';
 const schema = z
   .object({
     NODE_ENV: nodeEnv,
+    CREATOR_PILOT_MODE: z.enum(['practice', 'real']).optional(),
     HOST: z.string().default('0.0.0.0'),
     PORT: z.coerce.number().int().default(4000),
     DATABASE_URL: z.url(),

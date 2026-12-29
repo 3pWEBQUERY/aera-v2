@@ -139,6 +139,7 @@ async function saveCharge(
     riskLevel: charge.riskLevel,
     recovered: invoiceId !== undefined && (await wasMissed(tx, invoiceId)),
     paidAt: charge.paidAt,
+    liveMode: charge.liveMode,
   });
   if (charge.costs) await bookPayment(tx, payment.id, charge.costs);
   if (await reconcileCharge(deps, tx, charge.id)) {

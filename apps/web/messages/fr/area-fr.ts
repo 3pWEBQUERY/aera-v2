@@ -2,6 +2,29 @@ import type { areaDe } from '../area-de';
 
 export const areaFr: typeof areaDe = {
   area: {
+    pilot: {
+      title: 'Accompagnement personnalisé',
+      invitation: 'Nous accompagnons dix créateurs de leur première publication à leur premier versement.',
+      manage: 'Voir ma participation',
+      practice: 'Simulation avec un compte de test. Aucun contact personnel.',
+      unavailable: 'Les inscriptions sont actuellement fermées pour ce compte.',
+      full: 'Les dix places sont prises.',
+      open: 'Nous discutons de ton offre, examinons ta page ensemble et répondons à tes questions. La participation est volontaire. Une demande ne réserve pas de place.',
+      applied: 'Nous avons reçu ta demande. Nous la vérifierons avant ton admission.',
+      enrolled: 'Tu fais partie du groupe. Conviens de la suite avec la personne qui t’accompagne.',
+      stopped: 'Ton accompagnement est terminé. Le dernier bilan est conservé jusqu’à sa suppression.',
+      measure:
+        'Dès ton admission, nous mesurons le délai entre ton inscription et ta publication, la première visite enregistrée, la première vente, l’accès et la réception confirmée du versement. Nous notons les échanges, les obstacles et les rendez-vous. Tu peux retirer ton accord ici à tout moment.',
+      consent:
+        'Je souhaite participer et j’accepte cette analyse et le contact personnel à l’adresse e-mail de mon compte.',
+      apply: 'Demander à participer',
+      withdraw: 'Retirer mon accord',
+      confirm:
+        'Ta demande, les notes des échanges et les mesures du programme seront supprimées. Ton compte, ta page et tes paiements restent inchangés.',
+      remove: 'Retirer et supprimer',
+      removed: 'Tes données du programme ont été supprimées.',
+      changed: 'Le statut a changé. Vérifie les informations actuelles.',
+    },
     overviewUnavailable: 'Une partie de la vue d’ensemble n’a pas pu être chargée.',
     title: 'Mon espace',
     tabs: 'Sections',

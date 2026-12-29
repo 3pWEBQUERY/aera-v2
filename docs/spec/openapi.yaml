@@ -20498,6 +20498,197 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/studio/pilot:
+    get:
+      operationId: getCreatorPilot
+      tags: [Studio]
+      summary: Eigene Teilnahme an der freiwilligen Begleitung
+      x-role: Creator (Inhaber)
+      security: [{session: []}]
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotStatus'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: applyCreatorPilot
+      tags: [Studio]
+      summary: Freiwillig der Begleitung und Rückmeldung zustimmen
+      x-role: Creator (Inhaber)
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PilotConsent'}
+      responses:
+        '204': {description: Gespeichert}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: withdrawCreatorPilot
+      tags: [Studio]
+      summary: Einwilligung widerrufen und eigene Pilotdaten entfernen
+      x-role: Creator (Inhaber)
+      security: [{session: []}]
+      parameters:
+      - {name: id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Gespeichert}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/pilot:
+    get:
+      operationId: getAdminPilot
+      tags: [Admin]
+      summary: Begleitung der ersten zehn Creator mit Anmeldungen und Messwerten
+      x-role: Plattform-Admin
+      security: [{session: []}]
+      x-second-factor: true
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PilotOverview'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: enrollAdminPilot
+      tags: [Admin]
+      summary: Aufnahme mit persönlich geprüfter Einwilligung
+      x-role: Plattform-Admin
+      security: [{session: []}]
+      x-second-factor: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PilotEnrollment'}
+      responses:
+        '204': {description: Gespeichert}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/pilot/applications/{creatorId}:
+    delete:
+      operationId: declineAdminPilot
+      tags: [Admin]
+      summary: Offene Anmeldung löschen
+      x-role: Plattform-Admin
+      security: [{session: []}]
+      x-second-factor: true
+      parameters:
+      - {name: creatorId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: application_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Gespeichert}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/pilot/{id}/checkins:
+    post:
+      operationId: recordAdminPilot
+      tags: [Admin]
+      summary: Gespräch, bestätigte Bankgutschrift oder Ausstieg festhalten
+      x-role: Plattform-Admin
+      security: [{session: []}]
+      x-second-factor: true
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PilotCheckin'}
+      responses:
+        '204': {description: Gespeichert}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/pilot/{id}:
+    delete:
+      operationId: deleteAdminPilot
+      tags: [Admin]
+      summary: Teilnahme und alle Gesprächsnotizen löschen
+      x-role: Plattform-Admin
+      security: [{session: []}]
+      x-second-factor: true
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: revision, in: query, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '204': {description: Gespeichert}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/studio/home:
     get:
       operationId: getStudioHome
@@ -27240,6 +27431,7 @@ components:
     Creator:
       type: object
       properties:
+        pilot_available: {type: boolean, description: Einladung für den Inhaber im Studio anzeigen}
         id:
           type: string
           format: uuid
@@ -39947,7 +40139,13 @@ components:
           type: string
           format: uuid
         amount:
-          $ref: '#/components/schemas/Money'
+          type: object
+          description: Betrag der Bankbewegung, bei einer Rückbelastung auch negativ.
+          required: [amount_minor, currency]
+          additionalProperties: false
+          properties:
+            amount_minor: {type: integer}
+            currency: {$ref: '#/components/schemas/Money/properties/currency'}
         status:
           type: string
           enum:
@@ -40951,6 +41149,116 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ModerationAction'
+    PilotStatus:
+      type: object
+      additionalProperties: false
+      required: [id, live, state]
+      properties:
+        id: {type: [string, 'null'], format: uuid}
+        live: {type: boolean}
+        state: {type: string, enum: [unavailable, open, full, applied, enrolled, stopped]}
+    PilotConsent:
+      type: object
+      additionalProperties: false
+      required: [live, consent]
+      properties:
+        live: {type: boolean}
+        consent: {type: boolean, const: true}
+    PilotEnrollment:
+      type: object
+      additionalProperties: false
+      required: [creator_id, consent, real_creator, live]
+      properties:
+        creator_id: {type: string, format: uuid}
+        live: {type: boolean}
+        application_id: {type: string, format: uuid, description: Bei einer offenen Anmeldung zwingend}
+        consent: {type: boolean, const: true}
+        real_creator: {type: boolean, const: true, description: Eignung des Kontos im gewählten Betrieb geprüft}
+        next_contact_on: {type: [string, 'null'], format: date}
+    PilotCheckin:
+      type: object
+      additionalProperties: false
+      required: [revision, note, blocker, next_contact_on, payout_received_on, stop]
+      properties:
+        revision: {type: integer, minimum: 1}
+        note: {type: string, minLength: 1, maxLength: 1000}
+        blocker: {type: [string, 'null'], minLength: 1, maxLength: 180}
+        next_contact_on: {type: [string, 'null'], format: date}
+        payout_received_on: {type: [string, 'null'], format: date, description: Vom Creator bestätigtes Datum der Bankgutschrift}
+        stop: {type: boolean}
+    PilotCount:
+      type: object
+      additionalProperties: false
+      required: [count, total]
+      properties:
+        count: {type: integer, minimum: 0}
+        total: {type: integer, minimum: 0, maximum: 10}
+    PilotOverview:
+      type: object
+      additionalProperties: false
+      required: [live, payments_live, now, applications, items, summary]
+      properties:
+        live: {type: boolean, description: Echte Gruppe oder Übungsgruppe}
+        payments_live: {type: boolean, description: Gesonderter Status des Zahlungsbetriebs}
+        now: {type: string, format: date-time}
+        applications:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, creator_id, name, handle, applied_at, email]
+            properties:
+              id: {type: string, format: uuid}
+              creator_id: {type: string, format: uuid}
+              name: {type: string}
+              handle: {type: string}
+              applied_at: {type: string, format: date-time}
+              email: {type: string}
+        items:
+          type: array
+          maxItems: 10
+          items: {$ref: '#/components/schemas/PilotMember'}
+        summary:
+          type: object
+          additionalProperties: false
+          required: [published_under_15m, sold_7d, sold_30d, access_under_5s]
+          properties:
+            published_under_15m: {type: integer, minimum: 0}
+            sold_7d: {$ref: '#/components/schemas/PilotCount'}
+            sold_30d: {$ref: '#/components/schemas/PilotCount'}
+            access_under_5s: {$ref: '#/components/schemas/PilotCount', description: Bis einschliesslich fünf Sekunden}
+    PilotMember:
+      type: object
+      additionalProperties: false
+      required: [id, revision, creator_id, name, handle, registered_at, created_at, enrolled_at, published_at,
+        first_visit_on, first_sale_at, access_ms, payout_expected_on, payout_received_on, next_contact_on, blocker, stopped_at, checkins]
+      properties:
+        id: {type: string, format: uuid}
+        revision: {type: integer, minimum: 1}
+        creator_id: {type: string, format: uuid}
+        name: {type: string}
+        handle: {type: string}
+        registered_at: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+        enrolled_at: {type: string, format: date-time}
+        published_at: {type: [string, 'null'], format: date-time}
+        first_visit_on: {type: [string, 'null'], format: date}
+        first_sale_at: {type: [string, 'null'], format: date-time}
+        access_ms: {type: [integer, 'null'], minimum: 0}
+        payout_expected_on: {type: [string, 'null'], format: date}
+        payout_received_on: {type: [string, 'null'], format: date}
+        next_contact_on: {type: [string, 'null'], format: date}
+        blocker: {type: [string, 'null']}
+        stopped_at: {type: [string, 'null'], format: date-time}
+        checkins:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [created_at, note]
+            properties:
+              created_at: {type: string, format: date-time}
+              note: {type: string}
     AdminCreator:
       type: object
       properties:

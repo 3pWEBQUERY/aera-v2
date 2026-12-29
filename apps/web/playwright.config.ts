@@ -14,6 +14,7 @@ export const DATABASE_URL = process.env.DATABASE_URL ?? 'postgresql://aera:aera@
 export const REPORT_FILE = join(tmpdir(), 'aera-e2e-server.json');
 export const env = {
   NODE_ENV: 'production',
+  CREATOR_PILOT_MODE: 'practice',
   DATABASE_URL,
   REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
   WEB_ORIGIN: `http://localhost:${WEB}`,

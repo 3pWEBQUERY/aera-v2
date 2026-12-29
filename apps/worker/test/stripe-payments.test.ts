@@ -31,6 +31,7 @@ const answers: Record<string, object> = {
   '/v1/charges/py_1': {
     id: 'py_1',
     object: 'charge',
+    livemode: false,
     amount: 14900,
     currency: 'chf',
     created: 1798145733,
@@ -69,6 +70,7 @@ it('liest zu einer bezahlten Rechnung die Belastung samt Gebühr von Stripe', as
     charge: {
       id: 'py_1',
       method: 'twint',
+      liveMode: false,
       currency: 'CHF',
       amount: 14900,
       riskLevel: 'normal',

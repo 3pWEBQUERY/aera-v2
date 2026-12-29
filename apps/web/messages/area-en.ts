@@ -2,6 +2,28 @@ import type { areaDe } from './area-de';
 
 export const areaEn: typeof areaDe = {
   area: {
+    pilot: {
+      title: 'Personal launch support',
+      invitation: 'We help ten creators from their first publication to their first payout.',
+      manage: 'View participation',
+      practice: 'Practice with a test account. No personal contact will be made.',
+      unavailable: 'Applications are currently closed for this account.',
+      full: 'All ten places are taken.',
+      open: 'We discuss your offer, review your page together and help with questions. Participation is voluntary. Applying does not reserve a place.',
+      applied: 'We have your application. We will review it before enrolment.',
+      enrolled: 'You are in the group. Agree on the next steps with your contact person.',
+      stopped: 'Your support has ended. The final record is kept until it is deleted.',
+      measure:
+        'Once you join, we measure the time from registration to publication, first recorded visit, sale, access and confirmed receipt of your payout. We keep notes on conversations, obstacles and appointments. You can withdraw here at any time.',
+      consent: 'I want to take part and agree to this analysis and personal contact via my account email.',
+      apply: 'Apply to join',
+      withdraw: 'Withdraw consent',
+      confirm:
+        'Your application, conversation notes and pilot metrics will be deleted. Your account, page and payments will stay unchanged.',
+      remove: 'Withdraw and delete',
+      removed: 'Your pilot data has been deleted.',
+      changed: 'The status has changed. Please review the latest information.',
+    },
     overviewUnavailable: 'Part of the overview could not be loaded.',
     title: 'My space',
     tabs: 'Sections',

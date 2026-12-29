@@ -132,6 +132,7 @@ export interface GuardianConsent {
 }
 
 export interface Creator {
+  pilot_available?: boolean;
   id: string;
   handle: string;
   name: string;

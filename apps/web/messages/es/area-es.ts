@@ -2,6 +2,29 @@ import type { areaDe } from '../area-de';
 
 export const areaEs: typeof areaDe = {
   area: {
+    pilot: {
+      title: 'Acompañamiento personal',
+      invitation: 'Acompañamos a diez creadores desde su primera publicación hasta su primer cobro.',
+      manage: 'Ver participación',
+      practice: 'Simulación con una cuenta de prueba. No habrá contacto personal.',
+      unavailable: 'Las solicitudes para esta cuenta están cerradas.',
+      full: 'Las diez plazas están ocupadas.',
+      open: 'Hablamos de tu oferta, revisamos tu página contigo y resolvemos tus dudas. Participar es voluntario. La solicitud no reserva una plaza.',
+      applied: 'Hemos recibido tu solicitud. La revisaremos antes de admitirte.',
+      enrolled: 'Ya estás en el grupo. Acuerda los siguientes pasos con tu persona de contacto.',
+      stopped: 'El acompañamiento ha terminado. El último registro se conserva hasta que se elimine.',
+      measure:
+        'Al incorporarte medimos el tiempo desde el registro hasta la publicación, la primera visita registrada, la primera venta, el acceso y la recepción confirmada del pago. Anotamos conversaciones, obstáculos y citas. Puedes retirar tu consentimiento aquí en cualquier momento.',
+      consent:
+        'Quiero participar y acepto este análisis y el contacto personal a través del correo de mi cuenta.',
+      apply: 'Solicitar participar',
+      withdraw: 'Retirar mi consentimiento',
+      confirm:
+        'Se eliminarán tu solicitud, las notas y las métricas del programa. Tu cuenta, tu página y tus pagos seguirán igual.',
+      remove: 'Retirar y eliminar',
+      removed: 'Se han eliminado tus datos del programa.',
+      changed: 'El estado ha cambiado. Revisa la información actual.',
+    },
     overviewUnavailable: 'No se ha podido cargar parte del resumen.',
     title: 'Mi espacio',
     tabs: 'Secciones',

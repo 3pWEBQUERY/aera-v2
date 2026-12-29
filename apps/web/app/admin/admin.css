@@ -524,3 +524,130 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Persönliche Begleitung. Zeitwerte und noch offene Schritte bleiben auch auf dem Handy beisammen. */
+.pilot {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.pilot.panel {
+  container-type: inline-size;
+}
+.pilot :is(.btn, .tag) {
+  white-space: normal;
+}
+.pilot .btn {
+  text-align: center;
+}
+.pilot .sub {
+  margin-top: 4px;
+}
+.pilot h2 small {
+  font-weight: 400;
+}
+.pilot-enrol {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.pilot-email {
+  display: block;
+  user-select: all;
+}
+.pilot-stages,
+.pilot-targets {
+  display: grid;
+  gap: 12px 24px;
+  margin: 0;
+}
+.pilot-stages {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pilot-stages dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 550;
+}
+.pilot-stages [data-achieved='true'] dt {
+  color: var(--up);
+}
+.pilot-stages .icon {
+  flex: none;
+}
+.pilot-stages dd {
+  display: grid;
+  gap: 7px;
+  margin: 3px 0 0;
+}
+.pilot-stages strong {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+.pilot-stages [data-achieved='false'] strong {
+  font-size: 16px;
+  color: var(--secondary);
+}
+.pilot-stages progress {
+  height: 8px;
+  width: 100%;
+  accent-color: var(--up);
+}
+.pilot-targets {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pilot-targets div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 14px;
+}
+.pilot-targets dt {
+  color: var(--secondary);
+}
+.pilot-targets dd {
+  margin: 0;
+  font-weight: 550;
+}
+.pilot summary {
+  padding-block: 9px;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+.pilot details {
+  border-block: 1px solid var(--rule);
+}
+.pilot details .entries li {
+  padding-inline: 0;
+}
+.pilot details .pilot-targets {
+  padding-block: 8px 14px;
+  font-size: 14px;
+}
+@container (max-width: 640px) {
+  .pilot-stages,
+  .pilot-targets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pilot-stages > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+  .pilot-stages > div + div {
+    padding-top: 12px;
+    border-top: 1px solid var(--rule);
+  }
+  .pilot-stages dd {
+    text-align: right;
+    margin-top: 0;
+  }
+  .pilot .tags {
+    justify-content: flex-start;
+  }
+}

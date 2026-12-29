@@ -13,6 +13,7 @@ export interface SavedMethod {
   expYear: number | null;
 }
 export interface Charge {
+  liveMode?: boolean;
   id: string;
   method: PaymentMethod;
   currency: Currency;
@@ -112,6 +113,7 @@ function readCharge(charge: Stripe.Charge): Charge {
   const rate = booked && typeof booked === 'object' ? (booked.exchange_rate ?? 1) : 1;
   return {
     id: charge.id,
+    liveMode: charge.livemode,
     method,
     currency: charge.currency.toUpperCase() as Currency,
     amount: charge.amount,

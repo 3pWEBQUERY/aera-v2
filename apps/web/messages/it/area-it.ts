@@ -2,6 +2,29 @@ import type { areaDe } from '../area-de';
 
 export const areaIt: typeof areaDe = {
   area: {
+    pilot: {
+      title: 'Assistenza personale al lancio',
+      invitation: 'Seguiamo dieci creator dalla prima pubblicazione al primo accredito.',
+      manage: 'Vedi partecipazione',
+      practice: 'Simulazione con un account di prova. Nessun contatto personale.',
+      unavailable: 'Al momento le iscrizioni sono chiuse per questo account.',
+      full: 'Tutti e dieci i posti sono occupati.',
+      open: 'Parliamo della tua offerta, esaminiamo insieme la tua pagina e rispondiamo alle domande. Partecipare è facoltativo. La candidatura non riserva un posto.',
+      applied: 'Abbiamo ricevuto la tua candidatura. La verificheremo prima di ammetterti.',
+      enrolled: 'Fai parte del gruppo. Concorda i prossimi passi con il tuo referente.',
+      stopped: 'Il percorso è terminato. L’ultimo resoconto resta disponibile fino alla cancellazione.',
+      measure:
+        'Dall’ammissione misuriamo il tempo dalla registrazione alla pubblicazione, alla prima visita registrata, alla vendita, all’accesso e alla ricezione confermata dell’accredito. Annotiamo colloqui, ostacoli e appuntamenti. Puoi revocare qui il consenso in qualsiasi momento.',
+      consent:
+        'Desidero partecipare e acconsento a questa analisi e al contatto personale tramite l’indirizzo e-mail del mio account.',
+      apply: 'Invia candidatura',
+      withdraw: 'Revoca il consenso',
+      confirm:
+        'Elimineremo la candidatura, gli appunti e le misurazioni del programma. Account, pagina e pagamenti resteranno invariati.',
+      remove: 'Revoca ed elimina',
+      removed: 'I dati del programma sono stati eliminati.',
+      changed: 'Lo stato è cambiato. Verifica le informazioni aggiornate.',
+    },
     overviewUnavailable: 'Non è stato possibile caricare parte della panoramica.',
     title: 'Il mio spazio',
     tabs: 'Sezioni',

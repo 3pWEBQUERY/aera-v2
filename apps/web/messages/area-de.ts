@@ -1,6 +1,30 @@
 /** Texte von «Mein Bereich», der Ansicht als Fan und der öffentlichen Seite. */
 export const areaDe = {
   area: {
+    pilot: {
+      title: 'Persönliche Startbegleitung',
+      invitation: 'Wir begleiten zehn Creator von der ersten Veröffentlichung bis zur ersten Auszahlung.',
+      manage: 'Teilnahme ansehen',
+      practice: 'Übung mit Testkonto. Es gibt keine persönliche Kontaktaufnahme.',
+      unavailable: 'Zurzeit ist die Anmeldung für dieses Konto geschlossen.',
+      full: 'Alle zehn Plätze sind belegt.',
+      open: 'Wir besprechen dein Angebot, schauen uns gemeinsam deine Seite an und helfen dir bei offenen Fragen. Die Teilnahme ist freiwillig. Eine Anmeldung reserviert noch keinen Platz.',
+      applied: 'Deine Anmeldung liegt uns vor. Wir prüfen sie vor der Aufnahme.',
+      enrolled:
+        'Du bist in der Gruppe. Die nächsten Schritte vereinbarst du persönlich mit deiner Ansprechperson.',
+      stopped: 'Deine Begleitung ist beendet. Der letzte Stand bleibt bis zur Löschung erhalten.',
+      measure:
+        'Ab der Aufnahme werten wir die Zeit seit deiner Registrierung bis zur Veröffentlichung, zum ersten erfassten Besuch, Verkauf und Zugang sowie zum bestätigten Eingang der Auszahlung aus. Wir halten Gesprächsnotizen, Hindernisse und Termine fest. Du kannst hier jederzeit widerrufen.',
+      consent:
+        'Ich möchte teilnehmen und stimme dieser Auswertung und der persönlichen Kontaktaufnahme über die E-Mail-Adresse meines Kontos zu.',
+      apply: 'Freiwillig anmelden',
+      withdraw: 'Einwilligung widerrufen',
+      confirm:
+        'Deine Anmeldung, Gesprächsnotizen und Pilotmesswerte werden gelöscht. Dein Konto, deine Seite und deine Zahlungen bleiben unverändert.',
+      remove: 'Widerrufen und löschen',
+      removed: 'Deine Pilotdaten wurden gelöscht.',
+      changed: 'Der Stand hat sich geändert. Bitte prüfe die aktuelle Anzeige.',
+    },
     overviewUnavailable: 'Ein Teil der Übersicht konnte nicht geladen werden.',
     title: 'Mein Bereich',
     views: 'Ansicht',

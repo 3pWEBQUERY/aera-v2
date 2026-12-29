@@ -102,6 +102,10 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Auszahlungskonten legt die API bei Stripe Connect an (Accounts v2). Ereignisziel: `<API>/webhooks/stripe/accounts` mit `v2.core.account[requirements].updated` und `v2.core.account[configuration.recipient].capability_status_updated`, eingestellt auf Ereignisse des eigenen Kontos («Your account», `@self`), nicht der verbundenen. Fehlt eine Meldung, fragt `GET /v1/payout-account` den Stand selbst ab: bei offenen Angaben höchstens alle 20 Sekunden, sonst stündlich. Als offen zählt nur, was Stripe jetzt braucht (`openRequirements`), nicht `eventually_due`. Ohne Stripe-Schlüssel meldet die Seite, dass die Einrichtung gerade nicht möglich ist.
 - Unter 18 lautet das Auszahlungskonto auf die gesetzliche Vertretung (`payout_accounts.holder = guardian`). Voraussetzung ist ihre erteilte Einwilligung. Den Weg zu Stripe bekommt sie per E-Mail auf `/einwilligung/auszahlung`; der Link gilt, bis die Auszahlung bestätigt ist, höchstens 14 Tage. Ab 18 kann der Creator ein eigenes Konto anlegen. Es ersetzt das bisherige sofort, bezahlte Angebote ruhen bis zur Bestätigung.
 
+## Persönliche Startbegleitung
+
+Der [Leitfaden für die ersten zehn Creator](docs/creator-pilot.md) enthält Einladung, Gesprächsablauf und Auswertung. Die API zeigt die freiwillige Anmeldung unter `/studio/pilot` mit `CREATOR_PILOT_MODE=practice` für Testkonten oder `CREATOR_PILOT_MODE=real` für die echte Gruppe. Ohne Einstellung bleibt der Aufruf ausgeblendet. Admins mit zweitem Faktor verwalten die Gruppe unter `/admin/pilot`. Die Einstellung gibt keine Zahlungen frei und versendet keine Nachrichten.
+
 ## Studio
 
 - `/studio` mit Beiträgen, Kalender, Angeboten und Einstellungen. Ein Bereich steht erst in der Seitenleiste, wenn er gebaut und die Funktion eingeschaltet ist (`components/studio/shell.tsx`).

@@ -259,3 +259,32 @@ it('exportiert im Marktplatz nur eigene Beiträge und entfernt private Verläufe
   await db.$transaction((tx) => anonymizeAccount(tx, buyer.id));
   expect(await db.brand_campaigns.count({ where: { id: campaign.id } })).toBe(0);
 }, 30000);
+
+it('exportiert nur die eigene Pilot-Teilnahme und entfernt beim Löschen auch alle Gesprächsnotizen', async () => {
+  const owner = await db.users.create({ data: { email: 'pilot-owner@example.com' } });
+  const other = await db.users.create({ data: { email: 'pilot-other@example.com' } });
+  const page = await db.creators.create({
+    data: { owner_user_id: owner.id, handle: 'pilotowner', name: 'Pilot' },
+  });
+  const pilot = await db.creator_pilot.create({
+    data: {
+      creator_id: page.id,
+      live: false,
+      slot: 1,
+      enrolled_at: new Date(),
+      pilot_checkins: { create: { note: 'Interne Gesprächsnotiz' } },
+    },
+  });
+  const download = async (requested_by: string) => {
+    const { id } = await db.export_jobs.create({ data: { requested_by, kind: 'personal_data' } });
+    expect(await exportPersonalData(deps(), { id })).toBe('ready');
+    const text = files.get(`exports/${id}.json`)!.toString();
+    expect(text).not.toContain('Interne Gesprächsnotiz');
+    return JSON.parse(text).startbegleitung;
+  };
+  expect(await download(owner.id)).toMatchObject([{ live: false, enrolled_at: expect.any(String) }]);
+  expect(await download(other.id)).toEqual([]);
+  await db.$transaction((tx) => anonymizeAccount(tx, owner.id));
+  expect(await db.creator_pilot.count({ where: { id: pilot.id } })).toBe(0);
+  expect(await db.pilot_checkins.count({ where: { pilot_id: pilot.id } })).toBe(0);
+}, 30000);

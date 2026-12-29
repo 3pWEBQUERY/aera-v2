@@ -144,6 +144,9 @@ export function CreatorDetail({ user, detail }: { user: User; detail: AdminCreat
           )}
           {user.roles.includes('admin') && (
             <>
+              <Link className="btn" href={`/admin/pilot?creator=${creator.id}`} prefetch={false}>
+                {t.pilot}
+              </Link>
               <Link className="btn" href={`/admin/support?konto=${creator.handle}`}>
                 {t.openSupport}
               </Link>

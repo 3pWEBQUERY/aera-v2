@@ -8,6 +8,7 @@ import { realtime } from './plugins/realtime';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
 import { adminRoutes } from './routes/admin';
+import { pilotRoutes } from './routes/admin-pilot';
 import { adminCreatorRoutes } from './routes/admin-creators';
 import { adminPaymentRoutes } from './routes/admin-payments';
 import { adminPlatformRoutes } from './routes/admin-platform';
@@ -246,6 +247,7 @@ export async function buildApp(ctx: Context) {
       reportRoutes,
       adminRoutes,
       adminCreatorRoutes,
+      pilotRoutes,
       adminPaymentRoutes,
       adminPlatformRoutes,
       adminScanRoutes,
