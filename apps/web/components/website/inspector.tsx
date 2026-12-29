@@ -284,6 +284,7 @@ export function BlockInspector({
   b,
   style,
   networks,
+  contact,
   channelPosition,
   offers,
   football = [],
@@ -298,6 +299,7 @@ export function BlockInspector({
   b: Block;
   style: Website['style'];
   networks?: Block['hiddenNetworks'];
+  contact?: { messagesEnabled: boolean };
   channelPosition: NonNullable<Block['channels']>;
   offers: WebsiteOffers;
   football?: import('@aera/core/fm').Book[];
@@ -621,6 +623,49 @@ export function BlockInspector({
                   </Panel>
                 </>
               )}
+            </>
+          )}
+        </Panel>
+      )}
+      {contact && (
+        <Panel icon="chat" title="Kontaktbuttons" open>
+          <Toggle
+            label="Kostenlos folgen anzeigen"
+            value={b.showFollow !== false}
+            on={(showFollow) => update({ showFollow })}
+          />
+          <Toggle
+            label="Nachricht anzeigen"
+            value={b.showMessage !== false}
+            on={(showMessage) => update({ showMessage })}
+          />
+          {b.showMessage !== false && !contact.messagesEnabled && (
+            <small>
+              „Nachricht“ erscheint, sobald du im{' '}
+              <a href="/studio/postfach" target="_blank" rel="noopener noreferrer">
+                Postfach
+              </a>{' '}
+              Nachrichten zulässt.
+            </small>
+          )}
+          {(b.showFollow !== false || b.showMessage !== false) && (
+            <>
+              <Choice
+                label="Position der Kontaktbuttons"
+                value={b.contactPosition ?? 'actions'}
+                options={{
+                  title: 'Unter dem Titel',
+                  text: 'Unter dem Text',
+                  actions: 'Unter den eigenen Buttons',
+                }}
+                on={(contactPosition) => update({ contactPosition })}
+              />
+              <Choice
+                label="Ausrichtung der Kontaktbuttons"
+                value={b.contactAlign ?? 'auto'}
+                options={{ auto: 'Wie Titelbereich', left: 'Links', center: 'Zentriert', right: 'Rechts' }}
+                on={(contactAlign) => update({ contactAlign })}
+              />
             </>
           )}
         </Panel>

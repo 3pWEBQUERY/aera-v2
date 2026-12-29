@@ -170,13 +170,13 @@ export function WebsiteFrame({
   );
 }
 
-/** Nur der erste sichtbare Titelbereich auf der Startseite zeigt Kanäle automatisch. */
-export function channelHero(site: Website) {
+/** Automatische Kontaktbuttons und Kanäle gehören zum ersten sichtbaren Titelbereich der Startseite. */
+export function homeHero(site: Website) {
   return site.pages[0]?.blocks.find((b) => b.visible && b.kind === 'hero');
 }
 
 export function channelPosition(site: Website, page: WebPage, block: Block) {
-  return block.channels ?? (page.id === 'home' && channelHero(site)?.id === block.id ? 'actions' : 'hidden');
+  return block.channels ?? (page.id === 'home' && homeHero(site)?.id === block.id ? 'actions' : 'hidden');
 }
 
 export function Blocks({
@@ -184,6 +184,7 @@ export function Blocks({
   edit,
   selected,
   offers,
+  contact,
   source,
   football = [],
   preview,
@@ -193,12 +194,14 @@ export function Blocks({
   edit?: (id: string) => void;
   selected?: string;
   offers?: WebsiteOffers;
+  contact?: { follow: ReactNode; message: ReactNode };
   source?: PublicPage;
   football?: Book[];
   preview?: boolean;
 }) {
   const { targets } = settings;
   const a = linksFor(settings);
+  const primary = page.id === 'home' ? homeHero(settings.site) : undefined;
   const wishlist = source?.wishlist;
   const pageUrl = (slug: string) =>
     (source?.url || settings.home).replace(/\/$/, '') + (slug ? '/' + slug : '');
@@ -264,6 +267,15 @@ export function Blocks({
                   : null;
           if (empty && !edit) return null;
           const hero = b.kind === 'hero';
+          const follow = b.showFollow !== false && contact?.follow;
+          const message = b.showMessage !== false && contact?.message;
+          const contactPosition = b.contactPosition ?? 'actions';
+          const buttons = primary?.id === b.id && (follow || message) && (
+            <div className="hero-contact" data-align={b.contactAlign === 'auto' ? undefined : b.contactAlign}>
+              {follow}
+              {message}
+            </div>
+          );
           const titleStyle: CSSProperties = {
             color: b.titleColor,
             ...(b.titleSize && {
@@ -413,9 +425,12 @@ export function Blocks({
                       <h1 style={titleStyle}>{b.title}</h1>
                     </SliderHeading>
                     {position === 'title' && channels}
+                    {contactPosition === 'title' && buttons}
                     {b.text && <p>{b.text}</p>}
                     {position === 'text' && channels}
+                    {contactPosition === 'text' && buttons}
                     {!buttonsAtTitle && actions}
+                    {contactPosition === 'actions' && buttons}
                     {position === 'actions' && channels}
                   </div>
                 </div>

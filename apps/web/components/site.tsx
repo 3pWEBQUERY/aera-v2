@@ -2,7 +2,7 @@ import { PostArchive } from './website/post-archive';
 import { GiftSpotlight } from './website/gift-spotlight';
 import { PostRecommendations } from './website/post-recommendations';
 import { archiveHref, type ArchiveData, type Recommendations } from '@/lib/post-archive';
-import { Blocks, WebsiteFrame, frameVars, channelHero, previewLink } from './website/view';
+import { Blocks, WebsiteFrame, frameVars, homeHero, previewLink } from './website/view';
 import { managedAreas, type ContentLayout, type extraSections } from '@aera/core/website';
 import { ContentList, WebsiteOffersList } from './website/content';
 import { SliderSection } from './website/slider';
@@ -230,6 +230,28 @@ export function Follow({
       {t.page.follow}
     </JoinButton>
   );
+}
+
+/** Website und Studio verwenden dieselben Kontaktaktionen. In der Vorschau bleiben sie ohne Wirkung. */
+export function contactButtons(page: PublicPage, shared: Shared, inHero = true) {
+  const { t, links, preview } = shared;
+  const messageClass = inHero ? 'action subtle' : 'bbtn line';
+  return {
+    follow: <Follow page={page} {...shared} className={inHero ? 'action' : 'bbtn'} />,
+    message:
+      page.messages_enabled &&
+      (preview ? (
+        <button type="button" className={messageClass}>
+          {t.page.message}
+        </button>
+      ) : (
+        links.message && (
+          <a className={messageClass} href={links.message}>
+            {t.page.message}
+          </a>
+        )
+      )),
+  };
 }
 
 /** Suche in Titeln und freiem Text. Ohne `action` bleibt sie auf derselben Adresse. */
@@ -1031,6 +1053,9 @@ export function Site({
   const joinable =
     tiers.length > 0 && !creator.membership_tier_id && sections.some(({ kind }) => kind === 'offers');
   const design = shared.signedIn === undefined && !links.website ? undefined : page.website;
+  const hero = design && homeHero(design.site);
+  const contact = contactButtons(page, shared, !!hero);
+  const invite = !extrasOnly && page.fan_referrals_enabled && creator.following && links.platform;
   const managed = design ? managedAreas(design.site) : [];
   const appearance = (key: (typeof extraSections)[number]) => {
     const custom = design?.site.extraStyles?.[key];
@@ -1052,7 +1077,6 @@ export function Site({
   ));
   const extras = (
     <>
-      {' '}
       {page.sponsoring && (
         <a
           className="bbtn line"
@@ -1150,24 +1174,18 @@ export function Site({
               <SliderSection heading={<h2>{title}</h2>}>{body[kind](content)}</SliderSection>
             </section>
           ))}
-        {!extrasOnly && (
+        {(!hero || invite) && (
           <div className="cp-act">
-            <Follow page={page} {...shared} />
-            {page.messages_enabled && links.message && (
-              <a className="bbtn line" href={links.message}>
-                {t.page.message}
-              </a>
-            )}
-            {page.fan_referrals_enabled && creator.following && links.platform && (
+            {!hero && contact.follow}
+            {!hero && contact.message}
+            {invite && (
               <a className="bbtn line" href={links.platform + '/empfehlen'}>
                 {t.siteGrowth.invite}
               </a>
             )}
           </div>
         )}
-        {!channelHero(design.site) && (
-          <ChannelLinks channels={page.channels} profiles={page.theme.social_links} />
-        )}
+        {!hero && <ChannelLinks channels={page.channels} profiles={page.theme.social_links} />}
       </div>
     </div>
   );
@@ -1240,6 +1258,7 @@ export function Site({
               message={links.message}
               resolve={links.website}
               offers={offerCards(page, shared)}
+              contact={contact}
               source={page}
               football={football}
               preview={preview}

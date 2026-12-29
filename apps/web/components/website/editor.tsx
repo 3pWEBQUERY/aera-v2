@@ -26,8 +26,8 @@ import { Dialog } from '../dialog';
 import { Icon, type IconName } from '../icons';
 import { Shell } from '../studio/shell';
 import { NOWHERE } from '../studio/preview';
-import { Site, offerCards } from '../site';
-import { Blocks, WebsiteFrame, channelHero, channelPosition, hrefFor, inEditor } from './view';
+import { Site, contactButtons, offerCards } from '../site';
+import { Blocks, WebsiteFrame, homeHero, channelPosition, hrefFor, inEditor } from './view';
 import { DestinationPreview } from './destination-preview';
 import { applyPreset, fromProfile, newBlock, uid, presets, withEditableAreas } from './presets';
 import { Choice, Tool, DestinationDialog, Library, type Picker, type Images } from './fields';
@@ -119,7 +119,11 @@ export function WebsiteEditor({
   const block = page.blocks.find((b) => b.id === focus);
   const display = preview ?? { site, targets: state.targets };
   // Die eingebetteten Ovateo-Karten verwenden dieselben Farben wie auf der veröffentlichten Seite.
-  const previewPage = websiteTheme({ ...original, website: { ...display, aliases: {} } });
+  const previewPage = websiteTheme({
+    ...original,
+    creator: { ...original.creator, following: !!preview && as !== 'visitor' },
+    website: { ...display, aliases: {} },
+  });
   const visible = display.site.pages.find((p) => p.id === pageId) ?? display.site.pages[0]!;
   const home = original.url || creator.url;
   const settings = { t: messages, links: NOWHERE, locale, preview: true };
@@ -144,8 +148,9 @@ export function WebsiteEditor({
     goal: original.funding_goal ? 1 : 0,
   };
   const managed = managedAreas(display.site);
+  const hero = homeHero(display.site);
   const hasExtras = Boolean(
-    (!channelHero(display.site) && (original.channels.length || original.theme.social_links.length)) ||
+    !hero ||
     (original.wishlist && !managed.includes('wishlist')) ||
     original.recommendations.length ||
     original.funding_goal ||
@@ -603,6 +608,11 @@ export function WebsiteEditor({
                         key={block.id}
                         b={block}
                         style={site.style}
+                        contact={
+                          page.id === 'home' && block.id === hero?.id
+                            ? { messagesEnabled: original.messages_enabled }
+                            : undefined
+                        }
                         channelPosition={channelPosition(site, page, block)}
                         networks={
                           block.kind === 'hero'
@@ -803,6 +813,7 @@ export function WebsiteEditor({
                         edit={preview ? undefined : inspect}
                         selected={preview ? undefined : focus}
                         offers={offers}
+                        contact={contactButtons(previewPage, settings)}
                         source={original}
                         football={football}
                         preview

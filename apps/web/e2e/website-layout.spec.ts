@@ -206,7 +206,7 @@ test('hält den geteilten Titelbereich mit Kanälen fest und übernimmt Menü, T
   for (const selector of [
     '.hero.split h1',
     '.hero.split .cp-channels a',
-    '.hero.split .action',
+    '.hero.split .hero-actions .action',
     '.feature.faq h2',
   ]) {
     await expect.poll(() => center(selector)).toBeLessThan(2);

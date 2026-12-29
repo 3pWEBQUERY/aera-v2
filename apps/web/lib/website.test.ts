@@ -14,7 +14,7 @@ import {
 } from '@aera/core/website';
 import { applyPreset, fromProfile, withEditableAreas } from '../components/website/presets';
 import { offerItems } from '../components/website/content';
-import { Blocks, WebsiteFrame, channelHero } from '../components/website/view';
+import { Blocks, WebsiteFrame, homeHero } from '../components/website/view';
 import type { AreaData } from './area';
 import type { PublicPage } from './types';
 
@@ -138,7 +138,7 @@ it('zeigt ausgewählte Profile standardmässig einmal im ersten sichtbaren Titel
   const site = applyPreset(original, 'split', data, state);
   const page = site.pages[0]!;
   const hero = page.blocks[0]!;
-  expect(channelHero(original)?.kind).toBe('hero');
+  expect(homeHero(original)?.kind).toBe('hero');
   const source = {
     channels: [{ platform: 'youtube', url: 'https://www.youtube.com/@atelier', channel: 'Atelier' }],
     theme: { social_links: [{ network: 'instagram', url: 'https://www.instagram.com/atelier' }] },
@@ -190,10 +190,41 @@ it('zeigt ausgewählte Profile standardmässig einmal im ersten sichtbaren Titel
   expect(renderSubpage()).toContain('<span>YouTube</span>');
   expect(renderSubpage()).not.toContain('instagram.com/atelier');
   hero.visible = false;
-  expect(channelHero(site)?.id).toBe('zweiter');
+  expect(homeHero(site)?.id).toBe('zweiter');
   expect(render()).toContain('instagram.com/atelier');
   page.blocks = [];
-  expect(channelHero(site)).toBeUndefined();
+  expect(homeHero(site)).toBeUndefined();
+});
+
+it('bindet die Kontaktbuttons nur im ersten sichtbaren Titelbereich der Startseite ein', () => {
+  const site = fromProfile(data, state);
+  const page = site.pages[0]!;
+  const hero = homeHero(site)!;
+  const second = { ...hero, id: 'zweiter' };
+  page.blocks.push(second);
+  const contact = { follow: 'Test-Folgen', message: 'Test-Nachricht' };
+  const render = (doc = site, current = doc.pages[0]!) =>
+    renderToStaticMarkup(
+      createElement(Blocks, { site: doc, page: current, home: '', targets: state.targets, contact }),
+    );
+  expect(render().match(/class="hero-contact"/g)).toHaveLength(1);
+  expect(render()).toContain('Test-FolgenTest-Nachricht');
+  expect(render(site, { ...page, id: 'team', slug: 'team' })).not.toContain('hero-contact');
+  hero.showFollow = false;
+  hero.contactAlign = 'center';
+  hero.contactPosition = 'title';
+  for (const template of templates.filter((t) => t !== 'empty')) {
+    const next = website.parse(applyPreset(site, template, data, state));
+    const html = render(next);
+    expect(html, template).toContain(
+      '</h1><div class="hero-contact" data-align="center">Test-Nachricht</div>',
+    );
+    expect(html, template).not.toContain('Test-Folgen');
+  }
+  hero.showMessage = false;
+  expect(render()).not.toContain('hero-contact');
+  hero.visible = false;
+  expect(render()).toContain('Test-FolgenTest-Nachricht');
 });
 
 it('übernimmt die Farbe eines klassischen SVG-Logos nur mit dem zugehörigen Bild', () => {
