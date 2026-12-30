@@ -223,7 +223,7 @@ test('nimmt Mitglieder auf und Trinkgeld an, in beiden Ansichten der Seite', asy
 test('führt nach der Rückkehr aus TWINT weiter und nennt einen Abbruch', async ({ page }) => {
   const shop = await openShop(page);
   const fan = await visitor(page);
-  const address = `${shop.home}/beitrag/${shop.slug}`;
+  const address = `${shop.home}/beitrag/${shop.slug}?ansicht=feed#kommentare`;
   await fan.page.goto(address);
   const dialog = await openCheckout(fan.page, 'Freischalten');
   await dialog.getByLabel('E-Mail').fill(newEmail());
@@ -232,8 +232,14 @@ test('führt nach der Rückkehr aus TWINT weiter und nennt einen Abbruch', async
   const started = fan.page.waitForResponse((r) => r.url().endsWith('/v1/checkout') && r.status() === 201);
   await dialog.getByRole('button', { name: 'Weiter zur Zahlung' }).click();
   const { checkout_token, client_secret } = await (await started).json();
+  // Wirklich die Adresse verwenden, die der API-Server an die lokale Stripe-Nachbildung übermittelt hat.
+  const sessionId = client_secret.replace('_secret_test', '');
+  const session = await (await fetch(`${STRIPE}/v1/checkout/sessions/${sessionId}`)).json();
+  const back = new URL(session.body.return_url);
+  expect(back.searchParams.get('kasse')).toBe(checkout_token);
+  back.searchParams.set('redirect_status', 'succeeded');
 
-  await fan.page.goto(`${address}?kasse=${checkout_token}`);
+  await fan.page.goto(back.href);
   await expect(dialog.getByRole('heading', { name: 'Die Zahlung ging nicht durch' })).toBeVisible();
   await expect(fan.page).toHaveURL(address);
 
@@ -242,9 +248,11 @@ test('führt nach der Rückkehr aus TWINT weiter und nennt einen Abbruch', async
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ secret: client_secret, type: 'twint' }),
   });
-  await fan.page.goto(`${address}?kasse=${checkout_token}`);
+  await fan.page.goto(back.href);
   await dialog.getByRole('button', { name: 'Beitrag ansehen' }).click();
   await expect(fan.page.getByText('So ist das Lied entstanden.')).toBeVisible();
+  await expect(fan.page).toHaveURL(address);
+  await expect(fan.page.locator('#kommentare')).toBeInViewport();
 });
 
 test('hinterlegt im Konto eine neue Zahlungsart für alle Mitgliedschaften', async ({ page }) => {

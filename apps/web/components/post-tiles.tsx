@@ -1,3 +1,4 @@
+import { Sponsorship } from '@/components/sponsorship';
 import { titlePlace, type PostDetail, type PostDisplay } from '@aera/core/post-display';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
@@ -340,6 +341,7 @@ export function PostCard({
       style={tileStyle(picture ? shapeOf(picture) : postShape(post))}
     >
       {direct && <a className="post-hit" href={href} aria-label={post.title} />}
+      <Sponsorship name={post.sponsor_name} locale={locale} />
       <TileBody
         image={picture?.src ?? (own ? mediaPath(own) : blurred && glassPath(blurred))}
         type={post.type}
@@ -355,11 +357,7 @@ export function PostCard({
           // Die ganze Kachel ist schon ein Link, darum hier nur der Name.
           extra={post.guest && `${t.guests.by} ${post.guest.name}`}
           pinned={post.pinned}
-          title={
-            post.sponsor_name
-              ? (locale === 'de' ? 'Anzeige' : 'Sponsored') + ' · ' + post.sponsor_name + ' — ' + post.title
-              : post.title
-          }
+          title={post.title}
           text={shows('excerpt') && below ? opening(post) || locked?.message : null}
           note={
             below && locked?.opens

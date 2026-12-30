@@ -6,6 +6,7 @@ import { BUY_PARAM, readItem, writeItem, type BuyItem } from '@/lib/buy-link';
 import type { CheckoutStatus, PublicPage } from '@/lib/types';
 import { BasketProvider } from '../shop/cart';
 import { CheckoutDialog } from './dialog';
+import { afterBank } from './return';
 
 export type { BuyItem };
 
@@ -56,22 +57,45 @@ export function CheckoutProvider({
     }
     const token = url.searchParams.get('kasse');
     if (!token) return;
-    // Stripe hängt eigene Angaben an, die niemand teilen soll.
-    if (
-      url.pathname.includes('/vereinsheft/') ||
-      (url.pathname.split('/').length === 3 && url.hostname.startsWith('fm.'))
-    ) {
-      for (const key of Array.from(url.searchParams.keys()))
-        if (!['episode', 'stand', 'section', 'detail'].includes(key)) url.searchParams.delete(key);
-      history.replaceState(null, '', url);
-    } else history.replaceState(null, '', url.pathname);
+    // Auch den Router auf die bereinigte Adresse setzen. Sonst stellt ein späteres
+    // refresh() nach der Freischaltung die ursprünglichen Bankparameter wieder her.
+    const clean = afterBank(creator.handle, url);
+    history.replaceState(null, '', clean);
+    router.replace(clean.pathname + clean.search + clean.hash, { scroll: false });
     setOpen({ returned: token });
-  }, []);
+  }, [creator.handle, router]);
+
+  // Bei einer gerade bestätigten Freischaltung entsteht die Kommentarüberschrift erst nach router.refresh().
+  useEffect(() => {
+    if (!unlocked || !location.hash) return;
+    const target = afterBank(creator.handle, new URL(location.href)).hash.slice(1);
+    if (!target) return;
+    const focus = () => {
+      const heading = document.getElementById(target);
+      if (!heading || location.hash !== '#' + target) return false;
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'center' });
+      return true;
+    };
+    if (focus()) return;
+    const observer = new MutationObserver(() => {
+      if (focus()) observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const timer = setTimeout(() => observer.disconnect(), 8000);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [unlocked, creator.handle]);
 
   const buy = (item: BuyItem) => {
     if (!elsewhere) return setOpen({ item });
     if (item.kind === 'cart') return;
-    const target = new URL((elsewherePath ?? location.pathname) + location.search, elsewhere);
+    const target = new URL(elsewhere);
+    target.pathname = target.pathname.replace(/\/$/, '') + (elsewherePath ?? location.pathname);
+    target.search = location.search;
+    target.hash = afterBank(creator.handle, new URL(location.href)).hash;
     target.searchParams.set(BUY_PARAM, writeItem(item));
     location.assign(target);
   };

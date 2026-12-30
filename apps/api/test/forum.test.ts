@@ -135,6 +135,9 @@ it('zeigt in gesperrten Foren nur Titel und Milchglas (FO-2, FO-17, M-13)', asyn
       blocks: null,
     });
     expect(list.json.items[0].placeholder_line_lengths.length).toBeGreaterThan(1);
+    const wall = await ok(client, 'GET', `/forums/${forum.id}/threads?view=wall`);
+    expect(wall.items[0]).toMatchObject({ locked: true, blocks: null, author: null, poll: null });
+    expect(JSON.stringify(wall)).not.toMatch(/Zitrone|Verraten|Nora/);
     const one = await call(
       client,
       'GET',
@@ -167,6 +170,7 @@ it('zeigt in gesperrten Foren nur Titel und Milchglas (FO-2, FO-17, M-13)', asyn
   // Ohne öffentliche Titel bleibt auch der Titel verborgen.
   await ok(c, 'PATCH', `/forums/${forum.id}`, { titles_public: false });
   expect(await codeOf(tom, 'GET', `/forums/${forum.id}/threads`)).toBe('403 forum_locked');
+  expect(await codeOf(tom, 'GET', `/forums/${forum.id}/threads?view=wall`)).toBe('403 forum_locked');
   expect(
     (await call(tom, 'GET', `/creators/${c.handle}/forums/${forum.slug}/threads/${thread.slug}`)).status,
   ).toBe(404);
@@ -176,6 +180,50 @@ it('zeigt in gesperrten Foren nur Titel und Milchglas (FO-2, FO-17, M-13)', asyn
     data: { revoked_at: new Date(), revoke_reason: 'manual' },
   });
   expect((await call(member, 'GET', `/threads/${thread.id}/comments`)).status).toBe(404);
+});
+
+it('zeigt auf der Club-Pinnwand nur veröffentlichte Themen mit Text und persönlicher Umfrage', async () => {
+  const { c, forum } = await setup({ auto: { approve_first: 1, seconds_between: 0 } });
+  const lea = await follower(c, 'Lea');
+  const tom = await follower(c, 'Tom');
+  const path = `/forums/${forum.id}/threads`;
+  const wall = (client: Client | null) => ok(client, 'GET', `${path}?view=wall&sort=new&limit=1`);
+  const note = await post(c, forum, 'Regeln', { blocks: text('Bitte freundlich bleiben') });
+  await ok(c, 'PATCH', `/threads/${note.id}`, { pinned: true });
+  const poll = await post(lea, forum, 'Saison', {
+    type: 'poll',
+    blocks: text('Welches Rezept darf es sein?'),
+    poll: { options: ['Kürbis', 'Pilze'], multiple_choice: false },
+  });
+  const decision = (action: string) =>
+    ok(c, 'POST', `/creators/${c.handle}/moderation/decisions`, {
+      action,
+      thread_ids: [poll.id],
+      reason: 'Test',
+    });
+  expect(poll.status).toBe('pending');
+  const option = poll.poll.options[0].id;
+  const vote = () => codeOf(lea, 'PUT', `/threads/${poll.id}/poll-vote`, { option_ids: [option] });
+  expect(await vote()).toBe('409 poll_closed');
+  for (const reader of [c, lea, tom, null]) expect(titles(await wall(reader))).toEqual(['Regeln']);
+  await decision('approve');
+  await ok(tom, 'PUT', `/threads/${poll.id}/poll-vote`, { option_ids: [option] });
+  const page = await wall(tom);
+  expect(page.items).toMatchObject([
+    { id: note.id, pinned: true, blocks: text('Bitte freundlich bleiben') },
+    {
+      id: poll.id,
+      author: { name: 'Lea' },
+      blocks: text('Welches Rezept darf es sein?'),
+      poll: { my_option_ids: [option] },
+    },
+  ]);
+  expect((await wall(null)).items[1].poll.my_option_ids).toEqual([]);
+  expect((await ok(tom, 'GET', path)).items[0].blocks).toBeNull();
+  await decision('remove');
+  expect(await vote()).toBe('409 poll_closed');
+  await ok(c, 'DELETE', `/threads/${note.id}`);
+  for (const reader of [c, lea, tom, null]) expect((await wall(reader)).items).toEqual([]);
 });
 
 it('sortiert Themen und zählt Stimmen (FO-4, FO-6, FO-10)', async () => {

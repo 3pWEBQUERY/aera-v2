@@ -1,9 +1,10 @@
+import { socialTabs } from './social-tabs';
 import { z } from 'zod';
 import { PLATFORMS } from './channels';
 import { GIFT_MONTHS } from './gifts';
 import { PROFILE_NETWORKS } from './link-page';
 import { webAddress } from './page';
-import { contrast, MIN_CONTRAST } from './theme';
+import { contrast, MIN_CONTRAST, mix, textOn } from './theme';
 export const templates = [
   'portfolio',
   'magazine',
@@ -146,9 +147,50 @@ const style = z.strictObject({
   inset: size(1, 15).optional(),
   buttons: z.enum(['solid', 'outline', 'pill', 'text']).optional(),
 });
+
+export { socialTabs };
+export type SocialTab = (typeof socialTabs)[number];
+const socialKey = (prefix: string) =>
+  z.string().refine((key) => key.startsWith(prefix) && z.uuid().safeParse(key.slice(prefix.length)).success);
+const socialProfile = z
+  .strictObject({
+    variant: z.enum(['gallery', 'feed', 'club']),
+    start: z.enum(socialTabs),
+    tabs: z
+      .array(
+        z.strictObject({
+          key: z.enum(socialTabs),
+          label: z.string().max(40).optional(),
+          level: size(0, 2).optional(),
+        }),
+      )
+      .max(socialTabs.length)
+      .refine((tabs) => new Set(tabs.map((t) => t.key)).size === tabs.length),
+    highlights: z
+      .array(socialKey('collection:'))
+      .max(12)
+      .refine((list) => new Set(list).size === list.length),
+    hiddenPosts: z.array(id).max(64).optional(),
+    board: socialKey('board:').optional(),
+    phoneColumns: z.union([z.literal(2), z.literal(3)]).optional(),
+    columns: z.union([z.literal(3), z.literal(4)]).optional(),
+    ratio: z.enum(['square', 'portrait']).optional(),
+    phoneFocal: size(0, 100).optional(),
+    phoneFocalX: size(0, 100).optional(),
+    showMembership: z.boolean().optional(),
+    showShare: z.boolean().optional(),
+    crops: z
+      .array(z.strictObject({ post: socialKey('post:'), x: size(0, 100), y: size(0, 100) }))
+      .max(100)
+      .refine((list) => new Set(list.map((c) => c.post)).size === list.length)
+      .optional(),
+  })
+  .refine((s) => !s.tabs.length || s.tabs.some((t) => t.key === s.start));
+export type SocialProfile = z.infer<typeof socialProfile>;
 const blockFields = z.strictObject({
   id,
   kind: z.enum(blockKinds),
+  social: socialProfile.optional(),
   title: short,
   ...sectionStyle,
   titleColor: color.optional(),
@@ -189,6 +231,9 @@ const blockFields = z.strictObject({
     .max(50)
     .optional(),
   gallery: z.array(z.uuid()).max(30).optional(),
+  // Parallel zur Bilderfolge, auch wenn dasselbe Bild mehrfach vorkommt.
+  // null übernimmt das bisherige alt, ein leerer String ist ausdrücklich dekorativ.
+  galleryAlts: z.array(z.string().max(300).nullable()).max(30).optional(),
   items: z.array(link).max(32).optional(),
   tone: z.enum(['plain', 'soft', 'accent', 'flip', 'custom']).optional(),
   background: color.optional(),
@@ -215,7 +260,9 @@ const blockFields = z.strictObject({
   chosen: z.array(target).max(24).optional(),
   meta: z.boolean().optional(),
 });
-const block = blockFields.refine((b) => b.kind !== 'post' || (b.chosen?.length ?? 0) <= 1);
+const block = blockFields
+  .refine((b) => !b.social || b.kind === 'hero')
+  .refine((b) => b.kind !== 'post' || (b.chosen?.length ?? 0) <= 1);
 const unique = (items: { id: string }[]) => new Set(items.map((i) => i.id)).size === items.length;
 const page = z.strictObject({
   id,
@@ -283,6 +330,7 @@ export const website = z
       s.pages.every((p, i) => (i === 0 ? p.id === 'home' && p.slug === '' : validSlug(p.slug))) &&
       new Set(s.pages.map((p) => p.slug)).size === s.pages.length &&
       s.pages.flatMap((p) => p.blocks).length <= 250 &&
+      s.pages.flatMap((p) => p.blocks).filter((b) => b.social).length <= 1 &&
       new TextEncoder().encode(JSON.stringify(s)).byteLength <= 220000,
   );
 export type Website = z.infer<typeof website>;
@@ -309,6 +357,7 @@ export type Destination = {
   roomAccess?: 'follower' | 'member';
   desc?: string;
   dateLabel?: string;
+  sponsor_name?: string;
   excerpt?: string;
   likes?: number;
   comments?: number;
@@ -362,10 +411,45 @@ export const imageIds = (site: Website) =>
   );
 export const available = (key: string | undefined, keys: Set<string>) =>
   !!key && (keys.has(key) || (key.startsWith('url:') && !!webAddress(key.slice(4))));
+/** Tatsächliche Titelfläche einschliesslich der deckenden Unterlage über Fotos. */
+export function blockColors(b: Block, style: Website['style']) {
+  if (b.kind === 'hero' && !b.social && (b.arrange === 'split' || b.arrange === 'cinema'))
+    return { background: '#101114', text: '#ffffff', overImage: true };
+  const overImage = b.kind === 'football' && !!b.img;
+  switch (b.tone) {
+    case 'custom':
+      return { background: b.background ?? style.bg, text: b.foreground ?? style.ink, overImage };
+    case 'accent':
+      return { background: style.color, text: textOn(style.color), overImage };
+    case 'flip':
+      return { background: style.ink, text: style.bg, overImage };
+    case 'soft':
+      return { background: mix(style.ink, style.bg, 0.07), text: style.ink, overImage };
+    default:
+      return { background: style.bg, text: style.ink, overImage };
+  }
+}
+export function needsTitleContrast(b: Block, style: Website['style']) {
+  if (!b.title.trim() && !b.social) return false;
+  const colors = blockColors(b, style);
+  return contrast(colors.background, b.titleColor ?? colors.text) < MIN_CONTRAST;
+}
 export function publicationIssue(site: Website, targets: Destination[]) {
   if (!site.brand.trim()) return 'Der Name der Website fehlt.';
   if (contrast(site.style.ink, site.style.bg) < MIN_CONTRAST)
     return 'Der Text braucht mehr Kontrast zum Hintergrund.';
+  // Ohne explizite Farbe wählt der Header automatisch lesbaren Text.
+  if (site.headerColor && contrast(site.headerColor, site.headerBackground ?? site.style.bg) < MIN_CONTRAST)
+    return 'Bitte erhöhe den Kontrast in der Kopfzeile.';
+  const footBg = site.footerBackground ?? site.style.bg;
+  const footText = site.footerColor ?? site.style.ink;
+  if (site.footerTitle?.trim() && contrast(site.footerTitleColor ?? footText, footBg) < MIN_CONTRAST)
+    return 'Bitte erhöhe den Kontrast des Titels in der Fusszeile.';
+  if (
+    (site.footerText?.trim() || site.foot.some((l) => !l.hidden)) &&
+    contrast(footText, footBg) < MIN_CONTRAST
+  )
+    return 'Bitte erhöhe den Kontrast in der Fusszeile.';
   const keys = new Set([...localTargets(site), ...targets].map((t) => t.key));
   const valid = (l: SiteLink) => l.hidden || (l.label.trim() && available(l.target, keys));
   const invalid = [...site.nav, ...site.foot].find((l) => !valid(l));
@@ -377,6 +461,10 @@ export function publicationIssue(site: Website, targets: Destination[]) {
       const at =
         ' auf «' + p.name + '» im Abschnitt «' + (b.title || (b.kind === 'post' ? 'Beitrag' : b.kind)) + '».';
       if (
+        (b.social &&
+          (!b.social.tabs.length ||
+            b.social.highlights.some((k) => !keys.has(k)) ||
+            (b.social.board && !keys.has(b.social.board)))) ||
         (b.button && !available(b.target, keys)) ||
         (b.second && !available(b.secondTarget, keys)) ||
         b.items?.some((l) => !valid(l)) ||
@@ -401,10 +489,9 @@ export function publicationIssue(site: Website, targets: Destination[]) {
         (b.order === 'manual' && !b.chosen?.length)
       )
         return 'Bitte ergänze den Inhalt' + at;
-      if (
-        b.tone === 'custom' &&
-        contrast(b.background ?? site.style.bg, b.foreground ?? site.style.ink) < MIN_CONTRAST
-      )
+      const colors = blockColors(b, site.style);
+      if (needsTitleContrast(b, site.style)) return 'Bitte erhöhe den Titelkontrast' + at;
+      if (b.tone === 'custom' && contrast(colors.background, colors.text) < MIN_CONTRAST)
         return 'Bitte erhöhe den Kontrast' + at;
     }
   }
@@ -456,7 +543,7 @@ export function entriesFor(b: Block, targets: Destination[]) {
   return rows.slice(0, b.kind === 'post' ? 1 : (b.limit ?? 4));
 }
 
-export function references(site: Website) {
+export function references(site: Website, { includeCrops = true } = {}) {
   const keys = new Set<string>();
   const add = (links: SiteLink[]) =>
     links.forEach((l) => {
@@ -471,6 +558,18 @@ export function references(site: Website) {
       if (b.button && b.target) keys.add(b.target);
       if (b.second && b.secondTarget) keys.add(b.secondTarget);
       add(b.items ?? []);
+      if (b.social) {
+        const profile = b.social;
+        profile.highlights.forEach((k) => keys.add(k));
+        if (includeCrops) profile.crops?.forEach((c) => keys.add(c.post));
+        for (const { key } of profile.tabs) {
+          if (key === 'club') {
+            if (profile.board) keys.add(profile.board);
+            else automatic.add('board:');
+          }
+          if (key === 'chat') automatic.add('room:');
+        }
+      }
       if (b.filter) keys.add(b.filter);
       const prefix = feeds[b.kind];
       if (b.order === 'manual') b.chosen?.forEach((k) => keys.add(k));

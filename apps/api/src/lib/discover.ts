@@ -1,6 +1,6 @@
 import { DEMO_CREATORS } from '@aera/core/demo';
 import { Prisma, type DbLike } from '@aera/db';
-import { libraryCreators } from './library';
+import { followedOrJoined, libraryCreators } from './library';
 
 interface After {
   time: string;
@@ -88,7 +88,7 @@ export function feedRows(db: DbLike, userId: string, { after, limit }: { after?:
       select p.id, p.creator_id, p.locked_visibility, date_trunc('milliseconds', p.published_at) as at
       from posts p join creators c on c.id = p.creator_id
       where c.status = 'published' and p.status = 'published' and p.deleted_at is null and p.published_at is not null
-        and p.creator_id in (${libraryCreators(userId)})
+        and p.creator_id in (${followedOrJoined(userId)})
         and exists (select 1 from creator_features f where f.creator_id = c.id and f.feature = 'posts' and f.enabled)
         ${
           after

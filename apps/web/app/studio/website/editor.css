@@ -328,6 +328,23 @@ button.we-pick:hover {
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
+.we-sort-grip {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  width: 22px;
+  color: var(--secondary);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.we-sort-grip:active {
+  cursor: grabbing;
+}
+.we-tools [data-drop] {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
 .we-section {
   border: 1px solid var(--line);
   background: var(--surface);

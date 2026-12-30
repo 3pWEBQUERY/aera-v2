@@ -4,15 +4,16 @@ import { Prisma, type DbLike } from '@aera/db';
 export const validEntitlement = Prisma.sql`
   e.revoked_at is null and e.starts_at <= now() and (e.ends_at is null or e.ends_at > now())`;
 
-/**
- * Creator in der Bibliothek: Wem man folgt, wo man Mitglied ist und bei wem man etwas gekauft hat. Die eigene Seite
- * gehört nicht dazu, eine gelöschte nur noch mit Gekauftem.
- */
-export const libraryCreators = (userId: string) => Prisma.sql`
+/** Im Feed zählen Follows und aktive Mitgliedschaften. Käufe bleiben auch nach dem Entfolgen in der Bibliothek. */
+const creatorsFor = (userId: string, scope: 'feed' | 'library') => Prisma.sql`
   select c.id from creators c
   where c.owner_user_id <> ${userId}::uuid and (
     exists (select 1 from follows f where c.status <> 'deleted' and f.creator_id = c.id and f.user_id = ${userId}::uuid and f.unfollowed_at is null)
-    or exists (select 1 from entitlements e where e.creator_id = c.id and e.user_id = ${userId}::uuid and ${validEntitlement}))`;
+    or exists (select 1 from entitlements e where e.creator_id = c.id and e.user_id = ${userId}::uuid and ${validEntitlement}
+      ${scope === 'feed' ? Prisma.sql`and e.resource_type = 'tier'` : Prisma.empty}))`;
+
+export const libraryCreators = (userId: string) => creatorsFor(userId, 'library');
+export const followedOrJoined = (userId: string) => creatorsFor(userId, 'feed');
 
 export interface LibraryRow {
   kind: 'post' | 'product' | 'course';

@@ -941,7 +941,9 @@ describe('Beiträge', () => {
 
     // M-8: «nur Titel» verrät nichts, «verborgen» auch den Titel nicht.
     await patch({ locked_visibility: 'title_only' });
+    await h.db.posts.update({ where: { id: draft.id }, data: { excerpt: 'Vertrauliche Kurzfassung' } });
     expect(await see()).toMatchObject({
+      excerpt: null,
       blocks: [],
       media: [],
       locked: { blurred_images: [], placeholder_line_lengths: [], hidden_media_count: 0 },
@@ -1127,8 +1129,9 @@ describe('Beiträge', () => {
     expect(titles(await see(`/posts?collection=${id}`))).toEqual(['Folge zwei', 'Erster Beitrag']);
     const start = await see(`/posts?collection=${id}&limit=1`);
     expect(titles(start)).toEqual(['Folge zwei']);
-    // Der verborgene Beitrag lässt eine Seite kürzer ausfallen, verrät aber nichts.
-    const rest = await see(`/posts?collection=${id}&limit=2&cursor=${start.next_cursor}`);
+    // Verborgene Beiträge zählen weder für die Seitengrösse noch für den Cursor.
+    const rest = await see(`/posts?collection=${id}&limit=1&cursor=${start.next_cursor}`);
+    expect(rest.next_cursor).toBeNull();
     expect(titles(rest)).toEqual(['Erster Beitrag']);
     expect((await c.get(`/creators/${c.handle}/collections?preview_as=follower`)).items).toMatchObject([
       { post_ids: [second.id, secret.id, first.id] },

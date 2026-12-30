@@ -9,6 +9,8 @@ import { z } from 'zod';
 const schema = z
   .object({
     NODE_ENV: nodeEnv,
+    // Optionaler Pilot für die erstmalige Veröffentlichung von Social-Profilen.
+    SOCIAL_CREATOR_HANDLES: z.string().optional(),
     CREATOR_PILOT_MODE: z.enum(['practice', 'real']).optional(),
     OPENAI_API_KEY: z.string().optional(),
     OPENAI_BASE_URL: z.url().optional(),

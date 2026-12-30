@@ -1,4 +1,6 @@
-import { contrast, MIN_CONTRAST } from '@aera/core/theme';
+import { contrast, MIN_CONTRAST, textOn } from '@aera/core/theme';
+import { useLocale } from '../i18n';
+import { editorLabels } from './social-editor-text';
 import type { Website } from '@aera/core/website';
 import { Choice, Field, Panel, Range, Toggle } from './fields';
 
@@ -12,6 +14,7 @@ export function FooterInspector({
   open?: boolean;
 }) {
   const background = site.footerBackground ?? site.style.bg;
+  const t = editorLabels(useLocale());
   const text = site.footerColor ?? site.style.ink;
   const title = site.footerTitleColor ?? text;
   const hasText = site.footerText?.trim() || site.foot.some((link) => !link.hidden);
@@ -41,7 +44,10 @@ export function FooterInspector({
           on={(footerTitleColor) => update({ footerTitleColor })}
         />
         {site.footerTitle?.trim() && contrast(title, background) < MIN_CONTRAST && (
-          <small role="alert">Bitte erhöhe den Kontrast zwischen Titel und Hintergrund.</small>
+          <>
+            <small role="alert">{t('contrast')}</small>
+            <button onClick={() => update({ footerTitleColor: textOn(background) })}>{t('readable')}</button>
+          </>
         )}
       </div>
       <Field
@@ -68,7 +74,10 @@ export function FooterInspector({
         />
       </div>
       {hasText && contrast(text, background) < MIN_CONTRAST && (
-        <small role="alert">Bitte erhöhe den Kontrast zwischen Text und Hintergrund.</small>
+        <>
+          <small role="alert">Bitte erhöhe den Kontrast zwischen Text und Hintergrund.</small>
+          <button onClick={() => update({ footerColor: textOn(background) })}>{t('readable')}</button>
+        </>
       )}
       <Choice
         label="Ausrichtung"

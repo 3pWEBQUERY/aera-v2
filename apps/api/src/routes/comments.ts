@@ -5,6 +5,7 @@ import type { creators } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
+  commentCounts,
   commentInclude,
   commentViews,
   mayTalk,
@@ -149,7 +150,7 @@ export async function commentRoutes(app: App) {
       const { cursor, limit } = request.query;
       const { where, ...args } = pageArgs(request.query);
       const base = { ...visibleComments(viewer), post_id: post.id, parent_id: null };
-      const [rows, pinned] = await Promise.all([
+      const [rows, pinned, totals] = await Promise.all([
         db.comments.findMany({
           where: { ...base, ...where, pinned_at: null },
           include: commentInclude,
@@ -162,6 +163,9 @@ export async function commentRoutes(app: App) {
               include: commentInclude,
               orderBy: { pinned_at: 'desc' },
             }),
+        // Beim Wiedereinschalten fehlt der Stand im Beitrag. Die Moderation sieht auch
+        // verborgene Einträge und die erste Seite umfasst nicht alle Gespräche.
+        viewer.moderator && !cursor ? commentCounts(db, [post.id]) : null,
       ]);
       const list = page(rows, limit, (row) => row);
       const top = [...pinned, ...list.items];
@@ -174,6 +178,7 @@ export async function commentRoutes(app: App) {
       return {
         items: await commentViews(db, env, creator, all, viewer),
         next_cursor: list.next_cursor,
+        ...(totals && { total: totals.get(post.id) ?? 0 }),
         ...extra,
       };
     },

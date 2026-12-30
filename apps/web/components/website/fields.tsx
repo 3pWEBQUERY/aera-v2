@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { IMAGE_TYPES } from '@aera/core/onboarding';
 import { webAddress } from '@aera/core/page';
 import type { Destination, SiteLink } from '@aera/core/website';
 import { Dialog } from '../dialog';
 import { Icon, type IconName } from '../icons';
-import { useMessages } from '../i18n';
+import { useLocale, useMessages } from '../i18n';
+import { editorLabels } from './social-editor-text';
 import { useAction } from '../use-action';
 import { useUpload } from '../use-upload';
 import { mediaPath } from '@/lib/images';
@@ -163,27 +164,75 @@ export const swap = <T,>(list: T[], a: number, b: number) => {
   result.splice(b, 0, ...result.splice(a, 1));
   return result;
 };
+/** Ergänzt die Tastaturbuttons. Nur der Griff fängt Berührungen ab, die Liste selbst bleibt scrollbar. */
+export function SortGrip<T>({ list, i, on }: { list: T[]; i: number; on: (list: T[]) => void }) {
+  const target = useRef<HTMLElement | null>(null);
+  function mark(item: HTMLElement | null) {
+    target.current?.removeAttribute('data-drop');
+    target.current = item;
+    item?.setAttribute('data-drop', '');
+  }
+  if (list.length < 2) return null;
+  return (
+    <span
+      aria-hidden
+      className="we-sort-grip"
+      onPointerDown={(event) => {
+        if (!event.isPrimary || event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        const grip = event.currentTarget;
+        if (!grip.hasPointerCapture(event.pointerId)) return;
+        const container = grip.closest('[data-sortable]');
+        const scroll = grip.closest<HTMLElement>('.we-scroll');
+        if (scroll) {
+          const box = scroll.getBoundingClientRect();
+          if (event.clientY < box.top + 35) scroll.scrollTop -= 16;
+          if (event.clientY > box.bottom - 35) scroll.scrollTop += 16;
+        }
+        const hit = document
+          .elementFromPoint(event.clientX, event.clientY)
+          ?.closest<HTMLElement>('[data-sort-item]');
+        mark(hit && hit.parentElement === container ? hit : null);
+      }}
+      onPointerUp={() => {
+        const to = target.current?.dataset.sortItem;
+        mark(null);
+        if (to !== undefined && Number(to) !== i) on(swap(list, i, Number(to)));
+      }}
+      onLostPointerCapture={() => mark(null)}
+    >
+      <Icon name="grip" size={16} />
+    </span>
+  );
+}
 export function Move<T>({
   list,
   i,
   on,
   remove,
+  keep,
 }: {
   list: T[];
   i: number;
   on: (v: T[]) => void;
   remove?: () => void;
+  keep?: boolean;
 }) {
+  const t = editorLabels(useLocale());
   return (
     <>
-      <Tool icon="up" title="Nach oben" run={() => on(swap(list, i, i - 1))} disabled={i === 0} />
+      <Tool icon="up" title={t('up')} run={() => on(swap(list, i, i - 1))} disabled={i === 0} />
       <Tool
         icon="down"
-        title="Nach unten"
+        title={t('down')}
         run={() => on(swap(list, i, i + 1))}
         disabled={i === list.length - 1}
       />
-      <Tool icon="trash" title="Entfernen" run={remove ?? (() => on(list.filter((_, j) => i !== j)))} />
+      {!keep && (
+        <Tool icon="trash" title={t('remove')} run={remove ?? (() => on(list.filter((_, j) => i !== j)))} />
+      )}
     </>
   );
 }

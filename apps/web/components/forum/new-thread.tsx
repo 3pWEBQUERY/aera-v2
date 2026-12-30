@@ -45,6 +45,8 @@ export function NewThread({
   needsName,
   posts,
   owner = null,
+  onCreated,
+  onCancel,
 }: {
   forum: Forum;
   home: string;
@@ -53,6 +55,9 @@ export function NewThread({
   posts: { id: string; title: string }[];
   /** Nur der Creator eröffnet Fragerunden (FO-18). */
   owner?: { zone: string; currency: string } | null;
+  /** Eingebettet auf der Pinnwand bleibt der Besucher auf derselben Seite. */
+  onCreated?: (thread: ForumThread) => void;
+  onCancel?: () => void;
 }) {
   const t = useMessages();
   const f = t.forum;
@@ -133,7 +138,8 @@ export function NewThread({
           },
         }),
       });
-      if (made.status === 'pending') setSent(made);
+      if (onCreated) onCreated(made);
+      else if (made.status === 'pending') setSent(made);
       // Relativ, damit die Anmeldung gilt, egal unter welcher Adresse die Seite offen ist.
       else location.assign(`./${made.slug}`);
     });
@@ -419,9 +425,15 @@ export function NewThread({
         {error}
       </p>
       <div className="actions">
-        <a className="btn" href={target}>
-          {t.area.cancel}
-        </a>
+        {onCancel ? (
+          <button type="button" className="btn" onClick={onCancel} disabled={pending !== null}>
+            {t.area.cancel}
+          </button>
+        ) : (
+          <a className="btn" href={target}>
+            {t.area.cancel}
+          </a>
+        )}
         <button className="bbtn" aria-disabled={pending !== null || upload.busy}>
           {f.form.send}
         </button>

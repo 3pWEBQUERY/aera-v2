@@ -1,5 +1,6 @@
 'use client';
 
+import { Sponsorship } from '@/components/sponsorship';
 import type { CSSProperties, ReactNode } from 'react';
 import { previewLink } from './preview-link';
 import { formatLocale } from '@aera/core/translation';
@@ -57,6 +58,7 @@ export function PostCard({
         {image ? <img className={styles.image} src={image} alt="" loading="lazy" /> : fallback}
         <div className={styles.copy}>
           <a className="ow-card" href={href} {...previewLink(d.key, navigate)}>
+            <Sponsorship name={d.sponsor_name} />
             <strong>{title}</strong>
             {excerpt && <span className={styles.excerpt}>{excerpt}</span>}
             {date && (

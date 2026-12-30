@@ -27,7 +27,7 @@ export type ArchiveResults = Page<PostView> & {
 export type ArchiveData = { selection: ArchiveSelection; results: ArchiveResults };
 export type ArchiveItem = Pick<
   Destination,
-  'title' | 'path' | 'img' | 'blurredImg' | 'desc' | 'key' | 'locked'
+  'title' | 'path' | 'img' | 'blurredImg' | 'desc' | 'sponsor_name' | 'key' | 'locked'
 >;
 
 export function archiveSelection(

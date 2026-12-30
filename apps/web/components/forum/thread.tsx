@@ -89,7 +89,14 @@ export function ForumThreadView({
             signIn={signIn}
             report={report}
           >
-            <Content thread={thread} artist={page.creator.name} signIn={signIn} {...shared} />
+            <ThreadContent
+              thread={thread}
+              artist={page.creator.name}
+              signIn={viewer.user_id ? null : signIn}
+              canVote={forum.can_comment && !viewer.ban}
+              postHref={links.post}
+              t={t}
+            />
           </ThreadBody>
           {comments && (
             <ForumComments
@@ -152,13 +159,20 @@ function RoundInfo({ round, t, locale, zone }: ForumShared & { round: QuestionRo
   );
 }
 
-function Content({
+export function ThreadContent({
   thread,
   artist,
   signIn,
-  links,
+  canVote,
+  postHref,
   t,
-}: ForumShared & { thread: ForumThreadPage['thread']; artist: string; signIn: string | null }) {
+}: Pick<ForumShared, 't'> & {
+  thread: ForumThreadPage['thread'];
+  artist: string;
+  signIn: string | null;
+  canVote: boolean;
+  postHref: (slug: string) => string;
+}) {
   const f = t.forum;
   const { post, link } = thread;
   const shown = post && firstImage(post.media);
@@ -172,6 +186,7 @@ function Content({
           <img
             key={media.id}
             className="forum-image"
+            loading="lazy"
             src={mediaPath(media.id)}
             alt={media.alt_text ?? ''}
             width={media.width ?? undefined}
@@ -191,9 +206,9 @@ function Content({
           <Icon name="external" size={16} />
         </a>
       )}
-      {thread.poll && <ThreadPoll thread={thread} signIn={signIn} />}
+      {thread.poll && <ThreadPoll thread={thread} signIn={signIn} canVote={canVote} />}
       {post && (
-        <a className="attached thread-post" href={links.post(post.slug)}>
+        <a className="attached thread-post" href={postHref(post.slug)}>
           {(shown || glass) && (
             <span className={post.locked ? 'art glass' : 'art'}>
               <img src={shown ? mediaPath(shown) : glassPath(glass!)} alt="" />

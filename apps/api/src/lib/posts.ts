@@ -8,6 +8,7 @@ import { guestsOf } from './guest-posts';
 import { commentCounts, reactionCounts } from './comments';
 import { postPrice, runningSales, salePrice } from './discount';
 import { mediaView } from './media';
+import { validEntitlement } from './library';
 import { isRelease, memberTiers, soldFor } from './post-rules';
 import type { PreviewSettings } from './sales';
 import { currentPrices, priceView } from './prices';
@@ -146,25 +147,31 @@ export async function readable(
     return result;
   }
   const { userId } = viewer;
-  // Echte Zugriffe entscheidet nur can_access.
-  const allowed = await db.$queryRaw<{ id: string }[]>`
-    select id from posts where id = any(${rows.map((r) => r.id)}::uuid[]) and can_access(${userId}::uuid, 'post', id)`;
-  const byId = new Map(rows.map((post) => [post.id, post]));
-  for (const { id } of allowed) {
-    const post = byId.get(id)!;
-    result.set(
-      id,
-      rule(post, 'public')
-        ? 'public'
-        : creator.owner_user_id === userId
-          ? 'owner'
-          : rule(post, 'tier')
-            ? 'tier'
-            : rule(post, 'follower')
-              ? 'follower'
-              : 'purchase',
-    );
-  }
+  if (!rows.length) return result;
+  // Nur can_access öffnet einen Beitrag. Für die Anzeige zählt die tatsächlich wirksame Regel.
+  const allowed = await db.$queryRaw<{ id: string; reason: Access }[]>`
+    select p.id, coalesce((
+      select r.kind from post_access_rules r
+      where r.post_id = p.id and p.status = 'published' and c.status = 'published'
+        and (r.available_from is null or r.available_from <= now())
+        and (
+          r.kind = 'public'
+          or (c.owner_user_id <> ${userId}::uuid and (
+            (r.kind = 'tier' and exists (select 1 from entitlements e
+              where e.user_id = ${userId}::uuid and e.resource_type = 'tier' and e.resource_id = r.tier_id and ${validEntitlement}))
+            or (r.kind = 'follower' and (
+              exists (select 1 from follows f where f.creator_id = p.creator_id and f.user_id = ${userId}::uuid and f.unfollowed_at is null)
+              or exists (select 1 from entitlements e
+                where e.creator_id = p.creator_id and e.user_id = ${userId}::uuid and e.resource_type = 'tier' and ${validEntitlement})
+            ))
+          ))
+        )
+      order by case r.kind when 'public' then 1 when 'tier' then 2 else 3 end
+      limit 1
+    ), case when c.owner_user_id = ${userId}::uuid then 'owner' else 'purchase' end) as reason
+    from posts p join creators c on c.id = p.creator_id
+    where p.creator_id = ${creator.id}::uuid and p.id = any(${rows.map((r) => r.id)}::uuid[]) and can_access(${userId}::uuid, 'post', p.id)`;
+  for (const { id, reason } of allowed) result.set(id, reason);
   return result;
 }
 
@@ -263,23 +270,35 @@ export async function postViews(
       : [];
   const labels = LABELS[locale];
   const userId = viewer.kind === 'user' ? viewer.userId : null;
+  const purchases = [...access].filter(([, why]) => why === 'purchase').map(([id]) => id);
+  const now = new Date();
   const [sold, member, rented] = await Promise.all([
     soldFor(db, rows),
     viewer.kind === 'tier' ? [viewer.tierId] : memberTiers(db, creator.id, userId),
-    userId
+    userId && purchases.length
       ? db.entitlements.findMany({
           where: {
             user_id: userId,
-            resource_type: 'post',
-            resource_id: { in: [...access].filter(([, why]) => why === 'purchase').map(([id]) => id) },
+            creator_id: creator.id,
             revoked_at: null,
+            starts_at: { lte: now },
+            OR: [
+              {
+                resource_type: 'post',
+                resource_id: { in: purchases },
+                OR: [{ ends_at: null }, { ends_at: { gt: now } }],
+              },
+              { resource_type: 'pass', ends_at: { gt: now } },
+            ],
           },
+          select: { resource_type: true, resource_id: true, ends_at: true },
         })
       : [],
   ]);
-  /** Bis wann der gekaufte Zugang reicht; null, wenn er bleibt (V-12). */
-  const accessEnds = (id: string) => {
-    const mine = rented.filter((e) => e.resource_id === id);
+  /** Ein unbefristeter Kauf bleibt bestehen. Sonst reicht der längste noch gültige Zugang (V-12). */
+  const accessEnds = (post: PostRow) => {
+    const inPass = post.status === 'published' && rulesOf(post).in_pass;
+    const mine = rented.filter((e) => (e.resource_type === 'pass' ? inPass : e.resource_id === post.id));
     if (!mine.length || mine.some((e) => !e.ends_at)) return null;
     return new Date(Math.max(...mine.map((e) => e.ends_at!.getTime())));
   };
@@ -428,13 +447,13 @@ export async function postViews(
       slug: post.slug,
       ...(post.sponsor_name && { sponsor_name: post.sponsor_name }),
       guest: guests.get(post.id) ?? null,
-      excerpt: post.excerpt,
+      excerpt: reason || post.locked_visibility === 'blurred' ? post.excerpt : null,
       link_url: reason ? post.link_url : null,
       published_at: post.published_at ?? post.created_at,
       pinned: post.pinned_at !== null,
       has_access: reason !== null,
       access_reason: reason,
-      access_ends_at: reason === 'purchase' ? accessEnds(post.id) : null,
+      access_ends_at: reason === 'purchase' ? accessEnds(post) : null,
       offer: offerOf(post),
       blocks: [
         ...(!reason && post.locked_visibility === 'blurred'

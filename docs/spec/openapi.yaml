@@ -3136,6 +3136,38 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/website/social-events:
+    post:
+      operationId: countSocialSetup
+      tags: [Creator und Seite]
+      summary: Einrichtungsschritt des Social-Profils als Tageswert zählen
+      x-role: Creator (Inhaber)
+      x-requirements: [S-4]
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [step]
+              properties:
+                step: {enum: [open, cancel, apply, within15, later]}
+      responses:
+        '204':
+          description: Gezählt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/creators/me/website/publish:
     post:
       operationId: publishWebsite
@@ -3887,6 +3919,10 @@ paths:
         required: true
         schema:
           type: string
+      - name: slug
+        in: query
+        description: Eine sichtbare Sammlung unabhängig von ihrer Position in der Liste auflösen
+        schema: {type: string, minLength: 1, maxLength: 100}
       - name: preview_as
         in: query
         required: false
@@ -5279,6 +5315,10 @@ paths:
                     - 'null'
                   viewer:
                     $ref: '#/components/schemas/CommentViewer'
+                  total:
+                    type: integer
+                    minimum: 0
+                    description: Anzahl sichtbarer Kommentare über alle Seiten
                   enabled:
                     type: boolean
                     description: Ob unter diesem Beitrag kommentiert werden kann
@@ -25249,6 +25289,10 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: view
+        in: query
+        description: Auf der Pinnwand nur freigegebene Themen mit den lesbaren Inhalten anzeigen
+        schema: {type: string, enum: [wall]}
       - name: sort
         in: query
         schema:
@@ -29501,6 +29545,53 @@ components:
       minimum: 2
       maximum: 30
       description: Zeit zwischen automatischen Kartenwechseln im Slider in Sekunden. Ohne Angabe bleibt die automatische Wiedergabe aus.
+    SocialTab:
+      type: string
+      enum: [gallery, feed, club, events, chat, shop, courses, membership, live]
+    WebsiteSocialProfile:
+      type: object
+      description: Optional auf einem einzigen hero-Block. Reiter sind eindeutig. Der Startreiter muss in der Auswahl sein. Die nach Leserechten gefilterte Antwort kann leer sein.
+      additionalProperties: false
+      required: [variant, start, tabs, highlights]
+      properties:
+        variant: {enum: [gallery, feed, club]}
+        start: {$ref: '#/components/schemas/SocialTab'}
+        tabs:
+          type: array
+          maxItems: 9
+          items:
+            type: object
+            additionalProperties: false
+            required: [key]
+            properties:
+              key: {$ref: '#/components/schemas/SocialTab'}
+              label: {type: string, maxLength: 40}
+              level: {type: integer, minimum: 0, maximum: 2}
+        highlights:
+          type: array
+          maxItems: 12
+          uniqueItems: true
+          items: {type: string, pattern: '^collection:[a-fA-F0-9-]{36}$'}
+        board: {type: string, pattern: '^board:[a-fA-F0-9-]{36}$'}
+        hiddenPosts: {type: array, maxItems: 64, items: {type: string, maxLength: 64}, description: Für die Wiederherstellung ausgeblendete Blöcke im Editor}
+        phoneColumns: {enum: [2, 3]}
+        columns: {enum: [3, 4]}
+        ratio: {enum: [square, portrait]}
+        phoneFocal: {type: integer, minimum: 0, maximum: 100}
+        phoneFocalX: {type: integer, minimum: 0, maximum: 100}
+        showMembership: {type: boolean}
+        showShare: {type: boolean}
+        crops:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [post, x, y]
+            properties:
+              post: {type: string, pattern: '^post:[a-fA-F0-9-]{36}$'}
+              x: {type: integer, minimum: 0, maximum: 100}
+              y: {type: integer, minimum: 0, maximum: 100}
     WebsiteDocument:
       type: object
       required: [format, type, brand, style, pages, nav, foot]
@@ -29619,6 +29710,11 @@ components:
                     limit: {type: integer, minimum: 1, maximum: 24}
                     bookId: {type: string, format: uuid, description: Einzelnes veröffentlichtes Vereinsheft}
                     order: {enum: [new, reverse, popular, discussed, manual]}
+                    social: {$ref: '#/components/schemas/WebsiteSocialProfile'}
+                    galleryAlts:
+                      type: array
+                      maxItems: 30
+                      items: {type: [string, 'null'], maxLength: 300}
                     postStyle: {enum: [magazine, classic]}
                     dateStyle: {enum: [written, numeric]}
                     showImage: {type: boolean}
@@ -31294,7 +31390,7 @@ components:
           - string
           - 'null'
           format: date-time
-          description: Ende einer Miete; null bei dauerhaftem Zugang.
+          description: Ende einer Miete oder eines Zeitpasses, null bei dauerhaftem oder anderem Zugang.
         offer:
           anyOf:
           - $ref: '#/components/schemas/PostOffer'
@@ -34019,6 +34115,10 @@ components:
     CheckoutInput:
       type: object
       properties:
+        creator_return:
+          type: string
+          maxLength: 512
+          description: Öffentlicher Pfad /c/{handle} auf der gekauften Creator-Seite mit erlaubter Ansicht, Filter und Sprungmarke für die Rückkehr von der Bank.
         desktop:
           description: Kauf über Stripe Checkout im Standardbrowser. Gastkäufe erfordern E-Mail, Altersbestätigung und denselben Nachweis wie im Web.
           type: object
@@ -39797,6 +39897,10 @@ components:
           type: string
           enum:
           - links
+          - football
+          - social
+        first_in_tab: {type: boolean, description: Erster Gastaufruf des Social-Profils pro Tab und Zürcher Kalendertag}
+        book: {type: string, format: uuid}
       additionalProperties: false
       required:
       - handle

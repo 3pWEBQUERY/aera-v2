@@ -7,6 +7,8 @@ import { TOPIC_MAX } from '@aera/core/calls';
 import { ANSWER_MAX } from '@aera/core/requests';
 import { entryPath } from '@aera/core/forum';
 import { creatorUrl, purchasePath } from '@aera/core/page';
+import { creatorReturn, safeRedirectPath } from '@aera/core/redirect';
+import { hubPaths, validSlug } from '@aera/core/website';
 import { passLabel } from '@aera/core/passes';
 import { promoCode } from '@aera/core/promo';
 import type { PageLocale as Locale } from '@aera/core/translation';
@@ -110,6 +112,7 @@ const item = z.discriminatedUnion('kind', [
 
 /** Schema `CheckoutInput`. Rabatte beim Kündigen kommen mit ihrem eigenen Teil. */
 export const checkoutInput = z.strictObject({
+  creator_return: z.string().max(512).optional(),
   football: z
     .strictObject({
       slug: z.string().regex(/^[a-z0-9-]{2,59}$/),
@@ -714,6 +717,30 @@ export async function stripePrice(db: DbLike, billing: Billing, price: prices, l
 export const checkoutHome = (env: Env, { creator, onMainDomain }: Purchase) =>
   onMainDomain ? env.WEB_ORIGIN : creatorUrl(env.WEB_ORIGIN, creator.handle);
 
-/** Adresse, an die Stripe nach einer Bestätigung in der Bank oder in TWINT zurückführt. */
-export const returnUrl = (env: Env, purchase: Purchase, token: string) =>
-  `${checkoutHome(env, purchase)}${purchase.path || '/'}?kasse=${token}`;
+// Nur öffentliche Seiten, auf denen auch die Kasse eingebunden ist. Insbesondere keine API- oder Anmeldepfade.
+const checkoutPage = (path: string) =>
+  path === '/' ||
+  validSlug(path.slice(1)) ||
+  Object.values(hubPaths).includes(path.slice(1)) ||
+  /^\/(?:beitrag|produkt|kurs|bundle|aktion|links|forum|chat)(?:\/[a-z0-9-]{1,100}){1,3}$/.test(path);
+
+/** Der Host gehört stets zum gekauften Angebot. Die Bank kehrt auf den geöffneten Reiter oder zum Beitrag zurück. */
+export function returnUrl(env: Env, purchase: Purchase, token: string, from?: string) {
+  const home = checkoutHome(env, purchase);
+  const handle = purchase.creator.handle;
+  const root = '/c/' + handle;
+  const path = !purchase.onMainDomain && safeRedirectPath(from);
+  let target = new URL(home + (purchase.path || '/'));
+  if (path) {
+    const source = new URL(path, env.WEB_ORIGIN);
+    const local = source.pathname === root ? '/' : source.pathname.slice(root.length);
+    if ((source.pathname === root || source.pathname.startsWith(root + '/')) && checkoutPage(local)) {
+      const clean = new URL(creatorReturn(handle, source), env.WEB_ORIGIN);
+      target = new URL(home + local);
+      target.search = clean.search;
+      target.hash = clean.hash;
+    }
+  }
+  target.searchParams.set('kasse', token);
+  return target.href;
+}

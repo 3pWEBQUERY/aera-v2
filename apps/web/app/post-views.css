@@ -72,6 +72,23 @@
 .posts-box .cp-posts .post .art {
   border-radius: var(--corner);
 }
+/* Die Reklame bleibt auch im verdeckten Titelstil eine eigene Zeile über dem Bild. */
+.posts-box .cp-posts .post > .sponsorship {
+  grid-column: 1 / -1;
+  align-self: start;
+  margin: 4px 0;
+  padding: 4px 8px;
+  pointer-events: none;
+  position: relative;
+  color: #fff;
+  background: #17171a;
+  border-radius: 5px;
+}
+.posts-box .cp-posts:is(.title-over, .title-hidden) .post > .sponsorship {
+  position: absolute;
+  inset: 3px 5px auto;
+  z-index: 1;
+}
 /* In Karten mit zwei Zielen liegt der Beitragslink hinter Bild und Text.
    Nur der eigene Link zur Diskussion fängt dort den Klick ab. */
 .post > .post-hit {

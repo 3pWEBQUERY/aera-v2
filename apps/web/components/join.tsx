@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { apiAsVisitor } from '@/lib/api';
-import { pagePath } from '@/lib/paths';
+import { creatorReturn } from '@/lib/paths';
 import type { PublicPage } from '@/lib/types';
 import { Dialog } from './dialog';
 import { useMessages } from './i18n';
@@ -96,7 +96,7 @@ function JoinDialog({ creator, href, onClose }: { creator: Creator; href: string
           void run('join', async () => {
             await apiAsVisitor('/auth/email-link', {
               email: entered,
-              redirect_path: pagePath(creator.handle, location.pathname),
+              redirect_path: creatorReturn(creator.handle, new URL(location.href)),
               follow: { handle: creator.handle, email_opt_in: news },
               website,
             });
@@ -143,5 +143,22 @@ function JoinDialog({ creator, href, onClose }: { creator: Creator; href: string
       </p>
       <small>{signIn.age}</small>
     </Dialog>
+  );
+}
+
+/** Der Reiter kann sich nach dem Serveraufruf ändern. */
+export function CreatorSignIn({ handle, href, label }: { handle: string; href: string; label: string }) {
+  return (
+    <a
+      className="btn small"
+      href={href}
+      onClick={(event) => {
+        const url = new URL(href, location.href);
+        url.searchParams.set('weiter', creatorReturn(handle, new URL(location.href)));
+        event.currentTarget.href = url.href;
+      }}
+    >
+      {label}
+    </a>
   );
 }

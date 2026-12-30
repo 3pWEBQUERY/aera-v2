@@ -62,6 +62,8 @@ export function taskOf(key: string, { posts, tiers }: AreaData): Task | null {
   switch (key) {
     case 'guardian_consent':
       return { kind: 'guardian' };
+    case 'new_post':
+      return { kind: 'post' };
     case 'first_post': {
       const post = posts.find((p) => p.status === 'draft');
       return { kind: 'post', id: post?.id, post };

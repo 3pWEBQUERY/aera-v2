@@ -1,3 +1,4 @@
+import { Sponsorship } from '@/components/sponsorship';
 import type { PostDisplay } from '@aera/core/post-display';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { plainText } from '@/lib/post-facts';
@@ -6,7 +7,7 @@ import type { ApiImage, PostView } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { AudioPlayer } from './audio-player';
 import { initials } from './creator-page';
-import { FeedActions, FeedText } from './feed-actions';
+import { FeedActions, FeedText, type FeedChange } from './feed-actions';
 import { Icon } from './icons';
 import { FileDownload, PollBox } from './post-media';
 import {
@@ -56,6 +57,7 @@ export function FeedPost({
   report,
   signedIn,
   saved = false,
+  onChange,
   preview,
   picture,
 }: {
@@ -76,6 +78,7 @@ export function FeedPost({
   signedIn?: boolean;
   /** Steht auf der eigenen Leseliste. */
   saved?: boolean;
+  onChange?: (change: FeedChange) => void;
   /** Schaltflächen zeigen sich, bleiben aber ohne Wirkung. */
   preview?: boolean;
   /** Festes Bild für die Beispiele der Vorschau. */
@@ -145,15 +148,13 @@ export function FeedPost({
       <div className="feed-body">
         <Heading>
           <a href={href}>
-            {post.sponsor_name && (
-              <small>
-                {locale === 'de' ? 'Anzeige' : 'Sponsored'} · {post.sponsor_name}
-                <br />
-              </small>
-            )}
+            <Sponsorship name={post.sponsor_name} locale={locale} />
             {post.title}
           </a>
         </Heading>
+        {post.access_ends_at && (
+          <small>{t.rules.accessUntil(postTime(post.access_ends_at, 'Europe/Zurich', locale))}</small>
+        )}
         {(post.excerpt || text) && (
           <FeedText text={post.excerpt || text} more={Boolean(post.excerpt && text)}>
             {text && <RichText blocks={post.blocks} />}
@@ -201,6 +202,7 @@ export function FeedPost({
         signIn={signedIn ? null : signIn}
         report={report}
         saved={saved}
+        onChange={onChange}
         preview={preview}
       />
     </article>

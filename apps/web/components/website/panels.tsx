@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import {
-  anchor,
   validSlug,
   type Website,
   type Block,
@@ -11,9 +10,12 @@ import {
 } from '@aera/core/website';
 import { mediaPath } from '@/lib/images';
 import { useArea } from '../area/area';
+import { useLocale } from '../i18n';
+import { editorLabels } from './social-editor-text';
+import { removeEditorBlock } from './social-editor-model';
 import { Icon, type IconName } from '../icons';
 import { link, kinds, newBlock, presets, slugify, styles, uid } from './presets';
-import { Choice, Field, ListLinks, Move, Panel, Tool, type Picker } from './fields';
+import { Choice, Field, ListLinks, Move, Panel, SortGrip, Tool, type Picker } from './fields';
 import { FooterInspector } from './footer-inspector';
 
 export function Templates({
@@ -23,6 +25,9 @@ export function Templates({
   save,
   load,
   remove,
+  restart,
+  social,
+  configure,
 }: {
   site: Website;
   state: EditorState;
@@ -30,11 +35,25 @@ export function Templates({
   save: (name: string) => void;
   load: (site: Website) => void;
   remove: (id: string) => void;
+  restart: () => void;
+  social: () => void;
+  configure?: () => void;
 }) {
+  const t = editorLabels(useLocale());
   const [name, setName] = useState('');
+  const socialHome = site.pages[0]?.blocks.some((b) => b.social && b.visible);
   const photo = site.pages[0]?.blocks.find((b) => b.kind === 'hero')?.img ?? state.images[0];
   return (
     <>
+      <button className="btn primary" onClick={configure ?? social}>
+        <Icon name="collections" size={18} />
+        {configure ? t('configure') : t('profile')}
+      </button>
+      {configure && (
+        <button className="btn small" onClick={social}>
+          {t('variants')}
+        </button>
+      )}
       <div className="we-panel-title">
         <h3>Designvorlagen</h3>
         <span>{Object.keys(presets).length}</span>
@@ -47,7 +66,7 @@ export function Templates({
           const p = presets[key],
             s = styles[p.style];
           return (
-            <button key={key} aria-pressed={site.type === key} onClick={() => apply(key)}>
+            <button key={key} aria-pressed={!socialHome && site.type === key} onClick={() => apply(key)}>
               <div className={'we-mini ' + p.arrange} style={{ background: s.bg, color: s.ink }}>
                 <span>
                   <strong style={{ fontFamily: s.font === 'news' ? 'Georgia,serif' : undefined }}>
@@ -65,15 +84,19 @@ export function Templates({
               </div>
               <div>
                 {p.name}
-                {site.type === key && <Icon name="ok" size={14} />}
+                {!socialHome && site.type === key && <Icon name="ok" size={14} />}
               </div>
             </button>
           );
         })}
       </div>
       <button className="btn small" onClick={() => apply('empty')}>
-        Mit leerer Seite beginnen
+        {t('clear')}
       </button>
+      <button className="btn small" disabled={state.templates.length >= 16} onClick={restart}>
+        {t('restart')}
+      </button>
+      {state.templates.length >= 16 && <small>{t('freeSlot')}</small>}
       <Panel icon="bookmark" title={'Eigene Vorlagen (' + state.templates.length + ')'} open>
         {state.templates.map((t) => (
           <div className="we-row" key={t.id}>
@@ -384,7 +407,8 @@ const sectionIcons: Record<Kind, IconName> = {
 };
 
 function SectionLabel({ block: b }: { block: Block }) {
-  const name = kinds[b.kind];
+  const t = editorLabels(useLocale());
+  const name = b.social ? t('profile') : kinds[b.kind];
   const title = b.kind === 'faq' && b.title === 'Fragen & Antworten' ? name : b.title || name;
   const details = [];
   if (!b.visible) details.push('Ausgeblendet');
@@ -445,9 +469,15 @@ export function StructurePanel({
           <Icon name="plus" size={15} /> Hinzufügen
         </button>
       </div>
-      <div className="we-section-list">
+      <div className="we-section-list" data-sortable>
         {page.blocks.map((b, i) => (
-          <div className="we-row we-section" key={b.id} data-hidden={!b.visible || undefined}>
+          <div
+            className="we-row we-section"
+            key={b.id}
+            data-hidden={!b.visible || undefined}
+            data-sort-item={i}
+          >
+            <SortGrip list={page.blocks} i={i} on={(blocks) => change({ blocks })} />
             <button className="we-fill" onClick={() => edit(b.id)}>
               <Icon name={sectionIcons[b.kind]} size={16} />
               <SectionLabel block={b} />
@@ -464,16 +494,7 @@ export function StructurePanel({
               list={page.blocks}
               i={i}
               on={(blocks) => change({ blocks })}
-              remove={() => {
-                const key = anchor(page, b);
-                update({
-                  pages: site.pages.map((p) =>
-                    p === page ? { ...page, blocks: page.blocks.filter((x) => x !== b) } : p,
-                  ),
-                  nav: site.nav.filter((l) => l.target !== key),
-                  foot: site.foot.filter((l) => l.target !== key),
-                });
-              }}
+              remove={() => update(removeEditorBlock(site, page, b))}
             />
           </div>
         ))}

@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { toLocal } from '@aera/core/time';
+import { addDaily, STATS_ZONE } from '../lib/daily';
 import {
   website,
   imageIds,
@@ -87,6 +89,19 @@ async function put(
 export async function websiteRoutes(app: App) {
   const url = '/creators/me/website';
   const { db, env } = app.ctx;
+  // Der Editor meldet nur den Schritt, keine Kennungen von Besuchern oder Eingabedaten.
+  app.post(
+    url + '/social-events',
+    {
+      config: { access: 'user', perMinute: 30 },
+      schema: { body: z.strictObject({ step: z.enum(['open', 'cancel', 'apply', 'within15', 'later']) }) },
+    },
+    async (req, reply) => {
+      const { creatorId } = requireCreator(req);
+      await addDaily(db, creatorId, toLocal(new Date(), STATS_ZONE).day, 'social_setup', req.body.step);
+      return reply.code(204).send();
+    },
+  );
   // Keine Chat-Verbindung, Lesebestätigungen oder Moderationsdaten in der Vorschau.
   app.get(
     url + '/community/:forumId',
@@ -230,8 +245,19 @@ export async function websiteRoutes(app: App) {
         const { revision, site } = req.body;
         const row = await check(tx, c, revision);
         if (!row?.live && (!site || req.body.basis !== (await basis(tx, c)))) throw changed();
+        const usesProfile = (doc: Website) =>
+          doc.pages.some((p) => p.blocks.some((b) => b.visible && b.social));
+        const before = row?.live && usesProfile(website.parse(row.live));
+        const after = site && usesProfile(site);
         const aliases = { ...((row?.aliases ?? {}) as Record<string, string>) };
         if (site) {
+          const pilot = env.SOCIAL_CREATOR_HANDLES?.trim();
+          if (pilot && after && !pilot.split(',').some((v) => v.trim() === c.handle) && !before)
+            throw invalidField(
+              'site',
+              'invalid',
+              'Dein Social-Profil bleibt bis zur Freigabe als Entwurf verfügbar.',
+            );
           await images(tx, c.id, site);
           const issue = publicationIssue(site, await destinations(tx, c));
           if (issue) throw invalidField('site', 'invalid', issue);
@@ -265,6 +291,14 @@ export async function websiteRoutes(app: App) {
             });
           }
         }
+        if (Boolean(before) !== Boolean(after))
+          await addDaily(
+            tx,
+            c.id,
+            toLocal(new Date(), STATS_ZONE).day,
+            'social_setup',
+            after ? 'activated' : 'restored',
+          );
         const history = [{ date: new Date().toISOString(), site: row?.live ?? null }, ...versions(row)].slice(
           0,
           20,

@@ -1,7 +1,9 @@
+import { Sponsorship } from '@/components/sponsorship';
 import { webAddress } from '@aera/core/page';
 import { contrast, textOn } from '@aera/core/theme';
 import {
   entriesFor,
+  blockColors,
   feeds,
   localTargets,
   sectionKey,
@@ -20,6 +22,8 @@ import { Icon } from '../icons';
 import { ChannelLinks } from '../live-now';
 import { PublicWishlist } from '../wishlist/public';
 import { FootballBooks } from './football';
+import { SocialProfileView } from './social-profile';
+import type { SocialData } from './social-posts';
 import { StreamBlock } from './stream';
 import { WebsiteFooter } from './footer';
 import { headerColors } from './header-style';
@@ -203,6 +207,9 @@ export function Blocks({
   support,
   contact,
   source,
+  socialData,
+  socialShop,
+  socialCourses,
   football = [],
   preview,
   ...settings
@@ -214,6 +221,9 @@ export function Blocks({
   support?: ReactNode;
   contact?: { follow: ReactNode; message: ReactNode };
   source?: PublicPage;
+  socialData?: SocialData;
+  socialShop?: ReactNode;
+  socialCourses?: ReactNode;
   football?: Book[];
   preview?: boolean;
 }) {
@@ -299,7 +309,13 @@ export function Blocks({
               {message}
             </div>
           );
+          const colors = blockColors(b, settings.site.style);
           const titleStyle: CSSProperties = {
+            ...(colors.overImage && {
+              backgroundColor: colors.background,
+              boxDecorationBreak: 'clone',
+              WebkitBoxDecorationBreak: 'clone',
+            }),
             color: b.titleColor,
             ...(b.titleSize && {
               fontSize: `min(${b.titleSize}px, max(48px, 14cqi))`,
@@ -440,13 +456,73 @@ export function Blocks({
                   </button>
                 </div>
               )}
-              {hero ? (
+              {b.social && source ? (
+                <SocialProfileView
+                  key={JSON.stringify([
+                    b.social.start,
+                    source.creator.id,
+                    socialData?.active,
+                    socialData?.posts[0]?.id,
+                    source.creator.following,
+                    source.creator.membership_tier_id,
+                  ])}
+                  block={b}
+                  profile={b.social}
+                  source={{
+                    creator: source.creator,
+                    theme: source.theme,
+                    tiers: source.tiers,
+                    live: source.live,
+                    group_offers: source.group_offers,
+                    products: source.products,
+                    bundles: source.bundles,
+                    courses: source.courses,
+                  }}
+                  home={settings.home.replace(/\/$/, '')}
+                  slug={page.slug}
+                  data={socialData}
+                  titleStyle={titleStyle}
+                  targets={targets}
+                  navigate={settings.navigate}
+                  message={message}
+                  channels={channels}
+                  actions={actions}
+                  links={b.items?.filter((l) => !l.hidden).map((l) => a(l.target, l.label, undefined, l.id))}
+                  events={settings.site.pages.flatMap((p) =>
+                    p.blocks
+                      .filter((item) => item.visible && item.kind === 'events')
+                      .flatMap((item) => item.entries ?? []),
+                  )}
+                  panels={{
+                    membership:
+                      offers && offerItems(offers).length ? (
+                        <WebsiteOffersList offers={offers} label={b.title} preview={!socialData} />
+                      ) : undefined,
+                    shop: socialShop,
+                    courses: socialCourses,
+                    live: source.live.length ? (
+                      <StreamBlock
+                        block={b}
+                        streams={source.live}
+                        channels={source.channels}
+                        support={support}
+                        preview={!socialData}
+                      />
+                    ) : undefined,
+                  }}
+                />
+              ) : hero ? (
                 <div className={'hero ' + (b.arrange ?? 'right')}>
                   {b.arrange === 'wall' &&
                     b.gallery
                       ?.slice(0, 2)
                       .map((id, i) => (
-                        <img key={i} className={i ? 'wall-two' : 'wall-one'} src={mediaPath(id)} alt="" />
+                        <img
+                          key={i}
+                          className={i ? 'wall-two' : 'wall-one'}
+                          src={mediaPath(id)}
+                          alt={b.galleryAlts?.[i] ?? ''}
+                        />
                       ))}
                   {photo}
                   {!photo && b.arrange !== 'plain' && (
@@ -538,7 +614,12 @@ export function Blocks({
                     {b.gallery?.length && b.kind === 'series'
                       ? renderCards(
                           b.gallery.map((id, i) => (
-                            <img key={i} src={mediaPath(id)} loading="lazy" alt={b.alt ?? ''} />
+                            <img
+                              key={i}
+                              src={mediaPath(id)}
+                              loading="lazy"
+                              alt={b.galleryAlts?.[i] ?? b.alt ?? ''}
+                            />
                           )),
                         )
                       : null}
@@ -605,6 +686,7 @@ export function Blocks({
                             <>
                               {cardImage && <img src={cardImage} loading="lazy" alt="" />}
                               <span>
+                                <Sponsorship name={d.sponsor_name} />
                                 {b.meta !== false && d.desc && <small>{d.desc}</small>}
                                 <strong>{d.title}</strong>
                                 {d.locked && <small>Geschützt</small>}

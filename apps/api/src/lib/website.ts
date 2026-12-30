@@ -13,6 +13,7 @@ import {
   type PublishedWebsite,
   type Website,
   type SiteLink,
+  type SocialProfile,
 } from '@aera/core/website';
 import type { creators, DbLike, Prisma } from '@aera/db';
 import { commentCounts } from './comments';
@@ -43,6 +44,7 @@ type Audience = {
   translate: (s: string) => string;
   locale?: string;
   wanted?: ReturnType<typeof references>;
+  visiblePosts?: Prisma.Sql;
 };
 
 /** In der Rollen-Vorschau gelten die Leseregeln des Forums, ohne die Rechte des angemeldeten Inhabers. */
@@ -141,6 +143,7 @@ async function postTargets(
       id: true,
       title: true,
       slug: true,
+      sponsor_name: true,
       locked_visibility: true,
       published_at: true,
       comments_enabled: true,
@@ -194,6 +197,7 @@ async function postTargets(
     out.push({
       key: 'post:' + p.id,
       title: p.title,
+      sponsor_name: p.sponsor_name ?? undefined,
       path: '/beitrag/' + p.slug,
       group: 'Beiträge',
       locked,
@@ -284,12 +288,32 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
     out.push({ key: 'hub:message', title: 'Kontakt', path: '/nachricht/' + c.handle, group: 'Bereiche' });
   const view = a?.viewer;
   if (on.has('posts') && (!a || a.where) && (include('post:') || include('collection:'))) {
+    // Für Profil-Highlights reicht pro Sammlung der erste sichtbare Beitrag.
+    // Auch sehr grosse Sammlungen dürfen den Website-Aufruf nicht zum Katalog machen.
+    const collectionIds = requested('collection:');
+    const compact =
+      a?.visiblePosts &&
+      a.wanted &&
+      !a.wanted.automatic.has('post:') &&
+      !a.wanted.automatic.has('collection:');
+    const covers =
+      a?.visiblePosts && collectionIds?.length
+        ? await db.$queryRaw<{ collection_id: string; post_id: string }[]>`
+      select c.id as collection_id, item.post_id from collections c
+      cross join lateral (
+        select cp.post_id from collection_posts cp join posts p on p.id=cp.post_id
+        where cp.collection_id=c.id and ${a.visiblePosts}
+        order by cp.position, cp.post_id limit 1
+      ) item where c.creator_id=${creator_id}::uuid and c.id=any(${collectionIds}::uuid[])`
+        : [];
     const posts = await postTargets(
       db,
       c,
       {
         ...(a?.where ?? { creator_id, status: 'published', deleted_at: null }),
-        ...(!include('collection:') && only('post:')),
+        ...(compact
+          ? { id: { in: [...(requested('post:') ?? []), ...covers.map((r) => r.post_id)] } }
+          : !include('collection:') && only('post:')),
       },
       view,
       !a?.wanted,
@@ -304,6 +328,19 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
           orderBy: { position: 'asc' },
         })
       : [];
+    const coverCards = new Map(
+      covers.map(({ collection_id, post_id }) => [
+        collection_id,
+        posts.out.find((d) => d.key === 'post:' + post_id),
+      ]),
+    );
+    const coverIds = new Set(coverCards.values());
+    if (coverIds.size)
+      await postCards(
+        db,
+        creator_id,
+        posts.out.filter((d) => coverIds.has(d)),
+      );
     for (const row of collections)
       if (!a || visibleCollections.has(row.id))
         out.push({
@@ -311,6 +348,7 @@ export async function destinations(db: DbLike, c: creators, a?: Audience): Promi
           title: row.title,
           path: '/?sammlung=' + encodeURIComponent(row.slug),
           group: 'Sammlungen',
+          img: coverCards.get(row.id)?.img,
         });
   }
   if (boards.length) {
@@ -436,12 +474,35 @@ export function project(
           b.visible &&
           (b.level ?? 0) <= level &&
           (b.kind !== 'live' || live.some((c) => !b.streamPlatform || c.platform === b.streamPlatform)) &&
-          (b.kind !== 'rooms' || entriesFor(b, targets).length > 0),
+          (!['rooms', 'post'].includes(b.kind) || entriesFor(b, targets).length > 0),
       ),
     }))
     .filter((p) => p.id === 'home' || p.blocks.length);
   const visible = new Set([...localTargets({ ...site, pages }), ...targets].map((d) => d.key));
   const keep = (k?: string) => available(k, visible);
+  function profile(s: SocialProfile): SocialProfile {
+    const board = targets.find(
+      (d) => d.key.startsWith('board:') && !d.locked && (!s.board || d.key === s.board),
+    );
+    const tabs = s.tabs
+      .filter(
+        (tab) =>
+          (tab.level ?? 0) <= level &&
+          (tab.key !== 'club' || board) &&
+          (tab.key !== 'chat' || targets.some((d) => d.key.startsWith('room:') && !d.locked)) &&
+          (tab.key !== 'live' || live.length),
+      )
+      .map((tab) => ({ ...tab, label: tab.label ? t(tab.label) : undefined }));
+    return {
+      ...s,
+      tabs,
+      hiddenPosts: undefined,
+      board: tabs.some((tab) => tab.key === 'club') ? board?.key : undefined,
+      highlights: s.highlights.filter(keep),
+      crops: s.crops?.filter((c) => keep(c.post)),
+      start: tabs.some((tab) => tab.key === s.start) ? s.start : (tabs[0]?.key ?? 'gallery'),
+    };
+  }
   const links = (list: SiteLink[]) =>
     list.filter((l) => !l.hidden && keep(l.target)).map((l) => ({ ...l, label: t(l.label) }));
   return {
@@ -455,8 +516,10 @@ export function project(
       ...p,
       blocks: p.blocks.map((b) => ({
         ...b,
+        ...(b.social && { social: profile(b.social) }),
         alt: b.alt ? t(b.alt) : undefined,
         title: t(b.title),
+        galleryAlts: b.galleryAlts?.map((alt) => (alt ? t(alt) : alt)),
         text: b.text ? t(b.text) : undefined,
         kicker: b.kicker ? t(b.kicker) : undefined,
         bookButton: b.bookButton ? t(b.bookButton) : undefined,
@@ -482,7 +545,7 @@ export async function liveWebsite(
   db: DbLike,
   c: creators,
   a: Audience,
-  listed: () => Promise<Prisma.postsWhereInput | null>,
+  listed: () => Promise<{ where: Prisma.postsWhereInput; visible: Prisma.Sql } | null>,
   live: { platform: Platform }[],
 ): Promise<PublishedWebsite | undefined> {
   const row = await db.creator_websites.findUnique({
@@ -500,7 +563,13 @@ export async function liveWebsite(
   const needPosts =
     wanted.automatic.has('post:') ||
     [...wanted.keys].some((k) => k.startsWith('post:') || k.startsWith('collection:'));
-  const targets = await destinations(db, c, { ...a, wanted, where: needPosts ? await listed() : null });
+  const listing = needPosts ? await listed() : null;
+  const targets = await destinations(db, c, {
+    ...a,
+    wanted,
+    where: listing?.where ?? null,
+    visiblePosts: listing?.visible,
+  });
   const site = project(parsed.data, targets, a.level, a.translate, live);
   const aliases = Object.fromEntries(
     Object.entries(row.aliases as Record<string, string>).filter(([, id]) =>
@@ -508,10 +577,16 @@ export async function liveWebsite(
     ),
   );
   // Nur die tatsächlich verlinkten oder angezeigten Inhalte an den Browser geben.
-  const { keys } = references(site);
+  // Ein Bildausschnitt braucht nur die bereits geprüfte Beitrags-ID.
+  const { keys, automatic } = references(site, { includeCrops: false });
   for (const p of site.pages)
     for (const b of p.blocks) for (const d of entriesFor(b, targets)) keys.add(d.key);
-  const visible = targets.filter((d) => keys.has(d.key) || d.key.startsWith('hub:'));
+  const visible = targets.filter(
+    (d) =>
+      keys.has(d.key) ||
+      d.key.startsWith('hub:') ||
+      (automatic.has('room:') && d.key.startsWith('room:') && !d.locked),
+  );
   await postCards(db, c.id, visible);
   return { site, targets: visible, aliases };
 }

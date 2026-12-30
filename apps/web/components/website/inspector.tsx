@@ -1,4 +1,5 @@
 import {
+  blockColors,
   extraSections,
   layoutSections,
   managedAreas,
@@ -14,7 +15,10 @@ import { PLATFORM_NAMES } from '@aera/core/channels';
 import { headerColors } from './header-style';
 import { FooterInspector } from './footer-inspector';
 import { NETWORKS } from '@aera/core/link-page';
-import { contrast, textOn } from '@aera/core/theme';
+import { contrast, MIN_CONTRAST, textOn } from '@aera/core/theme';
+import { useLocale } from '../i18n';
+import { editorLabels } from './social-editor-text';
+import { SocialSettings } from './social-editor';
 import { mediaPath } from '@/lib/images';
 import { fonts, kinds, palette, styles } from './presets';
 import {
@@ -328,6 +332,8 @@ export function BlockInspector({
   images,
   back,
   duplicate,
+  classic,
+  socialTemplate,
   remove,
 }: {
   b: Block;
@@ -341,22 +347,19 @@ export function BlockInspector({
   wishCount: number;
   update: (diff: Partial<Block>) => void;
   back: () => void;
-  duplicate: () => void;
+  duplicate?: () => void;
+  classic: () => void;
+  socialTemplate: () => void;
   remove: () => void;
 } & WithTools) {
   const hero = b.kind === 'hero';
-  const titleColor =
-    hero && (b.arrange === 'split' || b.arrange === 'cinema')
-      ? '#ffffff'
-      : b.tone === 'custom' && b.foreground
-        ? b.foreground
-        : b.tone === 'flip'
-          ? style.bg
-          : b.tone === 'accent'
-            ? textOn(style.color)
-            : style.ink;
+  const t = editorLabels(useLocale());
+  const { text: titleColor, background } = blockColors(b, style);
   const items = b.entries ?? [];
-  const gallery = b.gallery ?? [];
+  const gallery = (b.gallery ?? []).map((id, i) => ({ id, alt: b.galleryAlts?.[i] ?? null }));
+  function setGallery(images: typeof gallery) {
+    update({ gallery: images.map((image) => image.id), galleryAlts: images.map((image) => image.alt) });
+  }
   const prefix = feeds[b.kind];
   const plans = b.kind === 'club';
   const stream = b.kind === 'live';
@@ -411,25 +414,30 @@ export function BlockInspector({
     <>
       <div className="we-row we-inspector-head">
         <Tool icon="back" title="Alle Abschnitte" run={back} />
-        <h3 className="we-fill">{kinds[b.kind]}</h3>
-        <Tool icon="copy" title="Duplizieren" run={duplicate} />
+        <h3 className="we-fill">{b.social ? t('profile') : kinds[b.kind]}</h3>
+        {duplicate && <Tool icon="copy" title="Duplizieren" run={duplicate} />}
         <Tool icon="trash" title="Löschen" run={remove} />
       </div>
       <div className="we-access we-stack">
         <Toggle label="Abschnitt anzeigen" value={b.visible} on={(visible) => update({ visible })} />
         <Choice
-          label="Sichtbar für"
+          label={t('visibility')}
           value={String(b.level ?? 0)}
-          options={{ 0: 'Alle', 1: 'Follower und Mitglieder', 2: 'Nur Mitglieder' }}
+          options={{ 0: t('all'), 1: t('followers'), 2: t('members') }}
           on={(v) => update({ level: Number(v) })}
         />
-        {b.level ? (
-          <small>
-            Bilder aus der Mediathek bleiben über ihre öffentliche Adresse erreichbar. Geschützte Dateien
-            gehören in einen Beitrag.
-          </small>
-        ) : null}
+        {b.level ? <small>{t('notice')}</small> : null}
       </div>
+      {b.social && (
+        <SocialSettings
+          profile={b.social}
+          block={b}
+          targets={picker.targets}
+          change={(social) => update({ social })}
+          classic={classic}
+          template={socialTemplate}
+        />
+      )}
       {posts && <PostSource b={b} update={update} targets={picker.targets} />}
       {b.kind === 'rooms' && (
         <div className="we-row">
@@ -596,25 +604,27 @@ export function BlockInspector({
           <PostAppearance b={b} update={update} />
         </Panel>
       )}
-      <Panel icon="text" title={hero ? 'Titel & Text' : 'Abschnittstext'}>
+      <Panel icon="text" title={b.social ? t('profileText') : hero ? 'Titel & Text' : 'Abschnittstext'}>
         {hero && (
           <>
-            <Choice
-              label="Anordnung"
-              value={b.arrange ?? 'right'}
-              options={arrangements}
-              on={(arrange) => update({ arrange })}
-            />
-            <Field label="Überzeile" value={b.kicker} on={(kicker) => update({ kicker })} />
+            {!b.social && (
+              <Choice
+                label="Anordnung"
+                value={b.arrange ?? 'right'}
+                options={arrangements}
+                on={(arrange) => update({ arrange })}
+              />
+            )}
+            <Field label={t('tagline')} value={b.kicker} on={(kicker) => update({ kicker })} />
           </>
         )}
         <Field
-          label={b.kind === 'quote' ? 'Autor oder Quelle' : 'Überschrift'}
+          label={b.social ? t('displayName') : b.kind === 'quote' ? 'Autor oder Quelle' : 'Überschrift'}
           value={b.title}
           on={(title) => update({ title })}
         />
         <Field
-          label={b.kind === 'quote' ? 'Zitat' : 'Text'}
+          label={b.social ? t('bio') : b.kind === 'quote' ? 'Zitat' : 'Text'}
           value={b.text}
           multi
           max={16000}
@@ -639,24 +649,33 @@ export function BlockInspector({
         {b.titleColor && (
           <button onClick={() => update({ titleColor: undefined })}>Titelfarbe der Vorlage verwenden</button>
         )}
+        {contrast(b.titleColor ?? titleColor, background) < MIN_CONTRAST && (
+          <>
+            <small role="alert">{t('contrast')}</small>
+            <button onClick={() => update({ titleColor: textOn(background) })}>{t('readable')}</button>
+          </>
+        )}
       </Panel>
       {(hero || b.kind === 'bio') && (
-        <Panel icon="picture" title="Bilder">
+        <Panel icon="picture" title={t('images')}>
           {hero && (
-            <Media label="Profilbild" images={images} id={b.avatar} on={(avatar) => update({ avatar })} />
+            <Media label={t('avatar')} images={images} id={b.avatar} on={(avatar) => update({ avatar })} />
           )}
-          {hero && b.arrange === 'plain' && <small>Bei „Nur Text“ bleibt das Titelbild ausgeblendet.</small>}
-          {((hero && b.arrange !== 'plain') || b.kind === 'bio') && (
+          {hero && !b.social && b.arrange === 'plain' && (
+            <small>Bei „Nur Text“ bleibt das Titelbild ausgeblendet.</small>
+          )}
+          {((hero && (b.social || b.arrange !== 'plain')) || b.kind === 'bio') && (
             <>
               <Media
-                label={b.img ? 'Bild wechseln' : 'Bild auswählen'}
+                label={b.social ? t('cover') : b.img ? 'Bild wechseln' : 'Bild auswählen'}
                 images={images}
                 id={b.img}
-                on={(img) => update({ img })}
+                on={(img) => update(img === b.img ? { img } : { img, alt: undefined })}
               />
               {b.img && (
                 <>
-                  <Field label="Alternativtext" max={300} value={b.alt} on={(alt) => update({ alt })} />
+                  <Field label={t('alt')} max={300} value={b.alt} on={(alt) => update({ alt })} />
+                  {!b.alt?.trim() && <small>{t('descriptions')}</small>}
                   <Panel icon="crop" title="Bildausschnitt">
                     <Range
                       label="Zoom in %"
@@ -700,14 +719,14 @@ export function BlockInspector({
         </Panel>
       )}
       {contact && (
-        <Panel icon="chat" title="Kontaktbuttons">
+        <Panel icon="chat" title={t('actions')}>
           <Toggle
-            label="Kostenlos folgen anzeigen"
+            label={t('follow')}
             value={b.showFollow !== false}
             on={(showFollow) => update({ showFollow })}
           />
           <Toggle
-            label="Nachricht anzeigen"
+            label={t('message')}
             value={b.showMessage !== false}
             on={(showMessage) => update({ showMessage })}
           />
@@ -855,18 +874,35 @@ export function BlockInspector({
           <small>Hintergrund- und Schriftfarbe wählst du unter „Gestaltung“.</small>
         </Panel>
       )}
-      {(b.kind === 'series' || (hero && b.arrange === 'wall')) && (
+      {(b.kind === 'series' || (hero && !b.social && b.arrange === 'wall')) && (
         <Panel icon="picture" title="Galeriebilder">
-          {gallery.map((id, i) => (
-            <div className="we-row" key={i}>
-              <img src={mediaPath(id, 'thumbnail')} alt={'Foto ' + (i + 1)} />
-              <Move list={gallery} i={i} on={(gallery) => update({ gallery })} />
-            </div>
-          ))}
+          {gallery.map(({ id, alt }, i) => {
+            const describe = (value: string | null) =>
+              setGallery(gallery.map((image, j) => (i === j ? { id, alt: value } : image)));
+            return (
+              <div className="we-item" key={i}>
+                <div className="we-row">
+                  <img src={mediaPath(id, 'thumbnail')} alt={alt ?? b.alt ?? ''} />
+                  <Move list={gallery} i={i} on={setGallery} />
+                </div>
+                {alt !== '' && (
+                  <Field
+                    label={t('alt') + ' ' + (i + 1)}
+                    max={300}
+                    value={alt ?? ''}
+                    placeholder={hero ? undefined : b.alt}
+                    on={(value) => describe(value || null)}
+                  />
+                )}
+                <Toggle label={t('decoration')} value={alt === ''} on={(v) => describe(v ? '' : null)} />
+                {alt !== '' && !alt?.trim() && <small>{t('describe')}</small>}
+              </div>
+            );
+          })}
           <button
             className="btn small"
             disabled={gallery.length >= (hero ? 2 : 30)}
-            onClick={() => images.choose((id) => update({ gallery: [...gallery, id] }))}
+            onClick={() => images.choose((id) => setGallery([...gallery, { id, alt: null }]))}
           >
             + Foto hinzufügen
           </button>
@@ -909,8 +945,8 @@ export function BlockInspector({
           </button>
         </Panel>
       )}
-      {b.kind === 'links' && (
-        <Panel icon="link" title="Links verwalten">
+      {(b.kind === 'links' || b.social) && (
+        <Panel icon="link" title={b.social ? t('links') : 'Links verwalten'}>
           <ListLinks list={b.items ?? []} on={(items) => update({ items })} picker={picker} />
         </Panel>
       )}
@@ -1027,6 +1063,9 @@ export function BlockInspector({
             />
           </div>
         )}
+        {b.tone === 'custom' && contrast(titleColor, background) < MIN_CONTRAST && (
+          <button onClick={() => update({ foreground: textOn(background) })}>{t('readable')}</button>
+        )}
         <Choice
           label="Ausrichtung"
           value={b.align ?? 'auto'}
@@ -1062,6 +1101,7 @@ export function StyleInspector({
   update: (v: Partial<Website>) => void;
 }) {
   const s = site.style;
+  const t = editorLabels(useLocale());
   const header = headerColors(site);
   const managed = managedAreas(site);
   const automatic = extraSections.filter((key) => counts[key] && !(key === 'live' && managed.includes(key)));
@@ -1128,8 +1168,11 @@ export function StyleInspector({
         <Field label="Text" type="color" value={s.ink} on={(ink) => style({ ink })} />
         <Field label="Akzent" type="color" value={s.color} on={(color) => style({ color })} />
       </div>
-      {contrast(s.ink, s.bg) < 4.5 && (
-        <small role="alert">Bitte erhöhe den Kontrast zwischen Text und Hintergrund.</small>
+      {contrast(s.ink, s.bg) < MIN_CONTRAST && (
+        <>
+          <small role="alert">Bitte erhöhe den Kontrast zwischen Text und Hintergrund.</small>
+          <button onClick={() => style({ ink: textOn(s.bg) })}>{t('readable')}</button>
+        </>
       )}
       <Panel icon="text" title="Schrift & Abstände" open>
         <Choice label="Überschriften" value={s.font} options={fonts} on={(font) => style({ font })} />
@@ -1181,8 +1224,13 @@ export function StyleInspector({
             run={() => update({ headerBackground: undefined, headerColor: undefined })}
           />
         </div>
-        {contrast(header.text, header.background) < 4.5 && (
-          <small role="alert">Bitte erhöhe den Kontrast zwischen Header-Text und Hintergrund.</small>
+        {contrast(header.text, header.background) < MIN_CONTRAST && (
+          <>
+            <small role="alert">Bitte erhöhe den Kontrast zwischen Header-Text und Hintergrund.</small>
+            <button onClick={() => update({ headerColor: textOn(header.background) })}>
+              {t('readable')}
+            </button>
+          </>
         )}
         <Toggle
           label="Trennlinie unter dem Header"

@@ -590,7 +590,7 @@ export async function checkoutRoutes(app: App) {
                   for (const [key, val] of Object.entries(fields)) url.searchParams.set(key, String(val));
                   return url.href;
                 })()
-              : returnUrl(env, purchase, token),
+              : returnUrl(env, purchase, token, desktop ? undefined : input.creator_return),
           };
           const session = await stripe().startCheckout(
             price

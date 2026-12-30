@@ -2,7 +2,7 @@
 import type { TextBlock } from '@aera/core/rich-text';
 import { THREAD_TITLE_MAX } from '@aera/core/forum';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { api } from '@/lib/api';
 import { moderates, type CommunityViewer, type Forum, type ForumThread } from '@/lib/community';
 import type { Poll } from '@/lib/types';
@@ -29,17 +29,51 @@ export function SeenNotices({ threadId }: { threadId: string }) {
 }
 
 /** Umfrage eines Themas. Die Frage ist der Titel. */
-export const ThreadPoll = ({ thread, signIn }: { thread: ForumThread; signIn: string | null }) => (
-  <PollBox
-    postId={thread.id}
-    poll={{ ...thread.poll!, question: thread.title }}
-    signIn={signIn}
-    send={async (option_ids) => {
-      const next = await api<ForumThread>('PUT', `/threads/${thread.id}/poll-vote`, { option_ids });
-      return { ...next.poll!, question: next.title } satisfies Poll;
-    }}
-  />
-);
+export function ThreadPoll({
+  thread,
+  signIn,
+  canVote,
+}: {
+  thread: ForumThread;
+  signIn: string | null;
+  canVote: boolean;
+}) {
+  const t = useMessages();
+  const poll = thread.poll!;
+  if (!canVote || thread.closed || thread.status !== 'visible')
+    return (
+      <section className="offer poll">
+        <h2>{thread.title}</h2>
+        <ul>
+          {poll.options.map((option) => (
+            <li key={option.id}>
+              <span>
+                {option.label}
+                {poll.my_option_ids.includes(option.id) && <Icon name="ok" size={15} />}
+              </span>
+              {option.votes !== null && <span>{t.site.votes(option.votes)}</span>}
+            </li>
+          ))}
+        </ul>
+        {thread.closed || (poll.closes_at && new Date(poll.closes_at) <= new Date()) ? (
+          <p className="sub">{t.site.pollClosed}</p>
+        ) : signIn ? (
+          <a href={signIn}>{t.site.voteSignIn}</a>
+        ) : null}
+      </section>
+    );
+  return (
+    <PollBox
+      postId={thread.id}
+      poll={{ ...poll, question: thread.title }}
+      signIn={signIn}
+      send={async (option_ids) => {
+        const next = await api<ForumThread>('PUT', `/threads/${thread.id}/poll-vote`, { option_ids });
+        return { ...next.poll!, question: next.title } satisfies Poll;
+      }}
+    />
+  );
+}
 
 type Ask = 'edit' | 'move' | 'delete' | 'remove' | 'report' | 'ban' | 'flair';
 
@@ -52,6 +86,7 @@ export function ThreadBody({
   handle,
   signIn,
   report,
+  onChanged,
   children,
 }: {
   thread: ForumThread;
@@ -62,6 +97,8 @@ export function ThreadBody({
   handle: string;
   signIn: string | null;
   report: string;
+  /** Bei clientseitig geladenen Listen ersetzt der Aufrufer das geänderte Thema. */
+  onChanged?: (message: string) => void;
   children?: React.ReactNode;
 }) {
   const t = useMessages();
@@ -74,11 +111,15 @@ export function ThreadBody({
   const moderator = moderates(viewer);
   const base = `/threads/${thread.id}`;
   const close = () => setAsk(null);
+  const changed = (message = f.done) => {
+    if (onChanged) return onChanged(message);
+    setSaid(message);
+    router.refresh();
+  };
   const change = (data: object) =>
     run('change', async () => {
       await api('PATCH', base, data);
-      setSaid(f.done);
-      router.refresh();
+      changed();
     });
   const keep = (next: Partial<typeof follow>) =>
     run('keep', async () => {
@@ -91,8 +132,7 @@ export function ThreadBody({
       thread_ids: [thread.id],
       reason,
     });
-    setSaid(f.done);
-    router.refresh();
+    changed();
   };
   const item = (icon: React.ComponentProps<typeof Icon>['name'], label: string, act: () => void) => (
     <button type="button" key={label} onClick={act}>
@@ -138,8 +178,7 @@ export function ThreadBody({
           forum={forum}
           onDone={(waits) => {
             close();
-            setSaid(waits ? f.waits : t.account.saved);
-            router.refresh();
+            changed(waits ? f.waits : t.account.saved);
           }}
           onCancel={close}
         />
@@ -200,7 +239,8 @@ export function ThreadBody({
           onConfirm={() =>
             run('delete', async () => {
               await api('DELETE', base);
-              location.assign(`../${forum.slug}`);
+              if (onChanged) onChanged(f.done);
+              else location.assign(`../${forum.slug}`);
             })
           }
           onClose={close}
@@ -211,7 +251,8 @@ export function ThreadBody({
           forums={forums.filter(({ id }) => id !== forum.id)}
           onMove={async (target) => {
             await api('PATCH', base, { forum_id: target.id });
-            location.assign(`../${target.slug}/${thread.slug}`);
+            if (onChanged) onChanged(f.done);
+            else location.assign(`../${target.slug}/${thread.slug}`);
           }}
           onClose={close}
         />
@@ -239,15 +280,7 @@ export function ThreadBody({
         <BanDialog handle={handle} person={thread.author} onDone={() => setSaid(f.done)} onClose={close} />
       )}
       {ask === 'flair' && thread.author && (
-        <FlairDialog
-          forum={forum}
-          person={thread.author}
-          onDone={() => {
-            setSaid(f.done);
-            router.refresh();
-          }}
-          onClose={close}
-        />
+        <FlairDialog forum={forum} person={thread.author} onDone={() => changed()} onClose={close} />
       )}
       {toast}
     </>
@@ -314,6 +347,7 @@ function EditThread({
   const [title, setTitle] = useState(thread.title);
   const [flair, setFlair] = useState(thread.flair?.id ?? null);
   const [blocks, setBlocks] = useState<TextBlock[]>(thread.blocks ?? []);
+  const id = useId();
   const [missing, setMissing] = useState(false);
   const { run, pending, error } = useAction();
   return (
@@ -322,7 +356,7 @@ function EditThread({
       onSubmit={(event) => {
         event.preventDefault();
         setMissing(!title.trim());
-        if (!title.trim()) return document.getElementById('thread-title')?.focus();
+        if (!title.trim()) return document.getElementById(id)?.focus();
         void run('save', async () => {
           const next = await api<ForumThread>('PATCH', `/threads/${thread.id}`, {
             title: title.trim(),
@@ -334,28 +368,28 @@ function EditThread({
       }}
     >
       <div className="field">
-        <label htmlFor="thread-title">{f.form.title}</label>
+        <label htmlFor={id}>{f.form.title}</label>
         <input
-          id="thread-title"
+          id={id}
           maxLength={THREAD_TITLE_MAX}
           value={title}
           aria-invalid={missing}
-          aria-describedby="thread-error"
+          aria-describedby={id + '-error'}
           onChange={({ target }) => setTitle(target.value)}
         />
       </div>
       <FlairField forum={forum} value={flair} onChange={setFlair} />
       {thread.type !== 'post' && (
         <ForumText
-          id="thread-text"
+          id={id + '-text'}
           label={f.form.text}
           value={thread.blocks ?? []}
           forumId={forum.id}
-          describedBy="thread-error"
+          describedBy={id + '-error'}
           onChange={setBlocks}
         />
       )}
-      <p className="err" role="alert" id="thread-error">
+      <p className="err" role="alert" id={id + '-error'}>
         {missing ? f.form.titleMissing : error}
       </p>
       <div className="actions">

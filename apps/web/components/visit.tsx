@@ -3,17 +3,32 @@ import { useEffect } from 'react';
 import { api } from '@/lib/api';
 import { carrySource, purchaseSource } from '@/lib/visit';
 
+// Kein Besucherkennzeichen. Pro Creator und Tab bleibt nur der letzte Besuchstag.
+function firstInTab(handle: string) {
+  try {
+    const key = 'social-visit:' + handle;
+    const day = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
+    if (sessionStorage.getItem(key) === day) return false;
+    sessionStorage.setItem(key, day);
+    return true;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Zählt den Aufruf einer Creator-Seite als Tageswert ohne Personenbezug (V-8, W-3). */
 export function Visit({
   handle,
   postId,
+  guest,
   page,
   slug,
   book,
 }: {
   handle: string;
   postId?: string;
-  page?: 'links' | 'football';
+  guest?: boolean;
+  page?: 'links' | 'football' | 'social';
   book?: string;
   /** Weitere Link-Seite. */
   slug?: string;
@@ -31,6 +46,7 @@ export function Visit({
       void api('POST', '/visits', {
         handle,
         post_id: postId,
+        first_in_tab: page === 'social' && guest ? firstInTab(handle) : undefined,
         page,
         slug,
         referrer: document.referrer || undefined,
@@ -49,6 +65,6 @@ export function Visit({
       removeEventListener('click', carry, true);
       removeEventListener('auxclick', carry, true);
     };
-  }, [handle, postId, page, slug, book]);
+  }, [handle, postId, page, slug, book, guest]);
   return null;
 }

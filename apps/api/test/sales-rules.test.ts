@@ -401,3 +401,49 @@ describe('Prüfung der Regeln', () => {
     expect(draft.sales_rules.later_price).toEqual({ after_days: 7, amount_minor: 500 });
   });
 });
+
+it('unterscheidet Miete, passende Stufe, Zeitpass und bleibenden Kauf beim selben Beitrag', async () => {
+  const c = await creator();
+  const post = await c.publish(
+    { access_hours: 48 },
+    { access: [{ kind: 'purchase' }, { kind: 'tier', tier_id: c.high.id }] },
+  );
+  const fan = await h.signIn(newEmail());
+  const { order_id } = await pay(fan, c, post);
+  const leased = await view(fan, c);
+  expect(leased).toMatchObject({ has_access: true, access_reason: 'purchase' });
+  expect(Math.round((Date.parse(leased.access_ends_at) - Date.now()) / 3600_000)).toBe(48);
+  await joinTier(c, fan.user.id, c.low);
+  expect(await view(fan, c)).toMatchObject({
+    access_reason: 'purchase',
+    access_ends_at: leased.access_ends_at,
+  });
+  const high = await joinTier(c, fan.user.id, c.high);
+  expect(await view(fan, c)).toMatchObject({ access_reason: 'tier', access_ends_at: null });
+  await h.db.entitlements.update({
+    where: { id: high.id },
+    data: { revoked_at: new Date(), revoke_reason: 'manual' },
+  });
+  expect(await view(fan, c)).toMatchObject({
+    access_reason: 'purchase',
+    access_ends_at: leased.access_ends_at,
+  });
+  await h.db.entitlements.updateMany({ where: { source_id: order_id }, data: { ends_at: new Date() } });
+  expect(await view(fan, c)).toMatchObject({ has_access: false, access_reason: null });
+  const pass = await h.db.passes.create({ data: { creator_id: c.id, hours: 24, status: 'published' } });
+  const until = inDays(1);
+  await h.db.entitlements.create({
+    data: {
+      creator_id: c.id,
+      user_id: fan.user.id,
+      resource_id: pass.id,
+      resource_type: 'pass',
+      source_type: 'order',
+      source_id: randomUUID(),
+      ends_at: until,
+    },
+  });
+  expect(await view(fan, c)).toMatchObject({ access_reason: 'purchase', access_ends_at: until });
+  await h.db.entitlements.updateMany({ where: { source_id: order_id }, data: { ends_at: null } });
+  expect(await view(fan, c)).toMatchObject({ access_reason: 'purchase', access_ends_at: null });
+});

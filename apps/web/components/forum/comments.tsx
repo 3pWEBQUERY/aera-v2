@@ -48,12 +48,15 @@ export function ForumComments({
   base,
   signIn,
   report,
+  wall,
+  onCountChange,
 }: {
   thread: ForumThread;
   forum: Forum;
   viewer: CommunityViewer;
   handle: string;
-  creator: { name: string; currency: string };
+  /** Für den Kauf einer Frage auf der Seite der Fragerunde. */
+  creator?: { name: string; currency: string };
   zone: string;
   first: Page<ForumComment>;
   sort: CommentSort;
@@ -66,15 +69,22 @@ export function ForumComments({
   signIn: string | null;
   /** Meldeformular der Plattform zum Thema. */
   report: string;
+  /** Die Pinnwand zeigt nur veröffentlichte Antworten. */
+  wall?: boolean;
+  onCountChange?: (count: number) => void;
 }) {
   const t = useMessages();
   const f = t.forum;
   const locale = useLocale();
-  const [items, setItems] = useState(first.items);
+  const [all, setItems] = useState(first.items);
+  const items = wall ? all.filter((comment) => comment.status === 'visible') : all;
   const [cursor, setCursor] = useState(first.next_cursor);
   const { round } = thread;
   // In einer Fragerunde zählen die Fragen, sonst alle Antworten.
   const [count, setCount] = useState(round ? round.question_count : thread.comment_count);
+  useEffect(() => {
+    onCountChange?.(count);
+  }, [count, onCountChange]);
   const counts = (comment: ForumComment) => comment.status === 'visible' && (!round || !comment.parent_id);
   const [answer, setAnswer] = useState(thread.answer_comment_id);
   const [needsName, setNeedsName] = useState(viewer.needs_name);
@@ -98,8 +108,11 @@ export function ForumComments({
     if (round) setCount(round.question_count);
   }, [first]);
 
-  const put = (next: ForumComment) =>
+  const put = (next: ForumComment) => {
+    const before = all.find((comment) => comment.id === next.id);
+    if (before && counts(before) !== counts(next)) setCount((n) => n + (counts(next) ? 1 : -1));
     setItems((list) => list.map((c) => (c.id === next.id ? { ...next, reply_count: c.reply_count } : c)));
+  };
 
   async function send(blocks: TextBlock[], parent_id?: string, author_name?: string) {
     const made = await api<ForumComment>('POST', `/threads/${thread.id}/comments`, {
@@ -210,7 +223,7 @@ export function ForumComments({
     const name = author?.name || t.comments.unnamed;
     const children = items.filter((c) => c.parent_id === comment.id);
     const closed = shut.includes(comment.id);
-    const rest = comment.reply_count - children.length;
+    const rest = comment.reply_count - all.filter((child) => child.parent_id === comment.id).length;
     const by = comment.question ? f.round.by(name) : f.by(name);
     const classes = [
       'fcomment',
@@ -353,7 +366,7 @@ export function ForumComments({
       ) : round && !branch ? (
         viewer.role === 'creator' ? (
           <p className="sub">{f.round.below}</p>
-        ) : round.state === 'open' && forum.can_comment ? (
+        ) : round.state === 'open' && forum.can_comment && creator ? (
           <AskForm
             threadId={thread.id}
             forumId={forum.id}

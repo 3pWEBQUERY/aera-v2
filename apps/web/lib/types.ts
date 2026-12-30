@@ -768,6 +768,8 @@ export interface TeamMembership {
   current: boolean;
 }
 export type CommentPage = Page<Comment> & {
+  /** Anzahl sichtbarer Kommentare und Antworten auf der ersten Seite der Moderation. */
+  total?: number;
   viewer: {
     role: 'visitor' | 'fan' | 'creator';
     needs_name: boolean;

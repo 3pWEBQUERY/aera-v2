@@ -4,7 +4,6 @@ import {
   extraSections,
   layoutSections,
   managedAreas,
-  moveBlock,
   localTargets,
   publicationIssue,
   website,
@@ -30,7 +29,20 @@ import { Site, contactButtons, offerCards, streamSupport } from '../site';
 import { Blocks, WebsiteFrame, homeHero, channelPosition, hrefFor, inEditor } from './view';
 import { scrollWebsite } from './header';
 import { DestinationPreview } from './destination-preview';
-import { applyPreset, fromProfile, newBlock, uid, presets, withEditableAreas } from './presets';
+import {
+  applyPreset,
+  fromProfile,
+  homeAnchorLabels,
+  newBlock,
+  resetWebsite,
+  reviewSections,
+  uid,
+  presets,
+  withEditableAreas,
+} from './presets';
+import { editorLabels } from './social-editor-text';
+import { findSocial, moveEditorBlock, removeEditorBlock, removeSocial } from './social-editor-model';
+import { SocialTemplate } from './social-editor-template';
 import { Choice, Tool, DestinationDialog, Library, type Picker, type Images, type PickImage } from './fields';
 import { BlockInspector, StyleInspector } from './inspector';
 import { Templates, StructurePanel, LinkPanel, Pages } from './panels';
@@ -48,9 +60,7 @@ type Preview = Pick<PublishedWebsite, 'site' | 'targets'> & Pick<PublicPage, 'li
 type Modal =
   | { kind: 'target'; done: (d: Destination) => void; group?: string }
   | { kind: 'picture'; done: PickImage; allowSvg?: boolean }
-  | { kind: 'publish' | 'revert' | 'versions' | 'discard' };
-const name = (site: Website | null) =>
-  !site ? 'Klassische Seite' : site.type === 'empty' ? 'Eigene Seite' : presets[site.type].name;
+  | { kind: 'publish' | 'revert' | 'versions' | 'discard' | 'social' };
 
 export function WebsiteEditor({
   initial,
@@ -138,6 +148,17 @@ export function WebsiteEditor({
     [hub],
   );
   const [modal, show] = useState<Modal>();
+  const socialStart = useRef<number | null>(null);
+  function setupEvent(step: 'open' | 'cancel' | 'apply' | 'within15' | 'later') {
+    void api('POST', path + '/social-events', { step }, undefined, true).catch(() => {});
+  }
+  function openSocial() {
+    if (!state.live || !findSocial(state.live)) {
+      socialStart.current ??= Date.now();
+      setupEvent('open');
+    }
+    show({ kind: 'social' });
+  }
   const [busy, wait] = useState(false),
     [error, fail] = useState('');
   const viewport = useRef<HTMLDivElement>(null);
@@ -152,7 +173,11 @@ export function WebsiteEditor({
   const previewPage = websiteTheme({
     ...original,
     live: preview?.live ?? original.live,
-    creator: { ...original.creator, following: !!preview && as !== 'visitor' },
+    creator: {
+      ...original.creator,
+      following: !!preview && as !== 'visitor',
+      membership_tier_id: preview && as !== 'visitor' && as !== 'follower' ? as : null,
+    },
     website: { ...display, aliases: {} },
   });
   const visible = display.site.pages.find((p) => p.id === pageId) ?? display.site.pages[0]!;
@@ -191,6 +216,15 @@ export function WebsiteEditor({
     original.sponsoring,
   );
   const issue = modal?.kind === 'publish' ? publicationIssue(site, state.targets) : null;
+  const t = editorLabels(locale);
+  const social = findSocial(site);
+  const name = (doc: Website | null) => {
+    if (!doc) return 'Klassische Seite';
+    const active = findSocial(doc);
+    if (active?.block.visible)
+      return t('profile') + ' · ' + t(active.profile.variant) + ' · ' + active.page.name;
+    return doc.type === 'empty' ? 'Eigene Seite' : presets[doc.type].name;
+  };
 
   useEffect(() => {
     if (!dirty) return;
@@ -328,14 +362,7 @@ export function WebsiteEditor({
   }
   const remove = () => {
     if (!block) return;
-    const key = 'anchor:' + page.id + ':' + block.id;
-    update({
-      pages: site.pages.map((p) =>
-        p === page ? { ...page, blocks: page.blocks.filter((b) => b.id !== block.id) } : p,
-      ),
-      nav: site.nav.filter((l) => l.target !== key),
-      foot: site.foot.filter((l) => l.target !== key),
-    });
+    update(removeEditorBlock(site, page, block));
     switchTab('Aufbau');
   };
   const load = (doc: Website) => {
@@ -469,7 +496,7 @@ export function WebsiteEditor({
     }
     return true;
   }
-  function patch(action: 'save' | 'discard' | 'template' | 'remove', extra = {}) {
+  function patch(action: 'save' | 'discard' | 'template' | 'remove', extra = {}, afterSave?: () => void) {
     if ((action === 'save' || action === 'template') && !valid()) return;
     void run(async () => {
       const response = await api<Pick<EditorState, 'revision' | 'templates'>>('PATCH', path, {
@@ -489,6 +516,7 @@ export function WebsiteEditor({
         undo([]);
         redo([]);
       }
+      afterSave?.();
       say(
         action === 'save'
           ? 'Entwurf gesichert'
@@ -508,6 +536,10 @@ export function WebsiteEditor({
         path + '/publish',
         { site: doc, revision: state.revision, basis: state.basis },
       );
+      if (doc && findSocial(doc)?.block.visible && socialStart.current !== null) {
+        setupEvent(Date.now() - socialStart.current <= 15 * 60_000 ? 'within15' : 'later');
+        socialStart.current = null;
+      }
       setState({ ...state, ...response, live: doc, draft: doc ? null : state.draft });
       setSite(doc ?? state.draft ?? startSite);
       undo([]);
@@ -646,9 +678,38 @@ export function WebsiteEditor({
                     site={site}
                     state={state}
                     load={load}
+                    social={openSocial}
+                    configure={
+                      social &&
+                      (() => {
+                        select(social.page.id);
+                        inspect(social.block.id);
+                      })
+                    }
                     apply={(key) => {
-                      if (key !== 'empty' || confirm('Die Startseite und Navigation im Entwurf leeren?'))
-                        load(applyPreset(site, key, data, state));
+                      if (key === 'empty') {
+                        const anchors = homeAnchorLabels(site);
+                        const hint = anchors.length
+                          ? '\n' + t('checkLinks') + ' · ' + anchors.join(', ')
+                          : '';
+                        if (!confirm(t('clearHint') + hint)) return;
+                      }
+                      const restore = key !== 'empty' && social?.page.id === 'home';
+                      if (restore && !confirm(t('classicHint'))) return;
+                      load(applyPreset(restore ? removeSocial(site) : site, key, data, state));
+                    }}
+                    restart={() => {
+                      const count =
+                        site.pages.length +
+                        ' ' +
+                        t('pages') +
+                        ' · ' +
+                        (site.nav.length + site.foot.length) +
+                        ' ' +
+                        t('links');
+                      if (!confirm(count + '\n' + t('restartHint'))) return;
+                      const name = t('backup') + ' ' + new Date().toLocaleString(locale);
+                      patch('template', { name }, () => load(resetWebsite(site)));
                     }}
                     save={(name) => patch('template', { name })}
                     remove={(id) => {
@@ -664,7 +725,7 @@ export function WebsiteEditor({
                         b={block}
                         style={site.style}
                         contact={
-                          page.id === 'home' && block.id === hero?.id
+                          block.social || (page.id === 'home' && block.id === hero?.id)
                             ? { messagesEnabled: original.messages_enabled }
                             : undefined
                         }
@@ -690,9 +751,20 @@ export function WebsiteEditor({
                         images={images}
                         back={() => switchTab('Aufbau')}
                         remove={remove}
-                        duplicate={() =>
-                          add({ ...block, id: uid(), ...(block.kind === 'hero' && { channels: undefined }) })
+                        duplicate={
+                          block.social
+                            ? undefined
+                            : () =>
+                                add({
+                                  ...block,
+                                  id: uid(),
+                                  ...(block.kind === 'hero' && { channels: undefined }),
+                                })
                         }
+                        classic={() => {
+                          if (confirm(t('classicHint'))) edit(removeSocial(site));
+                        }}
+                        socialTemplate={openSocial}
                       />
                       {site.pages.length > 1 && (
                         <Choice
@@ -706,7 +778,7 @@ export function WebsiteEditor({
                           on={(key) => {
                             const dest = site.pages.find((p) => p.id === key);
                             if (dest) {
-                              edit(moveBlock(site, page, block, dest));
+                              edit(moveEditorBlock(site, page, block, dest));
                               select(dest.id);
                               inspect(block.id);
                             }
@@ -912,17 +984,62 @@ export function WebsiteEditor({
               )}
             </div>
           </div>
-          <div className="we-hint">
-            {classic
-              ? 'Bisherige klassische Seite · Ansicht als Gast'
-              : preview
-                ? 'Vorschau · Hier kannst du Inhalte ansehen. Käufe und Nachrichten sind deaktiviert.'
-                : state.live
-                  ? 'Individuelle Website aktiv. Änderungen erscheinen erst nach der Veröffentlichung.'
-                  : 'Deine klassische Seite bleibt bis zur Veröffentlichung unverändert.'}
+          <div className="we-hint" role="status">
+            {preview && visible.id !== pageId && site.pages.some((p) => p.id === pageId)
+              ? t('hiddenPage')
+              : classic
+                ? 'Bisherige klassische Seite · Ansicht als Gast'
+                : preview
+                  ? 'Vorschau · Hier kannst du Inhalte ansehen. Käufe und Nachrichten sind deaktiviert.'
+                  : state.live
+                    ? 'Individuelle Website aktiv. Änderungen erscheinen erst nach der Veröffentlichung.'
+                    : 'Deine klassische Seite bleibt bis zur Veröffentlichung unverändert.'}
           </div>
         </div>
       </div>
+      {modal?.kind === 'social' && (
+        <SocialTemplate
+          site={site}
+          state={state}
+          data={data}
+          close={() => {
+            if (socialStart.current !== null) {
+              setupEvent('cancel');
+              socialStart.current = null;
+            }
+            close();
+          }}
+          apply={({ site, page, block }) => {
+            if (socialStart.current !== null) setupEvent('apply');
+            edit(site);
+            close();
+            select(page.id);
+            inspect(block.id);
+          }}
+          preview={({ site, page }) => {
+            const sample = { site, targets: state.targets };
+            const source = websiteTheme({ ...original, website: { ...sample, aliases: {} } });
+            return (
+              <div style={pageLook(source.theme).style}>
+                <WebsiteFrame {...sample} home={home}>
+                  <div className="ow-blocks">
+                    <Blocks
+                      {...sample}
+                      page={page}
+                      source={source}
+                      home={home}
+                      preview
+                      offers={offers}
+                      contact={contactButtons(source, settings)}
+                      football={football}
+                    />
+                  </div>
+                </WebsiteFrame>
+              </div>
+            );
+          }}
+        />
+      )}
       {modal?.kind === 'target' && (
         <DestinationDialog
           picker={picker}
@@ -1000,6 +1117,32 @@ export function WebsiteEditor({
                   ' sichtbar. Dein bisheriger Aufbau bleibt erhalten. Du kannst unter „Versionen“ zurückwechseln.'}
           </p>
           {issue && <p role="alert">{issue}</p>}
+          {modal.kind === 'publish' &&
+            reviewSections(site).map(({ page, block, panel }) => (
+              <button
+                className="we-pick"
+                key={page.id + ':' + block.id + ':' + panel}
+                onClick={() => {
+                  close();
+                  editMode();
+                  select(page.id);
+                  inspect(
+                    block.id,
+                    panel === 'images'
+                      ? t('images')
+                      : panel === 'gallery'
+                        ? 'Galeriebilder'
+                        : block.kind === 'quote'
+                          ? 'Quelle gestalten'
+                          : 'Titel gestalten',
+                  );
+                }}
+              >
+                <Icon name="edit" size={16} />
+                {panel === 'title' ? t('review') : t('descriptions')} · {page.name} ·{' '}
+                {block.title || block.kind}
+              </button>
+            ))}
           {issueText}
           <div className="we-row">
             <button className="btn" disabled={busy} onClick={close}>

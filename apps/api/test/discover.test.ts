@@ -217,3 +217,36 @@ it('trennt neue von beliebten Creatorn und berücksichtigt nur aktive Follows de
   for (const id of [known.id, hidden.id, ...ids(result.popular)])
     expect(ids(result.newest)).not.toContain(id);
 });
+
+it('behält Käufe in der Bibliothek und beendet den Feed erst nach Follow und Mitgliedschaft', async () => {
+  const c = await creator(h);
+  const lea = await fan(h);
+  const product = await h.db.products.create({
+    data: { creator_id: c.id, kind: 'file', slug: 'album', name: 'Album', status: 'published' },
+  });
+  const grant = (resource_type: string, resource_id: string) =>
+    h.db.entitlements.create({
+      data: {
+        creator_id: c.id,
+        user_id: lea.user.id,
+        resource_type,
+        resource_id,
+        source_id: randomUUID(),
+        source_type: 'order',
+      },
+    });
+  await follow(lea, c);
+  await grant('product', product.id);
+  expect(await feed(lea)).toEqual(['Hallo']);
+  expect((await lea.request('DELETE', `/v1/creators/${c.handle}/follow`)).statusCode).toBe(204);
+  expect(await feed(lea)).toEqual([]);
+  expect((await get(lea, '/library?kind=product')).items).toMatchObject([{ title: 'Album' }]);
+  const tier = await h.db.tiers.create({
+    data: { creator_id: c.id, name: 'Club', rank: 1, status: 'published' },
+  });
+  const membership = await grant('tier', tier.id);
+  expect(await feed(lea)).toEqual(['Hallo']);
+  await h.db.entitlements.update({ where: { id: membership.id }, data: { ends_at: new Date() } });
+  expect(await feed(lea)).toEqual([]);
+  expect((await get(lea, '/library?kind=product')).items).toMatchObject([{ title: 'Album' }]);
+});

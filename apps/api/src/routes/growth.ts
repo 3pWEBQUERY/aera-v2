@@ -8,7 +8,7 @@ import {
   UTM_KEYS,
 } from '@aera/core/source';
 import { deviceOf } from '@aera/core/link-page';
-import { toLocal } from '@aera/core/time';
+import { addDays, toLocal } from '@aera/core/time';
 import type { DbLike, tracking_links } from '@aera/db';
 import { recordActivity } from '@aera/db/members';
 import { z } from 'zod';
@@ -44,7 +44,8 @@ const visit = z.strictObject({
   tracking_code: z.string().max(40).optional(),
   post_id: z.uuid().optional(),
   /** Aufruf der Link-Seite; sie zählt zusätzlich für sich. */
-  page: z.enum(['links', 'football']).optional(),
+  page: z.enum(['links', 'football', 'social']).optional(),
+  first_in_tab: z.boolean().optional(),
   book: z.uuid().optional(),
   slug: z.string().max(40).default(''),
 });
@@ -92,7 +93,7 @@ async function results(db: DbLike, creatorId: string, ids: string[]) {
 
 /** Kurzlinks und Herkunft der Besuche (W-3). */
 export async function growthRoutes(app: App) {
-  const { db, env } = app.ctx;
+  const { db, env, redis } = app.ctx;
   const view = (link: tracking_links, of: Awaited<ReturnType<typeof results>>) => ({
     id: link.id,
     code: link.code,
@@ -229,6 +230,32 @@ export async function growthRoutes(app: App) {
         await addDaily(db, creator.id, day, 'visits', source);
       }
       await addDaily(db, creator.id, day, 'page_views');
+      if (request.body.page === 'social') {
+        await addDaily(db, creator.id, day, 'social_views', auth ? 'signed_in' : 'guest');
+        if (!auth && request.body.first_in_tab) await addDaily(db, creator.id, day, 'social_visits', 'guest');
+        if (auth) {
+          const active = await db.follows.findUnique({
+            where: { creator_id_user_id: { creator_id: creator.id, user_id: auth.userId } },
+            select: { created_at: true, unfollowed_at: true },
+          });
+          // Nur den ersten Besuch eines noch folgenden Kontos am siebten Kalendertag zählen.
+          // Ein kurzer Redis-Schlüssel verhindert Doppelzählungen ohne dauerhaftes Besuchsprotokoll.
+          if (
+            active &&
+            !active.unfollowed_at &&
+            toLocal(active.created_at, STATS_ZONE).day === addDays(day, -7)
+          ) {
+            const first = await redis.set(
+              `social-d7:${day}:${creator.id}:${auth.userId}`,
+              '1',
+              'EX',
+              25 * 3600,
+              'NX',
+            );
+            if (first) await addDaily(db, creator.id, day, 'social_return', 'day7');
+          }
+        }
+      }
       if (request.body.page === 'links') {
         const page = await db.pages.findUnique({
           where: {

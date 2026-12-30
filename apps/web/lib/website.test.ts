@@ -13,7 +13,14 @@ import {
   type EditorState,
   type Destination,
 } from '@aera/core/website';
-import { applyPreset, fromProfile, withEditableAreas } from '../components/website/presets';
+import {
+  applyPreset,
+  fromProfile,
+  homeAnchorLabels,
+  resetWebsite,
+  reviewSections,
+  withEditableAreas,
+} from '../components/website/presets';
 import { offerItems } from '../components/website/content';
 import { Blocks, WebsiteFrame, homeHero } from '../components/website/view';
 import type { AreaData } from './area';
@@ -72,6 +79,92 @@ const state: EditorState = {
   basis: '',
   targets: [{ key: 'hub:posts', path: '/beitraege', title: 'Beiträge', group: 'Bereiche' }, ...posts],
 };
+it('leert nur die Startseite und benennt verwaiste Sprungziele vor dem Wechsel', () => {
+  const site = fromProfile(data, state);
+  const news = {
+    id: 'news',
+    name: 'News',
+    slug: 'news',
+    blocks: [{ id: 'n1', kind: 'text' as const, title: 'Neu', visible: true }],
+  };
+  site.pages.push(news);
+  site.foot.push({ id: 'foot', label: 'News', target: 'page:news' });
+  expect(homeAnchorLabels(site)).toEqual(['Über mich']);
+  const empty = applyPreset(site, 'empty', data, state);
+  expect(empty.pages[0]!.blocks).toEqual([]);
+  expect(empty.pages[1]).toEqual(news);
+  expect(empty.nav).toEqual(site.nav);
+  expect(empty.foot).toEqual(site.foot);
+  expect(publicationIssue(empty, state.targets)).toContain('Über mich');
+  const reset = resetWebsite({ ...site, footerTitle: 'Bisherige Fusszeile', logo: cover });
+  expect(reset.footerTitle).toBeUndefined();
+  expect(reset.logo).toBeUndefined();
+  expect(website.safeParse(reset).success).toBe(true);
+  expect(reset.pages).toHaveLength(1);
+  expect(reset.nav).toEqual([]);
+  expect(reset.foot).toEqual([]);
+  expect(site.pages[0]!.blocks.length).toBeGreaterThan(0);
+});
+
+it('prüft Titelfarben vor Veröffentlichung auf jeder wirksamen Fläche', () => {
+  const site = fromProfile(data, state);
+  const b = site.pages[0]!.blocks[0]!;
+  for (const tone of ['plain', 'soft', 'flip', 'accent', 'custom'] as const) {
+    b.tone = tone;
+    b.background = '#292928';
+    b.foreground = '#ffffff';
+    b.titleColor =
+      tone === 'custom'
+        ? b.background
+        : tone === 'flip'
+          ? site.style.ink
+          : tone === 'accent'
+            ? site.style.color
+            : site.style.bg;
+    expect(publicationIssue(site, state.targets), tone).toContain('Titelkontrast');
+    delete b.titleColor;
+    expect(publicationIssue(site, state.targets), tone).toBeNull();
+  }
+  b.arrange = 'cinema';
+  b.titleColor = '#101114';
+  expect(publicationIssue(site, state.targets)).toContain('Titelkontrast');
+  expect(reviewSections(site)).toContainEqual({ page: site.pages[0], block: b, panel: 'title' });
+  b.titleColor = '#ffffff';
+  expect(publicationIssue(site, state.targets)).toBeNull();
+  site.headerColor = site.style.bg;
+  expect(publicationIssue(site, state.targets)).toContain('Kopfzeile');
+  delete site.headerColor;
+  site.footerTitle = 'Kontakt';
+  site.footerBackground = site.footerTitleColor = '#212121';
+  expect(publicationIssue(site, state.targets)).toContain('Fusszeile');
+});
+
+it('unterscheidet Bildbeschreibungen, dekorative Bilder und bestehende Galerie-Texte', () => {
+  const site = fromProfile(data, state);
+  const page = site.pages[0]!;
+  page.blocks = [
+    {
+      id: 'serie',
+      kind: 'series',
+      title: 'Serie',
+      visible: true,
+      gallery: [cover, cover, cover],
+      alt: 'Bisherige Beschreibung',
+      galleryAlts: ['Abendlicht', '', null],
+    },
+  ];
+  expect(website.safeParse(site).success).toBe(true);
+  const html = renderToStaticMarkup(createElement(Blocks, { site, page, targets: [], home: '/' }));
+  expect(html).toContain('alt="Abendlicht"');
+  expect(html).toContain('alt=""');
+  expect(html.match(/alt="Bisherige Beschreibung"/g)).toHaveLength(1);
+  expect(reviewSections(site).map((entry) => entry.panel)).toEqual(['gallery']);
+  page.blocks[0]!.galleryAlts![2] = 'Blick auf die Werkstatt';
+  expect(reviewSections(site)).toEqual([]);
+  page.blocks[0]!.galleryAlts = ['a'.repeat(301)];
+  expect(website.safeParse(site).success).toBe(false);
+});
+
 it('übernimmt eine Kopie des bisherigen Profils und rendert alle 16 Designs mit eigenen Daten', () => {
   const original = fromProfile(data, state);
   const before = structuredClone(original);

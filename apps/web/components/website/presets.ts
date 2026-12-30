@@ -1,5 +1,5 @@
 import type { Block, Destination, EditorState, Kind, SiteLink, Website, WebPage } from '@aera/core/website';
-import { anchor, managedAreas, sectionKey, website } from '@aera/core/website';
+import { anchor, managedAreas, needsTitleContrast, sectionKey, website } from '@aera/core/website';
 import { textOn } from '@aera/core/theme';
 import type { AreaData } from '@/lib/area';
 
@@ -319,6 +319,55 @@ export function fromProfile(
     foot: [],
   };
 }
+/** Nur nach erfolgreicher Sicherung als persönliche Vorlage verwenden. */
+export function resetWebsite(site: Website): Website {
+  return {
+    format: site.format,
+    brand: site.brand,
+    style: palette('white'),
+    type: 'empty',
+    managedAreas: managedAreas(site),
+    pages: [{ ...site.pages[0]!, blocks: [] }],
+    nav: [],
+    foot: [],
+  };
+}
+
+export function homeAnchorLabels(site: Website): string[] {
+  const labels = [...site.nav, ...site.foot];
+  for (const page of site.pages.slice(1)) {
+    for (const b of page.blocks) {
+      if (b.items) labels.push(...b.items);
+      if (b.button && b.target) labels.push({ id: b.id, label: b.button, target: b.target });
+      if (b.second && b.secondTarget) labels.push({ id: b.id, label: b.second, target: b.secondTarget });
+    }
+  }
+  return labels.filter((l) => l.target.startsWith('anchor:home:')).map((l) => l.label || l.target);
+}
+
+export function reviewSections(site: Website) {
+  const checks: { page: WebPage; block: Block; panel: 'images' | 'gallery' | 'title' }[] = [];
+  for (const page of site.pages) {
+    for (const block of page.blocks) {
+      if (!block.visible) continue;
+      if (needsTitleContrast(block, site.style)) checks.push({ page, block, panel: 'title' });
+      const hero = block.kind === 'hero';
+      const hasImage = block.kind === 'bio' || (hero && (block.social || block.arrange !== 'plain'));
+      if (hasImage && block.img && !block.alt?.trim()) checks.push({ page, block, panel: 'images' });
+      const gallery = block.kind === 'series' || (hero && !block.social && block.arrange === 'wall');
+      if (
+        gallery &&
+        block.gallery?.some((_, i) => {
+          const alt = block.galleryAlts?.[i];
+          return alt !== '' && !alt?.trim();
+        })
+      )
+        checks.push({ page, block, panel: 'gallery' });
+    }
+  }
+  return checks;
+}
+
 export function applyPreset(
   site: Website,
   type: Website['type'],
@@ -332,9 +381,7 @@ export function applyPreset(
       ...site,
       type,
       managedAreas: managedAreas(site),
-      pages: [{ ...home, blocks: [] }],
-      nav: [],
-      foot: [],
+      pages: [{ ...home, blocks: [] }, ...rest],
     };
   const preset = presets[type];
   const remaining = [...home.blocks];

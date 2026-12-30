@@ -67,9 +67,23 @@ export const loadCampaign = cache((handle: string, slug: string) =>
   load<CampaignView>(`/creators/${encodeURIComponent(handle)}/campaigns/${encodeURIComponent(slug)}`),
 );
 
-export const loadCollections = cache((handle: string) =>
+const firstCollections = cache((handle: string) =>
   load<Page<Collection>>(`/creators/${encodeURIComponent(handle)}/collections?limit=100`),
 );
+
+/** Ein geteilter Link bleibt gültig, auch wenn die Sammlung aus der ersten Seite gerutscht ist. */
+export const loadCollectionBySlug = cache(async (handle: string, slug: string) => {
+  const query = new URLSearchParams({ slug, limit: '1' });
+  const page = await load<Page<Collection>>(`/creators/${encodeURIComponent(handle)}/collections?${query}`);
+  return page.items.find((item) => item.slug === slug);
+});
+
+export const loadCollections = cache(async (handle: string, slug?: string) => {
+  const page = await firstCollections(handle);
+  if (!slug || page.items.some((item) => item.slug === slug)) return page;
+  const selected = await loadCollectionBySlug(handle, slug);
+  return selected ? { ...page, items: [...page.items, selected] } : page;
+});
 
 export const loadComments = (postId: string) => load<CommentPage>(`/posts/${postId}/comments`);
 
@@ -92,23 +106,20 @@ export const postOrder = ({ sort, per_page }: PostDisplay, filter: SiteFilter) =
   limit: String(per_page),
 });
 
-/** Für die Navigation genügt meist ein Beitrag. Ist er für diesen Besucher verborgen,
- * prüfen wir dieselbe erste Seite wie auf der Startseite. */
+/** Die API zählt nur für diesen Besucher sichtbare Beiträge. */
 async function hasHomePosts(page: PublicPage) {
   if (!page.page.sections.some(({ kind }) => kind === 'posts')) return false;
   const { handle } = page.creator;
   const order = postOrder(page.theme.post_display, null);
   const first = await loadPosts(handle, new URLSearchParams({ ...order, limit: '1' }).toString());
-  if (first.items.length) return true;
-  return Boolean(
-    first.next_cursor && (await loadPosts(handle, new URLSearchParams(order).toString())).items.length,
-  );
+  return first.items.length > 0;
 }
 
 /** Auf Unterseiten führen die Reiter zu den sichtbaren Abschnitten der ungefilterten Startseite. */
 export const detailLinks = cache(
   async (handle: string, older: string | null = null, filter: SiteFilter = null): Promise<SiteLinks> => {
-    const [links, page] = await Promise.all([siteLinks(handle, older, filter), loadSite(handle)]);
+    const page = await loadSite(handle);
+    const links = await siteLinks(handle, older, filter, page);
     if (page.website) return links;
     const menu = savedMenu(page.page.sections);
     if (!menu && page.theme.layout !== 'banner') return links;
@@ -151,9 +162,20 @@ export async function siteLinks(
   handle: string,
   older: string | null = null,
   filter: SiteFilter = null,
+  page?: PublicPage,
 ): Promise<SiteLinks> {
-  const own = (await headers()).get(OWN_DOMAIN_HEADER);
-  const home = own ? domainUrl(webOrigin(), own) : creatorUrl(webOrigin(), handle);
+  const request = await headers();
+  const own = request.get(OWN_DOMAIN_HEADER);
+  // Nach Anmeldung oder Zahlung auf /c/... bleibt die Sitzung auf der Hauptdomain.
+  // Unter einer eigenen Adresse bleiben alle öffentlichen Links beim selben Host.
+  const onPlatform =
+    request.get('host') === new URL(webOrigin()).host &&
+    page?.website?.site.pages.some((p) => p.blocks.some((b) => b.visible && b.social));
+  const home = own
+    ? domainUrl(webOrigin(), own)
+    : onPlatform
+      ? webOrigin() + '/c/' + handle
+      : creatorUrl(webOrigin(), handle);
   return {
     home,
     links: `${home}/links`,

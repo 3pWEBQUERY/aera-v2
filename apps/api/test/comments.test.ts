@@ -365,6 +365,26 @@ describe('Verwaltung durch den Creator', () => {
     expect(bodies(await read(lea, c.comments))).toEqual(['Schön']);
   });
 
+  it('liefert beim Wiedereinschalten die sichtbare Anzahl über alle Seiten', async () => {
+    const c = await creator();
+    const lea = await fan();
+    const first = await write(lea, c.comments, 'Schön');
+    await write(c, c.comments, 'Danke', first.id);
+    await write(lea, c.comments, 'Frage');
+    const hidden = await write(lea, c.comments, 'Werbung');
+    await write(c, c.comments, 'Bleibt verborgen', hidden.id);
+    await c.request('PATCH', `/v1/comments/${hidden.id}`, { hidden: true });
+    await c.request('PATCH', c.comments, { enabled: false });
+    expect(await read(c, c.comments)).not.toHaveProperty('total');
+    await c.request('PATCH', c.comments, { enabled: true });
+    const page = await read(c, `${c.comments}?limit=1`);
+    expect(page.items).toHaveLength(2);
+    expect(page.total).toBe(3);
+    expect(await read(c, `${c.comments}?cursor=${page.next_cursor}`)).not.toHaveProperty('total');
+    expect(await read(c, `${c.comments}?preview_as=visitor`)).not.toHaveProperty('total');
+    expect(await read(lea, c.comments)).not.toHaveProperty('total');
+  });
+
   it('listet, was noch keine Antwort der Seite hat', async () => {
     const c = await creator();
     const lea = await fan();

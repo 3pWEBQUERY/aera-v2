@@ -2,12 +2,12 @@ import { website as websiteDocument } from '@aera/core/website';
 import { linkPageUrl, linkSettings } from '@aera/core/link-page';
 import { TAG_MAX } from '@aera/core/page';
 import { PAGE_LOCALES } from '@aera/core/translation';
-import type { creators, Prisma } from '@aera/db';
+import { type creators, Prisma } from '@aera/db';
 import { followCreator } from '@aera/db/follows';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { channelViews, liveViews } from '../lib/channels';
-import { collectionInclude, collectionView, searchPosts } from '../lib/collections';
+import { collectionView, searchPosts } from '../lib/collections';
 import { courseInclude, publicCourseViews, publicOutline } from '../lib/courses';
 import { bundleInclude, isComplete, joinedBundles, publicBundles, translateBundle } from '../lib/bundles';
 import {
@@ -31,6 +31,7 @@ import { page as listPage, pageArgs, pageQuery } from '../lib/pagination';
 import { passEnds, passInclude, passView } from '../lib/passes';
 import { postInclude, postViews, readable, type PostRow, type Viewer } from '../lib/posts';
 import { archiveQuery, emptyArchive, postArchive } from '../lib/post-archive';
+import { visiblePosts, visiblePostPage } from '../lib/visible-posts';
 import { notFound, Problem } from '../lib/problem';
 import { callOffers } from '../lib/calls';
 import { groupOffers } from '../lib/group-sessions';
@@ -53,15 +54,6 @@ const preview = {
   tier_id: z.uuid().optional(),
 };
 type Preview = { preview_as?: 'visitor' | 'follower' | 'tier'; tier_id?: string };
-
-/** Zeitpunkt und ID des letzten Beitrags; die ID allein reicht nicht, weil Entwürfe später erscheinen. */
-const postCursor = z
-  .string()
-  .transform((v) => Buffer.from(v, 'base64url').toString().split('|'))
-  .pipe(z.tuple([z.iso.datetime(), z.uuid()]));
-
-/** Stelle in der Reihenfolge nach Beliebtheit. */
-const POPULAR_CURSOR = /^p:(\d{1,6})$/;
 
 function activeMembership(creator_id: string, now = new Date()): Prisma.entitlementsWhereInput {
   return {
@@ -290,7 +282,7 @@ export async function publicPageRoutes(app: App) {
                 translate: tr.t,
                 locale: tr.locale,
               },
-              () => listed(creator, viewer),
+              () => postListing(creator, viewer),
               live,
             )
           : undefined;
@@ -474,24 +466,28 @@ export async function publicPageRoutes(app: App) {
       membership(creator, viewer),
     ]);
     if (!on.has('posts')) return null;
+    const all = paid || !!member || viewer.kind !== 'user';
+    const now = new Date();
     const owned =
-      !paid && viewer.kind === 'user' && viewer.userId
+      !all && viewer.kind === 'user' && viewer.userId
         ? await db.entitlements.findMany({
             where: {
               creator_id: creator.id,
               user_id: viewer.userId,
               resource_type: 'post',
               revoked_at: null,
+              starts_at: { lte: now },
+              OR: [{ ends_at: null }, { ends_at: { gt: now } }],
             },
             select: { resource_id: true },
           })
         : [];
-    const where = publishedPosts(
-      creator.id,
-      paid || !!member || viewer.kind !== 'user',
-      owned.map((e) => e.resource_id),
-    );
-    return { where, showTiers: on.has('memberships') && (paid || viewer.kind !== 'user') };
+    const ids = owned.map((e) => e.resource_id);
+    return {
+      where: publishedPosts(creator.id, all, ids),
+      visible: visiblePosts(creator.id, viewer, all, ids),
+      showTiers: on.has('memberships') && (paid || viewer.kind !== 'user'),
+    };
   }
 
   const listed = async (creator: creators, viewer: Viewer) =>
@@ -520,14 +516,14 @@ export async function publicPageRoutes(app: App) {
       },
     },
     async (request) => {
-      const { slug, query, tag, collection, sort, limit } = request.query;
-      let { cursor } = request.query;
+      const { slug, query, tag, collection } = request.query;
       const { creator, viewer } = await open(request, request.params.handle, request.query);
       const listing = await postListing(creator, viewer);
       if (!listing) return request.query.archive ? emptyArchive() : { items: [], next_cursor: null };
       const base = listing.where;
       const and: Prisma.postsWhereInput[] = [];
-      if (query) and.push({ id: { in: await searchPosts(db, creator.id, query) } });
+      const matches = query ? await searchPosts(db, creator.id, query) : undefined;
+      if (matches) and.push({ id: { in: matches } });
       if (tag) and.push({ post_tags: { some: { tags: { name: { equals: tag, mode: 'insensitive' } } } } });
       const show = async (shown: PostRow[]) => {
         const views = await postViews(db, env, creator, shown, viewer, requestPageLocale(request));
@@ -571,63 +567,19 @@ export async function publicPageRoutes(app: App) {
         if (collection) and.push({ collection_posts: { some: { collection_id: collection } } });
         return postArchive(db, creator, viewer, base, listing.showTiers, and, request.query, show);
       }
-      if (collection) {
-        // Eine Sammlung hat ihre eigene Reihenfolge; der Cursor ist darum die Stelle darin.
-        const start = cursor ? Number(Buffer.from(cursor, 'base64url').toString()) : 0;
-        if (!Number.isInteger(start) || start < 0) {
-          throw new Problem(400, 'bad_request', 'Cursor ist ungültig');
-        }
-        const rows = await db.collection_posts.findMany({
-          where: { collection_id: collection, creator_id: creator.id, posts: { ...base, AND: and } },
-          include: { posts: { include: postInclude } },
-          orderBy: [{ position: 'asc' }, { post_id: 'asc' }],
-          skip: start,
-          take: limit + 1,
-        });
-        return {
-          items: await show(rows.slice(0, limit).map((row) => row.posts)),
-          next_cursor: rows.length > limit ? Buffer.from(String(start + limit)).toString('base64url') : null,
-        };
+      if (!slug || collection) {
+        const { rows, next_cursor } = await visiblePostPage(db, listing.visible, request.query, matches);
+        return { items: await show(rows), next_cursor };
       }
-      // «Beliebt» ändert sich laufend, darum ist der Cursor dort eine Stelle in der Liste.
-      const popular = sort === 'popular';
-      const place = cursor ? POPULAR_CURSOR.exec(Buffer.from(cursor, 'base64url').toString()) : null;
-      const after = cursor && !place ? postCursor.safeParse(cursor) : null;
-      if (after && !after.success) throw new Problem(400, 'bad_request', 'Cursor ist ungültig');
-      // Hat der Creator die Reihenfolge gewechselt, beginnt eine alte Adresse wieder vorn.
-      if (popular ? after : place) cursor = undefined;
-      const start = popular && place ? Number(place[1]) : 0;
-      const direction = sort === 'oldest' ? 'asc' : 'desc';
-      if (after?.success && !popular) {
-        const [published_at, id] = after.data;
-        const next = <T>(value: T) => (direction === 'asc' ? { gt: value } : { lt: value });
-        and.push({ OR: [{ published_at: next(published_at) }, { published_at, id: next(id) }] });
-      }
-      // Archiviertes steht in keiner Liste mehr; wer es gekauft hat, öffnet es weiter über seine Adresse (AN-14).
-      const where = { ...base, slug, AND: and, ...(slug && { status: { in: ['published', 'archived'] } }) };
-      const search = Boolean(slug || query || tag);
+      // Archiviertes steht in keiner Liste mehr. Käufer öffnen es weiter über seine Adresse (AN-14).
       const rows = await db.posts.findMany({
-        where: search ? where : { ...where, pinned_at: null },
+        where: { ...base, slug, AND: and, status: { in: ['published', 'archived'] } },
         include: postInclude,
-        orderBy: [
-          ...(popular ? [{ reactions: { _count: 'desc' as const } }] : []),
-          { published_at: direction },
-          { id: direction },
-        ],
-        skip: start,
-        take: limit + 1,
       });
-      const last = rows.length > limit ? rows[limit - 1] : undefined;
-      // Der angepinnte Beitrag steht zusätzlich zuoberst auf der ersten Seite.
-      const pinned =
-        search || cursor
-          ? []
-          : await db.posts.findMany({ where: { ...where, pinned_at: { not: null } }, include: postInclude });
-      const next = popular ? `p:${start + limit}` : last && `${last.published_at!.toISOString()}|${last.id}`;
-      const items = await show([...pinned, ...rows.slice(0, limit)]);
+      const items = await show(rows);
       return {
         items,
-        next_cursor: last ? Buffer.from(next!).toString('base64url') : null,
+        next_cursor: null,
         ...(request.query.recommendations &&
           slug &&
           items[0] && {
@@ -707,7 +659,11 @@ export async function publicPageRoutes(app: App) {
             }),
         base
           ? db.posts.findMany({
-              where: { ...base, ...where },
+              where: {
+                ...base,
+                ...where,
+                AND: { OR: [{ locked_visibility: { not: 'hidden' } }, openTo('public')] },
+              },
               select: {
                 id: true,
                 slug: true,
@@ -799,31 +755,31 @@ export async function publicPageRoutes(app: App) {
   /** Nennt nur Beiträge, die auf der Seite auch zu sehen sind. Leere Sammlungen fehlen ganz. */
   app.get(
     '/creators/:handle/collections',
-    { schema: { params: handleParams, querystring: pageQuery.extend(preview) } },
+    {
+      schema: {
+        params: handleParams,
+        querystring: pageQuery.extend({ ...preview, slug: z.string().min(1).max(100).optional() }),
+      },
+    },
     async (request) => {
       const { creator, viewer } = await open(request, request.params.handle, request.query);
-      const base = await listed(creator, viewer);
-      if (!base) return { items: [], next_cursor: null };
-      const { where, ...args } = pageArgs(request.query);
-      const [rows, posts] = await Promise.all([
-        db.collections.findMany({
-          where: { ...where, creator_id: creator.id },
-          include: collectionInclude,
-          ...args,
-        }),
-        db.posts.findMany({
-          where: { ...base, collection_posts: { some: {} } },
-          select: { id: true, locked_visibility: true, post_access_rules: true },
-        }),
-      ]);
-      const access = await readable(db, creator, posts, viewer);
-      const visible = new Set(
-        posts.filter((p) => p.locked_visibility !== 'hidden' || access.has(p.id)).map((p) => p.id),
-      );
-      const { items, next_cursor } = listPage(rows, request.query.limit, (row) =>
-        collectionView(row, visible),
-      );
-      return { items: items.filter((item) => item.post_ids.length), next_cursor };
+      const listing = await postListing(creator, viewer);
+      if (!listing) return { items: [], next_cursor: null };
+      const { slug, cursor, limit } = request.query;
+      const { where, take } = pageArgs(request.query);
+      // Pro Sammlung nur die für diese Rolle sichtbaren Zuordnungen. Auch der Cursor überspringt leere Sammlungen.
+      const rows = await db.$queryRaw<Parameters<typeof collectionView>[0][]>`
+        select c.*, links.collection_posts from collections c
+        cross join lateral (
+          select json_agg(cp order by cp.position, cp.post_id) as collection_posts
+          from collection_posts cp join posts p on p.id = cp.post_id
+          where cp.collection_id = c.id and ${listing.visible}
+        ) links
+        where c.creator_id = ${creator.id}::uuid and links.collection_posts is not null
+          ${slug ? Prisma.sql`and c.slug = ${slug}` : Prisma.empty}
+          ${cursor ? Prisma.sql`and c.id < ${where.id!.lt}::uuid` : Prisma.empty}
+        order by c.id desc limit ${take}`;
+      return listPage(rows, limit, (row) => collectionView(row));
     },
   );
 

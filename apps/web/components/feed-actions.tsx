@@ -109,7 +109,9 @@ function usePostDock(detail: boolean) {
 }
 
 /** Gefällt mir, Kommentare, Teilen und weitere Aktionen. Ohne Anmeldung führt der Weg zuerst dorthin. */
+export type FeedChange = { saved?: boolean; reactions?: ReactionCount[] };
 export function FeedActions({
+  onChange,
   post,
   href,
   signIn,
@@ -118,6 +120,7 @@ export function FeedActions({
   list,
   preview,
 }: {
+  onChange?: (change: FeedChange) => void;
   post: {
     id: string;
     title: string;
@@ -138,7 +141,12 @@ export function FeedActions({
   const t = messages.postDisplay.feed;
   const dock = usePostDock(!!list);
   const locale = useLocale();
-  const { counts, toggle, pending, error: reactionError } = useReactions(`/posts/${post.id}`, post.reactions);
+  const {
+    counts,
+    toggle,
+    pending,
+    error: reactionError,
+  } = useReactions(`/posts/${post.id}`, post.reactions, (reactions) => onChange?.({ reactions }));
   const liked = counts.some((r) => r.emoji === HEART && r.mine);
   const likes = counts.reduce((sum, { count }) => sum + count, 0);
   const number = (n: number) =>
@@ -182,6 +190,7 @@ export function FeedActions({
     run('save', async () => {
       await api(saved ? 'DELETE' : 'PUT', `/library/reading-list/${post.id}`);
       setSaved(!saved);
+      onChange?.({ saved: !saved });
       setNote(saved ? t.dropped : t.saved);
       syncReadingList().catch((err) => console.error(err));
     });

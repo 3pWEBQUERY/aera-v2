@@ -174,14 +174,23 @@ test('führt Gespräche mit Bildern, Videos und Smileys, und der Creator verwalt
   await clickUntil(manage, () =>
     expect(page.getByRole('button', { name: 'Kommentare ausschalten' })).toBeVisible({ timeout: 1000 }),
   );
+  const counter = page.locator('#kommentare');
+  const title = await counter.innerText();
+  expect(title).toMatch(/^(Ein Kommentar|\d+ Kommentare)$/);
   await page.getByRole('button', { name: 'Kommentare ausschalten' }).click();
   await expect(page.getByText('ausgeschaltet').first()).toBeVisible();
   await tim.reload();
   await expect(tim.getByRole('heading', { name: 'Hallo' })).toBeVisible();
   await expect(tim.locator('.comments')).toHaveCount(0);
-  await manage.click();
+  // Bei einem neuen Seitenaufruf enthält der Beitrag selbst keinen Kommentarzähler mehr.
+  await page.reload();
+  await expect(counter).toHaveText('Kommentare');
+  await clickUntil(manage, () =>
+    expect(page.getByRole('button', { name: 'Kommentare einschalten' })).toBeVisible({ timeout: 1000 }),
+  );
   await page.getByRole('button', { name: 'Kommentare einschalten' }).click();
   await expect(page.getByText('Wie schön, wo ist das?')).toBeVisible();
+  await expect(counter).toHaveText(title);
 
   // Auch in der Aktivität steht bei Lea ihr Bild, bei Tim die Anfangsbuchstaben.
   await page.goto('/studio/aktivitaet');

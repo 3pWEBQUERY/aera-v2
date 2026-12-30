@@ -615,3 +615,178 @@ it('zeigt nur freigegebene Diskussionen und Chatnachrichten der gewählten Rolle
   await h.db.forum_threads.update({ where: { id: topic.id }, data: { status: 'blocked' } });
   expect((await read(detail)).statusCode).toBe(404);
 });
+
+it('entfernt die leere Einzelkarte einschliesslich Seite und Menü erst nach Rollenprüfung', () => {
+  const target = 'post:' + randomUUID();
+  const site: Website = {
+    ...doc,
+    nav: [{ id: 'news', label: 'News', target: 'page:news' }],
+    pages: [
+      doc.pages[0]!,
+      {
+        id: 'news',
+        slug: 'news',
+        name: 'News',
+        blocks: [{ id: 'card', kind: 'post', visible: true, title: '', order: 'manual', chosen: [target] }],
+      },
+    ],
+  };
+  const guest = project(site, [], 0, (s) => s);
+  expect(guest.nav).toEqual([]);
+  expect(guest.pages.map((p) => p.id)).toEqual(['home']);
+  const member = project(
+    site,
+    [{ key: target, title: 'Text', path: '/beitrag/test', group: 'Beiträge' }],
+    2,
+    (s) => s,
+  );
+  expect(member.nav).toEqual(site.nav);
+  expect(member.pages.map((p) => p.id)).toEqual(['home', 'news']);
+});
+
+it('liefert je Profil nur sichtbare Highlights, Kennzeichnungen, Reiter, Bildausschnitte und Pinnwände', async () => {
+  const { get, request, guest, publish, c } = await setup('socialatelier');
+  const create = (slug: string, kind: string) =>
+    h.db.posts.create({
+      data: {
+        creator_id: c.id,
+        type: 'text',
+        slug,
+        title: slug,
+        sponsor_name: 'Atelier AG',
+        status: 'published',
+        published_at: new Date(),
+        locked_visibility: 'hidden',
+        post_access_rules: { create: { kind } },
+      },
+    });
+  const post = await create('offen', 'public'),
+    hidden = await create('verborgen', 'follower');
+  const collection = async (title: string, post_ids: string[]) =>
+    (await request('POST', '/v1/collections', { title, kind: 'collection', post_ids })).json().id;
+  const good = await collection('Sammlung', [hidden.id, post.id]),
+    bad = await collection('Privat', [hidden.id]);
+  const forum = (await request('POST', '/v1/forums', { name: 'Werkstatt' })).json();
+  const site: Website = {
+    ...doc,
+    pages: [
+      {
+        ...doc.pages[0]!,
+        blocks: [
+          {
+            kind: 'hero',
+            id: 'social',
+            visible: true,
+            title: 'Atelier',
+            social: {
+              variant: 'club',
+              start: 'club',
+              board: 'board:' + forum.id,
+              highlights: ['collection:' + good, 'collection:' + bad],
+              tabs: [{ key: 'gallery' }, { key: 'club', level: 2 }, { key: 'feed' }],
+              crops: [post, hidden].map((p) => ({ post: 'post:' + p.id, x: 35, y: 60 })),
+              hiddenPosts: ['old'],
+            },
+          },
+        ],
+      },
+    ],
+  };
+  const response = await publish(site, await get());
+  expect(response.statusCode, response.body).toBe(200);
+  const website = (await guest()).website;
+  const profile = website.site.pages[0].blocks[0].social;
+  expect(profile).toMatchObject({
+    start: 'gallery',
+    highlights: ['collection:' + good],
+    tabs: [{ key: 'gallery' }, { key: 'feed' }],
+    crops: [{ post: 'post:' + post.id, x: 35, y: 60 }],
+  });
+  expect(profile).not.toHaveProperty('hiddenPosts');
+  expect(profile).not.toHaveProperty('board');
+  expect(JSON.stringify(website)).not.toContain(hidden.id);
+  expect(JSON.stringify(website)).not.toContain(bad);
+  expect(website.targets).not.toContainEqual(expect.objectContaining({ key: 'post:' + post.id }));
+  expect((await get()).live).toEqual(site);
+  const linked: Website = { ...site, nav: [{ id: 'sponsor', label: 'Beitrag', target: 'post:' + post.id }] };
+  expect((await publish(linked, await get())).statusCode).toBe(200);
+  expect((await guest()).website.targets).toContainEqual(
+    expect.objectContaining({ key: 'post:' + post.id, sponsor_name: 'Atelier AG' }),
+  );
+});
+
+it('misst die Einrichtung, die Aktivierung und den Rückbau ohne den Entwurf öffentlich zu machen', async () => {
+  const { request, c, get, publish, guest } = await setup('profilwerte');
+  const path = '/v1/creators/me/website/social-events';
+  expect((await request('POST', path, { step: 'open' })).statusCode).toBe(204);
+  expect((await h.browser().request('POST', path, { step: 'open' })).statusCode).toBe(401);
+  const site: Website = {
+    ...doc,
+    pages: [
+      {
+        ...doc.pages[0]!,
+        blocks: [
+          {
+            id: 'intro',
+            kind: 'hero',
+            title: 'Musik',
+            visible: true,
+            social: { variant: 'feed', start: 'feed', tabs: [{ key: 'feed' }], highlights: [] },
+          },
+        ],
+      },
+    ],
+  };
+  expect((await publish(site, await get())).statusCode).toBe(200);
+  expect((await publish(site, await get())).statusCode).toBe(200);
+  expect((await publish(null, await get())).statusCode).toBe(200);
+  expect((await guest()).website).toBeUndefined();
+  const rows = await h.db.analytics_daily.findMany({
+    where: { creator_id: c.id, metric: 'social_setup' },
+    orderBy: { dimension: 'asc' },
+  });
+  expect(rows.map((r) => [r.dimension, Number(r.value)])).toEqual([
+    ['activated', 1],
+    ['open', 1],
+    ['restored', 1],
+  ]);
+});
+
+it('begrenzt nur die erste Aktivierung im Pilot und lässt Entwurf, Bearbeitung und Rückkehr zu', async () => {
+  const { request, get, publish, guest } = await setup('fotopilot');
+  const env = h.app.ctx.env;
+  const previous = env.SOCIAL_CREATOR_HANDLES;
+  try {
+    env.SOCIAL_CREATOR_HANDLES = 'fremd';
+    const site: Website = {
+      ...doc,
+      pages: [
+        {
+          ...doc.pages[0]!,
+          blocks: [
+            {
+              id: 'intro',
+              kind: 'hero',
+              title: 'Galerie',
+              visible: true,
+              social: { variant: 'gallery', start: 'gallery', tabs: [{ key: 'gallery' }], highlights: [] },
+            },
+          ],
+        },
+      ],
+    };
+    expect((await request('PATCH', path, { revision: 0, action: 'save', site })).statusCode).toBe(200);
+    expect((await publish(site, await get())).statusCode).toBe(422);
+    expect((await get()).draft).toEqual(site);
+    expect((await guest()).website).toBeUndefined();
+    env.SOCIAL_CREATOR_HANDLES = 'anderer, fotopilot';
+    expect((await publish(site, await get())).statusCode).toBe(200);
+    env.SOCIAL_CREATOR_HANDLES = 'anderer';
+    expect((await publish({ ...site, brand: 'Kunst' }, await get())).statusCode).toBe(200);
+    expect((await guest()).website.site.brand).toBe('Kunst');
+    expect((await publish(null, await get())).statusCode).toBe(200);
+    expect((await guest()).website).toBeUndefined();
+  } finally {
+    env.SOCIAL_CREATOR_HANDLES = previous;
+  }
+});

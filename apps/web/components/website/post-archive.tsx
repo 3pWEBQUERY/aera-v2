@@ -1,4 +1,5 @@
 'use client';
+import { Sponsorship } from '@/components/sponsorship';
 import { useRef, useState, type ReactNode } from 'react';
 import { archiveHref, type ArchiveSelection, type ArchiveFacets, type ArchiveItem } from '@/lib/post-archive';
 import { cardImagePath } from '@/lib/images';
@@ -147,6 +148,7 @@ export function PostArchive({
                   <a href={p.path} {...previewLink(p.key, navigate)}>
                     <PopularImage post={p} />
                     <span>
+                      <Sponsorship name={p.sponsor_name} />
                       <strong>{p.title}</strong>
                       {p.desc && <small>{p.desc}</small>}
                     </span>

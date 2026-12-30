@@ -4,11 +4,12 @@ import { wishFee } from '@aera/core/goals';
 import { useEffect, useId, useState } from 'react';
 import { GIFT_MESSAGE_MAX, GIFT_MONTHS, GIFT_NAME_MAX, type GiftMonths } from '@aera/core/gifts';
 import { usableCredit } from '@aera/core/growth';
-import { cleanPromoCode, PROMO_PARAM } from '@aera/core/promo';
+import { cleanPromoCode } from '@aera/core/promo';
 import { includedVat, vatPercent } from '@aera/core/vat';
 import { api, apiAsVisitor, ApiError } from '@/lib/api';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
-import { pagePath } from '@/lib/paths';
+import { creatorReturn } from '@/lib/paths';
+import { checkoutLogin } from './return';
 import type { Checkout, CheckoutQuote } from '@/lib/types';
 import { inviteToken, promoFromAddress, purchaseSource, referralCode } from '@/lib/visit';
 import { errorText } from '@/messages';
@@ -19,9 +20,13 @@ import type { BuyItem } from './context';
 import { codeOf, type Shop } from './dialog';
 import { PromoField } from './promo-field';
 
-function footballReturn(item: BuyItem) {
+function returnPage(handle: string, item: BuyItem) {
   const tag = document.querySelector<HTMLElement>('[data-fm-book]');
-  if (!tag) return {};
+  if (!tag) {
+    if (['paid_message', 'message_unlock', 'request', 'booking', 'group_session'].includes(item.kind))
+      return {};
+    return { creator_return: creatorReturn(handle, new URL(location.href)) };
+  }
   const q = new URLSearchParams(location.search);
   return {
     football: {
@@ -215,7 +220,7 @@ export function Details({
           '/checkout',
           {
             ...body,
-            ...footballReturn(item),
+            ...returnPage(shop.creator.handle, item),
             item: {
               ...body.item,
               ...(cart && { expected: quote.total.amount_minor }),
@@ -592,8 +597,7 @@ export function Details({
           <a
             className="btn"
             href={`${shop.origin}/anmelden?weiter=${encodeURIComponent(
-              pagePath(shop.creator.handle, location.pathname) +
-                (promo ? '?' + new URLSearchParams({ [PROMO_PARAM]: promo }) : ''),
+              checkoutLogin(shop.creator.handle, new URL(location.href), promo),
             )}`}
           >
             {t.signIn}

@@ -56,12 +56,15 @@ export default async function Page({ params, searchParams }: Props) {
   const selected = readFilter(search);
   const isArchive = slug === 'beitraege' && (!selected || 'suche' in selected);
   const filter = isArchive ? null : selected;
-  const { items: collections } = await loadCollections(handle);
-  const { query, collection } = filterQuery(filter, collections);
   const { cursor } = search;
   const page = await loadSite(handle);
   const design = page.website;
   const custom = design?.site.pages.find((p) => p.slug === (slug ?? ''));
+  const social = !filter && !cursor && custom?.blocks.find((b) => b.visible && b.social)?.social;
+  const collections = social
+    ? []
+    : (await loadCollections(handle, filter && 'sammlung' in filter ? filter.sammlung : undefined)).items;
+  const { query, collection } = filterQuery(filter, collections);
   const hub = slug && design?.targets.find((d) => d.key.startsWith('hub:') && d.path === '/' + slug);
   if (slug && !custom && !hub) {
     const moved = design?.site.pages.find((p) => p.id === design.aliases[slug]);
@@ -78,7 +81,7 @@ export default async function Page({ params, searchParams }: Props) {
   }
   const selection = isArchive ? archiveSelection(search, page.theme.post_display.sort) : null;
   const postParams = new URLSearchParams({
-    ...postOrder(page.theme.post_display, filter),
+    ...(social ? { sort: 'newest', limit: '12' } : postOrder(page.theme.post_display, filter)),
     ...query,
     ...(selection && archiveRequest(selection)),
     ...(typeof cursor === 'string' && { cursor }),
@@ -103,7 +106,9 @@ export default async function Page({ params, searchParams }: Props) {
   ]);
   // Im Feed merkt man sich Beiträge gleich dort.
   const reading =
-    page.theme.post_display.view === 'feed' && user && !user.mfa_required
+    (page.theme.post_display.view === 'feed' || (social && social.tabs.some((tab) => tab.key === 'feed'))) &&
+    user &&
+    !user.mfa_required
       ? await serverApi<{ items: ReadingItem[] }>('/library/reading-list')
       : null;
   // Wer aus dem Chat einer Plattform kommt, sieht keinen Stream einer anderen; Twitch untersagt solche Verweise.
@@ -119,7 +124,7 @@ export default async function Page({ params, searchParams }: Props) {
     signedIn: user !== null,
     links: filter
       ? await detailLinks(handle, posts.next_cursor, filter)
-      : await siteLinks(handle, posts.next_cursor),
+      : await siteLinks(handle, posts.next_cursor, null, page),
   };
   if (design && shared.links.older && !filter) {
     const older = new URL(shared.links.older);
@@ -132,7 +137,7 @@ export default async function Page({ params, searchParams }: Props) {
   }
   return (
     <>
-      <Visit handle={handle} />
+      <Visit handle={handle} guest={!user} page={social ? 'social' : undefined} />
       {!slug && !filter && !cursor && <StructuredData data={siteData(shared.page, page.url)} />}
       <CheckoutProvider
         creator={{ id: page.creator.id, handle: page.creator.handle, name: page.creator.name }}
@@ -147,6 +152,15 @@ export default async function Page({ params, searchParams }: Props) {
           <Site
             {...shared}
             archive={selection && 'facets' in posts ? { selection, results: posts } : undefined}
+            social={
+              social
+                ? {
+                    active: social.tabs.find((tab) => tab.key === search.ansicht)?.key,
+                    cursor: posts.next_cursor,
+                    owner: user?.creator_id === page.creator.id && !user.team && !user.mfa_required,
+                  }
+                : undefined
+            }
             websiteSlug={slug ?? (cursor && design ? 'beitraege' : '')}
             collections={collections}
             football={football?.items}

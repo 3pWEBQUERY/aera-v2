@@ -1,3 +1,4 @@
+import { Sponsorship } from '@/components/sponsorship';
 import { formatLocale } from '@aera/core/translation';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import type { FeedItem } from '@/lib/types';
@@ -53,6 +54,7 @@ export function Feed({
               </span>
             )}
             <div className="feed-text">
+              <Sponsorship name={post.sponsor_name} locale={locale} />
               <h3>
                 <a href={`${home}/beitrag/${post.slug}`}>{post.title}</a>
               </h3>

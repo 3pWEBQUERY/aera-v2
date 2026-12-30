@@ -437,7 +437,7 @@ export function PostDiscussion({
   href: string;
   onCommentCount?: (count: number | undefined) => void;
 }) {
-  const [count, setCount] = useState(post.total);
+  const [count, setCount] = useState(first?.total ?? post.total);
   const [enabled, setEnabled] = useState(first?.enabled ?? false);
   useEffect(() => {
     onCommentCount?.(enabled ? count : undefined);
@@ -600,6 +600,7 @@ function Comments({
         const page = await api<CommentPage>('GET', `/posts/${postId}/comments`);
         setItems(page.items);
         setCursor(page.next_cursor);
+        if (page.total !== undefined) setCount(page.total);
       }
       setEnabled(!enabled);
       setSaid(enabled ? t.off : '');

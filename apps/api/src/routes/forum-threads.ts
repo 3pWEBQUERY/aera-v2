@@ -155,17 +155,20 @@ export async function forumThreadRoutes(app: App) {
           sort: z.enum(THREAD_SORTS).default('hot'),
           period: z.enum(THREAD_PERIODS).default('all'),
           flair_id: z.uuid().optional(),
+          view: z.literal('wall').optional(),
         }),
       },
     },
     async (request) => {
       const { forum, creator, viewer, rights } = await listable(request, request.params.forumId);
       const { sort, period, flair_id, limit } = request.query;
+      // Auf der Pinnwand stehen nur freigegebene Themen, auch für ihre Autoren und die Moderation.
+      const wall = request.query.view === 'wall';
       const after = readCursor(request.query.cursor);
       const order = Prisma.raw(THREAD_ORDER[sort]);
       const days = sort === 'top' && period !== 'all' ? PERIOD_DAYS[period] : null;
       const filter = Prisma.sql`t.forum_id = ${forum.id}::uuid and ${listedThreads(viewer)}
-        ${rights.read ? Prisma.empty : Prisma.sql`and t.status = 'visible'`}
+        ${rights.read && !wall ? Prisma.empty : Prisma.sql`and t.status = 'visible'`}
         ${flair_id ? Prisma.sql`and t.flair_id = ${flair_id}::uuid` : Prisma.empty}`;
       const [rows, pinned] = await Promise.all([
         db.$queryRaw<Keyed[]>`
@@ -182,10 +185,15 @@ export async function forumThreadRoutes(app: App) {
               order by t.pinned_at desc`,
       ]);
       const ids = [...pinned, ...rows.slice(0, limit)].map((row) => row.id);
+      const threads = await threadRows(db, ids);
+      const current = threads.filter(
+        (row) => row.forum_id === forum.id && !row.deleted_at && (!wall || row.status === 'visible'),
+      );
       return {
-        items: await threadViews(db, env, creator, await threadRows(db, ids), viewer, {
+        items: await threadViews(db, env, creator, current, viewer, {
           readable: new Set(rights.read ? [forum.id] : []),
           locale: requestPageLocale(request),
+          full: wall,
         }),
         next_cursor: nextCursor(rows, limit),
       };
@@ -662,7 +670,11 @@ export async function forumThreadRoutes(app: App) {
       if (known !== ids.length) throw invalidField('option_ids', 'not_found', 'Diese Antwort gibt es nicht');
       if (ids.length > 1 && !thread.poll_multiple)
         throw invalidField('option_ids', 'too_many', 'Nur eine Antwort ist möglich');
-      if (thread.locked_at || (thread.poll_closes_at && thread.poll_closes_at <= new Date()))
+      if (
+        thread.status !== 'visible' ||
+        thread.locked_at ||
+        (thread.poll_closes_at && thread.poll_closes_at <= new Date())
+      )
         throw new Problem(409, 'poll_closed', 'Diese Umfrage ist beendet');
       await db.$transaction(async (tx) => {
         await tx.$queryRaw`select id from forum_threads where id = ${thread.id}::uuid for update`;

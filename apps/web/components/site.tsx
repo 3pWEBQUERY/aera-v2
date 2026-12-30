@@ -1,3 +1,4 @@
+import { Sponsorship } from '@/components/sponsorship';
 import { PostArchive } from './website/post-archive';
 import { GiftSpotlight } from './website/gift-spotlight';
 import { PostRecommendations } from './website/post-recommendations';
@@ -39,7 +40,7 @@ import { PublicWishlist } from './wishlist/public';
 import { SiteGoal } from './goal';
 import { FeedPost } from './feed-post';
 import { ChannelLinks, LivePlayer } from './live-now';
-import { JoinButton } from './join';
+import { CreatorSignIn, JoinButton } from './join';
 import { behindGlass, firstImage, GuestName, PostCard, PostTiles } from './post-tiles';
 import { RichText } from './rich-text';
 import { Icon, LESSON_ICONS } from './icons';
@@ -195,9 +196,7 @@ const MemberLinks = ({
         </>
       ) : (
         <>
-          <a className="btn small" href={links.enter?.(path)}>
-            {t.site.signIn}
-          </a>
+          <CreatorSignIn handle={creator.handle} href={links.enter?.(path) ?? ''} label={t.site.signIn} />
           <JoinButton className="btn small" creator={creator} href={links.follow}>
             {t.join.register}
           </JoinButton>
@@ -937,6 +936,7 @@ export function Site({
   collections,
   football,
   archive,
+  social,
   websiteSlug = '',
   extrasOnly = false,
   episodes,
@@ -945,6 +945,7 @@ export function Site({
   page: PublicPage;
   collections: Collection[];
   archive?: ArchiveData;
+  social?: { active?: string; cursor: string | null; owner: boolean };
   websiteSlug?: string;
   extrasOnly?: boolean;
   episodes?: import('@aera/core/episodes').Summary[];
@@ -1179,7 +1180,7 @@ export function Site({
           .filter((s) =>
             s.kind === 'wishlist'
               ? !managed.includes('wishlist')
-              : ['goal', 'recommendations'].includes(s.kind),
+              : (social ? ['goal'] : ['goal', 'recommendations']).includes(s.kind),
           )
           .map(({ kind, title, content }) => (
             <section
@@ -1236,6 +1237,7 @@ export function Site({
               blurredImg: post.has_access
                 ? undefined
                 : (behindGlass(post)?.media_id ?? firstImage(post.media)),
+              sponsor_name: post.sponsor_name,
               desc: postDate(post.published_at, results.time_zone, locale),
             }))}
           >
@@ -1280,6 +1282,18 @@ export function Site({
               offers={offerCards(page, shared)}
               support={streamSupport(page, shared)}
               contact={contact}
+              socialData={
+                social && {
+                  ...social,
+                  discussion: design.site.article?.forum !== false,
+                  signedIn: !!shared.signedIn,
+                  posts,
+                  saved: saved ?? [],
+                  platform: links.platform ?? '',
+                }
+              }
+              socialShop={social && page.products.length + page.bundles.length > 0 ? body.shop() : undefined}
+              socialCourses={social && page.courses.length ? body.courses() : undefined}
               source={page}
               football={football}
               preview={preview}
@@ -1464,11 +1478,7 @@ export function SitePost({
     <SiteFrame page={page} active="posts" path={`/beitrag/${post.slug}`} {...shared}>
       <article className={presentation?.width ? 'article reading-' + presentation.width : 'article'}>
         {signedIn === undefined && links.home && <PreviewBack page={page} links={links} />}
-        {post.sponsor_name && (
-          <strong>
-            {locale === 'de' ? 'Anzeige' : 'Sponsored'} · {post.sponsor_name}
-          </strong>
-        )}
+        <Sponsorship name={post.sponsor_name} locale={locale} />
         <h1>{post.title}</h1>
         {presentation?.byline !== false && (
           <p className="sub">

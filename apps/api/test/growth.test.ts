@@ -203,3 +203,33 @@ describe('Aufrufe zählen (V-8, W-3)', () => {
     expect(code(foreign)).toEqual([403, 'origin_mismatch']);
   });
 });
+
+it('zählt Social-Seitenaufrufe ohne eigene Vorschau und ohne zusätzliches Besucherprofil', async () => {
+  const c = await creator();
+  expect(await c.visit({ page: 'social' })).toBe(204);
+  expect(await c.visit({ page: 'social' }, 'Mozilla', c)).toBe(204);
+  expect(await c.numbers()).toMatchObject({ 'page_views:': 1, 'social_views:guest': 1 });
+});
+
+it('trennt Gastbesuche von Aufrufen und zählt Rückkehrer am siebten Tag nur einmal', async () => {
+  const c = await creator();
+  await c.visit({ page: 'social', first_in_tab: true });
+  await c.visit({ page: 'social', first_in_tab: false });
+  const fan = await h.signIn('sieben@example.test');
+  const created = new Date(
+    new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' }) + 'T12:00:00Z',
+  );
+  created.setUTCDate(created.getUTCDate() - 7);
+  const visit = () => c.visit({ page: 'social', first_in_tab: true }, 'Mozilla', fan);
+  await visit();
+  expect(await c.numbers()).not.toHaveProperty('social_return:day7');
+  await h.db.follows.create({ data: { creator_id: c.id, user_id: fan.user.id, created_at: created } });
+  await visit();
+  await visit();
+  expect(await c.numbers()).toMatchObject({
+    'social_views:guest': 2,
+    'social_visits:guest': 1,
+    'social_views:signed_in': 3,
+    'social_return:day7': 1,
+  });
+});

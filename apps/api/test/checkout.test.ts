@@ -1280,3 +1280,37 @@ describe('Mac-Kasse', () => {
     },
   );
 });
+
+describe('Rückkehr zur Creator-Seite nach der Bankbestätigung', () => {
+  const start = async (c: Creator, creator_return: string, item: 'tier' | 'post') => {
+    const body = item === 'tier' ? join : unlock;
+    const result = await buy(h.browser(), body(c, { creator_return, email: newEmail() }));
+    expect(result.statusCode, result.body).toBe(201);
+    const session = stripe.checkouts.get(result.json().client_secret.replace(/_secret$/, ''))!;
+    const target = new URL(session.returnUrl);
+    expect(target.origin).toBe(`https://${c.handle}.aera.example`);
+    expect(target.searchParams.getAll('kasse')).toEqual([result.json().checkout_token]);
+    target.searchParams.delete('kasse');
+    return target.pathname + target.search + target.hash;
+  };
+
+  it('kehrt bei Mitgliedschaft und Einzelkauf zum offenen Beitrag oder Reiter zurück', async () => {
+    const c = await creator();
+    const root = '/c/' + c.handle;
+    const post = '/beitrag/kulissen?ansicht=feed#kommentare';
+    expect(await start(c, root + post, 'tier')).toBe(post);
+    expect(await start(c, root + '/neu?ansicht=gallery&cursor=abc', 'post')).toBe(
+      '/neu?ansicht=gallery&cursor=abc',
+    );
+    expect(await start(c, root + '?ansicht=club&kasse=abc&payment_intent=123', 'post')).toBe(
+      '/?ansicht=club',
+    );
+  });
+
+  it('behält bei fremden Zielen die Adresse des gekauften Beitrags', async () => {
+    const c = await creator();
+    for (const target of ['//example.org', '/c/anders?ansicht=feed', '/c/' + c.handle + '/v1/checkout']) {
+      expect(await start(c, target, 'post')).toBe('/beitrag/kulissen');
+    }
+  });
+});
