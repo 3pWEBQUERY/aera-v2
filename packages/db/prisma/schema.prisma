@@ -305,7 +305,6 @@ model creator_statements {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model creators {
-  astra_turns astra_turns[]
   id                                                                   String                    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   owner_user_id                                                        String                    @unique @db.Uuid
   handle                                                               String                    @unique @db.Citext
@@ -349,6 +348,7 @@ model creators {
   alert_events                                                         alert_events[]
   alert_widgets                                                        alert_widgets[]
   analytics_daily                                                      analytics_daily[]
+  astra_turns                                                          astra_turns[]
   automations                                                          automations[]
   avatar_packs_avatar_packs_creator_idTocreators                       avatar_packs[]            @relation("avatar_packs_creator_idTocreators")
   booking_settings                                                     booking_settings?
@@ -1340,16 +1340,16 @@ model paid_messages {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model passkeys {
-  inbox_copy    inbox_passkey_copies?
-  id            String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  user_id       String    @db.Uuid
-  credential_id Bytes     @unique
+  id            String                @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  user_id       String                @db.Uuid
+  credential_id Bytes                 @unique
   public_key    Bytes
-  sign_count    BigInt    @default(0)
+  sign_count    BigInt                @default(0)
   label         String?
-  last_used_at  DateTime? @db.Timestamptz(6)
-  created_at    DateTime  @default(now()) @db.Timestamptz(6)
-  users         users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  last_used_at  DateTime?             @db.Timestamptz(6)
+  created_at    DateTime              @default(now()) @db.Timestamptz(6)
+  inbox_copy    inbox_passkey_copies?
+  users         users                 @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([user_id])
 }
@@ -2206,7 +2206,6 @@ model transfers {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model users {
-  astra_turns astra_turns[]
   id                                                                     String                    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   email                                                                  String?                   @unique @db.Citext
   email_verified_at                                                      DateTime?                 @db.Timestamptz(6)
@@ -2223,6 +2222,7 @@ model users {
   created_at                                                             DateTime                  @default(now()) @db.Timestamptz(6)
   updated_at                                                             DateTime                  @default(now()) @db.Timestamptz(6)
   color_mode                                                             String                    @default("auto")
+  astra_turns                                                            astra_turns[]
   automation_runs                                                        automation_runs[]
   bookings                                                               bookings[]
   brand_campaigns                                                        brand_campaigns[]
@@ -4749,24 +4749,24 @@ model inbox_passkey_copies {
   passkey_id String     @id @db.Uuid
   kid        String
   envelope   String
-  passkey    passkeys   @relation(fields: [passkey_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   key        inbox_keys @relation(fields: [kid], references: [kid], onDelete: Cascade, onUpdate: NoAction)
+  passkey    passkeys   @relation(fields: [passkey_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([kid])
 }
 
 model inbox_keys {
+  kid            String                 @id
+  user_id        String                 @unique(map: "inbox_keys_active", where: raw("(retired_at IS NULL)")) @db.Uuid
+  enc            String                 @unique
+  sign           String                 @unique
+  retired_at     DateTime?              @db.Timestamptz(6)
+  inbox_emojis   inbox_emojis[]
+  users          users                  @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   passkey_copies inbox_passkey_copies[]
-  kid          String         @id
-  user_id      String         @unique(map: "inbox_keys_active", where: raw("(retired_at IS NULL)")) @db.Uuid
-  enc          String         @unique
-  sign         String         @unique
-  retired_at   DateTime?      @db.Timestamptz(6)
-  inbox_emojis inbox_emojis[]
-  users        users          @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  inbox_posts  inbox_posts[]
-  messages     messages[]
-  reactions    reactions[]
+  inbox_posts    inbox_posts[]
+  messages       messages[]
+  reactions      reactions[]
 }
 
 model wishlist_settings {
