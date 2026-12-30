@@ -29,6 +29,39 @@ const doc: Website = {
     },
   ],
 };
+it('blendet nur den vorgegebenen Beitragsbutton im Social-Profil vor der Übersetzung aus', () => {
+  const site = structuredClone(doc);
+  const block = site.pages[0]!.blocks[0]!;
+  block.button = 'Beiträge';
+  block.target = 'hub:posts';
+  block.second = 'Archiv';
+  block.secondTarget = 'hub:posts';
+  const targets = [{ key: 'hub:posts', title: 'Beiträge', group: 'Website', path: '/beitraege' }];
+  const render = () => project(site, targets, 0, (s) => s.toUpperCase()).pages[0]!.blocks[0]!;
+  expect(render().button).toBe('BEITRÄGE');
+  block.social = {
+    variant: 'feed',
+    start: 'feed',
+    tabs: [{ key: 'feed' }],
+    highlights: [],
+    coverHeight: 410,
+    phoneCoverHeight: 167,
+  };
+  expect(render()).toMatchObject({
+    button: undefined,
+    target: undefined,
+    second: 'ARCHIV',
+    secondTarget: 'hub:posts',
+    social: { coverHeight: 410, phoneCoverHeight: 167 },
+  });
+  expect(block.button).toBe('Beiträge');
+  block.button = 'Alle Beiträge';
+  expect(render().button).toBe('ALLE BEITRÄGE');
+  block.button = 'Beiträge';
+  block.target = 'page:home';
+  expect(render().button).toBe('BEITRÄGE');
+});
+
 it('übersetzt Titel und Text der Fusszeile und behält die Gestaltung bei', () => {
   const design = {
     ...doc,

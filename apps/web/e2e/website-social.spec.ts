@@ -1,11 +1,12 @@
 import { Client } from 'pg';
-import type { Website } from '@aera/core/website';
+import { templates, type Website } from '@aera/core/website';
 import { env } from '../playwright.config';
 import {
   test,
   expect,
   expectAccessible,
   openArea,
+  PHOTO,
   publishPage,
   send,
   shot,
@@ -14,6 +15,7 @@ import {
   newEmail,
   openFan,
 } from './helpers';
+import { openWebsitePanel } from './website';
 import { visitor } from './shop';
 
 test('veröffentlicht ein Social-Profil mit Galerie, Feed, öffentlicher Pinnwand und eigener Domain', async ({
@@ -153,6 +155,114 @@ test('veröffentlicht ein Social-Profil mit Galerie, Feed, öffentlicher Pinnwan
   }
 });
 
+test('richtet Social an der Vorlage aus und speichert beide Titelbildhöhen', async ({ page, isMobile }) => {
+  test.setTimeout(110000);
+  if (!isMobile) await page.setViewportSize({ width: 2000, height: 1050 });
+  const handle = await openArea(page);
+  await publishPage(page);
+  const site: Website = {
+    format: 1,
+    type: 'portfolio',
+    brand: 'Atelier',
+    style: { bg: '#14131a', ink: '#faf8ff', color: '#faf8ff', font: 'grotesk', r: 8, gap: 28, inset: 8 },
+    pages: [
+      {
+        id: 'home',
+        name: 'Start',
+        slug: '',
+        blocks: [
+          {
+            id: 'profile',
+            kind: 'hero',
+            visible: true,
+            title: 'Atelier',
+            button: 'Beiträge',
+            target: 'hub:posts',
+            social: {
+              variant: 'gallery',
+              start: 'gallery',
+              tabs: [{ key: 'gallery' }, { key: 'feed' }],
+              highlights: [],
+            },
+          },
+          {
+            id: 'about',
+            kind: 'text',
+            visible: true,
+            title: 'Über das Atelier',
+            text: 'Einblicke in die Werkstatt.',
+          },
+        ],
+      },
+    ],
+    nav: [{ id: 'archive', label: 'Beiträge', target: 'hub:posts' }],
+    foot: [],
+  };
+  await send(page, 'PATCH', '/creators/me/website', { revision: 0, action: 'save', site });
+  await page.goto('/studio/website');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const profile = page.locator('[data-social]');
+  const cover = profile.locator(':scope > div:first-child > img');
+  const checkLayout = async () => {
+    await expect(profile.locator('.hero-actions')).toHaveCount(0);
+    const frame = (await page.locator('.website').boundingBox())!;
+    const photo = (await cover.boundingBox())!;
+    const text = (await page.locator('[data-block="about"] .ow-copy').boundingBox())!;
+    const posts = (await profile.locator('[data-view]').boundingBox())!;
+    expect(photo.width).toBeCloseTo(frame.width, 0);
+    expect(photo.x).toBeCloseTo(frame.x, 0);
+    expect(photo.height).toBe(frame.width <= 704 ? 154 : 368);
+    expect(posts.x).toBeCloseTo(text.x, 0);
+    expect(posts.width).toBeCloseTo(text.width, 0);
+    expect(await profile.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  };
+  await profile.locator('h1').click();
+  await openWebsitePanel(page, 'Bilder');
+  await button('Titelbild').click();
+  await page.getByLabel('Neues öffentliches Bild hochladen').setInputFiles(PHOTO);
+  await expect(cover).toHaveCount(1);
+  const desktop = page.getByRole('spinbutton', { name: 'Titelbildhöhe am Desktop in px' });
+  await desktop.fill('301');
+  await button('Titelbildhöhe am Desktop zurücksetzen').click();
+  await expect(desktop).toHaveValue('');
+  await desktop.fill('368');
+  await page.getByRole('spinbutton', { name: 'Titelbildhöhe am Handy in px' }).fill('154');
+  if (await button('Zur Seite').isVisible()) await button('Zur Seite').click();
+  await checkLayout();
+  await button('Veröffentlichen').click();
+  await button('Jetzt veröffentlichen').click();
+  await expect(page.locator('.we-status')).toHaveText('Veröffentlicht');
+  const url = 'http://' + handle + '.localhost:3100';
+  const studio = await page.context().newPage();
+  await studio.goto('/studio/website');
+  const state = await (await studio.request.get('/v1/creators/me/website')).json();
+  const current: Website = state.live;
+  const header = current.pages[0]!.blocks[0]!;
+  let { revision, basis } = state;
+  for (const type of templates) {
+    if (type !== 'portfolio') {
+      current.type = type;
+      current.style.inset = type === 'classic' ? 12 : 3;
+      header.social!.variant = type === 'classic' ? 'feed' : 'club';
+      ({ revision, basis } = await send(studio, 'POST', '/creators/me/website/publish', {
+        site: current,
+        revision,
+        basis,
+      }));
+    }
+    await page.goto(url);
+    await expect(page.locator('.website')).toHaveAttribute('data-template', type);
+    await expect(page.locator('.ow-head a[href$="/beitraege"]').first()).toBeAttached();
+    await checkLayout();
+    await cover.evaluate((img: HTMLImageElement) => img.decode());
+    if (type === 'portfolio' || type === 'classic') await shot(page, 'social-layout-' + type);
+    await profile.getByRole('button', { name: 'Feed', exact: true }).click();
+    const feed = (await profile.locator('article').first().boundingBox())!;
+    expect(feed.width).toBeCloseTo((await profile.locator('[data-view]').boundingBox())!.width, 0);
+  }
+  await studio.close();
+});
+
 test('übernimmt die Feed-Vorlage als zusätzliche Seite im Studio und erhält die alte Startseite', async ({
   page,
   isMobile,
@@ -166,6 +276,22 @@ test('übernimmt die Feed-Vorlage als zusätzliche Seite im Studio und erhält d
   await page.locator('.we-tabs').getByRole('button', { name: 'Vorlagen' }).click();
   await button('Social-Profil').click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect
+    .poll(() =>
+      dialog.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return [
+          rect.left,
+          rect.top,
+          rect.width - window.innerWidth,
+          rect.height - window.innerHeight,
+          el.scrollWidth - el.clientWidth,
+        ];
+      }),
+    )
+    .toEqual([0, 0, 0, 0, 0]);
+  await expect(dialog.getByRole('button', { name: 'In Entwurf übernehmen' })).toBeInViewport();
   await dialog.getByRole('button', { name: /^Feed Beiträge/ }).click();
   await dialog.getByLabel('Platzierung').selectOption('subpage');
   await expect(dialog.locator('[data-social=feed]')).toBeVisible();

@@ -3,6 +3,7 @@ import { webAddress } from '@aera/core/page';
 import { contrast, textOn } from '@aera/core/theme';
 import {
   entriesFor,
+  isSocialPostsShortcut,
   blockColors,
   feeds,
   localTargets,
@@ -391,14 +392,15 @@ export function Blocks({
               image
             );
           const buttonsAtTitle = b.buttonPosition === 'title' && !!b.title.trim();
-          const actions = (b.button || b.second) && (
+          const primaryLabel = isSocialPostsShortcut(b) ? undefined : b.button;
+          const actions = (primaryLabel || b.second) && (
             <div
               className="hero-actions"
               data-position={
                 buttonsAtTitle ? 'title' : b.buttonPosition === 'title' ? 'right' : b.buttonPosition
               }
             >
-              {a(b.target, b.button, 'action')}
+              {a(b.target, primaryLabel, 'action')}
               {a(b.secondTarget, b.second, 'action subtle', 'second')}
             </div>
           );

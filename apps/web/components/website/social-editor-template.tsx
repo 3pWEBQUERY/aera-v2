@@ -57,7 +57,7 @@ export function SocialTemplate({
           ? t('limit')
           : null;
   return (
-    <Dialog title={t('profile')} onClose={close} style={{ width: 'min(1160px, 96vw)', maxWidth: '96vw' }}>
+    <Dialog title={t('profile')} onClose={close} className={styles.dialog}>
       <div className={styles.wizard}>
         <div className="we-stack">
           <div className={styles.variants} role="group" aria-label={t('variants')}>

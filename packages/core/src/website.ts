@@ -152,6 +152,11 @@ export { socialTabs };
 export type SocialTab = (typeof socialTabs)[number];
 const socialKey = (prefix: string) =>
   z.string().refine((key) => key.startsWith(prefix) && z.uuid().safeParse(key.slice(prefix.length)).success);
+export const socialCoverHeight = {
+  desktop: { min: 96, max: 800 },
+  phone: { min: 80, max: 480 },
+} as const;
+
 const socialProfile = z
   .strictObject({
     variant: z.enum(['gallery', 'feed', 'club']),
@@ -175,6 +180,8 @@ const socialProfile = z
     phoneColumns: z.union([z.literal(2), z.literal(3)]).optional(),
     columns: z.union([z.literal(3), z.literal(4)]).optional(),
     ratio: z.enum(['square', 'portrait']).optional(),
+    coverHeight: size(socialCoverHeight.desktop.min, socialCoverHeight.desktop.max).optional(),
+    phoneCoverHeight: size(socialCoverHeight.phone.min, socialCoverHeight.phone.max).optional(),
     phoneFocal: size(0, 100).optional(),
     phoneFocalX: size(0, 100).optional(),
     showMembership: z.boolean().optional(),
@@ -434,6 +441,12 @@ export function needsTitleContrast(b: Block, style: Website['style']) {
   const colors = blockColors(b, style);
   return contrast(colors.background, b.titleColor ?? colors.text) < MIN_CONTRAST;
 }
+// Der klassische Titelbereich verlinkt standardmässig das Beitragsarchiv.
+// Im Social-Profil zeigen die Reiter die Beiträge bereits. Der Entwurf behält den Link für die Rückkehr.
+export function isSocialPostsShortcut(b: Block) {
+  return !!b.social && b.target === 'hub:posts' && b.button?.trim() === 'Beiträge';
+}
+
 export function publicationIssue(site: Website, targets: Destination[]) {
   if (!site.brand.trim()) return 'Der Name der Website fehlt.';
   if (contrast(site.style.ink, site.style.bg) < MIN_CONTRAST)
@@ -465,7 +478,7 @@ export function publicationIssue(site: Website, targets: Destination[]) {
           (!b.social.tabs.length ||
             b.social.highlights.some((k) => !keys.has(k)) ||
             (b.social.board && !keys.has(b.social.board)))) ||
-        (b.button && !available(b.target, keys)) ||
+        (b.button && !isSocialPostsShortcut(b) && !available(b.target, keys)) ||
         (b.second && !available(b.secondTarget, keys)) ||
         b.items?.some((l) => !valid(l)) ||
         (b.order === 'manual' &&
@@ -555,7 +568,7 @@ export function references(site: Website, { includeCrops = true } = {}) {
   for (const page of site.pages)
     for (const b of page.blocks) {
       if (!b.visible) continue;
-      if (b.button && b.target) keys.add(b.target);
+      if (b.button && !isSocialPostsShortcut(b) && b.target) keys.add(b.target);
       if (b.second && b.secondTarget) keys.add(b.secondTarget);
       add(b.items ?? []);
       if (b.social) {

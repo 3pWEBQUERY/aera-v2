@@ -192,6 +192,8 @@ export function SocialProfileView({
           className={s.cover}
           style={
             {
+              '--cover-height': profile.coverHeight && profile.coverHeight + 'px',
+              '--phone-cover-height': profile.phoneCoverHeight && profile.phoneCoverHeight + 'px',
               '--focus': (b.focalX ?? 50) + '% ' + (b.focal ?? 50) + '%',
               '--mobile':
                 (profile.phoneFocalX ?? b.focalX ?? 50) + '% ' + (profile.phoneFocal ?? b.focal ?? 50) + '%',

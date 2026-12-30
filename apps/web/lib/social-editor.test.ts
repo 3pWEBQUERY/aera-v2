@@ -133,6 +133,24 @@ it('stellt Listen beim Verschieben und Entfernen nur auf der Ursprungsseite wied
   expect(removed.pages[0]?.blocks.map((b) => b.visible)).toEqual([true, true, false]);
 });
 
+it('behält die Titelbildhöhen beim Vorlagenwechsel und prüft die Grenzen pro Gerät', () => {
+  const { site, block } = draft();
+  const sizes = { coverHeight: 800, phoneCoverHeight: 80 };
+  block.social = { ...block.social!, ...sizes };
+  expect(website.parse(site).pages[0]!.blocks[0]!.social).toMatchObject(sizes);
+  expect(draft(site, { variant: 'feed' }).block.social).toMatchObject(sizes);
+  for (const invalid of [
+    { coverHeight: 95 },
+    { coverHeight: 801 },
+    { phoneCoverHeight: 79 },
+    { phoneCoverHeight: 481 },
+    { coverHeight: 240.5 },
+  ]) {
+    block.social = { ...block.social, ...sizes, ...invalid };
+    expect(website.safeParse(site).success).toBe(false);
+  }
+});
+
 it('speichert pro Beitrag einen Ausschnitt, löscht den Standard und verwirft ungültige Quellen', () => {
   const { site, block } = draft();
   const post = 'post:20ab9538-240a-43cc-b4cc-bf4d2dbdb59c';

@@ -29577,6 +29577,8 @@ components:
         phoneColumns: {enum: [2, 3]}
         columns: {enum: [3, 4]}
         ratio: {enum: [square, portrait]}
+        coverHeight: {type: integer, minimum: 96, maximum: 800, description: "Titelbildhöhe in CSS-Pixeln. Ohne Angabe gilt das Seitenverhältnis der Vorlage."}
+        phoneCoverHeight: {type: integer, minimum: 80, maximum: 480, description: "Eigene Titelbildhöhe in CSS-Pixeln für die schmale Ansicht."}
         phoneFocal: {type: integer, minimum: 0, maximum: 100}
         phoneFocalX: {type: integer, minimum: 0, maximum: 100}
         showMembership: {type: boolean}

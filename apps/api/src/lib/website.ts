@@ -2,6 +2,7 @@ import { formatLocale } from '@aera/core/translation';
 import type { Platform } from '@aera/core/channels';
 import {
   entriesFor,
+  isSocialPostsShortcut,
   recommendationsFor,
   references,
   available,
@@ -530,7 +531,7 @@ export function project(
         items: b.items ? links(b.items) : undefined,
         chosen: b.chosen?.filter(keep),
         ...(b.filter && !keep(b.filter) ? { filter: undefined, order: 'manual' as const, chosen: [] } : {}),
-        ...(!b.button || !keep(b.target)
+        ...(!b.button || isSocialPostsShortcut(b) || !keep(b.target)
           ? { target: undefined, button: undefined }
           : { button: t(b.button) }),
         ...(!b.second || !keep(b.secondTarget)

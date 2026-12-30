@@ -1,5 +1,6 @@
 import {
   blockColors,
+  socialCoverHeight,
   extraSections,
   layoutSections,
   managedAreas,
@@ -353,6 +354,7 @@ export function BlockInspector({
   remove: () => void;
 } & WithTools) {
   const hero = b.kind === 'hero';
+  const social = b.social;
   const t = editorLabels(useLocale());
   const { text: titleColor, background } = blockColors(b, style);
   const items = b.entries ?? [];
@@ -674,6 +676,25 @@ export function BlockInspector({
               />
               {b.img && (
                 <>
+                  {social && (
+                    <>
+                      <PixelSize
+                        label={t('coverHeight')}
+                        {...socialCoverHeight.desktop}
+                        value={social.coverHeight}
+                        fallback={320}
+                        on={(coverHeight) => update({ social: { ...social, coverHeight } })}
+                      />
+                      <PixelSize
+                        label={t('phoneCoverHeight')}
+                        {...socialCoverHeight.phone}
+                        value={social.phoneCoverHeight}
+                        fallback={180}
+                        on={(phoneCoverHeight) => update({ social: { ...social, phoneCoverHeight } })}
+                      />
+                      <small>{t('heightHint')}</small>
+                    </>
+                  )}
                   <Field label={t('alt')} max={300} value={b.alt} on={(alt) => update({ alt })} />
                   {!b.alt?.trim() && <small>{t('descriptions')}</small>}
                   <Panel icon="crop" title="Bildausschnitt">

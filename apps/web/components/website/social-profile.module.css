@@ -5,7 +5,9 @@
   --line: color-mix(in srgb, var(--ink) 17%, var(--paper));
   --surface: color-mix(in srgb, var(--ink) 4%, var(--paper));
   --muted: color-mix(in srgb, var(--ink) 82%, var(--paper));
-  --edge: clamp(14px, var(--inset, 5cqi), 64px);
+  /* Der Seitenrand wird wie im Header relativ zur Website berechnet, vor dem inneren Container. */
+  display: grid;
+  grid-template-columns: var(--content-gutter) minmax(0, 1fr) var(--content-gutter);
   font: calc(1rem * var(--body-scale, 1))/1.5 var(--bodytype);
   text-align: left;
   overflow-wrap: anywhere;
@@ -20,14 +22,14 @@
   cursor: pointer;
 }
 .inner {
-  max-width: calc(1120px + 2 * var(--edge));
-  padding-inline: var(--edge);
-  margin-inline: auto;
+  grid-column: 2;
+  min-width: 0;
 }
 .cover {
-  max-width: 1440px;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: var(--cover-height, auto);
   aspect-ratio: 4.2;
-  margin: auto;
   overflow: hidden;
 }
 .cover img {
@@ -342,11 +344,8 @@
   display: flex !important;
   width: fit-content;
 }
-.feed,
-.previewFeed,
-.rows {
-  max-width: 680px;
-  margin-inline: auto;
+.feed :global(.posts-box .view-feed) {
+  grid-template-columns: minmax(0, 1fr);
 }
 .previewFeed,
 .rows {
@@ -381,9 +380,6 @@
 }
 .profile[data-social='club'] .cover {
   aspect-ratio: 3.5;
-}
-.profile[data-social='feed'] .inner {
-  max-width: 920px;
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .art img {
@@ -423,6 +419,7 @@
 @container social (max-width:44rem) {
   .cover,
   .profile[data-social='club'] .cover {
+    height: var(--phone-cover-height, auto);
     aspect-ratio: 2.35;
   }
   .cover img {
@@ -438,7 +435,6 @@
   }
   .grid {
     grid-template-columns: repeat(var(--phone), minmax(0, 1fr));
-    margin-inline: calc(-0.5 * var(--edge));
   }
   .art {
     border-radius: min(var(--round), 6px);
@@ -485,6 +481,5 @@
 @container social (max-width:20rem) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
-    margin-inline: 0;
   }
 }

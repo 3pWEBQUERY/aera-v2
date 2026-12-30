@@ -1,8 +1,35 @@
+.dialog {
+  --dialog-pad: clamp(14px, 2vw, 28px);
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  border-radius: 0;
+}
+.dialog > :global(.stack) {
+  height: 100%;
+  grid-template-rows: auto minmax(6rem, 1fr) auto;
+  gap: 0;
+}
+.dialog > :global(.stack) > h2 {
+  padding: 14px var(--dialog-pad);
+  border-bottom: 1px solid var(--rule);
+}
 .wizard {
   display: grid;
   grid-template-columns: minmax(260px, 310px) minmax(0, 1fr);
-  gap: clamp(14px, 2vw, 28px);
-  align-items: start;
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--dialog-pad);
+  padding: var(--dialog-pad);
+}
+.wizard > :global(.we-stack) {
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 4px;
+  margin: -4px;
 }
 .variants {
   display: grid;
@@ -31,7 +58,6 @@
 }
 .sample {
   min-width: 0;
-  max-height: min(68dvh, 700px);
   overflow: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--line);
@@ -43,26 +69,25 @@
   flex-wrap: wrap;
   gap: 10px;
   justify-content: flex-end;
-  position: sticky;
-  bottom: -24px;
-  z-index: 1;
-  margin: 0 -24px -24px;
-  padding: 12px 24px 16px;
+  padding: 12px var(--dialog-pad);
   background: var(--raised);
   border-top: 1px solid var(--rule);
 }
 @media (max-width: 720px) {
   .wizard {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    overflow: auto;
+  }
+  .wizard > :global(.we-stack) {
+    overflow: visible;
   }
   .sample {
-    max-height: 48dvh;
-    overscroll-behavior: auto;
+    overflow: clip;
   }
   .actions {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
-    padding-inline: 16px;
   }
   .actions button {
     padding-inline: 8px;

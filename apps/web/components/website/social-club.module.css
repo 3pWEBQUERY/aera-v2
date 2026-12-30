@@ -15,8 +15,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
-  width: min(100%, 680px);
-  margin-inline: auto;
+  min-width: 0;
   color: var(--ink);
   line-height: 1.45;
   overflow-wrap: anywhere;
