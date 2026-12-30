@@ -42864,7 +42864,7 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [day, feature, model, requests, succeeded, failed, measured, input, cached, output, reasoning]
+            required: [day, feature, model, requests, succeeded, failed, measured, priced, usdNano, chfNano, fxDay, chfPerUsd, input, cached, output, reasoning]
             properties:
               day: {type: string, format: date}
               feature: {type: string, enum: [drafts, highlights]}
@@ -42873,6 +42873,11 @@ components:
               succeeded: {type: integer, minimum: 0}
               failed: {type: integer, minimum: 0}
               measured: {type: integer, minimum: 0}
+              priced: {type: integer, minimum: 0, description: Anfragen mit bekanntem Standardtarif}
+              usdNano: {type: [string, 'null'], pattern: '^[0-9]+$', description: Geschätzte Kosten in Milliardstel USD}
+              chfNano: {type: [string, 'null'], pattern: '^[0-9]+$', description: Geschätzte Kosten in Milliardstel CHF}
+              fxDay: {type: [string, 'null'], format: date, description: Tag des angewandten EZB-Kurses}
+              chfPerUsd: {type: [number, 'null'], exclusiveMinimum: 0}
               input: {type: integer, minimum: 0}
               cached: {type: integer, minimum: 0}
               output: {type: integer, minimum: 0}

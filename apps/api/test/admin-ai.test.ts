@@ -99,7 +99,18 @@ it('behält das laufende Modell bei fehlendem Zugriff oder einer fehlgeschlagene
   expect(failure.body).not.toContain('Privater Anbietertext');
   const current = await report();
   expect(current.settings).toEqual(initial.settings);
-  expect(current.usage).toMatchObject([{ model, feature: 'drafts', requests: 1, measured: 0, failed: 1 }]);
+  expect(current.usage).toMatchObject([
+    {
+      model,
+      feature: 'drafts',
+      requests: 1,
+      measured: 0,
+      failed: 1,
+      priced: 0,
+      usdNano: null,
+      chfNano: null,
+    },
+  ]);
 });
 
 it('übernimmt Astra sofort, misst die Probe und lässt beim letzten freien Platz nur eine Anfrage durch', async () => {
@@ -108,6 +119,12 @@ it('übernimmt Astra sofort, misst die Probe und lässt beim letzten freien Plat
   expect(initial).toMatchObject({ days: 1, keyConfigured: true, catalogAvailable: true, usage: [] });
   expect(initial.models).toContain(model);
   const { revision } = initial.settings.find((item) => item.feature === 'drafts')!;
+  await h.db.fx_rates.createMany({
+    data: [
+      { base: 'EUR', quote: 'USD', rate: '1.10', as_of: new Date(initial.today), source: 'ecb' },
+      { base: 'EUR', quote: 'CHF', rate: '0.99', as_of: new Date(initial.today), source: 'ecb' },
+    ],
+  });
   const change = { ...update, revision, dailyLimit: 2 };
   const response = await admin.request('PUT', drafts, change);
   expect(response.statusCode).toBe(200);
@@ -133,12 +150,25 @@ it('übernimmt Astra sofort, misst die Probe und lässt beim letzten freien Plat
       succeeded: 2,
       failed: 0,
       measured: 2,
+      priced: 2,
+      usdNano: '1288000',
+      chfNano: '1159200',
+      chfPerUsd: 0.9,
+      fxDay: initial.today,
       input: 60,
       cached: 20,
       output: 24,
       reasoning: 8,
     },
   ]);
+  await h.db.fx_rates.deleteMany({ where: { quote: 'CHF' } });
+  expect((await report()).usage[0]).toMatchObject({
+    priced: 2,
+    usdNano: '1288000',
+    chfNano: null,
+    fxDay: null,
+    chfPerUsd: null,
+  });
   const log = await h.db.audit_log.findMany({ where: { action: 'ai.settings' } });
   expect(log).toMatchObject([{ actor_user_id: admin.user.id }]);
   for (const secret of ['dummy', input.brief, 'Entwurf aus dem Test']) {

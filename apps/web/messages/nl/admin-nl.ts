@@ -197,6 +197,17 @@ export const adminNl: typeof adminDe = {
       cached: (count) => `waarvan ${count} uit de cache`,
       output: 'Uitvoer',
       reasoning: (count) => `waarvan ${count} voor redeneren`,
+      tariff: (input: string, output: string) =>
+        `De standaardprijs per miljoen tokens is ${input} USD voor invoer en ${output} USD voor uitvoer.`,
+      costs: 'Geschatte kosten',
+      basis:
+        'Standaardtarieven van OpenAI voor tekst. De bedragen in CHF gebruiken de laatst beschikbare ECB-referentiekoers op of vóór elke gebruiksdag. De factuur kan afwijken.',
+      rates: 'Dagelijkse kosten en wisselkoersen',
+      usageDay: 'Gebruiksdag',
+      rateDate: 'Koersdatum',
+      priceMissing: 'Prijs ontbreekt',
+      rateMissing: 'Koers ontbreekt',
+      covered: (count: string, all: string) => `Voor ${count} van ${all} aanvragen`,
       trend: 'Dagelijks verbruik',
       empty: 'Geen verzoeken in deze periode.',
       breakdown: 'Verbruik per model en functie',

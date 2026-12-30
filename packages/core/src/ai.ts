@@ -17,6 +17,12 @@ export type AiUsage = {
   succeeded: number;
   failed: number;
   measured: number;
+  /** Anfragen mit bekanntem Tarif. Währungsbeträge sind Milliardstel als Dezimalstrings. */
+  priced: number;
+  usdNano: string | null;
+  chfNano: string | null;
+  fxDay: string | null;
+  chfPerUsd: number | null;
   input: number;
   cached: number;
   output: number;

@@ -56,6 +56,28 @@
 .usage .facts dd {
   font-size: clamp(20px, 2.8cqi, 30px);
 }
+.usage .costs {
+  height: auto;
+}
+.usage .costs dd {
+  font-size: clamp(20px, 4cqi, 32px);
+}
+.usage .basis {
+  margin: 0;
+  padding: 14px var(--in);
+  border-top: 1px solid var(--rule);
+}
+.rates summary {
+  padding: 0 var(--in) 16px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.usage .metrics {
+  flex-wrap: wrap;
+}
+.usage .metrics button {
+  flex: auto;
+}
 .usage .table {
   padding: 4px var(--in) 12px;
   overflow: auto;
@@ -81,7 +103,8 @@
   }
 }
 @container (width < 380px) {
-  .usage .period {
+  .usage .period,
+  .usage .metrics {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;

@@ -186,6 +186,17 @@ export const adminEn: typeof adminDe = {
       cached: (count) => `including ${count} cached`,
       output: 'Output',
       reasoning: (count) => `including ${count} for reasoning`,
+      tariff: (input: string, output: string) =>
+        `Standard rates per million tokens are USD ${input} for input and USD ${output} for output.`,
+      costs: 'Estimated cost',
+      basis:
+        'Standard OpenAI text rates. CHF amounts use the latest ECB reference rate available on or before each usage day. Your invoice may differ.',
+      rates: 'Daily costs and exchange rates',
+      usageDay: 'Usage date',
+      rateDate: 'Rate date',
+      priceMissing: 'Price unavailable',
+      rateMissing: 'Rate unavailable',
+      covered: (count: string, all: string) => `For ${count} of ${all} requests`,
       trend: 'Daily usage',
       empty: 'No requests in this period.',
       breakdown: 'Usage by model and feature',

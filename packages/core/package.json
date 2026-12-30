@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./ai": "./src/ai.ts",
+    "./ai-pricing": "./src/ai-pricing.ts",
     "./website": "./src/website.ts",
     "./market": "./src/market.ts",
     "./ecosystem": "./src/ecosystem.ts",

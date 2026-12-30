@@ -1,7 +1,8 @@
 import { AI_DEFAULT_MODEL, AI_FEATURES, type AiFeature, type AiReport, type AiSettings } from '@aera/core/ai';
-import { aiSettings, aiUsage, beginAiCall, lockAiFeature } from '@aera/db/ai';
+import { aiSettings, beginAiCall, lockAiFeature } from '@aera/db/ai';
 import OpenAI from 'openai';
 import { z } from 'zod';
+import { aiCostReport } from '../lib/ai-costs';
 import { audit } from '../lib/audit';
 import { Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
@@ -110,7 +111,7 @@ export async function adminAiRoutes(app: App) {
       const [models, current, usage] = await Promise.all([
         catalog(client),
         Promise.all(AI_FEATURES.map(settings)),
-        aiUsage(db, days, now),
+        aiCostReport(db, days, now),
       ]);
       return {
         today: now.toISOString().slice(0, 10),

@@ -192,6 +192,17 @@ export const adminPt: typeof adminDe = {
       cached: (count) => `inclui ${count} em cache`,
       output: 'Saída',
       reasoning: (count) => `inclui ${count} de raciocínio`,
+      tariff: (input: string, output: string) =>
+        `A tarifa padrão por milhão de tokens é de ${input} USD na entrada e ${output} USD na saída.`,
+      costs: 'Custo estimado',
+      basis:
+        'Tarifas padrão da OpenAI para texto. Os valores em CHF usam a última taxa de referência do BCE disponível até cada dia de utilização. A fatura pode variar.',
+      rates: 'Custos diários e taxas de câmbio',
+      usageDay: 'Dia de utilização',
+      rateDate: 'Data da taxa',
+      priceMissing: 'Preço indisponível',
+      rateMissing: 'Taxa indisponível',
+      covered: (count: string, all: string) => `Para ${count} de ${all} pedidos`,
       trend: 'Consumo diário',
       empty: 'Não houve pedidos neste período.',
       breakdown: 'Consumo por modelo e funcionalidade',

@@ -1,4 +1,5 @@
 import type { AiFeature, AiSettings, AiUsage } from '@aera/core/ai';
+import { priceUsdNano } from '@aera/core/ai-pricing';
 import type { Db, DbLike, Prisma } from './index';
 
 export async function aiSettings(db: DbLike, feature: AiFeature, fallback: string): Promise<AiSettings> {
@@ -34,7 +35,7 @@ export async function aiAvailable(db: DbLike, settings: AiSettings) {
 type TokenUsage = {
   input_tokens: number;
   output_tokens: number;
-  input_tokens_details?: { cached_tokens?: number } | null;
+  input_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number } | null;
   output_tokens_details?: { reasoning_tokens?: number } | null;
 };
 
@@ -65,6 +66,8 @@ export async function beginAiCall(db: Db, settings: AiSettings, probeModel?: str
     if (finished) return;
     finished = true;
     try {
+      // Der Kontextaufschlag gilt pro Aufruf. Eine Tagesrechnung aus der Tokensumme wäre falsch.
+      const usd = usage ? priceUsdNano(model, usage) : null;
       await db.ai_usage_daily.update({
         where: { day_feature_model: key },
         data: {
@@ -72,6 +75,8 @@ export async function beginAiCall(db: Db, settings: AiSettings, probeModel?: str
           failed: { increment: status === 'failed' ? 1 : 0 },
           ...(usage && {
             measured: { increment: 1 },
+            ...(usd !== null && { priced: { increment: 1 }, usd_nano: { increment: usd } }),
+            cache_write_tokens: { increment: usage.input_tokens_details?.cache_write_tokens ?? 0 },
             input_tokens: { increment: usage.input_tokens },
             output_tokens: { increment: usage.output_tokens },
             cached_tokens: { increment: usage.input_tokens_details?.cached_tokens ?? 0 },
@@ -86,7 +91,9 @@ export async function beginAiCall(db: Db, settings: AiSettings, probeModel?: str
   };
 }
 
-export async function aiUsage(db: DbLike, days: number, now: Date): Promise<AiUsage[]> {
+export type AiUsageUsd = Omit<AiUsage, 'chfNano' | 'fxDay' | 'chfPerUsd'>;
+
+export async function aiUsage(db: DbLike, days: number, now: Date): Promise<AiUsageUsd[]> {
   const day = utcDay(now);
   const rows = await db.ai_usage_daily.findMany({
     where: { day: { gte: new Date(day.getTime() - (days - 1) * 86400000), lte: day } },
@@ -100,6 +107,8 @@ export async function aiUsage(db: DbLike, days: number, now: Date): Promise<AiUs
     succeeded: row.succeeded,
     failed: row.failed,
     measured: row.measured,
+    priced: row.priced,
+    usdNano: row.priced > 0 ? row.usd_nano.toString() : null,
     input: Number(row.input_tokens),
     cached: Number(row.cached_tokens),
     output: Number(row.output_tokens),

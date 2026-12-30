@@ -5141,17 +5141,20 @@ model ai_settings {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model ai_usage_daily {
-  day              DateTime @db.Date
-  feature          String
-  model            String
-  requests         Int      @default(0)
-  succeeded        Int      @default(0)
-  failed           Int      @default(0)
-  measured         Int      @default(0)
-  input_tokens     BigInt   @default(0)
-  cached_tokens    BigInt   @default(0)
-  output_tokens    BigInt   @default(0)
-  reasoning_tokens BigInt   @default(0)
+  day                DateTime @db.Date
+  feature            String
+  model              String
+  requests           Int      @default(0)
+  succeeded          Int      @default(0)
+  failed             Int      @default(0)
+  measured           Int      @default(0)
+  input_tokens       BigInt   @default(0)
+  cached_tokens      BigInt   @default(0)
+  output_tokens      BigInt   @default(0)
+  reasoning_tokens   BigInt   @default(0)
+  priced             Int      @default(0)
+  usd_nano           BigInt   @default(0)
+  cache_write_tokens BigInt   @default(0)
 
   @@id([day, feature, model])
 }

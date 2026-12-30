@@ -1,9 +1,11 @@
 'use client';
 import type { AiReport, AiSettings } from '@aera/core/ai';
+import { standardPrices } from '@aera/core/ai-pricing';
+import { formatLocale } from '@aera/core/translation';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { AI_PERIODS, summarizeAi, tokens } from '@/lib/admin-ai';
+import { AI_PERIODS, costFormat, currencies, summarizeAi, tokens } from '@/lib/admin-ai';
 import { api, ApiError } from '@/lib/api';
 import { postDate } from '@/lib/post-time';
 import type { User } from '@/lib/types';
@@ -69,6 +71,7 @@ function Settings({ setting, report, count }: { setting: AiSettings; report: AiR
   const [draft, setDraft] = useState<AiSettings>();
   const current = saved && saved.revision > setting.revision ? saved : setting;
   const { model, enabled, dailyLimit, revision, feature } = draft ?? current;
+  const prices = standardPrices(model);
   const id = 'ai-' + feature;
   const switched = model !== current.model;
   const dirty = switched || enabled !== current.enabled || dailyLimit !== current.dailyLimit;
@@ -137,6 +140,7 @@ function Settings({ setting, report, count }: { setting: AiSettings; report: AiR
             value={model}
             disabled={!!pending || unavailable}
             required
+            aria-describedby={id + '-prices'}
             onChange={(e) => edit({ model: e.target.value })}
           >
             {[...new Set([current.model, ...report.models])].map((value) => (
@@ -145,6 +149,9 @@ function Settings({ setting, report, count }: { setting: AiSettings; report: AiR
               </option>
             ))}
           </select>
+          <small id={id + '-prices'} aria-live="polite">
+            {prices ? t.tariff(number(prices.input), number(prices.output)) : model ? t.priceMissing : ''}
+          </small>
           {switched && <small>{t.test(current.model)}</small>}
         </div>
         <div className="field">
@@ -203,6 +210,9 @@ function Settings({ setting, report, count }: { setting: AiSettings; report: AiR
   );
 }
 
+type Currency = (typeof currencies)[number];
+type Metric = 'requests' | 'tokens' | Currency;
+
 function Usage({ report, summary }: { report: AiReport; summary: ReturnType<typeof summarizeAi> }) {
   const {
     admin: { aiText: t },
@@ -211,8 +221,30 @@ function Usage({ report, summary }: { report: AiReport; summary: ReturnType<type
   const { number } = useNumbers();
   const locale = useLocale();
   const { total, rows, byDay } = summary;
-  const [metric, setMetric] = useState<'requests' | 'tokens'>('requests');
-  const selected = total.measured === total.requests ? metric : 'requests';
+  const money = costFormat(locale);
+  const rate = new Intl.NumberFormat(formatLocale(locale), { maximumFractionDigits: 8 });
+  const amount = (row: typeof total, currency: Currency) => {
+    const { covered, nano } = row[currency];
+    if (row.requests && !covered) {
+      return currency === 'CHF' && row.USD.covered ? t.rateMissing : t.priceMissing;
+    }
+    return (
+      <>
+        {money(nano)}
+        {covered < row.requests && <small>{t.covered(number(covered), number(row.requests))}</small>}
+      </>
+    );
+  };
+  // Bei fehlenden Preisen/Kursen wäre ein Nullbalken irreführend. Die Tagesliste zeigt Teilsummen.
+  const metrics: Metric[] = ['requests'];
+  if (total.measured === total.requests) metrics.push('tokens');
+  for (const currency of currencies) {
+    if (total[currency].covered === total.requests) metrics.push(currency);
+  }
+  const label = (key: Metric) => (key === 'USD' || key === 'CHF' ? key : t[key]);
+  const [metric, setMetric] = useState<Metric>('CHF');
+  const selected = metrics.includes(metric) ? metric : 'requests';
+  const currencyChart = selected === 'USD' || selected === 'CHF';
   const measured = (n: number) => (total.requests && !total.measured ? '–' : number(n));
   const dates = [...byDay.keys()].map((day) => postDate(day, 'UTC', locale));
   const facts = [
@@ -249,6 +281,53 @@ function Usage({ report, summary }: { report: AiReport; summary: ReturnType<type
           ))}
         </nav>
       </div>
+      <section className="panel" id="ai-costs" aria-labelledby="ai-costs-title">
+        <header>
+          <h3 id="ai-costs-title">{t.costs}</h3>
+        </header>
+        <dl className={`figures ${styles.costs}`}>
+          {currencies.map((currency) => (
+            <div key={currency}>
+              <dt>{currency}</dt>
+              <dd>{amount(total, currency)}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className={`sub ${styles.basis}`}>{t.basis}</p>
+        {!!rows.length && (
+          <details className={styles.rates}>
+            <summary>{t.rates}</summary>
+            <div className={`table-box ${styles.table}`} tabIndex={0} role="region" aria-label={t.rates}>
+              <table aria-label={t.rates}>
+                <thead>
+                  <tr>
+                    {[t.usageDay, ...currencies, 'CHF / USD', t.rateDate].map((name) => (
+                      <th key={name} scope="col">
+                        {name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...byDay].reverse().map(
+                    ([day, row]) =>
+                      row.requests > 0 && (
+                        <tr key={day}>
+                          <th scope="row">{postDate(day, 'UTC', locale)}</th>
+                          {currencies.map((currency) => (
+                            <td key={currency}>{amount(row, currency)}</td>
+                          ))}
+                          <td>{row.chfPerUsd === null ? '–' : rate.format(row.chfPerUsd)}</td>
+                          <td>{row.fxDay === null ? '–' : postDate(row.fxDay, 'UTC', locale)}</td>
+                        </tr>
+                      ),
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        )}
+      </section>
       <div className="panel">
         <dl className={`figures thirds ${styles.facts}`}>
           {facts.map(([label, value, note]) => (
@@ -270,18 +349,18 @@ function Usage({ report, summary }: { report: AiReport; summary: ReturnType<type
             <section className="panel" aria-label={t.trend}>
               <div className="topline">
                 <h3>
-                  {t[selected]} {stats.perDay}
+                  {label(selected)} {stats.perDay}
                 </h3>
-                {total.requests === total.measured && (
-                  <div className="segments" role="group" aria-label={t.trend}>
-                    {(['requests', 'tokens'] as const).map((key) => (
+                {metrics.length > 1 && (
+                  <div className={`segments ${styles.metrics}`} role="group" aria-label={t.trend}>
+                    {metrics.map((key) => (
                       <button
                         key={key}
                         type="button"
                         aria-pressed={key === selected}
                         onClick={() => setMetric(key)}
                       >
-                        {t[key]}
+                        {label(key)}
                       </button>
                     ))}
                   </div>
@@ -291,12 +370,16 @@ function Usage({ report, summary }: { report: AiReport; summary: ReturnType<type
                 key={selected + report.days}
                 bars={[...byDay].map(([day, row]) => ({
                   day,
-                  value: selected === 'tokens' ? tokens(row) : row.requests,
+                  value: currencyChart
+                    ? Number(row[selected].nano)
+                    : selected === 'tokens'
+                      ? tokens(row)
+                      : row.requests,
                 }))}
                 weekly={false}
-                label={t[selected]}
+                label={label(selected)}
                 unit={1}
-                format={number}
+                format={currencyChart ? money : number}
               />
             </section>
           )}
@@ -308,11 +391,13 @@ function Usage({ report, summary }: { report: AiReport; summary: ReturnType<type
               <table id="ai-breakdown" aria-labelledby="ai-models">
                 <thead>
                   <tr>
-                    {[t.model, t.requests, t.failures, t.input, t.output, t.tokens].map((name) => (
-                      <th key={name} scope="col">
-                        {name}
-                      </th>
-                    ))}
+                    {[t.model, ...currencies, t.requests, t.failures, t.input, t.output, t.tokens].map(
+                      (name) => (
+                        <th key={name} scope="col">
+                          {name}
+                        </th>
+                      ),
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -322,6 +407,9 @@ function Usage({ report, summary }: { report: AiReport; summary: ReturnType<type
                         {row.model}
                         <small>{t[row.feature]}</small>
                       </th>
+                      {currencies.map((currency) => (
+                        <td key={currency}>{amount(row, currency)}</td>
+                      ))}
                       <td>{number(row.requests)}</td>
                       <td>{number(row.failed)}</td>
                       <td>{row.measured ? number(row.input) : '–'}</td>

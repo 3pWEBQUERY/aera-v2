@@ -188,6 +188,17 @@ export const adminDe = {
       cached: (count: string) => `davon ${count} aus dem Cache`,
       output: 'Ausgabe',
       reasoning: (count: string) => `davon ${count} für Reasoning`,
+      tariff: (input: string, output: string) =>
+        `Der Standardpreis pro Million Tokens beträgt ${input} USD für Eingaben und ${output} USD für Ausgaben.`,
+      costs: 'Geschätzte Kosten',
+      basis:
+        'OpenAI-Standardtarife für Text. Die CHF-Beträge basieren auf dem letzten verfügbaren EZB-Referenzkurs bis zum jeweiligen Nutzungstag. Die Rechnung kann abweichen.',
+      rates: 'Tageskosten und Wechselkurse',
+      usageDay: 'Nutzungstag',
+      rateDate: 'Kursdatum',
+      priceMissing: 'Preis fehlt',
+      rateMissing: 'Kurs fehlt',
+      covered: (count: string, all: string) => `Für ${count} von ${all} Anfragen`,
       trend: 'Tagesverlauf',
       empty: 'In diesem Zeitraum gab es keine Anfragen.',
       breakdown: 'Verbrauch nach Modell und Funktion',
