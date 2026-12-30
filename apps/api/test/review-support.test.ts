@@ -169,7 +169,49 @@ describe('Sichtung vor der ersten Auszahlung', () => {
     expect((await list('review_status=pending')).map((row) => row.id)).toContain(creator.id);
   });
 
-  it('entscheidet nicht über Entwürfe und nicht über die eigene Seite', async () => {
+  it('erlaubt Admins die eigene Freigabe und protokolliert sie', async () => {
+    const { creator } = await seller('draft');
+    const id = creator.id;
+    await h.db.creators.update({ where: { id }, data: { owner_user_id: admin.user.id } });
+    const approve = () => review(admin, id, { decision: 'approved' });
+    expect(code(await approve())).toEqual([409, 'not_published']);
+    await h.db.creators.update({ where: { id }, data: { status: 'published', published_at: new Date() } });
+    expect((await approve()).json()).toMatchObject({
+      review_status: 'approved',
+      identity_status: 'not_started',
+    });
+    expect(code(await approve())).toEqual([409, 'review_unchanged']);
+    expect(code(await review(admin, id, { decision: 'rejected', reason: 'Test' }))).toEqual([
+      409,
+      'own_review',
+    ]);
+    expect(await h.db.creators.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      review_status: 'approved',
+      reviewed_by: admin.user.id,
+      reviewed_at: expect.any(Date),
+    });
+    expect(await h.db.audit_log.findMany({ where: { target_id: id } })).toMatchObject([
+      {
+        action: 'creator.approve',
+        actor_user_id: admin.user.id,
+        actor_kind: 'admin',
+        details: { previous: 'pending', self_approval: true },
+      },
+    ]);
+    expect(h.jobs).toEqual([['review', id]]);
+  });
+
+  it('verlangt auch für die eigene Freigabe Adminrolle und zweiten Faktor', async () => {
+    const { creator, client } = await seller();
+    const id = creator.id;
+    expect(code(await review(client, id, { decision: 'approved' }))).toEqual([403, 'role_required']);
+    const unsafe = await signInStaff(h, 'admin', { factor: false });
+    await h.db.creators.update({ where: { id }, data: { owner_user_id: unsafe.user.id } });
+    expect(code(await review(unsafe, id, { decision: 'approved' }))).toEqual([403, 'mfa_required']);
+    expect(h.jobs).toEqual([]);
+  });
+
+  it('lässt Moderatoren weder über Entwürfe noch über die eigene Seite entscheiden', async () => {
     const { creator } = await seller('draft');
     expect(code(await review(moderator, creator.id, { decision: 'approved' }))).toEqual([
       409,

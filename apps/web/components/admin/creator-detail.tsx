@@ -97,7 +97,7 @@ export function CreatorDetail({ user, detail }: { user: User; detail: AdminCreat
                 </p>
               )}
               {detail.review_reason && <p className="reported">{detail.review_reason}</p>}
-              <Decide detail={detail} />
+              <Decide detail={detail} admin={user.roles.includes('admin')} />
             </div>
           </section>
           <section className="panel">
@@ -161,13 +161,13 @@ export function CreatorDetail({ user, detail }: { user: User; detail: AdminCreat
   );
 }
 
-function Decide({ detail }: { detail: AdminCreatorDetail }) {
+function Decide({ detail, admin }: { detail: AdminCreatorDetail; admin: boolean }) {
   const t = useMessages().admin;
   const router = useRouter();
   const { run, pending, error } = useAction();
   const [rejecting, setRejecting] = useState(false);
   const { creator, own, published_at } = detail;
-  if (own) return <p className="notice">{t.ownPage}</p>;
+  if (own && !admin) return <p className="notice">{t.ownPage}</p>;
   if (!published_at) return <p className="notice">{t.neverOnline}</p>;
   const decide = (decision: string, reason?: string) =>
     run(decision, async () => {
@@ -176,6 +176,7 @@ function Decide({ detail }: { detail: AdminCreatorDetail }) {
       router.refresh();
     });
   const approved = creator.review_status === 'approved';
+  if (own && approved) return null;
   return (
     <>
       <p className="err" role="alert">
@@ -192,7 +193,7 @@ function Decide({ detail }: { detail: AdminCreatorDetail }) {
             {t.approve}
           </button>
         )}
-        {creator.review_status !== 'rejected' && (
+        {!own && creator.review_status !== 'rejected' && (
           <button type="button" className="btn" onClick={() => setRejecting(true)}>
             {approved ? t.rejectInstead : t.reject}
           </button>

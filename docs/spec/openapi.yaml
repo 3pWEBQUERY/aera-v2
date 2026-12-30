@@ -22929,6 +22929,7 @@ paths:
       tags:
       - Admin
       summary: Sichtung vor der ersten Auszahlung abschliessen
+      description: Nur Plattform-Admins dürfen die eigene Seite freigeben. Niemand darf die eigene Seite ablehnen.
       x-requirements:
       - A-1
       x-role: Plattform-Moderation
@@ -42233,7 +42234,7 @@ components:
           format: uuid
         own:
           type: boolean
-          description: Die eigene Seite; darüber entscheidet jemand anderes.
+          description: Gibt an, ob die Seite dem angemeldeten Konto gehört.
         url:
           type: string
           format: uri

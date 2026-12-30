@@ -190,7 +190,7 @@ export async function adminCreatorRoutes(app: App) {
       },
     },
     async (request) => {
-      const { userId } = requireAuth(request);
+      const auth = requireAuth(request);
       const { creatorId: id } = request.params;
       const { decision, reason } = request.body;
       if (decision === 'rejected' && !reason) {
@@ -200,7 +200,8 @@ export async function adminCreatorRoutes(app: App) {
         await tx.$queryRaw`select id from creators where id = ${id}::uuid for update`;
         const creator = await tx.creators.findFirst({ where: { id, status: { not: 'deleted' } } });
         if (!creator) throw notFound();
-        if (creator.owner_user_id === userId) {
+        const own = creator.owner_user_id === auth.userId;
+        if (own && (decision !== 'approved' || !hasRole(auth, 'admin'))) {
           throw new Problem(409, 'own_review', 'Über die eigene Seite entscheidet jemand anderes');
         }
         if (!creator.published_at) {
@@ -214,7 +215,7 @@ export async function adminCreatorRoutes(app: App) {
           data: {
             review_status: decision,
             review_reason: reason || null,
-            reviewed_by: userId,
+            reviewed_by: auth.userId,
             reviewed_at: new Date(),
             review_notified_at: null,
           },
@@ -224,7 +225,12 @@ export async function adminCreatorRoutes(app: App) {
           target_type: 'creator',
           target_id: id,
           creator_id: id,
-          details: { title: creator.name, previous: creator.review_status, ...(reason && { reason }) },
+          details: {
+            title: creator.name,
+            previous: creator.review_status,
+            ...(own && { self_approval: true }),
+            ...(reason && { reason }),
+          },
         });
         return view(tx, id);
       });

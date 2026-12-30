@@ -129,6 +129,22 @@ test('findet den Inhalt auch über eine eingegebene Adresse', async ({ page }) =
   await expect(page.getByText('Unter dieser Adresse gibt es bei Ovateo nichts Öffentliches.')).toBeVisible();
 });
 
+test('gibt als Admin die eigene Seite frei und kann sie nicht selbst ablehnen', async ({ page }) => {
+  const handle = await openArea(page);
+  await publishPage(page);
+  const owner = await (await page.request.get('/v1/me')).json();
+  setRole('admin', owner.email);
+  await page.goto(`/admin/creator?suche=${handle}`);
+  await page.getByRole('link', { name: new RegExp('@' + handle) }).click();
+  await expect(page.getByRole('button', { name: 'Ablehnen' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Freigeben', exact: true }).click();
+  await expect(page.getByText('Freigegeben', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Freigegeben', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Freigabe zurücknehmen' })).toHaveCount(0);
+  await expect(page.getByText(/Darüber entscheidet jemand anderes/)).toHaveCount(0);
+});
+
 test('Seite ablehnen, nochmals prüfen, freigeben und das Konto ansehen', async ({
   page,
   browser,
