@@ -2,6 +2,16 @@
 
 Die Mitglieder-App läuft ab iOS 17 auf Deutsch. Sie stellt Daten der Ovateo-API in SwiftUI und UIKit dar. Die App-ID lautet `com.ovateo.members`. Das Projekt richtet sich an `https://ovateo.com`. Auch die Entwicklungsversion arbeitet mit diesem System.
 
+## Ovateo Social
+
+Creator öffnen **Profil → Ovateo Social**. Dort wählen sie Galerie, Feed oder Club, passen die Startseite oder eine Unterseite an und prüfen die Vorschau für Gäste, Follower und Mitgliedsstufen. Erst die Veröffentlichung übernimmt den Entwurf auf der Website und in der App. Frühere Versionen und die Rückkehr zum klassischen Profil sind im Editor erreichbar.
+
+Mit **Profil → Beitrag erstellen** lassen sich Texte, Bilder mit Alternativtext, Audio, Videos und Umfragen speichern, planen oder veröffentlichen. Die Zielgruppe wird am Beitrag festgelegt. Die Pinnwand verwendet die Lese-, Schreib- und Moderationsrechte des gewählten Forums. Die Einrichtung von Foren, Angeboten und Sponsoring erfolgt im Webstudio.
+
+Geteilte Adressen wie `https://ovateo.com/c/handle/atelier?ansicht=feed` öffnen den freigegebenen Bereich. Bei einem Aufruf als Gast sind öffentliche Inhalte lesbar. Persönliche Aktionen erfordern eine Anmeldung. Nach dem Anmelden öffnet die App das Ziel erneut. Die App lädt die für das jeweilige Konto freigegebenen Daten vom Server.
+
+Die Testklassen `SocialProfileTests`, `SocialEditorTests`, `SocialClubTests` und `SocialComposerTests` prüfen Darstellung, Navigation, Zugangsregeln, Entwürfe und Veröffentlichung mit lokalen Testdaten. Die Aufnahmen der Galerie für Gäste und Mitglieder liegen als Anhänge im Xcode-Testbericht.
+
 ## Start und Tests
 
 Öffne `Ovateo.xcodeproj` in Xcode, wähle das Schema **Ovateo** und starte die App mit ⌘R. Swift Package Manager lädt Stripe PaymentSheet und WebRTC in den festgelegten Versionen. Die Projektdefinition liegt in `project.yml`. Erzeuge das Projekt nach Änderungen an Dateien oder Einstellungen mit `xcodegen generate` im Ordner `apps/ios` neu.

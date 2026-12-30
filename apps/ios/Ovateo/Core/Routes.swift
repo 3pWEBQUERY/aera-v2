@@ -64,6 +64,8 @@ enum Routes {
         }
         #if os(macOS)
         if path.count == 1 && WebsiteSchema.subpage(area) { return true }
+        #else
+        if path.count == 1 && SocialLink.isSubpage(area) { return true }
         #endif
         return creatorSections.contains(area)
     }

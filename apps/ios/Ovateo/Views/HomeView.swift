@@ -65,6 +65,8 @@ struct PostCard: View {
     let post: Post
     var showCreator = true
     var onTag: ((String) -> Void)? = nil
+    var onArticle: ((Bool) -> Void)? = nil
+    var playsInline = false
     @State private var expanded = false
     @Environment(Community.self) private var community
     @Environment(Session.self) private var session
@@ -134,6 +136,12 @@ struct PostCard: View {
             ForEach(post.inlineMedia, id: \.id) { media in
                 NativeMedia(item: media.nativeItem).padding(.horizontal, 16).padding(.top, 12)
             }
+            #else
+            if playsInline && post.hasAccess {
+                ForEach(post.media.filter { $0.kind == "video" || $0.kind == "audio" }, id: \.id) { media in
+                    NativeMedia(item: media.socialItem).padding(.horizontal, 16).padding(.top, 10)
+                }
+            }
             #endif
             if post.hasAccess, let poll = community.polls[post.id] ?? post.poll {
                 PollCard(post: post, poll: poll).padding(.horizontal, 16).padding(.top, 14)
@@ -142,7 +150,8 @@ struct PostCard: View {
                 if post.hasAccess { ReactionPicker(post: post) }
                 if post.hasAccess, post.commentsEnabled != false, let count = post.commentCount {
                     Button {
-                        session.open(creator.post(post.slug) + "#kommentare", post.title)
+                        if let onArticle { onArticle(true) }
+                        else { session.open(creator.post(post.slug) + "#kommentare", post.title) }
                     } label: { Label(String(count), systemImage: "text.bubble").frame(minWidth: 44, minHeight: 44) }
                     .accessibilityLabel("\(count) Kommentare")
                     .accessibilityIdentifier("post-comments")
@@ -158,7 +167,10 @@ struct PostCard: View {
             Divider()
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
-    private func open() { session.open(creator.post(post.slug), post.title) }
+    private func open() {
+        if let onArticle { onArticle(false) }
+        else { session.open(creator.post(post.slug), post.title) }
+    }
 }
 
 struct LockedPicture: View {

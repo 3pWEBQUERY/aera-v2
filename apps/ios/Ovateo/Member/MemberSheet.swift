@@ -117,8 +117,11 @@ struct MemberDetail: View {
                 CreatorView(original: Creator(id: "", handle: second, name: "@" + second), websiteSource: url)
             case let name where route.count == 3 && WebsiteSchema.subpage(name):
                 CreatorView(original: Creator(id: "", handle: second, name: "@" + second), websiteSlug: name, websiteSource: url)
+            #else
+            case let name where route.count == 3 && SocialLink.isSubpage(name):
+                CreatorView(original: Creator(id: "", handle: second, name: "@" + second), socialURL: url)
+            case "": CreatorView(original: Creator(id: "", handle: second, name: "@" + second), socialURL: url)
             #endif
-            case "": CreatorView(original:Creator(id:"",handle:second,name:"@" + second))
             #if os(macOS)
             case "kaufen": BuyLinkDestination(handle: second, target: slug)
             case "produkt", "kurs", "bundle":

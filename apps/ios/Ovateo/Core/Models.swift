@@ -129,7 +129,6 @@ struct Post: Decodable, Identifiable {
         let kind: String
         let altText: String?
         let coverMediaId: String?
-        #if os(macOS)
         struct Chapter: Decodable { let startsAtMs: Int; let title: String }
         struct Caption: Decodable { let id, language, label: String }
         var fileName: String? = nil
@@ -138,7 +137,6 @@ struct Post: Decodable, Identifiable {
         var progressMs: Int? = nil
         var chapters: [Chapter]? = nil
         var captions: [Caption]? = nil
-        #endif
     }
     struct Block: Decodable {
         struct Content: Decodable {

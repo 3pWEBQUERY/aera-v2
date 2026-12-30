@@ -121,6 +121,18 @@ struct ProfileView: View {
                         .task { await community.reload() }
                         .refreshable { await community.reload() }
                 } label: { Label { Text("Meine Creator") } icon: { MemberIcon(symbol: "person.2.circle.fill") } }
+                #if os(iOS)
+                if user.socialEditorID != nil {
+                    NavigationLink { SocialEditorView(onPublished: {}) } label: {
+                        Label { Text("Ovateo Social") } icon: { MemberIcon(symbol: "rectangle.grid.2x2.fill") }
+                    }.accessibilityIdentifier("social-editor")
+                }
+                if user.socialComposerID != nil {
+                    NavigationLink { SocialComposerView(onPublished: {}) } label: {
+                        Label { Text("Beitrag erstellen") } icon: { MemberIcon(symbol: "square.and.pencil") }
+                    }.accessibilityIdentifier("social-compose")
+                }
+                #endif
                 if user.creatorId != nil {
                     NavigationLink { LiveDirector() } label: {
                         Label { Text("Live-Regie") } icon: { MemberIcon(symbol: "antenna.radiowaves.left.and.right") }

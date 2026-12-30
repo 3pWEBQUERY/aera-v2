@@ -43,6 +43,16 @@ struct CreatorView: View {
   }
   #else
   var initialSection = "Beiträge"
+  var socialURL: URL?
+  @State private var socialChoice: Bool?
+  @State private var selectedSocialTab = ""
+  private var socialLayout: SocialLayout? { loaded.flatMap(SocialLayout.init) }
+  private var showsSocial: Bool {
+    guard let layout = socialLayout else { return false }
+    if let socialChoice { return socialChoice }
+    if let socialURL { return layout.matches(socialURL) }
+    return initialSection == "Beiträge" && layout.slug.isEmpty
+  }
   #endif
   @Environment(Session.self) private var session
   @Environment(Community.self) private var community
@@ -88,7 +98,14 @@ struct CreatorView: View {
         classic.modifier(CreatorSurface(theme: profile.page["theme"]))
       }
       #else
-      classic.canvas()
+      if showsSocial, let layout = socialLayout {
+        SocialScreen(layout: layout, source: socialURL, tab: $selectedSocialTab,
+                     openOffer: { offer = $0 }, refresh: { await loadProfile() })
+      } else if loaded == nil && error == nil {
+        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else {
+        classic.canvas()
+      }
       #endif
     }
     .navigationDestination(item: $offer) { $0.destination(in: profile) }
@@ -101,9 +118,20 @@ struct CreatorView: View {
         }
         if let url = Routes.url(profile.creator.site + (websiteSlug.isEmpty ? "" : "/" + websiteSlug.segment)) { ShareLink(item:url).labelStyle(.iconOnly) }
         #else
-        if let url = Routes.url(profile.creator.site) { ShareLink(item: url).labelStyle(.iconOnly) }
+        if showsSocial, let layout = socialLayout {
+          if layout.social["showShare"].raw as? Bool != false, let url = layout.url(tab: selectedSocialTab) {
+            ShareLink(item: url).labelStyle(.iconOnly)
+          }
+        } else if let url = Routes.url(profile.creator.site) { ShareLink(item: url).labelStyle(.iconOnly) }
         #endif
         Menu {
+          #if os(iOS)
+          if socialLayout != nil {
+            Button(showsSocial ? "Weitere Bereiche" : "Social-Profil", systemImage: "rectangle.3.group") {
+              socialChoice = !showsSocial
+            }
+          }
+          #endif
           if !profile.creator.id.isEmpty && community.following(profile.creator) {
             Toggle(
               "Updates per E-Mail",
@@ -128,9 +156,6 @@ struct CreatorView: View {
     .task(id: "\(session.revision)-\(community.feedRevision)-\(profileLanguage ?? "")") {
       async let content: Void = loadProfile()
       async let index: Void = loadEpisodes()
-      #if !os(macOS)
-      await collections.fetch(base + "/collections", session.api)
-      #endif
       _ = await (content, index)
     }
     #if os(macOS)
@@ -140,8 +165,13 @@ struct CreatorView: View {
       await posts.fetch(session.api, path: path, debounce: !search.isEmpty)
     }
     #else
-    .task(id: path + ".\(session.revision).\(community.feedRevision)") {
+    .task(id: path + ".\(session.revision).\(community.feedRevision).\(loaded != nil).\(showsSocial)") {
+      guard loaded != nil, !showsSocial else { return }
       await posts.fetch(session.api, path: path, debounce: !search.isEmpty)
+    }
+    .task(id: "\(session.revision).\(community.feedRevision).\(loaded != nil).\(showsSocial)") {
+      guard loaded != nil, !showsSocial else { return }
+      await collections.fetch(base + "/collections", session.api)
     }
     #endif
     .refreshable { await refresh() }
@@ -155,6 +185,14 @@ struct CreatorView: View {
           .creatorVisit(.profile(original.handle))
           .id(HomeKind.start)
           #endif
+        #if os(iOS)
+        if let layout = socialLayout {
+          Button { socialChoice = true } label: {
+            Label(layout.page.name.nonempty ?? "Social-Profil", systemImage: "square.grid.3x3.fill")
+              .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+          }.buttonStyle(.bordered).padding(.horizontal, 16).accessibilityIdentifier("social-subpage")
+        }
+        #endif
         if profile.page["sponsoring"].bool {
           NavigationLink {
             PublicMediaKit(handle: profile.creator.handle, own: session.member?.creatorId == profile.creator.id)
@@ -240,7 +278,7 @@ struct CreatorView: View {
       TextField("Beiträge durchsuchen", text: $search).textFieldStyle(.roundedBorder)
         .autocorrectionDisabled().submitLabel(.search)
     }
-    if !collections.rows.isEmpty {
+    if !collections.rows.isEmpty || collections.cursor != nil {
       ScrollView(.horizontal, showsIndicators: false) {
         HStack {
           Chip(title: "Alle", selected: collection.isEmpty) { collection = "" }

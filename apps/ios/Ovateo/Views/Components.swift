@@ -83,13 +83,6 @@ struct Avatar: View {
     var body: some View {
         Picture(photo: creator.avatar, initials: creator.name)
             .frame(width: size, height: size).clipShape(Circle())
-            .overlay(alignment: .bottomTrailing) {
-                if creator.online == true {
-                    Circle().fill(.green).frame(width: 12, height: 12)
-                        .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 2))
-                        .accessibilityLabel("Online")
-                }
-            }
     }
 }
 

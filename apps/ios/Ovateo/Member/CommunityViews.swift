@@ -12,13 +12,19 @@ struct ForumView: View {
         let listing = base + (path.first == "chat" ? "?kind=chat" : "")
         let slug = path.dropFirst().first ?? ""
         let thread = path.dropFirst(2).first ?? ""
-        if thread == "wiki" {
+        if slug == "moderation" {
+            MemberList(base) { response, _, _ in
+                if ["creator", "moderator"].contains(response["viewer"]["role"].string) {
+                    NavigationLink("Moderation öffnen") { ClubModeration(handle: handle, viewer: response["viewer"]) }
+                } else { ContentUnavailableView("Keine Berechtigung", systemImage: "lock") }
+            }
+        } else if thread == "wiki" {
             MemberList(base + "/" + slug.segment + "/wiki") { response, _, _ in
                 ContentBlocks(data: response["wiki"])
             }
         } else if !thread.isEmpty && thread != "neu" {
             MemberList(base + "/" + slug.segment + "/threads/" + thread.segment) { response, _, reload in
-                TopicSections(topic: response["thread"], base: base, viewer: response["viewer"], forum: response["forum"], changed: reload)
+                ClubThread(handle: handle, access: ClubAccess(forum: response["forum"], viewer: response["viewer"]), thread: response["thread"], detail: true, changed: reload)
             }
         } else if !slug.isEmpty {
             Group {
@@ -26,10 +32,10 @@ struct ForumView: View {
                 else if let forum = sections.rows.first(where: { $0["slug"].string == slug }) {
                     if !forum["can_read"].bool { ContentUnavailableView("Mitgliedschaft erforderlich", systemImage: "lock") }
                     else if forum["kind"].string == "chat" {
-                        ChannelChat(forum: forum, handle: handle)
+                        ClubChat(handle: handle, forumID: forum.id, focus: focusMessage)
                     }
                     else {
-                        TopicList(forum:forum,base:base)
+                        TopicList(handle: handle, access: ClubAccess(forum: forum, viewer: sections.value?["viewer"] ?? Record()), create: thread == "neu")
                     }
                 } else if sections.value == nil { ProgressView() }
                 else { ContentUnavailableView("Bereich nicht verfügbar", systemImage: "bubble.left") }
@@ -41,14 +47,14 @@ struct ForumView: View {
                     if forum["can_read"].bool {
                         NavigationLink {
                             if forum["kind"].string == "chat" {
-                                ChannelChat(forum: forum, handle: handle)
+                                ClubChat(handle: handle, forumID: forum.id, focus: focusMessage)
                             }
                             else {
-                                TopicList(forum:forum,base:base)
+                                TopicList(handle: handle, access: ClubAccess(forum: forum, viewer: data["viewer"]))
                             }
                         } label: {
                             MemberRow(title: forum.name, subtitle: forum["description"].string,
-                                      detail: forum["unread"].bool ? "Ungelesen" : "",
+                                      detail: forum["unread"].number > 0 ? "Ungelesen" : "",
                                       icon: forum["kind"].string == "chat" ? "bubble.left.and.bubble.right" : "text.bubble")
                         }
                     } else { MemberRow(title: forum.name, subtitle: "Mitgliedschaft erforderlich", icon: "lock") }
@@ -58,149 +64,52 @@ struct ForumView: View {
     }
 }
 
-private func messageBlocks(_ text: String) -> [[String: Any]] { [["kind":"paragraph", "content":["text":text]]] }
-
 private struct TopicList: View {
-    let forum: Record
-    let base: String
+    let handle: String
+    let access: ClubAccess
+    var create = false
     @Environment(Session.self) private var session
-    @State private var title = ""
-    @State private var text = ""
     @State private var query = ""
-    private var route: String { "/forums/" + forum.id.segment + "/threads" }
+    @State private var showing = false
+    @State private var notice = ""
+    private var words: ClubWords { ClubWords(session.member?.locale) }
     var body: some View {
-        MemberList(route) { _, rows, reload in
-            let topics = rows.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
-            if let rules = forum["rules"].string.nonempty { DisclosureGroup("Regeln") { Text(rules) } }
-            if forum["has_wiki"].bool {
-                NavigationLink("Wiki") {
-                    MemberList(base + "/" + forum["slug"].string.segment + "/wiki") { response, _, _ in
-                        ContentBlocks(data: response["wiki"])
+        MemberList(access.base + "/threads") { _, rows, reload in
+            if let rules = access.forum["rules"].string.nonempty {
+                DisclosureGroup("Regeln") { Text(rules) }
+            }
+            if access.forum["has_wiki"].bool {
+                NavigationLink("Wiki") { ForumView(handle: handle, path: ["forum", access.forum["slug"].string, "wiki"]) }
+            }
+            if access.moderator {
+                NavigationLink(words.moderation) { ClubModeration(handle: handle, viewer: access.viewer) }
+            }
+            if let ban = access.ban { Label(ban, systemImage: "lock") }
+            if access.canStart {
+                Button(words.write) { showing = true }
+                    .sheet(isPresented: $showing) {
+                        ClubComposer(access: access) { result in
+                            notice = result["status"].string == "visible" ? "" : words.pending
+                            await reload()
+                        }
                     }
-                }
+                if !notice.isEmpty { Text(notice) }
             }
-            if forum["can_thread"].bool {
-                DisclosureGroup("Thema erstellen") {
-                    TextField("Titel", text: $title)
-                    TextField("Dein Beitrag", text: $text, axis: .vertical).lineLimit(3...9)
-                    ActionButton("Veröffentlichen", confirm: "Thema im Forum veröffentlichen?") {
-                        _ = try await session.api.record("/forums/" + forum.id.segment + "/threads", .post,
-                                                         ["type":"text","title":title,"blocks":messageBlocks(text)])
-                        text = ""; title = ""; await reload()
-                    }.disabled(title.isEmpty || text.isEmpty)
-                }
-            }
-            Records(topics, empty: "Keine Themen") { topic in
+            let topics = rows.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
+            Records(topics, empty: words.empty) { topic in
                 NavigationLink {
-                    MemberList(base + "/" + forum["slug"].string.segment + "/threads/" + topic["slug"].string.segment) { data, _, update in
-                        TopicSections(topic: data["thread"], base: base, viewer: data["viewer"], forum: data["forum"], changed: update)
-                    }.navigationTitle(topic.name)
+                    ForumView(handle: handle, path: ["forum", access.forum["slug"].string, topic["slug"].string])
+                        .navigationTitle(topic.name)
                 } label: {
                     MemberRow(title: topic.name, subtitle: topic["excerpt"].string,
-                              detail: "\(topic["comment_count"].number) Antworten", icon: topic["locked"].bool ? "lock" : "bubble.left")
+                              detail: "\(topic["comment_count"].number) \(words.reply)", icon: topic["locked"].bool ? "lock" : "bubble.left")
                 }
-            }
-        }.navigationTitle(forum.name).searchable(text: $query, prompt: "Themen durchsuchen")
-    }
-}
-
-private struct TopicSections: View {
-    let topic: Record
-    let base: String
-    let viewer: Record
-    let forum: Record
-    let changed: () async -> Void
-    @Environment(Session.self) private var session
-    @State private var comments = MemberResource()
-    @State private var text = ""
-    @State private var parent: String?
-    private var route: String { "/threads/" + topic.id.segment }
-    var body: some View {
-        if topic["locked"].bool {
-            Label("Geschütztes Thema", systemImage: "lock")
-        } else {
-            Section {
-                Text(topic.name).font(.title.bold())
-                ContentBlocks(data: topic)
-                LabeledContent("Punkte", value: String(topic["score"].number))
-                ForEach([1,-1], id: \.self) { score in
-                    ActionButton(score == 1 ? "Positiv bewerten" : "Negativ bewerten", system: score == 1 ? "arrow.up" : "arrow.down") {
-                        _ = try await session.api.record("/votes", .put, ["thread_id":topic.id, "value":topic["vote"].number == score ? 0 : score])
-                        await changed()
-                    }
-                }
-                ActionButton(topic["saved"].bool ? "Aus gespeicherten Themen entfernen" : "Thema speichern", system: "bookmark") {
-                    _ = try await session.api.record(route + "/subscription", .put, ["saved": !topic["saved"].bool])
-                    await changed()
-                }
-                ActionButton(topic["following"].bool ? "Benachrichtigungen ausschalten" : "Thema abonnieren", system: "bell") {
-                    _ = try await session.api.record(route + "/subscription", .put, ["following": !topic["following"].bool])
-                    await changed()
-                }
-                NavigationLink("Thema melden") { ReportView(type: "forum_thread", id: topic.id) }
-            }
-            Section("Antworten") {
-                if let problem = comments.problem { Retry(error: problem) { await load() } }
-                Records(comments.rows) { row in
-                    VStack(alignment: .leading, spacing: 8) {
-                        MemberRow(title: row["author"].name, subtitle: row["created_at"].date)
-                        ContentBlocks(data: row)
-                        if !topic["closed"].bool { Button("Antworten") { parent = row.id }.font(.caption) }
-                    }.padding(.leading, row["parent_id"].exists ? 16 : 0)
-                }
-                if comments.cursor != nil { Button("Mehr laden") { Task { await comments.fetch(route + "/comments", session.api, more: true) } } }
-                if !topic["closed"].bool {
-                    if parent != nil { Button("Antwort abbrechen") { parent = nil } }
-                    TextField("Antwort schreiben", text: $text, axis: .vertical).lineLimit(1...8)
-                    ActionButton("Senden", system: "paperplane") {
-                        var fields: [String: Any] = ["blocks":messageBlocks(text)]
-                        if let parent { fields["parent_id"] = parent }
-                        _ = try await session.api.record(route + "/comments", .post, fields)
-                        text = ""; parent = nil; await load()
-                    }.disabled(text.isEmpty)
-                }
-            }.task { await load() }
-        }
-    }
-    private func load() async { await comments.fetch(route + "/comments", session.api) }
-}
-
-private struct ChannelChat: View {
-    let forum: Record
-    let handle: String
-    @Environment(Session.self) private var session
-    @Environment(\.scenePhase) private var phase
-    @State private var feed = MemberResource()
-    @State private var message = ""
-    var path: String { "/chats/" + forum.id.segment + "/messages" }
-    var body: some View {
-        List {
-            if let problem = feed.problem { Retry(error: problem) { await reload() } }
-            Records(Array(feed.rows.reversed()), empty: feed.loading ? nil : "Noch keine Nachrichten") { item in
-                VStack(alignment: .leading, spacing: 6) {
-                    MemberRow(title: item["author"].name, subtitle: item["created_at"].date)
-                    ContentBlocks(data: item)
-                }
-            }
-        }.safeAreaInset(edge: .bottom) {
-            if forum["can_comment"].bool || forum["can_thread"].bool {
-                HStack {
-                    TextField("Nachricht", text: $message, axis: .vertical).textFieldStyle(.roundedBorder)
-                    ActionButton("Senden") {
-                        _ = try await session.api.record(path, .post, ["blocks":messageBlocks(message)])
-                        message = ""; await reload()
-                    }.disabled(message.isEmpty)
-                }.padding().background(.bar)
-            }
-        }.navigationTitle(forum.name).task(id: phase) {
-            guard phase == .active else { return }
-            while !Task.isCancelled {
-                await reload()
-                do { try await Task.sleep(for: .seconds(10)) } catch { return }
             }
         }
+        .navigationTitle(access.forum.name)
+        .searchable(text: $query, prompt: "Themen durchsuchen")
+        .task { if create && access.canStart { showing = true } }
     }
-    private func reload() async { await feed.fetch(path, session.api) }
 }
 
 #endif

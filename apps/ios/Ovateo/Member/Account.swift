@@ -82,7 +82,7 @@ private struct SessionRow: View {
 }
 
 extension API {
-    func uploadPhoto(_ image: UIImage, commentPostID: String? = nil, forPost: Bool = false) async throws -> String {
+    func uploadPhoto(_ image: UIImage, commentPostID: String? = nil, forPost: Bool = false, forWebsite: Bool = false, forumID: String? = nil) async throws -> String {
         let ratio = min(1, 1200 / max(image.size.width, image.size.height))
         let size = CGSize(width: image.size.width * ratio, height: image.size.height * ratio)
         #if os(macOS)
@@ -98,6 +98,15 @@ extension API {
         if forPost {
             fields["purpose"] = "content"
             fields["file_name"] = "Beitrag.jpg"
+        }
+        if forWebsite {
+            fields["purpose"] = "public_image"
+            fields["file_name"] = "Website.jpg"
+        }
+        if let forumID {
+            fields["forum_id"] = forumID
+            fields["purpose"] = "community"
+            fields["file_name"] = "Club.jpg"
         }
         if let commentPostID {
             fields["post_id"] = commentPostID

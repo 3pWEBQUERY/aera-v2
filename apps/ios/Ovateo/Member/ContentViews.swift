@@ -6,13 +6,14 @@ struct ArticleView: View {
     let handle: String
     let slug: String
     let focusComments: Bool
+    var allowDiscussion = true
     @Environment(Session.self) private var session
     @State private var thread = Discussion()
     @State private var showCheckout = false
     @State private var row: Record?
     @State private var post: Post?
     @State private var issue: String?
-    private var commentsVisible: Bool { post?.hasAccess == true && post?.commentsEnabled == true }
+    private var commentsVisible: Bool { post?.hasAccess == true && allowDiscussion && post?.commentsEnabled == true }
 
     var body: some View {
         @Bindable var thread = thread
@@ -80,7 +81,7 @@ struct ArticleView: View {
             try Task.checkCancellation()
             row = entry
             post = data
-            if data.hasAccess && data.commentsEnabled == true {
+            if allowDiscussion && data.hasAccess && data.commentsEnabled == true {
                 await thread.load(data.id, count: data.commentCount, api: session.api)
             }
         } catch { if !Task.isCancelled { issue = error.localizedDescription } }

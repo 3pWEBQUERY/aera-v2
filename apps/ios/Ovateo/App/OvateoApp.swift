@@ -20,6 +20,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var lastInactive: Date?
     @State private var pendingLink: URL?
+    @State private var publicProfile: URL?
     @State private var reviewLink = false
 
     var body: some View {
@@ -28,6 +29,13 @@ struct RootView: View {
             switch session.phase {
             case .checking:
                 VStack(spacing: 25) { Wordmark(); ProgressView() }
+            case .signedOut where publicProfile.flatMap(SocialLink.init) != nil:
+                if let url = publicProfile, let link = SocialLink(url) {
+                    SocialVisitor(url:url,link:link,session:session) {
+                        publicProfile = nil
+                        session.push.pendingURL = nil
+                    }.id(url)
+                }
             case .signedOut, .confirmation:
                 WelcomeView(confirming: session.phase == .confirmation)
             case .signedIn:
@@ -113,6 +121,11 @@ struct RootView: View {
             else if session.destination != nil { session.destination = nil }
             else { deliverPending() }
         } else if let memberURL = Routes.memberLink(url.absoluteString) ?? Routes.marketLink(url.absoluteString) {
+            if session.phase != .signedIn, SocialLink(memberURL) != nil {
+                publicProfile = memberURL
+            } else {
+                publicProfile = nil
+            }
             session.push.pendingURL = memberURL
             deliverPending()
         }
@@ -122,7 +135,11 @@ struct RootView: View {
         if session.destination == nil, session.signInPage == nil, pendingLink != nil,
            session.phase == .signedOut || session.phase == .confirmation { reviewLink = true }
         if session.phase == .signedIn { pendingLink = nil }
-        guard session.phase == .signedIn, let url = session.push.pendingURL else { return }
+        if session.phase == .signedOut, let incoming = session.push.pendingURL, SocialLink(incoming) != nil {
+            publicProfile = incoming
+        }
+        guard session.phase == .signedIn, let url = session.push.pendingURL ?? publicProfile else { return }
+        publicProfile = nil
         session.push.pendingURL = nil
         session.present(url, "Ovateo")
     }
