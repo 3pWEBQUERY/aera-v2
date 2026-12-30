@@ -33,7 +33,7 @@ export const assistantPt: typeof assistantDe = {
     formal: 'Formal',
     brief: 'Qual é o assunto e para quem?',
     local: 'Preencher modelo',
-    ai: 'Criar com IA',
+    ai: 'Criar rascunho',
     consent: 'Enviar minhas notas e escolhas à OpenAI para este texto. Evite dados pessoais.',
     offline: 'IA desativada. Os modelos funcionam no navegador.',
     review: 'Revise e edite. Nada será publicado ou enviado automaticamente.',

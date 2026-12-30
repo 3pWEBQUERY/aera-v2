@@ -31,10 +31,10 @@ import { Sheet } from './sheet';
 /** Die eigene Seite im Bearbeitungsmodus. Texte und Reihenfolge speichern sich selbst (MB-1, MB-2, MB-7). */
 export function PageEditor({
   wishlist,
-  websiteActive,
+  hasWebsite,
   visible,
 }: {
-  websiteActive?: boolean;
+  hasWebsite?: boolean;
   wishlist?: ManagedWishlist | null;
   visible: SiteSection[];
 }) {
@@ -193,12 +193,16 @@ export function PageEditor({
         {!data.user.team && (
           <div className="we-classic">
             <span>
-              {websiteActive
-                ? 'Deine individuelle Website ist aktiv. Hier bearbeitest du die klassische Seite.'
+              {hasWebsite
+                ? 'Hier bearbeitest du dein Profil und die klassische Seite. Dein Website-Layout bleibt erhalten.'
                 : 'Eigene Website mit Vorlagen, Unterseiten und Links gestalten'}
             </span>
-            <button type="button" className="btn small" onClick={(e) => preview(e, '/studio/website')}>
-              Website-Editor öffnen
+            <button
+              type="button"
+              className="btn small"
+              onClick={(e) => preview(e, hasWebsite ? '/seite' : '/studio/website')}
+            >
+              {hasWebsite ? 'Zurück zur Website' : 'Website-Editor öffnen'}
             </button>
           </div>
         )}

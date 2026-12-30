@@ -33,7 +33,7 @@ export const assistantEn: typeof assistantDe = {
     formal: 'Formal',
     brief: 'What is it about and who is it for?',
     local: 'Fill template',
-    ai: 'Generate AI draft',
+    ai: 'Create draft',
     consent: 'Send my notes and selections to OpenAI for this draft. Leave out personal data.',
     offline: 'AI is off. Templates work locally in your browser.',
     review: 'Review and edit. Nothing is published or sent automatically.',

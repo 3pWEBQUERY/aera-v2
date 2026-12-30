@@ -125,6 +125,7 @@ export const fanEn: typeof fanDe = {
     hello: (name: string) => `Hello ${name}`,
     welcome: 'Welcome',
     latest: 'New for you',
+    discoverPosts: 'Discover posts',
     quiet: 'Your creators haven’t posted anything yet.',
     empty: 'Follow creators you like',
     emptyText: 'It’s free. Their new posts will show up here.',

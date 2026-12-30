@@ -2992,6 +2992,13 @@ paths:
       x-role: Creator (Inhaber)
       security:
       - session: []
+      parameters:
+      - in: query
+        name: existing
+        description: Nur eine bereits gespeicherte oder veröffentlichte Website laden. Fehlen beide Fassungen, folgt 404.
+        schema:
+          type: string
+          enum: ['true']
       responses:
         '200':
           description: Aktueller Stand
@@ -3005,6 +3012,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -9243,6 +9252,12 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - in: query
+        name: discover
+        description: Auf der ersten Seite bei leerer Bibliothek bis zu sechs öffentliche Beiträge verschiedener Creator vorschlagen.
+        schema:
+          type: string
+          enum: ['true']
       responses:
         '200':
           description: Erfolg

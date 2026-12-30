@@ -118,7 +118,7 @@ function About({ section, onChange, onDone }: Props) {
 }
 
 /** Angebote auf der eigenen Seite. */
-function Offers() {
+export function Offers() {
   const messages = useMessages();
   const t = messages.area;
   const { data, open, say, refresh } = useArea();
@@ -199,7 +199,7 @@ function Offers() {
   );
 }
 
-function Shop() {
+export function Shop() {
   const locale = useLocale();
   const messages = useMessages();
   const t = messages.area;
@@ -298,7 +298,7 @@ export const accessOf = (post: { access: { kind: string; available_from?: string
   return (['public', 'follower', 'tier'] as const).find((kind) => kinds.includes(kind)) ?? 'purchase';
 };
 
-function Posts() {
+export function Posts() {
   const messages = useMessages();
   const t = messages.area;
   const locale = useLocale();

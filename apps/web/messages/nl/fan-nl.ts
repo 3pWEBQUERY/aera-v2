@@ -125,6 +125,7 @@ export const fanNl: typeof fanDe = {
     hello: (name: string) => `Hallo ${name}`,
     welcome: 'Verwelkoming',
     latest: 'Nieuw voor jou',
+    discoverPosts: 'Ontdek berichten',
     quiet: 'Je makers hebben nog niets gepost.',
     empty: 'Volg de makers die u leuk vindt',
     emptyText: 'Het is gratis. Hun nieuwe berichten zullen hier verschijnen.',

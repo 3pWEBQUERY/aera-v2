@@ -5,6 +5,7 @@ import {
   linkFor,
   newEmail,
   openArea,
+  openVisitor,
   publishPage,
   shot,
   signIn,
@@ -62,6 +63,7 @@ test('registriert auf der Seite eines Creators und öffnet den Mitgliederbereich
   await expect(fan.getByRole('heading', { level: 1, name: 'Willkommen' })).toBeVisible();
   await expect(fan.getByRole('heading', { level: 3, name: 'Hallo' })).toBeVisible();
   await expectAccessible(fan);
+  await expect(fan.getByRole('region', { name: 'Beiträge entdecken' })).toHaveCount(0);
   await shot(fan, '83-mitgliederbereich', true);
 
   await fan
@@ -98,10 +100,30 @@ test('zeigt Creator auch ohne Konto und registriert ein Mitglied', async ({ page
   await shot(page, '86-registrieren-mitglied');
 });
 
-test('begrüsst neue Mitglieder ohne Creator mit Vorschlägen', async ({ page }) => {
+test('begrüsst neue Mitglieder ohne Creator mit Vorschlägen', async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  for (let i = 0; i < 2; i++) {
+    const creator = await openVisitor(browser, baseURL);
+    try {
+      await openArea(creator);
+      await publishPage(creator);
+    } finally {
+      await creator.context().close();
+    }
+  }
   await signIn(page, newEmail());
   await expect(page).toHaveURL('/uebersicht');
   await expect(page.getByText('Folge Creatorn, die dir gefallen')).toBeVisible();
+  const discover = page.getByRole('region', { name: 'Beiträge entdecken' });
+  await expect(discover.getByRole('heading', { level: 3 }).nth(1)).toBeVisible();
+  const authors = await discover
+    .locator('.feed-by a')
+    .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+  expect(new Set(authors).size).toBe(authors.length);
+  await expect(discover.getByRole('heading', { level: 3 }).first().getByRole('link')).toHaveAttribute(
+    'href',
+    /\/beitrag\//,
+  );
   await expectAccessible(page);
   await shot(page, '87-leer', true);
   await page.goto('/bibliothek');

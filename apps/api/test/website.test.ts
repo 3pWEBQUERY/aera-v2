@@ -172,14 +172,18 @@ async function setup(handle: string) {
 it('hält das klassische Original intakt und veröffentlicht ausschliesslich freigegebene Daten', async () => {
   const { get, request, guest, publish } = await setup('atelier1');
   const original = await guest();
+  const existing = () => request('GET', path + '?existing=true');
+  expect((await existing()).statusCode).toBe(404);
   const old = await get();
   expect(old.live).toBeNull();
   expect((await request('PATCH', path, { revision: 0, action: 'save', site: doc })).statusCode).toBe(200);
   expect((await get()).draft).toEqual(doc);
+  expect((await existing()).json().draft).toEqual(doc);
   expect((await guest()).website).toBeUndefined();
   expect((await publish(doc, old)).statusCode).toBe(409);
   const first = await get();
   expect((await publish(doc, first)).statusCode).toBe(200);
+  expect((await existing()).json().live).toEqual(doc);
   const publicVersion = await guest();
   expect(publicVersion.website.site.pages[0].blocks.map((b: { title: string }) => b.title)).toEqual([
     'Mein Atelier',

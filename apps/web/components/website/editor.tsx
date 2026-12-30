@@ -19,6 +19,7 @@ import { pageLook, websiteTheme } from '@/lib/color';
 import { hostOf } from '@/lib/images';
 import type { PostView, PublicPage } from '@/lib/types';
 import { errorText } from '@/messages';
+import { Head } from '../area/head';
 import { useArea } from '../area/area';
 import { useLocale, useMessages } from '../i18n';
 import { Dialog } from '../dialog';
@@ -62,13 +63,51 @@ type Modal =
   | { kind: 'picture'; done: PickImage; allowSvg?: boolean }
   | { kind: 'publish' | 'revert' | 'versions' | 'discard' | 'social' };
 
+function EditorFrame({
+  pageTools,
+  beside,
+  actions,
+  children,
+}: {
+  pageTools?: React.ReactNode;
+  beside: React.ReactNode;
+  actions: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  if (!pageTools)
+    return (
+      <Shell view="website" title="Meine Website" createMenu={null} beside={beside} actions={actions}>
+        {children}
+      </Shell>
+    );
+  return (
+    <div className="we-owner">
+      <Head view="page">
+        <div className="we-owner-bar">
+          {pageTools}
+          {beside}
+          {actions}
+        </div>
+      </Head>
+      <main id="inhalt">
+        <h1 className="vh">Meine Website</h1>
+        {children}
+      </main>
+    </div>
+  );
+}
+
 export function WebsiteEditor({
+  pageTools,
+  publishOnOpen,
   initial,
   original,
   posts,
   episodes,
   football,
 }: {
+  pageTools?: React.ReactNode;
+  publishOnOpen?: boolean;
   episodes?: import('@aera/core/episodes').Summary[];
   football?: import('@aera/core/fm').Book[];
   initial: EditorState;
@@ -122,7 +161,7 @@ export function WebsiteEditor({
   });
   const [before, undo] = useState<Website[]>([]),
     [after, redo] = useState<Website[]>([]);
-  const [tab, setTab] = useState('Links');
+  const [tab, setTab] = useState(pageTools ? 'Aufbau' : 'Links');
   const [pageId, setPage] = useState('home'),
     [focus, setFocus] = useState('');
   const [mobile, setMobile] = useState(false),
@@ -143,7 +182,7 @@ export function WebsiteEditor({
     },
     [hub],
   );
-  const [modal, show] = useState<Modal>();
+  const [modal, show] = useState<Modal | undefined>(publishOnOpen ? { kind: 'publish' } : undefined);
   const socialStart = useRef<number | null>(null);
   function setupEvent(step: 'open' | 'cancel' | 'apply' | 'within15' | 'later') {
     void api('POST', path + '/social-events', { step }, undefined, true).catch(() => {});
@@ -259,7 +298,7 @@ export function WebsiteEditor({
         a.getAttribute('href')?.startsWith('#')
       )
         return;
-      if (!window.confirm('Ungesicherte Änderungen verwerfen und das Studio verlassen?')) {
+      if (!window.confirm('Ungesicherte Änderungen verwerfen und den Editor verlassen?')) {
         e.preventDefault();
         e.stopPropagation();
       }
@@ -528,6 +567,7 @@ export function WebsiteEditor({
       });
       if (action === 'discard') {
         setSite(state.live ?? startSite);
+        if (pageTools && !state.live) refresh();
         select('home');
         undo([]);
         redo([]);
@@ -588,6 +628,7 @@ export function WebsiteEditor({
     setTrail([]);
   };
   const desktop = !!preview || classic;
+  const showTools = !desktop && (!pageTools || tools);
   const hubTarget = display.targets.find((d) => d.key === hub);
   const previous = display.targets.find((d) => d.key === trail.at(-2)?.key);
   const previewRole = preview
@@ -603,10 +644,8 @@ export function WebsiteEditor({
     </div>
   );
   return (
-    <Shell
-      view="website"
-      title="Meine Website"
-      createMenu={null}
+    <EditorFrame
+      pageTools={pageTools}
       beside={<span className="we-status">{busy ? 'Wird geladen …' : dirty ? 'Ungesichert' : saved}</span>}
       actions={
         <div className="we-actions">
@@ -672,13 +711,13 @@ export function WebsiteEditor({
       {!modal && issueText}
       <div
         data-website-unsaved={dirty || busy || !!modal ? '' : undefined}
-        className={'we-workspace' + (tools ? ' tools-open' : '') + (desktop ? ' we-wide' : '')}
+        className={'we-workspace' + (tools ? ' tools-open' : '') + (!showTools ? ' we-wide' : '')}
         onClickCapture={(e) => {
           if ((e.target as Element).closest('a[target="_blank"][href^="/studio/"]'))
             setupOpened.current = true;
         }}
       >
-        {!desktop && (
+        {showTools && (
           <aside className="we-tools" inert={busy}>
             <div className="we-tabs">
               {Object.entries(tabs).map(([k, icon]) => (
@@ -844,7 +883,7 @@ export function WebsiteEditor({
         )}
         <div className="we-stage">
           <div className="we-bar">
-            {!desktop && (
+            {!desktop && !(pageTools && tools) && (
               <button className="btn small we-mobile" onClick={() => setTools(true)}>
                 Werkzeuge
               </button>
@@ -1181,6 +1220,6 @@ export function WebsiteEditor({
           </div>
         </Dialog>
       )}
-    </Shell>
+    </EditorFrame>
   );
 }

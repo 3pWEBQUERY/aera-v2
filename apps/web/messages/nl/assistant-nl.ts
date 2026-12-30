@@ -33,7 +33,7 @@ export const assistantNl: typeof assistantDe = {
     formal: 'Zakelijk',
     brief: 'Waarover gaat het en voor wie is het?',
     local: 'Sjabloon invullen',
-    ai: 'AI-concept maken',
+    ai: 'Concept maken',
     consent: 'Stuur mijn tekst en keuzes voor dit concept naar OpenAI. Vermijd persoonsgegevens.',
     offline: 'AI is uitgeschakeld. Sjablonen werken in je browser.',
     review: 'Controleer en bewerk. Er wordt niets automatisch gedeeld of verstuurd.',

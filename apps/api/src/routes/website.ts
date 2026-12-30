@@ -190,26 +190,35 @@ export async function websiteRoutes(app: App) {
       return { thread: detail, comments };
     },
   );
-  app.get(url, { config: { access: 'user' } }, async (req) => {
-    const { creatorId: creator_id } = requireCreator(req);
-    const c = await db.creators.findUniqueOrThrow({ where: { id: creator_id } });
-    const [row, targets, media, baseline] = await Promise.all([
-      db.creator_websites.findUnique({ where: { creator_id } }),
-      destinations(db, c),
-      images(db, creator_id),
-      basis(db, c),
-    ]);
-    return {
-      revision: row?.revision ?? 0,
-      basis: baseline,
-      draft: row?.draft ?? null,
-      live: row?.live ?? null,
-      templates: saved(row),
-      history: versions(row),
-      targets,
-      images: media,
-    };
-  });
+  app.get(
+    url,
+    {
+      config: { access: 'user' },
+      schema: { querystring: z.object({ existing: z.literal('true').optional() }) },
+    },
+    async (req) => {
+      const { creatorId: creator_id } = requireCreator(req);
+      const row = await db.creator_websites.findUnique({ where: { creator_id } });
+      // Bei klassischen Profilen braucht «Meine Seite» weder den Inhaltskatalog noch die Mediathek.
+      if (req.query.existing && !row?.draft && !row?.live) throw notFound();
+      const c = await db.creators.findUniqueOrThrow({ where: { id: creator_id } });
+      const [targets, media, baseline] = await Promise.all([
+        destinations(db, c),
+        images(db, creator_id),
+        basis(db, c),
+      ]);
+      return {
+        revision: row?.revision ?? 0,
+        basis: baseline,
+        draft: row?.draft ?? null,
+        live: row?.live ?? null,
+        templates: saved(row),
+        history: versions(row),
+        targets,
+        images: media,
+      };
+    },
+  );
   app.patch(url, { config: { access: 'user' }, schema: { body: patch } }, (req) =>
     editing(req, async (tx, c) => {
       const body = req.body,

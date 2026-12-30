@@ -11,7 +11,7 @@ test('erstellt einen KI-Entwurf nur mit Freigabe und übernimmt ihn als ausgesch
   await page.goto('/studio/assistent?format=message');
   await expect(page.getByRole('heading', { name: 'Umsatzprognose' })).toBeVisible();
   await expect(page.getByText(/Für eine Schätzung brauchen wir/)).toBeVisible();
-  const ai = page.getByRole('button', { name: 'KI-Entwurf erstellen' });
+  const ai = page.getByRole('button', { name: 'Entwurf erstellen', exact: true });
   await page.getByLabel('Worum geht es und für wen?').fill('Kursbeginn');
   await expect(ai).toBeDisabled();
   await page.getByLabel(/Meine Stichworte/).check();

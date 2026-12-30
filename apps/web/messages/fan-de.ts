@@ -125,6 +125,7 @@ export const fanDe = {
     hello: (name: string) => `Hallo ${name}`,
     welcome: 'Willkommen',
     latest: 'Neu für dich',
+    discoverPosts: 'Beiträge entdecken',
     quiet: 'Von deinen Creatorn gibt es noch keine Beiträge.',
     empty: 'Folge Creatorn, die dir gefallen',
     emptyText: 'Das ist kostenlos. Ihre neuen Beiträge erscheinen dann hier.',

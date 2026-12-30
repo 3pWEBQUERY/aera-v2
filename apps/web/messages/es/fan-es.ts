@@ -127,6 +127,7 @@ export const fanEs: typeof fanDe = {
     hello: (name: string) => `Hola ${name}`,
     welcome: 'Bienvenido.',
     latest: 'Nuevo para ti',
+    discoverPosts: 'Descubrir publicaciones',
     quiet: 'Tus creadores aún no han publicado nada.',
     empty: 'Sigue a los creadores que te gustan',
     emptyText: 'Es gratis. Sus nuevos puestos aparecerán aquí.',

@@ -33,7 +33,7 @@ export const assistantIt: typeof assistantDe = {
     formal: 'Formale',
     brief: 'Di cosa si tratta e per chi?',
     local: 'Compila modello',
-    ai: 'Crea bozza con IA',
+    ai: 'Crea bozza',
     consent: 'Invia appunti e scelte a OpenAI per questa bozza. Evita dati personali.',
     offline: 'IA disattivata. I modelli funzionano nel browser.',
     review: 'Controlla e modifica. Nessuna pubblicazione o invio automatico.',

@@ -33,7 +33,7 @@ export const assistantEs: typeof assistantDe = {
     formal: 'Formal',
     brief: '¿De qué trata y para quién es?',
     local: 'Rellenar plantilla',
-    ai: 'Crear borrador con IA',
+    ai: 'Crear borrador',
     consent: 'Enviar mis notas y opciones a OpenAI para este borrador. Omite los datos personales.',
     offline: 'IA desactivada. Las plantillas funcionan en tu navegador.',
     review: 'Revisa y edita. Nada se publica ni se envía automáticamente.',

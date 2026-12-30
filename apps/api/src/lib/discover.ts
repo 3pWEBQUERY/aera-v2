@@ -78,6 +78,32 @@ export const discoverTypes = async (db: DbLike) =>
       select distinct unnest(c.creator_types) as type from creators c where ${listed} order by type`
   ).map((row) => row.type);
 
+/** Eine öffentliche Empfehlung pro Creator. Die Reihenfolge der aktuellen Auswahl bleibt pro Konto und Tag stabil. */
+export async function discoveryPostIds(db: DbLike, userId: string, limit: number) {
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    select recent.id from (
+      select c.id as creator_id, p.id, p.published_at
+      from creators c join users u on u.id = c.owner_user_id and u.status = 'active' and u.deleted_at is null
+      cross join lateral (
+        select p.id, p.published_at from posts p
+        where p.creator_id = c.id and p.status = 'published' and p.deleted_at is null and p.published_at <= now()
+          and can_access(null::uuid, 'post', p.id)
+        order by p.published_at desc, p.id desc limit 1
+      ) p
+      where ${listed} and c.owner_user_id <> ${userId}::uuid
+        and not exists (${libraryCreators(userId)})
+        and exists (select 1 from creator_features f where f.creator_id = c.id and f.feature = 'posts' and f.enabled)
+        and not exists (select 1 from conversations v where v.creator_id = c.id and v.user_id = ${userId}::uuid
+          and v.blocked_at is not null)
+        and not exists (select 1 from community_bans b where b.creator_id = c.id and b.user_id = ${userId}::uuid
+          and b.kind = 'ban' and b.lifted_at is null and (b.ends_at is null or b.ends_at > now()))
+      order by p.published_at desc, p.id desc limit 48
+    ) recent
+    order by md5(recent.creator_id::text || ${userId}::text || current_date::text), recent.id
+    limit ${Math.min(limit, 6)}`;
+  return rows.map(({ id }) => id);
+}
+
 /**
  * Neue Beiträge der Creator, denen man folgt oder bei denen man Mitglied ist (F-10). Anders als in der Bibliothek steht
  * auch Gesperrtes darin, aber nur, was auf der Seite des Creators ebenfalls zu sehen ist.

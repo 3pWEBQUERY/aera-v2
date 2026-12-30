@@ -33,7 +33,7 @@ export const assistantFr: typeof assistantDe = {
     formal: 'Formel',
     brief: 'Quel est le sujet et pour qui ?',
     local: 'Remplir le modèle',
-    ai: 'Créer avec l’IA',
+    ai: 'Créer un brouillon',
     consent: 'Envoyer mes notes et mes choix à OpenAI pour ce texte. Évite les données personnelles.',
     offline: 'IA désactivée. Les modèles fonctionnent dans ton navigateur.',
     review: 'Relis et modifie le texte. Aucun envoi ni publication automatique.',

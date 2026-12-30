@@ -2,7 +2,7 @@ import { CREATOR_TYPES, DEFAULT_COLOR } from '@aera/core/onboarding';
 import { domainUrl } from '@aera/core/domain';
 import { creatorUrl } from '@aera/core/page';
 import { z } from 'zod';
-import { discoverRows, discoverTypes, feedCreators, feedRows } from '../lib/discover';
+import { discoveryPostIds, discoverRows, discoverTypes, feedCreators, feedRows } from '../lib/discover';
 import { publicCreators } from '../lib/fan-views';
 import { avatarView } from '../lib/images';
 import { pageQuery } from '../lib/pagination';
@@ -116,40 +116,51 @@ export async function discoverRoutes(app: App) {
     return { newest: refs(newest), popular: refs(popular) };
   });
 
-  app.get('/feed', { config: { access: 'user' }, schema: { querystring: pageQuery } }, async (request) => {
-    const { userId } = requireAuth(request);
-    const { cursor, limit } = request.query;
-    const { ids, next_cursor } = cut(
-      await feedRows(db, userId, { after: readCursor(cursor), limit: limit + 1 }),
-      limit,
-    );
-    const posts = await db.posts.findMany({ where: { id: { in: ids } }, include: postInclude });
-    const creators = await db.creators.findMany({
-      where: { id: { in: posts.map((post) => post.creator_id) } },
-    });
-    const [views, people] = await Promise.all([
-      Promise.all(
-        creators.map((creator) =>
-          postViews(
-            db,
-            env,
-            creator,
-            posts.filter((post) => post.creator_id === creator.id),
-            { kind: 'user', userId },
-            requestPageLocale(request),
+  app.get(
+    '/feed',
+    {
+      config: { access: 'user' },
+      schema: { querystring: pageQuery.extend({ discover: z.enum(['true']).optional() }) },
+    },
+    async (request) => {
+      const { userId } = requireAuth(request);
+      const { cursor, limit } = request.query;
+      const { ids: followed, next_cursor } = cut(
+        await feedRows(db, userId, { after: readCursor(cursor), limit: limit + 1 }),
+        limit,
+      );
+      const discover = request.query.discover === 'true' && !cursor && followed.length === 0;
+      const ids = discover ? await discoveryPostIds(db, userId, limit) : followed;
+      const viewerId = discover ? null : userId;
+      const posts = await db.posts.findMany({ where: { id: { in: ids } }, include: postInclude });
+      const creators = await db.creators.findMany({
+        where: { id: { in: posts.map((post) => post.creator_id) } },
+      });
+      const [views, people] = await Promise.all([
+        Promise.all(
+          creators.map((creator) =>
+            postViews(
+              db,
+              env,
+              creator,
+              posts.filter((post) => post.creator_id === creator.id),
+              { kind: 'user', userId: viewerId },
+              requestPageLocale(request),
+            ),
           ),
         ),
-      ),
-      publicCreators(db, env, creators, userId),
-    ]);
-    const byId = new Map(views.flat().map((view) => [view.id, view]));
-    return {
-      items: ids.map((id) => {
-        const post = byId.get(id)!;
-        const { handle, name, avatar } = people.get(post.creator_id)!;
-        return { creator: { id: post.creator_id, handle, name, avatar }, post };
-      }),
-      next_cursor,
-    };
-  });
+        publicCreators(db, env, creators, viewerId),
+      ]);
+      const byId = new Map(views.flat().map((view) => [view.id, view]));
+      return {
+        items: ids.flatMap((id) => {
+          const post = byId.get(id);
+          if (!post || (discover && !post.has_access)) return [];
+          const { handle, name, avatar } = people.get(post.creator_id)!;
+          return [{ creator: { id: post.creator_id, handle, name, avatar }, post }];
+        }),
+        next_cursor,
+      };
+    },
+  );
 }

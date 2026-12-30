@@ -31,7 +31,7 @@ export const assistantDe = {
     formal: 'Sachlich',
     brief: 'Worum geht es und für wen?',
     local: 'Vorlage ausfüllen',
-    ai: 'KI-Entwurf erstellen',
+    ai: 'Entwurf erstellen',
     consent: 'Meine Stichworte und Auswahl für diesen Entwurf an OpenAI senden. Lass persönliche Daten weg.',
     offline: 'KI ist ausgeschaltet. Vorlagen funktionieren lokal im Browser.',
     review: 'Prüfe und bearbeite den Text. Nichts wird automatisch veröffentlicht oder verschickt.',

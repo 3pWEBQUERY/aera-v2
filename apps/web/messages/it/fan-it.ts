@@ -126,6 +126,7 @@ export const fanIt: typeof fanDe = {
     hello: (name: string) => `Ciao. ${name}`,
     welcome: 'Benvenuto',
     latest: 'Nuovo per te',
+    discoverPosts: 'Scopri i post',
     quiet: 'I tuoi creatori non hanno ancora pubblicato nulla.',
     empty: 'Segui i creatori che ti piacciono',
     emptyText: 'I loro nuovi post si presenteranno qui.',

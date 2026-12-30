@@ -36,6 +36,59 @@ const follow = (who: Client, c: Creator) =>
 const feed = async (who: Client) =>
   (await get(who, '/feed')).items.map((i: { post: { title: string } }) => i.post.title);
 
+it('mischt für neue Konten nur öffentliche Beiträge verschiedener, sichtbarer Creator', async () => {
+  const viewer = await creator(h);
+  expect((await get(viewer, '/feed?discover=true')).items).toEqual([]);
+  const [a, b, restricted, hidden, rejected, disabled, blocked, banned] = await Promise.all([
+    creator(h),
+    creator(h),
+    creator(h, 'follower'),
+    creator(h),
+    creator(h),
+    creator(h),
+    creator(h),
+    creator(h),
+  ]);
+  await post(a, 'Älter', 'public', { published_at: new Date(0) });
+  await post(restricted, 'Zu kaufen', 'purchase', { published_at: new Date() });
+  const future = new Date(Date.now() + 86400000);
+  await post(restricted, 'Später', 'public', { published_at: future });
+  await post(restricted, 'Frühzugang', 'public', {
+    published_at: new Date(),
+    post_access_rules: { create: { kind: 'public', available_from: future } },
+  });
+  await h.db.creators.update({ where: { id: hidden.id }, data: { status: 'suspended' } });
+  await h.db.creators.update({ where: { id: rejected.id }, data: { review_status: 'rejected' } });
+  await h.db.creator_features.updateMany({ where: { creator_id: disabled.id }, data: { enabled: false } });
+  await h.db.conversations.create({
+    data: { creator_id: blocked.id, user_id: viewer.user.id, blocked_at: new Date() },
+  });
+  await h.db.community_bans.create({
+    data: {
+      creator_id: banned.id,
+      user_id: viewer.user.id,
+      created_by: banned.user.id,
+      kind: 'ban',
+      reason: 'Test',
+    },
+  });
+
+  expect(await feed(viewer)).toEqual([]);
+  const { items, next_cursor } = await get(viewer, '/feed?discover=true');
+  expect(next_cursor).toBeNull();
+  expect(items.map((i: { post: { id: string } }) => i.post.id).sort()).toEqual([a.postId, b.postId].sort());
+  expect(items).toMatchObject([{ post: { has_access: true } }, { post: { has_access: true } }]);
+  expect((await get(viewer, '/feed?discover=true&limit=1')).items).toHaveLength(1);
+
+  await follow(viewer, a);
+  expect((await get(viewer, '/feed?discover=true')).items).toMatchObject([
+    { creator: { id: a.id }, post: { id: a.postId } },
+    { creator: { id: a.id }, post: { title: 'Älter' } },
+  ]);
+  await h.db.creator_features.updateMany({ where: { creator_id: a.id }, data: { enabled: false } });
+  expect((await get(viewer, '/feed?discover=true')).items).toEqual([]);
+});
+
 it('zeigt auch ohne Konto nur Seiten, die online sind', async () => {
   const [c, draft, blocked, rejected] = [
     await creator(h),

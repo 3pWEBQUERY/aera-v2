@@ -127,6 +127,7 @@ export const fanFr: typeof fanDe = {
     hello: (name: string) => `Bonjour ${name}`,
     welcome: 'Bienvenue',
     latest: 'Nouveau pour vous',
+    discoverPosts: 'Découvrir des publications',
     quiet: "Vos créateurs n'ont encore rien posté.",
     empty: 'Suivez les créateurs que vous aimez',
     emptyText: "C'est gratuit. Leurs nouveaux postes vont apparaître ici.",

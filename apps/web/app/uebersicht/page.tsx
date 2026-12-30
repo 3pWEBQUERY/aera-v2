@@ -26,7 +26,9 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     getMessages(),
     getLocale(),
     serverApi<{ items: LibraryCreator[] }>('/library/creators'),
-    serverApi<ApiPage<FeedItem>>(`/feed?${new URLSearchParams({ limit: '10', ...(cursor && { cursor }) })}`),
+    serverApi<ApiPage<FeedItem>>(
+      `/feed?${new URLSearchParams({ limit: '10', ...(cursor ? { cursor } : { discover: 'true' }) })}`,
+    ),
     serverApi<{ newest: CreatorRef[]; popular: CreatorRef[] }>('/feed/creators', 'null'),
     cursor ? null : optionalApi<FanHub>('/me/fan-hub'),
   ]);
@@ -115,6 +117,12 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
                 {t.discover}
               </Link>
             </div>
+          )}
+          {creators?.items.length === 0 && !cursor && items.length > 0 && (
+            <section className="group" aria-labelledby="entdecken">
+              <h2 id="entdecken">{t.discoverPosts}</h2>
+              <Feed items={items} t={messages} locale={locale} page={page} />
+            </section>
           )}
         </div>
         {suggestions}
