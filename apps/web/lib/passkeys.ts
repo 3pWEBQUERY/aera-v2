@@ -7,6 +7,7 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
 import { api, ApiError } from './api';
+import { prfRequest, takeInboxSecret, syncPasskeyInbox } from './inbox-passkey';
 import type { Passkey, User } from './types';
 
 interface Challenge<T> {
@@ -32,8 +33,13 @@ export async function signInWithPasskey() {
     'POST',
     '/auth/passkeys/challenge',
   );
-  const credential = await ask(() => startAuthentication({ optionsJSON: public_key }));
-  return api<User>('POST', '/auth/passkeys/verify', { challenge_id, credential });
+  const optionsJSON = { ...public_key, extensions: { ...public_key.extensions, ...prfRequest() } };
+  const credential = await ask(() => startAuthentication({ optionsJSON }));
+  const secret = takeInboxSecret(credential.clientExtensionResults);
+  const user = await api<User>('POST', '/auth/passkeys/verify', { challenge_id, credential });
+  // Missing PRF support or a temporarily unavailable vault must not block login.
+  if (secret) await syncPasskeyInbox(credential.id, secret, user.id).catch(() => {});
+  return user;
 }
 
 export async function createPasskey(label: string) {
@@ -41,6 +47,10 @@ export async function createPasskey(label: string) {
     'POST',
     '/me/passkeys/challenge',
   );
-  const credential = await ask(() => startRegistration({ optionsJSON: public_key }));
-  return api<Passkey>('POST', '/me/passkeys', { challenge_id, credential, label });
+  const optionsJSON = { ...public_key, extensions: { ...public_key.extensions, ...prfRequest() } };
+  const credential = await ask(() => startRegistration({ optionsJSON }));
+  const secret = takeInboxSecret(credential.clientExtensionResults);
+  const passkey = await api<Passkey>('POST', '/me/passkeys', { challenge_id, credential, label });
+  if (secret) await syncPasskeyInbox(credential.id, secret).catch(() => {});
+  return passkey;
 }

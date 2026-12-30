@@ -1340,6 +1340,7 @@ model paid_messages {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model passkeys {
+  inbox_copy    inbox_passkey_copies?
   id            String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   user_id       String    @db.Uuid
   credential_id Bytes     @unique
@@ -4744,7 +4745,18 @@ model inbox_blobs {
   @@index([message_id])
 }
 
+model inbox_passkey_copies {
+  passkey_id String     @id @db.Uuid
+  kid        String
+  envelope   String
+  passkey    passkeys   @relation(fields: [passkey_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  key        inbox_keys @relation(fields: [kid], references: [kid], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([kid])
+}
+
 model inbox_keys {
+  passkey_copies inbox_passkey_copies[]
   kid          String         @id
   user_id      String         @unique(map: "inbox_keys_active", where: raw("(retired_at IS NULL)")) @db.Uuid
   enc          String         @unique

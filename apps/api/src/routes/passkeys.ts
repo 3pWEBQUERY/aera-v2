@@ -13,6 +13,7 @@ import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { notFound, Problem } from '../lib/problem';
 import { accountUnavailable, userView } from '../lib/users';
 import { requireAuth, startSession } from '../plugins/sessions';
+import { inboxPasskeyRoutes, rememberPasskey } from './inbox-passkey';
 import type { App } from '../plugins/validation';
 
 const CHALLENGE_SECONDS = 5 * 60;
@@ -28,6 +29,7 @@ const passkeyInvalid = () => new Problem(422, 'passkey_invalid', 'Der Passkey li
 
 export async function passkeyRoutes(app: App) {
   const { db, redis, env } = app.ctx;
+  inboxPasskeyRoutes(app);
   const rpID = new URL(env.WEB_ORIGIN).hostname;
   const key = (id: string) => `webauthn:${id}`;
 
@@ -85,7 +87,9 @@ export async function passkeyRoutes(app: App) {
         where: { id: passkey.id },
         data: { sign_count: authenticationInfo.newCounter, last_used_at: new Date() },
       });
-      return userView(db, env, await startSession(request, reply, passkey.user_id, { secondFactor: true }));
+      const auth = await startSession(request, reply, passkey.user_id, { secondFactor: true });
+      await rememberPasskey(app, auth.sessionId, passkey.id);
+      return userView(db, env, auth);
     },
   );
 
@@ -152,6 +156,7 @@ export async function passkeyRoutes(app: App) {
         }),
         db.sessions.update({ where: { id: auth.sessionId }, data: { mfa_verified_at: now } }),
       ]);
+      await rememberPasskey(app, auth.sessionId, passkey.id);
       return reply.code(201).send(view(passkey));
     },
   );

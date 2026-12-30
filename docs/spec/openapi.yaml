@@ -10638,6 +10638,92 @@ paths:
           $ref: "#/components/responses/Unprocessable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /v1/inbox/passkey:
+    get:
+      operationId: getPasskeyInbox
+      tags: [Postfach]
+      summary: Verschlüsselte Postfachkopie des gerade bestätigten Passkeys abrufen
+      x-requirements: [D-1]
+      x-role: Angemeldet
+      x-team-roles: [inbox]
+      security:
+      - session: []
+      responses:
+        "200":
+          description: Nur für die gerade bestätigte Sitzung, höchstens fünf Minuten lang
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [owner, credential, key, envelope]
+                properties:
+                  owner: { type: string, format: uuid }
+                  credential: { type: string }
+                  key:
+                    anyOf:
+                    - $ref: "#/components/schemas/ChatPublicKey"
+                    - type: "null"
+                  envelope:
+                    anyOf:
+                    - { type: string, maxLength: 4096 }
+                    - type: "null"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    put:
+      operationId: storePasskeyInbox
+      tags: [Postfach]
+      summary: Verschlüsselte Kopie für den aktiven Nachrichtenschlüssel hinterlegen
+      description: Nur die lokale App kennt den vom Passkey erzeugten Schlüssel. Pro Passkey und aktivem Postfachschlüssel bleibt die erste Kopie erhalten.
+      x-requirements: [D-1]
+      x-role: Angemeldet
+      x-team-roles: [inbox]
+      security:
+      - session: []
+      parameters:
+      - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [owner, credential, kid, envelope]
+              properties:
+                owner: { type: string, format: uuid }
+                credential: { type: string, maxLength: 2000 }
+                kid: { type: string, minLength: 43, maxLength: 43 }
+                envelope: { type: string, minLength: 160, maxLength: 4096 }
+      responses:
+        "204":
+          description: Verschlüsselte Kopie vorhanden
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/inbox/setup:
     get:
       operationId: getInboxSetup
