@@ -7,6 +7,7 @@
     "./ai": "./src/ai.ts",
     "./ai-pricing": "./src/ai-pricing.ts",
     "./website": "./src/website.ts",
+    "./website-presets": "./src/website-presets.ts",
     "./market": "./src/market.ts",
     "./ecosystem": "./src/ecosystem.ts",
     "./episode-panel": "./src/episode-panel.ts",

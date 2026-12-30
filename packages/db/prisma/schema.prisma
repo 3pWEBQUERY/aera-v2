@@ -305,6 +305,7 @@ model creator_statements {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model creators {
+  astra_turns astra_turns[]
   id                                                                   String                    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   owner_user_id                                                        String                    @unique @db.Uuid
   handle                                                               String                    @unique @db.Citext
@@ -2204,6 +2205,7 @@ model transfers {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model users {
+  astra_turns astra_turns[]
   id                                                                     String                    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   email                                                                  String?                   @unique @db.Citext
   email_verified_at                                                      DateTime?                 @db.Timestamptz(6)
@@ -5157,4 +5159,23 @@ model ai_usage_daily {
   cache_write_tokens BigInt   @default(0)
 
   @@id([day, feature, model])
+}
+
+model astra_turns {
+  id         String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String   @db.Uuid
+  owner_id   String   @db.Uuid
+  source     String
+  prompt     String
+  answer     String
+  state      String
+  steps      Json     @default("[]")
+  plan       Json?
+  completed  Int      @default(0)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  creators   creators @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users    @relation(fields: [owner_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([creator_id, owner_id, id(sort: Desc)])
 }

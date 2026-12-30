@@ -31,10 +31,39 @@ createServer(async (req, res) => {
     reason: 'Macht in den ersten Sekunden neugierig und endet mit einer Antwort.',
     post_text: 'Fünf Minuten am Morgen verändern alles. #zeichnen #atelier #kunst',
   }));
+  const astra = text?.format?.name;
+  const site =
+    astra?.startsWith('astra_') && JSON.parse(input).message.startsWith('Nenne die Website Studio ');
   const output =
-    text?.format?.type === 'json_schema'
-      ? JSON.stringify({ clips })
-      : 'Hallo {name}, hier ist dein Entwurf für ' + input;
+    astra === 'astra_select'
+      ? JSON.stringify({ answer: '', areas: [site ? 'website' : 'profile'] })
+      : astra === 'astra_plan'
+        ? JSON.stringify({
+            answer: 'Meine Idee für dein Profil liegt bereit.',
+            actions: [
+              {
+                area: site ? 'website' : 'profile',
+                op: site ? 'save' : 'edit',
+                target: '',
+                args: JSON.stringify(
+                  site
+                    ? {
+                        edits: [
+                          {
+                            op: 'set',
+                            path: 'brand',
+                            value: JSON.parse(input).message.slice('Nenne die Website '.length),
+                          },
+                        ],
+                      }
+                    : { bio: JSON.parse(input).message },
+                ),
+              },
+            ],
+          })
+        : text?.format?.type === 'json_schema'
+          ? JSON.stringify({ clips })
+          : 'Hallo {name}, hier ist dein Entwurf für ' + input;
   res.end(
     JSON.stringify({
       id: 'resp_e2e',

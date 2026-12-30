@@ -20835,6 +20835,120 @@ paths:
           content:
             application/problem+json:
               schema: {$ref: '#/components/schemas/Problem'}
+  /v1/studio/astra:
+    get:
+      operationId: getAstraHistory
+      summary: Gemeinsamen Verlauf der gesprochenen und geschriebenen Aufträge an Astra abrufen
+      tags: [Studio]
+      x-requirements: [ST-8]
+      x-role: Creator (Inhaber)
+      security: [{session: []}]
+      responses:
+        '200':
+          description: Verfügbarkeit, Modell und Verlauf mit dem Stand jedes Auftrags
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AstraHistory'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/AstraUnavailable'}
+    post:
+      operationId: askAstra
+      summary: Eine Frage stellen oder Änderungen von Astra vorbereiten lassen
+      tags: [Studio]
+      x-requirements: [ST-8]
+      x-role: Creator (Inhaber)
+      security: [{session: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [prompt, source, locale, consent]
+              properties:
+                prompt: {type: string, minLength: 1, maxLength: 3000}
+                source: {type: string, enum: [voice, text], description: Bei Sprache wird das Transkript übermittelt.}
+                locale: {$ref: '#/components/schemas/PageLocale'}
+                consent: {type: boolean, const: true}
+                area: {type: string, maxLength: 80}
+      responses:
+        '200':
+          description: Antwort oder Vorschlag mit Schritten zur Bestätigung
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AstraTurn'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/AstraUnavailable'}
+    delete:
+      operationId: clearAstraHistory
+      summary: Den eigenen Astra-Verlauf löschen
+      tags: [Studio]
+      x-requirements: [ST-8]
+      x-role: Creator (Inhaber)
+      security: [{session: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      responses:
+        '204':
+          description: Verlauf gelöscht. Bereits ausgeführte Änderungen bleiben bestehen.
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/AstraUnavailable'}
+  /v1/studio/astra/{id}/decision:
+    post:
+      operationId: decideAstraTurn
+      summary: Vorgeschlagene Änderungen bestätigen oder verwerfen
+      tags: [Studio]
+      x-requirements: [ST-8]
+      x-role: Creator (Inhaber)
+      security: [{session: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [apply]
+              properties:
+                apply: {type: boolean, description: Bei true die Schritte ausführen und bei false den Vorschlag verwerfen.}
+      responses:
+        '200':
+          description: Aktueller Auftrag mit Anzahl der ausgeführten Schritte
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AstraTurn'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/AstraUnavailable'}
   /v1/offer-tests:
     get:
       operationId: listOfferTests
@@ -24101,7 +24215,7 @@ paths:
         - name: feature
           in: path
           required: true
-          schema: {type: string, enum: [drafts, highlights]}
+          schema: {type: string, enum: [drafts, highlights, astra]}
       requestBody:
         required: true
         content:
@@ -27432,6 +27546,11 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    AstraUnavailable:
+      description: Astra ist vorübergehend nicht verfügbar
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
   schemas:
     FanHub:
       type: object
@@ -42943,12 +43062,41 @@ components:
       - entered
       - completed
       - drop_off_bps
+    AstraHistory:
+      type: object
+      additionalProperties: false
+      required: [available, model, turns]
+      properties:
+        available: {type: boolean}
+        model: {type: string}
+        turns: {type: array, items: {$ref: '#/components/schemas/AstraTurn'}}
+    AstraTurn:
+      type: object
+      additionalProperties: false
+      required: [id, prompt, source, answer, state, createdAt, completed, steps]
+      properties:
+        id: {type: string, format: uuid}
+        prompt: {type: string, minLength: 1, maxLength: 3000}
+        source: {type: string, enum: [voice, text]}
+        answer: {type: string}
+        state: {type: string, enum: [answered, pending, running, done, failed, cancelled]}
+        createdAt: {type: string, format: date-time}
+        completed: {type: integer, minimum: 0}
+        steps: {type: array, items: {$ref: '#/components/schemas/AstraStep'}}
+    AstraStep:
+      type: object
+      additionalProperties: false
+      required: [title, detail, href]
+      properties:
+        title: {type: string}
+        detail: {type: string}
+        href: {type: string}
     AiSettings:
       type: object
       additionalProperties: false
       required: [feature, model, enabled, dailyLimit, revision, updatedAt]
       properties:
-        feature: {type: string, enum: [drafts, highlights]}
+        feature: {type: string, enum: [drafts, highlights, astra]}
         model: {type: string}
         enabled: {type: boolean}
         dailyLimit: {type: [integer, 'null'], minimum: 1, maximum: 1000000}
@@ -42973,7 +43121,7 @@ components:
             required: [day, feature, model, requests, succeeded, failed, measured, priced, usdNano, chfNano, fxDay, chfPerUsd, input, cached, output, reasoning]
             properties:
               day: {type: string, format: date}
-              feature: {type: string, enum: [drafts, highlights]}
+              feature: {type: string, enum: [drafts, highlights, astra]}
               model: {type: string}
               requests: {type: integer, minimum: 0}
               succeeded: {type: integer, minimum: 0}

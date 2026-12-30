@@ -160,6 +160,7 @@ export const adminEn: typeof adminDe = {
     save: 'Save',
     ai: 'AI settings',
     aiText: {
+      astra: 'Astra · Studio',
       drafts: 'Creator drafts',
       highlights: 'Video highlights',
       limit: 'Requests per day',

@@ -33,3 +33,16 @@ export interface AssistantReport {
   buyers: number;
   forecasts: Forecast[];
 }
+
+export type AstraStep = { title: string; detail: string; href: string };
+export type AstraTurn = {
+  id: string;
+  prompt: string;
+  source: 'voice' | 'text';
+  answer: string;
+  state: 'answered' | 'pending' | 'running' | 'done' | 'failed' | 'cancelled';
+  createdAt: string;
+  completed: number;
+  steps: AstraStep[];
+};
+export type AstraHistory = { available: boolean; model: string; turns: AstraTurn[] };

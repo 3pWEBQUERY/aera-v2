@@ -97,7 +97,7 @@ describe('KI-Verbrauch', () => {
     expect(total).toMatchObject({ requests: 4, succeeded: 3, failed: 1, cached: 280, reasoning: 40 });
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatchObject({ feature: 'drafts', model: 'new', requests: 2 });
-    expect(todayRequests).toEqual({ drafts: 2, highlights: 1 });
+    expect(todayRequests).toEqual({ drafts: 2, highlights: 1, astra: 0 });
     expect(byDay.get('2026-03-24')?.requests).toBe(1);
   });
 });

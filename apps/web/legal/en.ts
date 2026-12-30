@@ -109,6 +109,7 @@ export const legalEn = legalTexts(({ operator, imprint, contact }) => ({
                 '[Resend](https://resend.com/legal/privacy-policy) receives the email address, subject and message for delivery and reports bounces and complaints.',
                 'Google, Apple, Mozilla or Microsoft, if you turn on notifications. The company behind your browser delivers them. We encrypt the content so that only your device can read it.',
                 'When a creator requests video highlights, our server transcribes the audio. [OpenAI](https://developers.openai.com/api/docs/guides/your-data) receives the timed text, which may include spoken personal details, without the recording.',
+                'If you enable Astra, OpenAI receives your request, up to eight recent exchanges and relevant creator page content. Your browser may use its own services for speech recognition and read-aloud. Ovateo keeps your last 100 requests, replies and task statuses as text, without audio recordings. You can clear this history in Astra settings.',
                 '[netcup GmbH](https://www.netcup.com/de/kontakt/datenschutzerklaerung) hosts our servers, files, database and backups in Germany.',
                 'Once enabled, [Cloudflare](https://www.cloudflare.com/privacypolicy/) processes IP addresses, requests, device data and security logs across its network for delivery and attack prevention. It may set security cookies.',
                 'Apple or Google, if you sign in with them. The next section explains what happens then.',

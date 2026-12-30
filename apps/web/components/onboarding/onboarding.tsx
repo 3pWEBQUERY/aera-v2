@@ -174,6 +174,7 @@ export function Onboarding({
       throw err;
     }
     if (next.completed) {
+      router.refresh();
       router.push(next.blueprint ? '/studio/serien?start=1' : '/seite');
       // Bis die nächste Seite steht, bleibt die Schaltfläche gesperrt.
       return new Promise(() => {});

@@ -170,6 +170,7 @@ export const adminEs: typeof adminDe = {
     save: 'Guardar',
     ai: 'Gestión de IA',
     aiText: {
+      astra: 'Astra · Studio',
       drafts: 'Borradores de creadores',
       highlights: 'Momentos destacados',
       limit: 'Solicitudes por día',

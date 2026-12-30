@@ -59,7 +59,7 @@ export function summarizeAi({ usage, days, today }: AiReport) {
   const total = empty();
   const byModel = new Map<string, Totals & Pick<AiUsage, 'feature' | 'model'>>();
   const byDay = new Map<string, Daily>();
-  const todayRequests = { drafts: 0, highlights: 0 };
+  const todayRequests = { drafts: 0, highlights: 0, astra: 0 };
   for (let day = addDays(today, 1 - days); day <= today; day = addDays(day, 1)) {
     byDay.set(day, { ...empty(), fxDay: null, chfPerUsd: null });
   }

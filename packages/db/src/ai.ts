@@ -19,7 +19,7 @@ const utcDay = (now = new Date()) => new Date(now.toISOString().slice(0, 10) + '
 // Modellwechsel und Reservierungen derselben Funktion müssen auch zwischen API und Worker
 // serialisiert sein. Die Sperre endet vor jedem Netzaufruf.
 export async function lockAiFeature(tx: Prisma.TransactionClient, feature: AiFeature) {
-  await tx.$executeRaw`select pg_advisory_xact_lock(173706, ${feature === 'drafts' ? 1 : 2}::int)`;
+  await tx.$executeRaw`select pg_advisory_xact_lock(173706, ${feature === 'drafts' ? 1 : feature === 'highlights' ? 2 : 3}::int)`;
 }
 
 async function underLimit(db: DbLike, { feature, dailyLimit }: AiSettings, day: Date) {

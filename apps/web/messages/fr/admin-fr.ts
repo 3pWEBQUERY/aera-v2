@@ -165,6 +165,7 @@ export const adminFr: typeof adminDe = {
     save: 'Enregistrer',
     ai: 'Gestion de l’IA',
     aiText: {
+      astra: 'Astra · Studio',
       drafts: 'Brouillons des créateurs',
       highlights: 'Extraits vidéo',
       limit: 'Requêtes par jour',

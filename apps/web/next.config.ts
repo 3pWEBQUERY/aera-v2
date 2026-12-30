@@ -28,7 +28,13 @@ const config: NextConfig = {
       source: '/avatare/:path*',
       headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
     },
-    // Nur die Video-Räume dürfen Kamera und Mikrofon benutzen (D-7, D-8).
+    // Der Sprachassistent startet nur auf ausdrücklichen Wunsch. Kein Zugriff für fremde Frames.
+    {
+      source: '/:path*',
+      has: [{ type: 'cookie', key: 'session' }],
+      headers: [{ key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' }],
+    },
+    // Nur die Video-Räume dürfen zusätzlich die Kamera benutzen (D-7, D-8).
     {
       source: '/calls/:path*/raum',
       headers: [{ key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=()' }],

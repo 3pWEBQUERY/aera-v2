@@ -162,6 +162,7 @@ export const adminDe = {
     save: 'Speichern',
     ai: 'KI-Verwaltung',
     aiText: {
+      astra: 'Astra · Studio',
       drafts: 'Creator-Entwürfe',
       highlights: 'Video-Highlights',
       limit: 'Anfragen pro Tag',

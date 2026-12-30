@@ -41,6 +41,8 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
     einwilligungen: Prisma.sql`select analytics, policy_version, created_at from privacy_consents where user_id = ${user}`,
     startbegleitung: Prisma.sql`select p.live, p.applied_at, p.enrolled_at, p.next_contact_on, p.payout_received_on, p.stopped_at
       from creator_pilot p join creators c on c.id=p.creator_id where c.owner_user_id=${user}`,
+    astra: Prisma.sql`select prompt, source, answer, state, steps, completed, created_at, updated_at
+      from astra_turns where owner_id = ${user} order by id`,
     eigene_seite: Prisma.sql`select handle, name, bio, status, created_at, published_at from creators where owner_user_id = ${user}`,
     tarife: Prisma.sql`select p.plan_code as plan, p.status, p.started_at, p.current_period_end, p.cancel_at_period_end, p.ended_at
       from creator_plans p join creators c on c.id = p.creator_id where c.owner_user_id = ${user}`,

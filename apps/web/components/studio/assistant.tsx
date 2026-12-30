@@ -16,6 +16,7 @@ import { useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { formatPrice } from '@/lib/money';
 import { useArea } from '../area/area';
+import { AstraStudio } from '../astra/assistant';
 import { FirstSale } from '../area/first-sale';
 import { Checklist, OverviewUnavailable, TaskRows } from '../area/progress';
 import { useLocale, useMessages } from '../i18n';
@@ -410,6 +411,7 @@ export function CreatorAssistant({ report, initial }: { report: AssistantReport;
         </Link>
       }
     >
+      <AstraStudio />
       {!report.live && <p className="note">{t.practice}</p>}
       <NextSteps report={report} compose={compose} />
       <div className={styles.columns}>

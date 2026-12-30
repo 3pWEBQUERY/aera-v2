@@ -171,6 +171,7 @@ export const adminNl: typeof adminDe = {
     save: 'Opslaan',
     ai: 'AI-beheer',
     aiText: {
+      astra: 'Astra · Studio',
       drafts: 'Concepten van makers',
       highlights: 'Videohoogtepunten',
       limit: 'Verzoeken per dag',

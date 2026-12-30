@@ -116,7 +116,7 @@ function Settings({ setting, report, count }: { setting: AiSettings; report: AiR
     >
       <header className="between">
         <h2 className={styles.title} id={id + '-title'}>
-          <Icon name={feature === 'drafts' ? 'writing' : 'film'} />
+          <Icon name={feature === 'highlights' ? 'film' : 'writing'} />
           {t[feature]}
         </h2>
         <label className={styles.toggle}>

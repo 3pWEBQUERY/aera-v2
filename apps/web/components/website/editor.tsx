@@ -98,10 +98,6 @@ export function WebsiteEditor({
   // Ein Rücksprung aus der Einrichtung lädt nur die Quellen neu. Der offene Entwurf,
   // seine Versionsnummer und die Rückgängig-Schritte bleiben im Editor erhalten.
   const [catalog, setCatalog] = useState(initial);
-  if (catalog !== initial) {
-    setCatalog(initial);
-    setState({ ...state, targets: initial.targets, images: initial.images });
-  }
   const setupOpened = useRef(false);
   useEffect(() => {
     const returned = () => {
@@ -165,6 +161,26 @@ export function WebsiteEditor({
   const panel = useRef<HTMLDivElement>(null);
   const current = state.draft ?? state.live ?? startSite;
   const dirty = JSON.stringify(current) !== JSON.stringify(site);
+  if (catalog !== initial) {
+    setCatalog(initial);
+    // Ein im Assistenten bestätigter Entwurf wird sofort sichtbar. Nie lokale Arbeit überschreiben.
+    if (initial.revision > state.revision && !dirty && !busy && !modal) {
+      const fresh = {
+        ...initial,
+        draft: initial.draft && withEditableAreas(initial.draft, areas),
+        live: initial.live && withEditableAreas(initial.live, areas),
+      };
+      setState(fresh);
+      setSite(fresh.draft ?? fresh.live ?? startSite);
+      undo([]);
+      redo([]);
+      compare(false);
+      setPreview(undefined);
+      setTrail([]);
+      setFocus('');
+      setPage('home');
+    } else setState({ ...state, targets: initial.targets, images: initial.images });
+  }
   const saved = state.draft ? 'Entwurf gesichert' : state.live ? 'Veröffentlicht' : 'Klassische Seite aktiv';
   const page = site.pages.find((p) => p.id === pageId) ?? site.pages[0]!;
   const block = page.blocks.find((b) => b.id === focus);
@@ -655,6 +671,7 @@ export function WebsiteEditor({
     >
       {!modal && issueText}
       <div
+        data-website-unsaved={dirty || busy || !!modal ? '' : undefined}
         className={'we-workspace' + (tools ? ' tools-open' : '') + (desktop ? ' we-wide' : '')}
         onClickCapture={(e) => {
           if ((e.target as Element).closest('a[target="_blank"][href^="/studio/"]'))

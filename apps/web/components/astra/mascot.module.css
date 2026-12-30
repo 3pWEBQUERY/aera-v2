@@ -1,0 +1,304 @@
+.mascot {
+  --rim: light-dark(#fff, #a5b5c3);
+  --pearl: light-dark(#f8fcff, #697d90);
+  --clay: light-dark(#cedce7, #435267);
+  --shade: light-dark(#93aabf, #243245);
+  --edge: light-dark(#6c839b, #121d2c);
+  --outline: light-dark(#7287a44d, #afc9dc55);
+  --led: #81eeff;
+  --signal: light-dark(#3057ee, #84dfff);
+  pointer-events: none;
+  display: block;
+  overflow: visible;
+  flex: none;
+}
+
+.head {
+  transform-origin: 95px 130px;
+  transform: rotate(var(--tilt, -2deg));
+  animation: breathe 4s ease-in-out infinite;
+}
+.body {
+  transform-origin: 94px 176px;
+  animation: stretch 4s ease-in-out infinite;
+}
+.lids {
+  transform-origin: 72px 90px;
+  animation: blink 5.4s ease-in-out infinite;
+}
+.gaze {
+  animation: look 12s ease-in-out infinite;
+}
+.hand {
+  transform-origin: 122px 136px;
+  animation: swing 4s ease-in-out infinite;
+}
+.farArm {
+  transform-origin: 70px 132px;
+}
+
+.mascot[data-mood='sleeping'] {
+  --tilt: -13deg;
+}
+.mascot[data-mood='sleeping'] .head {
+  transform: translateY(10px) rotate(var(--tilt));
+  animation-name: doze;
+}
+.mascot[data-mood='sleeping'] .body {
+  animation: none;
+  transform: scaleY(0.78);
+}
+.bubble {
+  transform-origin: 44px 130px;
+  animation: inflate 4s ease-in-out infinite;
+}
+.snore {
+  animation: drift 4s ease-in-out infinite both;
+  animation-delay: -1.8s;
+}
+.snore:nth-child(2) {
+  animation-delay: -1.42s;
+}
+.snore:nth-child(3) {
+  animation-delay: -1.04s;
+}
+
+.mascot[data-mood='listening'] {
+  --tilt: -9deg;
+  --led: #76ffe5;
+}
+.mascot[data-mood='listening'] .hand {
+  animation: none;
+  transform: rotate(-58deg);
+}
+.wave {
+  animation: sound 1.5s ease-in-out infinite;
+}
+.wave + .wave {
+  animation-delay: 0.25s;
+}
+.mascot[data-mood='thinking'] {
+  --tilt: 9deg;
+}
+.mascot[data-mood='thinking'] .gaze {
+  animation: none;
+  transform: translate(-6px, -9px);
+}
+.dot {
+  animation: hop 1.15s ease-in-out infinite;
+}
+.dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+.mascot[data-mood='speaking'] .head {
+  animation: nod 1.2s ease-in-out infinite;
+}
+.mouth {
+  transform-origin: 73px 110px;
+  animation: speak 0.65s ease-in-out infinite;
+}
+.mascot[data-mood='working'] .hand {
+  animation: tap 0.65s ease-in-out infinite;
+}
+.mascot[data-mood='working'] .farArm {
+  animation: tap 0.65s -0.32s ease-in-out infinite reverse;
+}
+.gear {
+  transform-origin: 167px 143px;
+  animation: spin 4s linear infinite;
+}
+.loader {
+  stroke-dasharray: 14 32;
+  animation: progress 1.2s ease-in-out infinite alternate;
+}
+.mascot[data-mood='happy'] {
+  --tilt: 6deg;
+}
+.mascot[data-mood='happy'] .head,
+.mascot[data-mood='happy'] .body {
+  animation: bounce 0.65s ease-out;
+}
+.mascot[data-mood='happy'] .hand {
+  transform: translate(2px, 6px) rotate(-42deg);
+  animation: wave 0.38s ease-in-out 3;
+}
+.spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: twinkle 1.6s ease-in-out infinite alternate;
+}
+.spark + .spark {
+  animation-delay: -0.7s;
+}
+
+.mascot[data-mood='error'] {
+  --tilt: -6deg;
+  --led: #ff9d8f;
+}
+.mascot[data-mood='error'] .head {
+  animation: shake 0.48s ease-in-out;
+}
+
+@keyframes breathe {
+  50% {
+    transform: translateY(-3px) rotate(var(--tilt, -2deg));
+  }
+}
+@keyframes stretch {
+  50% {
+    transform: scaleY(1.05);
+  }
+}
+@keyframes blink {
+  0%,
+  37%,
+  41%,
+  83%,
+  87%,
+  100% {
+    transform: scaleY(1);
+  }
+  39%,
+  85% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes look {
+  0%,
+  30%,
+  43%,
+  80%,
+  90%,
+  100% {
+    transform: none;
+  }
+  32%,
+  41% {
+    transform: translate(7px, -4px);
+  }
+  82%,
+  88% {
+    transform: translate(-4px, 2px);
+  }
+}
+@keyframes swing {
+  50% {
+    transform: rotate(-10deg);
+  }
+}
+@keyframes doze {
+  50% {
+    transform: translateY(6px) rotate(-10deg);
+  }
+}
+@keyframes inflate {
+  0%,
+  100% {
+    transform: scale(0.55);
+  }
+  50% {
+    transform: scale(1.1) translateY(-3px);
+  }
+}
+@keyframes drift {
+  0%,
+  80%,
+  100% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  25%,
+  50% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes sound {
+  50% {
+    opacity: 0.3;
+    transform: translateX(-3px);
+  }
+}
+@keyframes hop {
+  50% {
+    transform: translateY(-6px);
+    opacity: 0.42;
+  }
+}
+@keyframes nod {
+  35%,
+  82% {
+    transform: translateY(3px) rotate(1deg);
+  }
+  58% {
+    transform: rotate(-3deg);
+  }
+}
+@keyframes speak {
+  0%,
+  100% {
+    transform: scale(0.9, 0.28);
+  }
+  22%,
+  72% {
+    transform: scale(0.82, 1.07);
+  }
+  45% {
+    transform: scale(1, 0.52);
+  }
+}
+@keyframes tap {
+  50% {
+    transform: translateY(-4px) rotate(-34deg);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes progress {
+  to {
+    stroke-dashoffset: -31;
+  }
+}
+@keyframes bounce {
+  40% {
+    transform: translateY(-8px);
+  }
+  70% {
+    transform: translateY(2px);
+  }
+}
+@keyframes wave {
+  50% {
+    transform: translate(2px, 6px) rotate(-65deg);
+  }
+}
+@keyframes twinkle {
+  to {
+    transform: scale(0.64) rotate(24deg);
+  }
+}
+@keyframes shake {
+  25%,
+  75% {
+    transform: rotate(-11deg);
+  }
+  50% {
+    transform: rotate(-1deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot * {
+    animation: none !important;
+  }
+}

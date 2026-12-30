@@ -30,6 +30,7 @@ import './football.css';
 import './football-players.css';
 import type { Metadata, Viewport } from 'next';
 import { cookies, headers } from 'next/headers';
+import { AstraProvider } from '@/components/astra/assistant';
 import { I18nProvider } from '@/components/i18n';
 import { SidebarProvider } from '@/components/sidebar';
 import { SystemMessages } from '@/components/system-messages';
@@ -71,7 +72,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const [locale, mode] = await Promise.all([getLocale(), getColorMode()]);
   const [main, signedIn] = [await onMainDomain(), (await cookies()).has('session')];
   // Antwortet die API gerade nicht, ist offen, wer angemeldet ist. Dann bleibt die Leseliste auf dem Gerät.
-  const user = main && signedIn ? await getUser().catch(() => undefined) : null;
+  const platform =
+    main ||
+    (await headers())
+      .get('host')
+      ?.toLowerCase()
+      .endsWith('.' + creatorHost());
+  const user = platform && signedIn ? await getUser().catch(() => undefined) : null;
   return (
     <html lang={htmlLocale(locale)} data-theme={mode}>
       <body>
@@ -87,7 +94,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             !isLocale((await cookies()).get('locale')?.value) && !(await headers()).has(LOCALE_HEADER)
           }
         >
-          <SidebarProvider initial={(await cookies()).get(SIDEBAR_COOKIE)?.value}>{children}</SidebarProvider>
+          <AstraProvider
+            creator={user && !user.team && !user.mfa_required ? user.creator_id : null}
+            origin={webOrigin()}
+          >
+            <SidebarProvider initial={(await cookies()).get(SIDEBAR_COOKIE)?.value}>
+              {children}
+            </SidebarProvider>
+          </AstraProvider>
         </I18nProvider>
       </body>
     </html>

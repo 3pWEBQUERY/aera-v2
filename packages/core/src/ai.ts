@@ -1,5 +1,5 @@
 export const AI_DEFAULT_MODEL = 'gpt-6.3-astra';
-export const AI_FEATURES = ['drafts', 'highlights'] as const;
+export const AI_FEATURES = ['drafts', 'highlights', 'astra'] as const;
 export type AiFeature = (typeof AI_FEATURES)[number];
 export type AiSettings = {
   feature: AiFeature;

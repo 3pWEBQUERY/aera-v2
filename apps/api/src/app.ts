@@ -104,6 +104,8 @@ import { groupRoomRoutes } from './routes/group-room';
 import { requestRoutes } from './routes/requests';
 import { emailWebhook } from './routes/email-webhook';
 import { stripeWebhook } from './routes/stripe-webhook';
+import { collectSchemas } from './lib/astra-tools';
+import { astraRoutes } from './routes/astra';
 import { assistantRoutes } from './routes/assistant';
 import { studioRoutes } from './routes/studio';
 import { supportRoutes } from './routes/support';
@@ -140,6 +142,7 @@ export async function buildApp(ctx: Context) {
   });
   app.decorate('ctx', ctx);
 
+  const astraSchemas = collectSchemas(app);
   zodValidation(app);
   await app.register(errorHandling);
   await app.register(helmet, { contentSecurityPolicy: { directives: { defaultSrc: ["'none'"] } } });
@@ -218,6 +221,7 @@ export async function buildApp(ctx: Context) {
       exportRoutes,
       studioRoutes,
       assistantRoutes,
+      astraRoutes(app, astraSchemas),
       growthRoutes,
       offerTestRoutes,
       fanHubRoutes,

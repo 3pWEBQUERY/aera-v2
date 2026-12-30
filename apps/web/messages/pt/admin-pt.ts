@@ -166,6 +166,7 @@ export const adminPt: typeof adminDe = {
     save: 'Guardar',
     ai: 'Gestão de IA',
     aiText: {
+      astra: 'Astra · Studio',
       drafts: 'Rascunhos de criadores',
       highlights: 'Destaques de vídeo',
       limit: 'Pedidos por dia',
